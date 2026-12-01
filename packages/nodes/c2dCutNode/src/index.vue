@@ -93,7 +93,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, ref } from "vue";
+import { computed, reactive, ref, watch } from "vue";
 import { IconScissors } from "@tabler/icons-vue";
 import { ElButton, ElDialog, ElInputNumber, ElMessage, ElSlider, ElSwitch, ElTag } from "element-plus";
 import { nodeSkeleton, nodeTools, useNode, z, type NodeHandle } from "@toonflow/nodes-scaffold/runtime";
@@ -145,6 +145,9 @@ defineOptions({
 const { node, nodeProps } = useNode({ label: "05 多轨终剪交付" });
 const cut = computed<FinalCutData>(() => ((node.data as { c2d?: FinalCutData }).c2d ?? {}));
 const selectedVerUrl = ref<string | null>(null);
+watch(() => cut.value.finalMp4Url, () => {
+  selectedVerUrl.value = null;
+});
 const previewMp4Url = computed(() => selectedVerUrl.value ?? cut.value.finalMp4Url ?? null);
 
 const drawerVisible = ref(false);

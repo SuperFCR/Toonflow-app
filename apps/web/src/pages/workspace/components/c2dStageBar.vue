@@ -38,6 +38,15 @@
         @click="release02aGate">
         ✅ 放行 02A 进入下游
       </el-button>
+      <el-button
+        v-else
+        size="small"
+        type="success"
+        plain
+        :loading="busy"
+        @click="triggerStage('ALL')">
+        ▶ 全流程预演
+      </el-button>
     </div>
 
     <div class="rightCluster">
@@ -115,11 +124,13 @@ type SyncResponse = {
     project: { pausedAt02a: boolean };
     stages: StageItem[];
     ledger: { knownUsd: number; subscriptionCount: number; dryPreviewCount: number };
+    toonflowCanvas?: { nodes?: unknown[]; edges?: unknown[] };
   };
 };
 
 const props = defineProps<{
   activateCanvas?: (fileName: string) => Promise<void>;
+  applyExternalCanvas?: (payload?: { nodes?: unknown[]; edges?: unknown[] }) => void;
 }>();
 
 const workspaceStore = useWorkspaceStore();
@@ -155,6 +166,42 @@ const activeProjectId = computed(() => {
 });
 
 let eventSource: EventSource | null = null;
+let jobPollTimer: ReturnType<typeof setInterval> | null = null;
+
+function watchActiveJobsUntilSettled(projectId: string) {
+  if (jobPollTimer || !projectId) return;
+  let idleTicks = 0;
+  jobPollTimer = setInterval(async () => {
+    try {
+      const data = await http<{ jobs: { jobId: string; status: string; title?: string; progress?: number; error?: string }[] }>({
+        method: "GET",
+        url: "/api/c2d/jobs",
+        params: { projectId },
+      });
+      const active = (data.jobs || []).find(j => j.status === "queued" || j.status === "running");
+      if (active) {
+        idleTicks = 0;
+        runningJobTitle.value = active.title || "运行中";
+        runningJobPct.value = active.progress ?? 10;
+      } else {
+        idleTicks++;
+        if (runningJobTitle.value || idleTicks === 1) {
+          runningJobTitle.value = "";
+          await refreshCurrentGraph(projectId, true);
+        }
+        if (idleTicks >= 2 && jobPollTimer) {
+          clearInterval(jobPollTimer);
+          jobPollTimer = null;
+        }
+      }
+    } catch {
+      if (jobPollTimer) {
+        clearInterval(jobPollTimer);
+        jobPollTimer = null;
+      }
+    }
+  }, 550);
+}
 
 function applyGraphSummary(graph: SyncResponse["graph"]) {
   stages.value = graph.stages || stages.value;
@@ -173,7 +220,9 @@ async function loadProjectList() {
   const toolConfigs = (settings.value.toolConfigs ?? {}) as Record<string, { autoApprovePaidOps?: boolean }>;
   autoApprovePaid.value = !!toolConfigs.c2dOperator?.autoApprovePaidOps;
 
-  if (!workspaceStore.project && data.defaultProjectId) {
+  const currentTail = (workspaceStore.project?.directory || "").split(/[\\/]/).filter(Boolean).at(-1) || "";
+  const currentValid = Boolean(currentTail && projects.value.some(p => p.projectId === currentTail));
+  if ((!workspaceStore.project || !currentValid) && data.defaultProjectId) {
     await switchProject(data.defaultProjectId);
   } else if (activeProjectId.value) {
     await refreshCurrentGraph(activeProjectId.value, false);
@@ -188,8 +237,11 @@ async function refreshCurrentGraph(projectId: string, reloadCanvasFile = true) {
     data: { projectId },
   });
   applyGraphSummary(synced.graph);
-  if (reloadCanvasFile && workspaceStore.project?.directory === synced.workspaceDirectory && props.activateCanvas) {
-    await props.activateCanvas(synced.canvasFileName).catch(() => undefined);
+  if (workspaceStore.project?.directory === synced.workspaceDirectory) {
+    if (reloadCanvasFile && props.activateCanvas) {
+      await props.activateCanvas(synced.canvasFileName).catch(() => undefined);
+    }
+    props.applyExternalCanvas?.(synced.graph.toonflowCanvas);
   }
 }
 
@@ -207,6 +259,7 @@ async function switchProject(projectId: string) {
     if (props.activateCanvas) {
       await props.activateCanvas(synced.canvasFileName).catch(() => undefined);
     }
+    props.applyExternalCanvas?.(synced.graph.toonflowCanvas);
     connectEvents(projectId);
   } catch (err) {
     ElMessage.error(err instanceof Error ? err.message : "切换项目失败");
@@ -236,7 +289,7 @@ function connectEvents(projectId: string) {
         runningJobTitle.value = "";
         ElMessage.error(msg.job.error || "后台任务失败");
       } else if (msg.type === "graphChanged") {
-        void refreshCurrentGraph(projectId, false);
+        void refreshCurrentGraph(projectId, true);
       }
     } catch {
       // ignore heartbeat parse
@@ -255,6 +308,7 @@ async function triggerStage(stageId: string) {
       url: "/api/c2d/runStage",
       data: { projectId: pid, stage: stageId, executionMode: "dry" },
     });
+    watchActiveJobsUntilSettled(pid);
     ElMessage.success(`已启动阶段 ${stageId} ($0 预演模式)`);
   } catch (err) {
     ElMessage.error(err instanceof Error ? err.message : "启动阶段失败");
@@ -339,7 +393,10 @@ async function persistAutoApprove(val: string | number | boolean) {
 
 function handleCustomRefresh(ev: Event) {
   const pid = (ev as CustomEvent<{ projectId?: string }>).detail?.projectId || activeProjectId.value;
-  if (pid) void refreshCurrentGraph(pid, false);
+  if (pid) {
+    void refreshCurrentGraph(pid, true);
+    watchActiveJobsUntilSettled(pid);
+  }
 }
 
 watch(activeProjectId, (pid) => {
@@ -354,6 +411,10 @@ onMounted(() => {
 onScopeDispose(() => {
   window.removeEventListener("c2dRefresh", handleCustomRefresh);
   eventSource?.close();
+  if (jobPollTimer) {
+    clearInterval(jobPollTimer);
+    jobPollTimer = null;
+  }
 });
 </script>
 

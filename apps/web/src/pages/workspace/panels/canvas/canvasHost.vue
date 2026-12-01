@@ -419,6 +419,7 @@ const mentionSource: MentionCanvasSource = {
 };
 
 defineExpose({ canvasId, canvasIds, canvasReady, canvasListReady, assetsVisible, activateCanvas, getCanvasContext, resolveCanvasContext, readDocumentNode, readDocumentNodes, focusDocumentNode, saveDocumentNode, mountDocumentNode, observeDocumentNode, resolveDocumentNodeFile, performFileAction, flushSave, cancelSave,
+  applyExternalCanvas: (payload?: { nodes?: unknown[]; edges?: unknown[] }) => activeInstance.value?.applyExternalCanvas(payload as never),
   addNodeAtPointer: () => activeInstance.value?.addNodeAtPointer(),
   openNodeSearch: () => activeInstance.value?.openNodeSearch(),
   mentionSource,

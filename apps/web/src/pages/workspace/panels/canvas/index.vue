@@ -536,7 +536,26 @@ provide("nodePersistence", () => {
     },
   };
 });
-defineExpose({ canvasId, canvasReady, assetsVisible, getCanvasContext, addNodeAtPointer, readDocumentNode, saveDocumentNode, mountDocumentNode, observeDocumentNode, prepareCanvasDelete, flushSave: flushCanvasSave, cancelSave: cancelCanvasSave,
+function applyExternalCanvas(payload?: { nodes?: Node[]; edges?: Edge[] }) {
+  if (!payload || !Array.isArray(payload.nodes) || !Array.isArray(payload.edges)) return;
+  const existingById = new Map(flow.getNodes.value.map(n => [n.id, n]));
+  const incomingIds = new Set(payload.nodes.map(n => n.id));
+  const staleIds = flow.getNodes.value.filter(n => n.id.startsWith("c2d_") && !incomingIds.has(n.id)).map(n => n.id);
+  if (staleIds.length) flow.removeNodes(staleIds);
+  const addedNodes: Node[] = [];
+  for (const nextNode of payload.nodes) {
+    const live = existingById.get(nextNode.id);
+    if (live) {
+      live.data = { ...(live.data ?? {}), ...(nextNode.data ?? {}) };
+    } else {
+      addedNodes.push(nextNode);
+    }
+  }
+  if (addedNodes.length) addNodes(addedNodes);
+  flow.setEdges(payload.edges.map(({ interactionWidth: _iw, ...edge }) => edge));
+}
+
+defineExpose({ canvasId, canvasReady, assetsVisible, getCanvasContext, addNodeAtPointer, readDocumentNode, saveDocumentNode, mountDocumentNode, observeDocumentNode, prepareCanvasDelete, flushSave: flushCanvasSave, cancelSave: cancelCanvasSave, applyExternalCanvas,
   openNodeSearch: () => nodeSearchRef.value?.open(),
   getCanvases: (signal?: AbortSignal) => {
     if (!canvasMenuRef.value) throw new Error("画布菜单尚未就绪");

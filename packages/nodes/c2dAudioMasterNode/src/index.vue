@@ -59,7 +59,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { IconMusic } from "@tabler/icons-vue";
 import { ElButton, ElDialog, ElMessage, ElTag } from "element-plus";
 import { nodeSkeleton, nodeTools, useNode, z, type NodeHandle } from "@toonflow/nodes-scaffold/runtime";
@@ -107,6 +107,9 @@ defineOptions({
 
 const { node, nodeProps } = useNode({ label: "02A 音频母带卡" });
 const localCard = ref<AudioCardData | null>(null);
+watch(() => (node.data as { c2d?: AudioCardData }).c2d, () => {
+  localCard.value = null;
+});
 const card = computed<AudioCardData>(() => localCard.value ?? ((node.data as { c2d?: AudioCardData }).c2d ?? {}));
 
 const audioEl = ref<HTMLAudioElement>();

@@ -20,7 +20,7 @@
       </div>
 
       <div class="previewFrame" @click.stop="card.mediaUrl && (viewerVisible = true)">
-        <img v-if="card.mediaUrl" :src="card.mediaUrl" :alt="card.title" class="cardImg" loading="lazy" />
+        <img v-if="card.mediaUrl" :src="card.mediaUrl" :alt="card.title" class="cardImg" />
         <div v-else class="emptyBox">
           <span>待生成 ({{ card.aspect || "3:4" }})</span>
           <small>{{ card.model || "单集模型锁待定" }}</small>
@@ -73,7 +73,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { IconUserScan } from "@tabler/icons-vue";
 import { ElButton, ElDialog, ElImageViewer, ElInput, ElMessage, ElTag } from "element-plus";
 import { nodeSkeleton, nodeTools, useNode, z, type NodeHandle } from "@toonflow/nodes-scaffold/runtime";
@@ -119,6 +119,9 @@ defineOptions({
 
 const { node, nodeProps } = useNode({ label: "02A 视觉卡" });
 const localCardOverride = ref<VisualCardData | null>(null);
+watch(() => (node.data as { c2d?: VisualCardData }).c2d, () => {
+  localCardOverride.value = null;
+});
 const card = computed<VisualCardData>(() => localCardOverride.value ?? ((node.data as { c2d?: VisualCardData }).c2d ?? {}));
 
 const busy = ref(false);

@@ -74,7 +74,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { useVueFlow } from "@vue-flow/core";
 import { IconMovie } from "@tabler/icons-vue";
 import { ElButton, ElDialog, ElInput, ElInputNumber, ElMessage, ElTag } from "element-plus";
@@ -118,6 +118,9 @@ defineOptions({
 const { id: currentNodeId, node, nodeProps } = useNode({ label: "04 视频 Rollout" });
 const flow = useVueFlow();
 const localSelectedTake = ref<string | null>(null);
+watch(() => (node.data as { c2d?: RolloutData }).c2d, () => {
+  localSelectedTake.value = null;
+});
 const callData = computed<RolloutData>(() => ((node.data as { c2d?: RolloutData }).c2d ?? {}));
 const activeTakeId = computed(() => localSelectedTake.value ?? callData.value.selectedTakeId ?? null);
 const activeVideoUrl = computed(() => {

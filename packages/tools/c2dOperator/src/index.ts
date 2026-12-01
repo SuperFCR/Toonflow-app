@@ -44,7 +44,8 @@ const getContextSchema = z.object({
 
 const runStageSchema = z.object({
   projectId: z.string().max(128).optional(),
-  stage: z.enum(["01", "02A", "02B", "03", "04", "05", "ALL"]),
+  stage: z.enum(["01", "02A", "02B", "03", "04", "05", "ALL", "APPROVE_02A"]),
+  approve02a: z.boolean().optional().describe("为 true 时先解除 --pause-at-02a 暂停门禁再运行指定阶段"),
   pauseAt02a: z.boolean().optional(),
   scriptText: z.string().max(200000).optional(),
   executionMode: z.enum(["dry", "live"]).optional(),
@@ -186,6 +187,14 @@ const plugin: ToolPlugin = {
         async execute(id, params, signal) {
           const req = runStageSchema.parse(params);
           const projectId = resolvePid(req.projectId);
+          if (req.stage === "APPROVE_02A") {
+            const approved = await callSidecar(cfg.sidecarOrigin, "approve02a", {
+              method: "POST",
+              body: { projectId },
+              signal,
+            });
+            return wrapToolOutput(approved);
+          }
           const mode = req.executionMode ?? cfg.defaultExecutionMode;
           const ok = await confirmHeavyOp(
             id,
@@ -194,6 +203,13 @@ const plugin: ToolPlugin = {
             signal,
           );
           if (!ok) return wrapToolOutput({ cancelled: true, message: "用户取消了阶段运行" });
+          if (req.approve02a) {
+            await callSidecar(cfg.sidecarOrigin, "approve02a", {
+              method: "POST",
+              body: { projectId },
+              signal,
+            });
+          }
           const res = await callSidecar(cfg.sidecarOrigin, "runStage", {
             method: "POST",
             body: { ...req, projectId, executionMode: mode },

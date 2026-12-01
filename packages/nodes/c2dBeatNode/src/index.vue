@@ -12,7 +12,7 @@
       </div>
 
       <video v-if="beat.draftMediaUrl && beat.draftMediaUrl.includes('.mp4')" :src="beat.draftMediaUrl" controls preload="metadata" class="draftMedia" />
-      <img v-else-if="beat.draftMediaUrl" :src="beat.draftMediaUrl" class="draftMedia" loading="lazy" />
+      <img v-else-if="beat.draftMediaUrl" :src="beat.draftMediaUrl" class="draftMedia" />
 
       <div class="goalText">{{ beat.goal || "分镜叙事意图" }}</div>
 
@@ -50,7 +50,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, ref } from "vue";
+import { computed, reactive, ref, watch } from "vue";
 import { IconCamera } from "@tabler/icons-vue";
 import { ElButton, ElDialog, ElInput, ElInputNumber, ElMessage, ElOption, ElSelect, ElTag } from "element-plus";
 import { nodeSkeleton, nodeTools, useNode, z, type NodeHandle } from "@toonflow/nodes-scaffold/runtime";
@@ -82,6 +82,9 @@ defineOptions({
 
 const { node, nodeProps } = useNode({ label: "02B 分镜卡" });
 const localPatch = ref<Partial<BeatData>>({});
+watch(() => (node.data as { c2d?: BeatData }).c2d, () => {
+  localPatch.value = {};
+});
 const beat = computed<BeatData>(() => ({ ...((node.data as { c2d?: BeatData }).c2d ?? {}), ...localPatch.value }));
 
 const editVisible = ref(false);

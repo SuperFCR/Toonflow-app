@@ -29,7 +29,7 @@
         :saveNode="saveDocumentNode" />
     </keep-alive>
     <workspaceMenu class="workspaceMenu" @openSettings="settingsVisible = true" />
-    <c2dStageBar v-if="activePanel === 'canvas'" :activateCanvas="activateC2dCanvas" />
+    <c2dStageBar v-if="activePanel === 'canvas'" :activateCanvas="activateC2dCanvas" :applyExternalCanvas="applyC2dExternalCanvas" />
     <div class="workspaceTools">
       <el-segmented :modelValue="activePanel" class="panelSwitcher" :options="panelOptions" size="small" aria-label="切换面板" @change="switchPanel">
         <template #default="{ item }">
@@ -132,6 +132,9 @@ provide("modelLoginGuide", computed(() => !multiTenantEnabled.value && !toonflow
 const canvasPanelRef = ref<InstanceType<typeof canvasPanel>>();
 async function activateC2dCanvas(fileName: string) {
   await canvasPanelRef.value?.activateCanvas(fileName);
+}
+function applyC2dExternalCanvas(payload?: { nodes?: unknown[]; edges?: unknown[] }) {
+  canvasPanelRef.value?.applyExternalCanvas(payload);
 }
 watch(() => canvasPanelRef.value?.canvasListReady, ready => {
   workspaceStore.projectLoading = !ready;
