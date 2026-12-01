@@ -30,7 +30,8 @@
     "./useNodeGeneration": "./src/useNodeGeneration.ts",
     "./useModelForm": "./src/useModelForm.ts",
     "./useAudioTranscription": "./src/useAudioTranscription.ts",
-    "./groupNodeModels": "./src/groupNodeModels.ts"
+    "./groupNodeModels": "./src/groupNodeModels.ts",
+    "./c2dClient": "./src/c2dClient.ts"
   },
   "scripts": {
     "typecheck": "vue-tsc --noEmit"

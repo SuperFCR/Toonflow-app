@@ -29,6 +29,7 @@
         :saveNode="saveDocumentNode" />
     </keep-alive>
     <workspaceMenu class="workspaceMenu" @openSettings="settingsVisible = true" />
+    <c2dStageBar v-if="activePanel === 'canvas'" :activateCanvas="activateC2dCanvas" />
     <div class="workspaceTools">
       <el-segmented :modelValue="activePanel" class="panelSwitcher" :options="panelOptions" size="small" aria-label="切换面板" @change="switchPanel">
         <template #default="{ item }">
@@ -92,6 +93,7 @@ import { useProviderBalances } from "@/lib/providerBilling";
 import canvasPanel from "./panels/canvas/canvasHost.vue";
 import type { DocumentNodeOptions } from "./panels/canvas/canvasFiles";
 import workspaceMenu from "./components/workspaceMenu.vue";
+import c2dStageBar from "./components/c2dStageBar.vue";
 import canvasToolButtons, { type CanvasPointerTool } from "./components/canvasToolButtons.vue";
 import floatingAgent from "./components/floatingAgent.vue";
 
@@ -128,6 +130,9 @@ provide("openSettingsPanel", (id: string) => settingsDialog.value?.openPanel(id)
 provide("openModelInstaller", (id: string) => modelInstaller.value?.open(id));
 provide("modelLoginGuide", computed(() => !multiTenantEnabled.value && !toonflowAccountToken.value ? modelLoginGuide : undefined));
 const canvasPanelRef = ref<InstanceType<typeof canvasPanel>>();
+async function activateC2dCanvas(fileName: string) {
+  await canvasPanelRef.value?.activateCanvas(fileName);
+}
 watch(() => canvasPanelRef.value?.canvasListReady, ready => {
   workspaceStore.projectLoading = !ready;
 }, { immediate: true });

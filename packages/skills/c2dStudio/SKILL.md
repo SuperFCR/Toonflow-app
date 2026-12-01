@@ -1,0 +1,17 @@
+---
+name: c2dStudio
+description: Code2Verse 全链路 Agentic Video 画布协作技能（Stage 01 剧本 -> 02A 卡片工作台 -> 02B/03 分镜空间 -> 04 Rollout -> 05 多轨剪辑）。当用户询问项目状态或要求修改剧本、重抽/回退/锁定资产卡、微调分镜、重采样视频或剪辑成片时使用。
+---
+
+# Code2Verse Studio 画布导演规范
+
+1. **先查后改**：先调用 `c2dGetContext` 获取当前项目 ID、画布选中节点（`selectedCanvasNodes`）、各阶段状态与 `ledger` 账单。
+2. **Stage 02A 资产卡铁律**：
+   - 切换旧候选版本使用 `$0` 的 `c2dCardOp(op="revert_version", versionId="v1")`；
+   - 用户满意的卡片用 `c2dCardOp(op="lock_card", locked=true)` 锁定；已锁定或 `user_ref` 子卡受硬件级保护，重抽父卡绝不会误覆写；
+   - `voice_only` 纯画外音角色仅有音频卡，不要为其生成视觉卡。
+3. **Stage 02B/03 分镜铁律**：
+   - 修改 L-cut / J-cut 声轨手柄时必须满足 `durationSec + audioHandleSec <= 15.0`。
+4. **Stage 04 & 05 选片与终剪**：
+   - 优先对比已有 Takes 并用 `$0` 的 `c2dSelectTake` 选片；需要新采样再调 `c2dRollout`；
+   - 修改入出点或 Room Tone / 母带电平用 `c2dEditTimeline`，设置 `reassemble: true` 可一步生成新版 `renders/final_vN.mp4`。
