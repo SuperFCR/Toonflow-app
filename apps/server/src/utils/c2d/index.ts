@@ -1,0 +1,88 @@
+import { request as httpRequest } from "node:http";
+import type { Request, Response } from "express";
+import { error, success } from "@/lib/responseFormat";
+
+function getSidecarOrigin() {
+  return (process.env.C2D_SIDECAR_ORIGIN || "http://127.0.0.1:8795").replace(/\/+$/, "");
+}
+
+export async function forwardJson(
+  res: Response,
+  sidecarPath: string,
+  options: {
+    method?: "GET" | "POST";
+    query?: Record<string, string | undefined>;
+    body?: unknown;
+    timeoutMs?: number;
+  } = {},
+) {
+  const url = new URL(`${getSidecarOrigin()}${sidecarPath}`);
+  for (const [key, val] of Object.entries(options.query ?? {})) {
+    if (val !== undefined && val !== "") url.searchParams.set(key, val);
+  }
+  const response = await fetch(url, {
+    method: options.method ?? "GET",
+    headers: options.body !== undefined ? { "Content-Type": "application/json" } : undefined,
+    body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+    signal: AbortSignal.timeout(options.timeoutMs ?? 60000),
+  });
+  const payload = await response.json().catch(() => null) as { code?: number; data?: unknown; message?: string } | null;
+  const status = payload?.code ?? response.status;
+  if (status !== 200) {
+    return res.status(status >= 400 && status < 600 ? status : 500).json(error(payload?.message || "Code2Verse Sidecar 请求失败", payload?.data ?? null, status));
+  }
+  return res.json(success(payload?.data ?? null, payload?.message || "成功"));
+}
+
+export function forwardMediaStream(req: Request, res: Response, query: { projectId?: string; path?: string; v?: string }) {
+  const url = new URL(`${getSidecarOrigin()}/api/c2d/media`);
+  if (query.projectId) url.searchParams.set("projectId", query.projectId);
+  if (query.path) url.searchParams.set("path", query.path);
+  if (query.v) url.searchParams.set("v", query.v);
+
+  const headers: Record<string, string> = {};
+  const range = req.get("range");
+  if (range) headers.Range = range;
+
+  const upstream = httpRequest(url, { method: "GET", headers }, (upRes) => {
+    const status = upRes.statusCode ?? 502;
+    res.status(status);
+    for (const name of ["content-type", "content-length", "content-range", "accept-ranges", "cache-control"]) {
+      const val = upRes.headers[name];
+      if (typeof val === "string") res.setHeader(name, val);
+    }
+    upRes.pipe(res);
+  });
+  upstream.on("error", () => {
+    if (!res.headersSent) res.status(502).json(error("Code2Verse Sidecar 媒体连接失败", null, 502));
+    else res.end();
+  });
+  req.on("close", () => upstream.destroy());
+  upstream.end();
+}
+
+export function forwardEventStream(req: Request, res: Response, projectId?: string) {
+  const url = new URL(`${getSidecarOrigin()}/api/c2d/events`);
+  if (projectId) url.searchParams.set("projectId", projectId);
+
+  const upstream = httpRequest(url, { method: "GET", headers: { Accept: "text/event-stream" } }, (upRes) => {
+    res.status(upRes.statusCode ?? 200);
+    res.set({
+      "Content-Type": "text/event-stream; charset=utf-8",
+      "Cache-Control": "no-cache, no-transform",
+      "Connection": "keep-alive",
+      "X-Accel-Buffering": "no",
+    });
+    res.flushHeaders();
+    upRes.on("data", (chunk) => {
+      res.write(chunk);
+    });
+    upRes.on("end", () => res.end());
+  });
+  upstream.on("error", () => {
+    if (!res.headersSent) res.status(502).json(error("Code2Verse Sidecar 事件流连接失败", null, 502));
+    else res.end();
+  });
+  req.on("close", () => upstream.destroy());
+  upstream.end();
+}

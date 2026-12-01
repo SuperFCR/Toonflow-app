@@ -27,12 +27,13 @@ const { startAutomations, stopAutomations } = await import("./agent/runtime/auto
 const { startMobileLinkRuntime } = await import("./utils/mobileLink");
 const { startMultiTenantRuntime } = await import("./utils/multiTenant");
 await startMultiTenantRuntime(app);
-const server = app.listen(realPort, async (error?: Error) => {
+const realHost = process.env.TOONFLOW_SERVER_HOST || "127.0.0.1";
+const server = app.listen(realPort, realHost, async (error?: Error) => {
   if (error) throw error;
   await initializeMcpRuntime(app, `http://127.0.0.1:${realPort}`, resolve(appDirectory, fromSource ? "packages/mcp/src/stdio.ts" : "build/mcp/stdio.js"));
   await startMobileLinkRuntime(app).catch(error => console.error("设备互联启动失败：", error));
   startAutomations();
-  console.log(`[服务启动成功]: http://localhost:${realPort}`);
+  console.log(`[服务启动成功]: http://${realHost}:${realPort}`);
   console.log(`[启动耗时]: ${(Date.now() - startTime).toFixed(2)}ms`);
 });
 

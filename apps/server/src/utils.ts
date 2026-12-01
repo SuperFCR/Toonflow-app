@@ -43,6 +43,7 @@ import * as mentionFiles from "@/agent/mentionFiles";
 import * as channel from "@/utils/channel";
 import * as multiTenant from "@/utils/multiTenant";
 import * as pluginServer from "@/utils/pluginServer";
+import * as c2d from "@/utils/c2d";
 
 export default {
   assets,
@@ -93,4 +94,5 @@ export default {
   channel,
   multiTenant,
   pluginServer,
+  c2d,
 };
