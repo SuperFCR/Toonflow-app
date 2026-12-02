@@ -357,9 +357,15 @@ function navigateStage(stageId: string) {
   props.focusStage?.(stageId);
 }
 
-function changeExecMode(mode: C2dExecutionMode) {
-  execMode.value = mode;
-  setC2dExecutionMode(mode);
+async function changeExecMode(mode: C2dExecutionMode) {
+  const prev = execMode.value;
+  try {
+    const confirmed = await setC2dExecutionMode(mode);
+    execMode.value = confirmed;
+  } catch (err) {
+    execMode.value = prev;
+    ElMessage.error(err instanceof Error ? err.message : "切换运行模式失败");
+  }
 }
 
 function watchActiveJobsUntilSettled(projectId: string) {
@@ -739,7 +745,13 @@ onMounted(() => {
   stopModeListen = onC2dExecutionModeChange((mode) => {
     execMode.value = mode;
   });
-  setC2dExecutionMode(execMode.value);
+  void setC2dExecutionMode(execMode.value)
+    .then((confirmed) => {
+      execMode.value = confirmed;
+    })
+    .catch(() => {
+      execMode.value = "dry";
+    });
   void loadProjectList().catch(() => undefined);
 });
 

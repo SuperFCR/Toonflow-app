@@ -287,16 +287,25 @@ function handleDirectReroll() {
   void runAudioOp("reroll_one");
 }
 
-async function switchExecMode(mode: C2dExecutionMode) {
-  currentExecMode.value = mode;
-  await setC2dExecutionMode(mode);
+async function switchExecMode(mode: C2dExecutionMode): Promise<boolean> {
+  const prev = currentExecMode.value;
+  try {
+    const confirmed = await setC2dExecutionMode(mode);
+    currentExecMode.value = confirmed;
+    return true;
+  } catch (err) {
+    currentExecMode.value = prev;
+    ElMessage.error(err instanceof Error ? err.message : "切换运行模式失败");
+    return false;
+  }
 }
 
 async function confirmDryGuard(targetMode: C2dExecutionMode) {
-  dryGuardVisible.value = false;
   if (targetMode === "live") {
-    await switchExecMode("live");
+    const ok = await switchExecMode("live");
+    if (!ok) return;
   }
+  dryGuardVisible.value = false;
   await runAudioOp("reroll_one", undefined, false, targetMode);
 }
 

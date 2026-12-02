@@ -72,28 +72,31 @@ export function getC2dExecutionMode(): C2dExecutionMode {
   }
 }
 
-export async function setC2dExecutionMode(mode: C2dExecutionMode): Promise<void> {
+export async function setC2dExecutionMode(mode: C2dExecutionMode): Promise<C2dExecutionMode> {
+  const response = await fetch("/api/c2d/mode", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-toonflow-workspace": "1",
+    },
+    body: JSON.stringify({ executionMode: mode }),
+  });
+  const payload = await response.json().catch(() => null) as C2dEnvelope<{ executionMode?: C2dExecutionMode }> | null;
+  if (!response.ok || !payload || payload.code !== 200) {
+    throw new Error(payload?.message || `切换运行模式失败 (HTTP ${response.status})`);
+  }
+  const confirmed: C2dExecutionMode = payload.data?.executionMode === "live"
+    ? "live"
+    : payload.data?.executionMode === "dry"
+      ? "dry"
+      : mode;
   try {
-    window.localStorage.setItem(C2D_MODE_STORAGE_KEY, mode);
+    window.localStorage.setItem(C2D_MODE_STORAGE_KEY, confirmed);
   } catch {
     // ignore storage errors
   }
-  window.dispatchEvent(new CustomEvent("c2dExecutionModeChange", { detail: { mode } }));
-  try {
-    const res = await fetch("/api/c2d/mode", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-toonflow-workspace": "1",
-      },
-      body: JSON.stringify({ executionMode: mode }),
-    });
-    if (!res.ok) {
-      console.warn(`[c2dClient] Failed to sync executionMode=${mode}: HTTP ${res.status}`);
-    }
-  } catch (err) {
-    console.warn(`[c2dClient] Failed to sync executionMode=${mode}:`, err);
-  }
+  window.dispatchEvent(new CustomEvent("c2dExecutionModeChange", { detail: { mode: confirmed } }));
+  return confirmed;
 }
 
 export function onC2dExecutionModeChange(callback: (mode: C2dExecutionMode) => void) {
