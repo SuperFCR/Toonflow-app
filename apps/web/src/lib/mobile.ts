@@ -7,7 +7,7 @@ type MobileConnection = { mode: "local" | "remote"; name?: string; url?: string;
 
 export const mobileConnection = ref<MobileConnection>({ mode: actualPlatform.isRemoteConnection ? "remote" : "local" });
 export const deviceHubEnabled = ref(false);
-export const deviceConnectionSupported = ref(true);
+export const deviceConnectionSupported = ref(Boolean(actualPlatform.isMobile || actualPlatform.isDesktop));
 export function getDeviceVersionWarning(appVersion?: string, remoteAppVersion?: string) {
   if (!appVersion || !remoteAppVersion) return t`无法确认设备版本（本机：${appVersion || translate("未知")}，对方：${remoteAppVersion || translate("未知")}），建议双方升级到同一版本。`;
   return appVersion === remoteAppVersion ? "" : t`设备版本不一致（本机：${appVersion}，对方：${remoteAppVersion}），可能影响部分功能，建议双方升级到同一版本。`;
@@ -42,7 +42,7 @@ export async function refreshMobileConnection() {
       }
       if (data.mode !== "local" && data.mode !== "remote") throw new Error("设备连接状态无效，请重试");
       mobileConnection.value = data;
-      if (!actualPlatform.isMobile && data.mode === "local") {
+      if (actualPlatform.isDesktop && data.mode === "local") {
         const status = await fetch("/api/mobileLink/status", { headers: { "x-toonflow-mobile-link": "1" }, cache: "no-store", signal: request.signal });
         if (status.ok) {
           const body = await status.json() as { code?: number; data?: { enabled?: boolean; hubEnabled?: boolean } };
@@ -76,10 +76,12 @@ export async function changeDeviceConnection(action: "connect" | "disconnect", b
   if (data.restart === "mobile") window.location.href = "toonflow://restart";
 }
 
-document.addEventListener("visibilitychange", () => {
-  clearTimeout(connectionTimer);
-  if (!document.hidden) void refreshMobileConnection().catch(() => {});
-});
-window.addEventListener("pagehide", () => clearTimeout(connectionTimer));
-window.addEventListener("pageshow", () => { void refreshMobileConnection().catch(() => {}); });
-void refreshMobileConnection().catch(() => {});
+if (actualPlatform.isMobile || actualPlatform.isDesktop) {
+  document.addEventListener("visibilitychange", () => {
+    clearTimeout(connectionTimer);
+    if (!document.hidden) void refreshMobileConnection().catch(() => {});
+  });
+  window.addEventListener("pagehide", () => clearTimeout(connectionTimer));
+  window.addEventListener("pageshow", () => { void refreshMobileConnection().catch(() => {}); });
+  void refreshMobileConnection().catch(() => {});
+}

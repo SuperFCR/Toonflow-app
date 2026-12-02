@@ -29,7 +29,12 @@
         :saveNode="saveDocumentNode" />
     </keep-alive>
     <workspaceMenu class="workspaceMenu" @openSettings="settingsVisible = true" />
-    <c2dStageBar v-if="activePanel === 'canvas'" :activateCanvas="activateC2dCanvas" :applyExternalCanvas="applyC2dExternalCanvas" />
+    <c2dStageBar
+      v-if="activePanel === 'canvas'"
+      v-model:agentVisible="agentVisible"
+      :activateCanvas="activateC2dCanvas"
+      :applyExternalCanvas="applyC2dExternalCanvas"
+      :focusStage="focusC2dStage" />
     <div class="workspaceTools">
       <el-segmented :modelValue="activePanel" class="panelSwitcher" :options="panelOptions" size="small" aria-label="切换面板" @change="switchPanel">
         <template #default="{ item }">
@@ -120,7 +125,7 @@ const panelOptions = [
   { label: "画布", value: "canvas", icon: IconVector },
   { label: "文档", value: "document", icon: IconFileText },
 ];
-const agentVisible = ref(true);
+const agentVisible = ref(false);
 const agentWidth = ref(0);
 const settingsVisible = ref(false);
 const settingsDialog = ref<InstanceType<typeof settings>>();
@@ -133,8 +138,11 @@ const canvasPanelRef = ref<InstanceType<typeof canvasPanel>>();
 async function activateC2dCanvas(fileName: string) {
   await canvasPanelRef.value?.activateCanvas(fileName);
 }
-function applyC2dExternalCanvas(payload?: { nodes?: unknown[]; edges?: unknown[] }) {
+function applyC2dExternalCanvas(payload?: { nodes?: unknown[]; edges?: unknown[]; resetPositions?: boolean }) {
   canvasPanelRef.value?.applyExternalCanvas(payload);
+}
+function focusC2dStage(stageId: string) {
+  canvasPanelRef.value?.focusStageNodes(stageId);
 }
 watch(() => canvasPanelRef.value?.canvasListReady, ready => {
   workspaceStore.projectLoading = !ready;

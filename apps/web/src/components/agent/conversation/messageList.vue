@@ -7,11 +7,11 @@
             <div class="welcomeHeader">
               <span class="welcomeIcon" aria-hidden="true"><span class="welcomeLogo" :style="{ maskImage: `url(${logoUrl})` }" /></span>
               <div>
-                <p class="welcomeLabel">你好，我是 Toonflow 助手</p>
-                <h3>从一个想法开始</h3>
+                <p class="welcomeLabel">你好，我是 Code2Verse 导演助手</p>
+                <h3>多阶段剧本 · 视听资产 · 分镜剪辑协同</h3>
               </div>
             </div>
-            <p class="welcomeDescription">聊聊你的故事、画面或镜头，让我们一起把想法落到画布上。</p>
+            <p class="welcomeDescription">点选画布节点或直接描述修改意图，我会调用 c2d 工具读取血缘与账本并协同调整对应 Stage。</p>
             <div class="welcomeSuggestions">
               <el-button v-for="item in welcomeSuggestions" :key="item.label" class="welcomeSuggestion" text bg :disabled="locked" :aria-label="`填入提示：${item.label}`" @click="emit('fillPrompt', item.prompt)">
                 <component :is="item.icon" :size="19" aria-hidden="true" />
@@ -89,7 +89,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onUpdated, ref, watch, type ComponentPublicInstance } from "vue";
 import { defaultRangeExtractor, observeElementRect, useVirtualizer } from "@tanstack/vue-virtual";
-import { IconArrowDown, IconArrowFork, IconArrowUpRight, IconAtom, IconCalendarClock, IconChevronDown, IconChevronRight, IconCopy, IconCornerDownRight, IconMovie, IconPencil, IconPhoto, IconTrash, IconUsersGroup, IconVector, IconX } from "@tabler/icons-vue";
+import { IconArrowDown, IconArrowFork, IconArrowUpRight, IconAtom, IconCalendarClock, IconChevronDown, IconChevronRight, IconCopy, IconCornerDownRight, IconMovie, IconPencil, IconPhoto, IconScissors, IconTrash, IconUsersGroup, IconVector, IconX } from "@tabler/icons-vue";
 import logoUrl from "@toonflow/assets/logo.svg";
 import browserPanel from "@toonflow/tool-browser/panel";
 import { isBrowserTool } from "@toonflow/tool-browser/client";
@@ -229,9 +229,10 @@ watch([() => props.active, messageList], async ([active, element]) => {
   messageListInitialized = true;
 }, { immediate: true, flush: "post" });
 const welcomeSuggestions = [
-  { label: "搭建创作画布", description: "把创意串成清晰的节点流程", icon: IconVector, prompt: "帮我搭建一个创作画布，先和我确认需要的节点与流程。" },
-  { label: "梳理故事分镜", description: "拆解故事，安排画面与镜头", icon: IconMovie, prompt: "帮我把故事整理成分镜，先和我确认故事内容、时长和画面风格。" },
-  { label: "生成图片素材", description: "为角色和场景寻找视觉方向", icon: IconPhoto, prompt: "帮我生成图片素材，先和我确认画面内容、风格和使用的模型。" },
+  { label: "全景体检与账单概览", description: "读取 01–05 阶段进度与 ledger 花费", icon: IconVector, prompt: "请调用 c2dGetContext 读取当前项目的全阶段进度、待办卡点与 ledger 账单。" },
+  { label: "优化选中画布节点", description: "分析当前选定资产卡或分镜并提出修改建议", icon: IconPhoto, prompt: "请检查当前画布选中的节点，给出 Stage 02A 视觉提示词或锁定策略建议。" },
+  { label: "精修 02B 分镜与 L-cut", description: "微调景别、运镜或声轨重叠手柄", icon: IconMovie, prompt: "请审阅 Stage 02B 分镜的景别节奏与 L-cut 音频手柄配置，指出可优化镜头。" },
+  { label: "排查 04 Rollout 与 05 终剪", description: "检查脏镜头重抽与 A2/A3 混音参数", icon: IconScissors, prompt: "请排查 Stage 04 待重抽或缺失视频的镜头，并检查 Stage 05 多轨增益设置。" },
 ];
 </script>
 

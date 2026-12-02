@@ -419,7 +419,8 @@ const mentionSource: MentionCanvasSource = {
 };
 
 defineExpose({ canvasId, canvasIds, canvasReady, canvasListReady, assetsVisible, activateCanvas, getCanvasContext, resolveCanvasContext, readDocumentNode, readDocumentNodes, focusDocumentNode, saveDocumentNode, mountDocumentNode, observeDocumentNode, resolveDocumentNodeFile, performFileAction, flushSave, cancelSave,
-  applyExternalCanvas: (payload?: { nodes?: unknown[]; edges?: unknown[] }) => activeInstance.value?.applyExternalCanvas(payload as never),
+  applyExternalCanvas: (payload?: { nodes?: unknown[]; edges?: unknown[]; resetPositions?: boolean }) => activeInstance.value?.applyExternalCanvas(payload as never),
+  focusStageNodes: (stageId: string) => activeInstance.value?.focusStageNodes(stageId) ?? false,
   addNodeAtPointer: () => activeInstance.value?.addNodeAtPointer(),
   openNodeSearch: () => activeInstance.value?.openNodeSearch(),
   mentionSource,

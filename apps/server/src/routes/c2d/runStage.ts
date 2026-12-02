@@ -13,6 +13,7 @@ export default router.post("/", validateFields({
   title: z.string().max(120).optional(),
   aspectRatio: z.string().max(16).optional(),
   executionMode: z.enum(["dry", "live"]).optional(),
+  forceOverwrite: z.boolean().optional(),
 }), async (req, res) => {
   u.mcpControl.assertAppRequest(req);
   return u.c2d.forwardJson(res, "/api/c2d/runStage", { method: "POST", body: req.body });

@@ -59,3 +59,33 @@ export function onC2dRefresh(callback: (projectId?: string) => void) {
   window.addEventListener("c2dRefresh", listener);
   return () => window.removeEventListener("c2dRefresh", listener);
 }
+
+export type C2dExecutionMode = "dry" | "live";
+
+const C2D_MODE_STORAGE_KEY = "c2d.executionMode";
+
+export function getC2dExecutionMode(): C2dExecutionMode {
+  try {
+    return window.localStorage.getItem(C2D_MODE_STORAGE_KEY) === "live" ? "live" : "dry";
+  } catch {
+    return "dry";
+  }
+}
+
+export function setC2dExecutionMode(mode: C2dExecutionMode) {
+  try {
+    window.localStorage.setItem(C2D_MODE_STORAGE_KEY, mode);
+  } catch {
+    // ignore storage errors
+  }
+  window.dispatchEvent(new CustomEvent("c2dExecutionModeChange", { detail: { mode } }));
+}
+
+export function onC2dExecutionModeChange(callback: (mode: C2dExecutionMode) => void) {
+  const listener = (ev: Event) => {
+    const mode = (ev as CustomEvent<{ mode?: C2dExecutionMode }>).detail?.mode;
+    if (mode === "dry" || mode === "live") callback(mode);
+  };
+  window.addEventListener("c2dExecutionModeChange", listener);
+  return () => window.removeEventListener("c2dExecutionModeChange", listener);
+}

@@ -1,13 +1,24 @@
 <template>
-  <nodeSkeleton v-bind="nodeProps" :previewReady="true">
-    <div class="c2dScriptCard nodrag nopan nowheel" @pointerdown.stop @dblclick.stop>
+  <nodeSkeleton v-bind="nodeProps" :previewReady="true" :topVisible="Boolean(node.selected) && !busy" topWidth="max-content">
+    <template #top>
+      <div class="c2dTopToolbar nodrag nopan" @pointerdown.stop @mousedown.stop @dblclick.stop>
+        <el-button size="small" type="primary" @click.stop="openEditor">✏️ 编辑剧本 / 重跑 01</el-button>
+        <el-button v-if="info.pausedAt02a" size="small" type="success" :loading="busy" @click.stop="release02a">
+          ✅ 放行 02A
+        </el-button>
+      </div>
+    </template>
+
+    <div class="c2dScriptCard">
       <div class="badgeRow">
         <el-tag size="small" type="primary" effect="dark">{{ channelLabel }}</el-tag>
         <el-tag size="small" :type="info.canonAuditOk !== false ? 'success' : 'warning'">
-          {{ info.canonAuditOk !== false ? "G1 原著/台词门禁 PASS" : "G1 待复核" }}
+          {{ info.canonAuditOk !== false ? "G1 门禁 PASS" : "G1 待复核" }}
         </el-tag>
+        <el-tag v-if="info.aspectRatio" size="small" type="info">{{ info.aspectRatio }}</el-tag>
         <el-tag v-if="info.pausedAt02a" size="small" type="warning" effect="dark">⏸ 停在 02A</el-tag>
       </div>
+
       <div class="statsGrid">
         <div class="statItem">
           <span class="statVal">{{ info.linesCount ?? 0 }}</span>
@@ -26,13 +37,16 @@
           <span class="statKey">场景 / 道具</span>
         </div>
       </div>
-      <div class="excerptBox">{{ info.sourceExcerpt || "暂无剧本摘要" }}</div>
-      <div class="actionRow">
-        <el-button size="small" type="primary" plain @click.stop="openEditor">编辑剧本 / 重跑 01</el-button>
+
+      <div class="excerptBox nowheel">{{ info.sourceExcerpt || "暂无剧本摘要" }}</div>
+
+      <div class="actionRow nodrag nopan" @pointerdown.stop>
+        <el-button size="small" text type="primary" @click.stop="openEditor">✏️ 编辑剧本</el-button>
         <el-button v-if="info.pausedAt02a" size="small" type="success" :loading="busy" @click.stop="release02a">放行 02A</el-button>
       </div>
     </div>
   </nodeSkeleton>
+
   <el-dialog v-model="dialogVisible" title="Stage 01 剧本编辑与三通道重跑（自动保护 02A 已锁资产）" width="640px" appendToBody>
     <div class="editorBody">
       <div class="editorRow">
@@ -51,17 +65,17 @@
     </div>
     <template #footer>
       <el-button @click="dialogVisible = false">取消</el-button>
-      <el-button type="primary" :loading="busy" @click="submitRerun">保存并重跑 Stage 01 ($0 预演)</el-button>
+      <el-button type="primary" :loading="busy" @click="submitRerun">保存并重跑 Stage 01</el-button>
     </template>
   </el-dialog>
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, ref, watchEffect } from "vue";
 import { IconScript } from "@tabler/icons-vue";
 import { ElButton, ElDialog, ElInput, ElMessage, ElSwitch, ElTag } from "element-plus";
 import { nodeSkeleton, nodeTools, useNode, z, type NodeHandle } from "@toonflow/nodes-scaffold/runtime";
-import { c2dPost, emitC2dRefresh } from "@toonflow/node-shared/c2dClient";
+import { c2dPost, emitC2dRefresh, getC2dExecutionMode } from "@toonflow/node-shared/c2dClient";
 
 type ScriptData = {
   projectId?: string;
@@ -88,13 +102,31 @@ defineOptions({
   ] satisfies NodeHandle[],
 });
 
-const { node, nodeProps } = useNode({ label: "01 剧本建档" });
+const { node, nodeProps, outputs } = useNode({ label: "01 剧本建档" });
 const info = computed<ScriptData>(() => ((node.data as { c2d?: ScriptData }).c2d ?? {}));
 const channelLabel = computed(() => {
   const ch = info.value.channel || "";
   if (ch.includes("Ch1")) return "Ch1 创意扩写";
-  if (ch.includes("Ch3")) return "Ch3 剧本逐字守恒";
+  if (ch.includes("Ch3")) return "Ch3 剧本守恒";
   return "Ch2 文学改编";
+});
+
+watchEffect(() => {
+  const st = typeof node.style === "object" && node.style ? (node.style as Record<string, unknown>) : {};
+  if (!st.width) node.style = { ...st, width: "352px" };
+});
+
+watchEffect(() => {
+  const nextVal = JSON.stringify({
+    projectId: info.value.projectId,
+    title: info.value.title,
+    channel: info.value.channel,
+    linesCount: info.value.linesCount ?? 0,
+    scenesCount: info.value.scenesCount ?? 0,
+  });
+  if (outputs.value.scriptOut?.value !== nextVal) {
+    outputs.value = { ...outputs.value, scriptOut: { dataType: "STRING", value: nextVal } };
+  }
 });
 
 const dialogVisible = ref(false);
@@ -121,9 +153,10 @@ async function submitRerun() {
       scriptText: draftText.value,
       aspectRatio: info.value.aspectRatio || "16:9",
       pauseAt02a: draftPause02a.value,
-      executionMode: "dry",
+      executionMode: getC2dExecutionMode(),
+      forceOverwrite: true,
     });
-    ElMessage.success("已触发 Stage 01 重跑（02A 用户锁定资产受保护不会丢失）");
+    ElMessage.success("已触发 Stage 01 重跑（已自动备份并保护 02A 锁定资产）");
     dialogVisible.value = false;
     emitC2dRefresh(info.value.projectId);
   } catch (err) {
@@ -161,7 +194,8 @@ nodeTools.register({
       stage: "01",
       scriptText,
       pauseAt02a: pauseAt02a ?? true,
-      executionMode: "dry",
+      executionMode: getC2dExecutionMode(),
+      forceOverwrite: true,
     });
     emitC2dRefresh(info.value.projectId);
     return res;
@@ -170,17 +204,32 @@ nodeTools.register({
 </script>
 
 <style lang="scss" scoped>
+.c2dTopToolbar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--el-bg-color-overlay) 96%, transparent);
+  border: 1px solid var(--el-border-color-light);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.16);
+}
+
 .c2dScriptCard {
-  width: 340px;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  overflow-x: hidden;
+  word-break: break-word;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 6px 2px;
+  gap: 8px;
+  padding: 4px 2px;
 
   .badgeRow {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px;
+    gap: 5px;
   }
 
   .statsGrid {
@@ -189,14 +238,15 @@ nodeTools.register({
     gap: 6px;
 
     .statItem {
-      padding: 6px 8px;
+      padding: 5px 8px;
       border-radius: 6px;
       background: var(--el-fill-color-light);
       display: flex;
       flex-direction: column;
+      min-width: 0;
 
       .statVal {
-        font-size: 14px;
+        font-size: 13px;
         font-weight: 600;
         color: var(--el-text-color-primary);
       }
@@ -209,20 +259,20 @@ nodeTools.register({
   }
 
   .excerptBox {
-    max-height: 110px;
+    max-height: 104px;
     overflow-y: auto;
-    padding: 8px;
+    padding: 7px 8px;
     border-radius: 6px;
     background: var(--el-fill-color-lighter);
     font-size: 12px;
-    line-height: 1.5;
+    line-height: 1.45;
     white-space: pre-wrap;
     color: var(--el-text-color-regular);
   }
 
   .actionRow {
     display: flex;
-    gap: 8px;
+    gap: 6px;
     justify-content: flex-end;
   }
 }

@@ -1,46 +1,70 @@
 <template>
-  <nodeSkeleton v-bind="nodeProps" :previewReady="true">
-    <div class="c2dVisualCard nodrag nopan nowheel" @pointerdown.stop @dblclick.stop>
-      <div class="metaHeader">
+  <nodeSkeleton v-bind="nodeProps" :previewReady="true" :topVisible="Boolean(node.selected) && !busy" topWidth="max-content">
+    <template #top>
+      <div class="c2dTopToolbar nodrag nopan" @pointerdown.stop @mousedown.stop @dblclick.stop>
+        <el-button v-if="card.mediaUrl" size="small" title="查看大图" @click.stop="viewerVisible = true">🔍</el-button>
+        <el-button size="small" :loading="busy" @click.stop="runCardOp(card.mediaUrl ? 'reroll_one' : 'generate_one')">
+          {{ card.mediaUrl ? "🎲 重抽" : "✨ 生成" }}
+        </el-button>
+        <el-button size="small" @click.stop="openTweakDialog">✏️ 改词</el-button>
+        <el-button size="small" :loading="busy" @click.stop="fileInputRef?.click()">📤 上传</el-button>
+        <el-button size="small" @click.stop="openHistory">🕘 {{ card.versionCount ?? 0 }}</el-button>
+        <el-button size="small" :type="card.locked ? 'success' : 'default'" @click.stop="toggleLock">
+          {{ card.locked ? "🔓 解锁" : "🔒 锁定" }}
+        </el-button>
+      </div>
+    </template>
+
+    <div class="c2dVisualCard">
+      <div class="metaLine">
         <span class="subLabel">{{ card.subtitle || card.category }}</span>
-        <div class="pillGroup">
-          <el-tag v-if="card.locked" size="small" type="success" effect="dark">🔒 已锁</el-tag>
-          <el-tag v-if="card.sourceType === 'user_ref'" size="small" type="primary">👤 用户覆盖</el-tag>
-          <el-tag v-if="card.status === 'needs_attention'" size="small" type="danger" effect="dark">🚨 熔断待处理</el-tag>
-          <el-tag v-if="card.beforeLine" size="small" type="warning">镜前态变</el-tag>
-          <el-tag v-if="card.activeVersionId" size="small" type="info">{{ card.activeVersionId }}</el-tag>
-        </div>
+        <span v-if="card.sourceType === 'user_ref'" class="miniPill userRef">覆盖</span>
+        <span v-if="card.beforeLine" class="miniPill beforeLine">镜前</span>
       </div>
 
       <div v-if="card.parentUpdatedNotice" class="noticeBar">
-        ⚠️ {{ card.parentUpdatedNotice.message || "上游父卡已更新，本卡因锁定/用户覆盖受保护未自动重绘" }}
-      </div>
-      <div v-if="card.warnings?.length" class="warnBar">
-        💡 提示：{{ card.warnings.join(" · ") }}
+        ⚠️ {{ card.parentUpdatedNotice.message || "父卡已更新，本卡受锁定/覆盖保护" }}
       </div>
 
-      <div class="previewFrame" @click.stop="card.mediaUrl && (viewerVisible = true)">
+      <div class="mediaViewport" :class="aspectClass">
         <img v-if="card.mediaUrl" :src="card.mediaUrl" :alt="card.title" class="cardImg" />
-        <div v-else class="emptyBox">
-          <span>待生成 ({{ card.aspect || "3:4" }})</span>
-          <small>{{ card.model || "单集模型锁待定" }}</small>
+        <div v-else class="emptyGlass">
+          <span class="emptyIcon">{{ categoryGlyph }}</span>
+          <strong class="emptyState">{{ card.status === "needs_attention" ? "需重抽或人工覆盖" : "待生成 / 上传参考" }}</strong>
+          <small class="emptyModel">{{ card.model || "单集模型锁待定" }}</small>
+        </div>
+
+        <span class="cornerBadge topLeft">{{ card.aspect || "3:4" }}</span>
+        <div class="cornerGroup topRight">
+          <button
+            v-if="card.mediaUrl"
+            type="button"
+            class="cornerBadge zoomBtn nodrag nopan"
+            title="查看大图"
+            @pointerdown.stop
+            @click.stop="viewerVisible = true">🔍</button>
+          <span v-if="card.status === 'needs_attention'" class="cornerBadge danger">🚨</span>
+          <span v-if="card.locked" class="cornerBadge locked">🔒</span>
+          <span v-if="card.activeVersionId" class="cornerBadge">{{ card.activeVersionId }}</span>
         </div>
       </div>
 
-      <div class="summaryText">{{ card.summary || "暂无描述" }}</div>
-
-      <input ref="fileInputRef" type="file" accept="image/*" class="hiddenFile" @change="onUploadFile" />
-      <div class="opsBar">
-        <el-button size="small" :loading="busy" @click.stop="runCardOp(card.mediaUrl ? 'reroll_one' : 'generate_one')">
-          {{ card.mediaUrl ? "重抽" : "生成" }}
-        </el-button>
-        <el-button size="small" @click.stop="openTweakDialog">改词重抽</el-button>
-        <el-button size="small" :loading="busy" @click.stop="fileInputRef?.click()">上传</el-button>
-        <el-button size="small" @click.stop="openHistory">历史({{ card.versionCount ?? 0 }})</el-button>
-        <el-button size="small" :type="card.locked ? 'success' : 'default'" @click.stop="toggleLock">
-          {{ card.locked ? "解锁" : "锁定" }}
+      <div class="summaryRow">
+        <span class="summaryText" :title="card.summary">{{ card.summary || "暂无资产描述" }}</span>
+        <el-button
+          v-if="!card.mediaUrl"
+          size="small"
+          type="primary"
+          plain
+          class="quickGenBtn nodrag nopan"
+          :loading="busy"
+          @pointerdown.stop
+          @click.stop="runCardOp('generate_one')">
+          生成
         </el-button>
       </div>
+
+      <input ref="fileInputRef" type="file" accept="image/*" class="hiddenFile nodrag nopan" @change="onUploadFile" />
     </div>
   </nodeSkeleton>
 
@@ -48,7 +72,7 @@
 
   <el-dialog v-model="tweakVisible" :title="`微调提示词并重抽 · ${card.title || card.cardId}`" width="520px" appendToBody>
     <div class="dialogBody">
-      <el-input v-model="promptPatch" type="textarea" :rows="5" placeholder="输入补充外观/光影修改说明（默认走 $0 预演模式，不消耗付费额度）" />
+      <el-input v-model="promptPatch" type="textarea" :rows="5" placeholder="输入外观/材质/光影修改说明" />
     </div>
     <template #footer>
       <el-button @click="tweakVisible = false">取消</el-button>
@@ -73,11 +97,11 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, ref, watch, watchEffect } from "vue";
 import { IconUserScan } from "@tabler/icons-vue";
-import { ElButton, ElDialog, ElImageViewer, ElInput, ElMessage, ElTag } from "element-plus";
+import { ElButton, ElDialog, ElImageViewer, ElInput, ElMessage } from "element-plus";
 import { nodeSkeleton, nodeTools, useNode, z, type NodeHandle } from "@toonflow/nodes-scaffold/runtime";
-import { c2dGet, c2dPost, emitC2dRefresh, readFileAsDataUrl } from "@toonflow/node-shared/c2dClient";
+import { c2dGet, c2dPost, emitC2dRefresh, getC2dExecutionMode, readFileAsDataUrl } from "@toonflow/node-shared/c2dClient";
 
 type VisualCardData = {
   projectId?: string;
@@ -117,12 +141,49 @@ defineOptions({
   ] satisfies NodeHandle[],
 });
 
-const { node, nodeProps } = useNode({ label: "02A 视觉卡" });
+const { node, nodeProps, outputs } = useNode({ label: "02A 视觉卡" });
 const localCardOverride = ref<VisualCardData | null>(null);
 watch(() => (node.data as { c2d?: VisualCardData }).c2d, () => {
   localCardOverride.value = null;
 });
 const card = computed<VisualCardData>(() => localCardOverride.value ?? ((node.data as { c2d?: VisualCardData }).c2d ?? {}));
+
+const aspectClass = computed(() => {
+  const asp = String(card.value.aspect || "3:4").trim();
+  if (asp === "9:16") return "ratio9x16";
+  if (asp === "16:9") return "ratio16x9";
+  if (asp === "1:1") return "ratio1x1";
+  return "ratio3x4";
+});
+
+const categoryGlyph = computed(() => {
+  const cat = card.value.category || "";
+  if (cat.startsWith("scene")) return "🏛️";
+  if (cat === "prop") return "🗝️";
+  if (cat === "style") return "🎨";
+  return "🧑";
+});
+
+watchEffect(() => {
+  const st = typeof node.style === "object" && node.style ? (node.style as Record<string, unknown>) : {};
+  if (!st.width) {
+    const defW = card.value.aspect === "16:9" ? "320px" : "256px";
+    node.style = { ...st, width: defW };
+  }
+});
+
+watchEffect(() => {
+  const nextVal = JSON.stringify({
+    cardId: card.value.cardId,
+    title: card.value.title,
+    category: card.value.category,
+    status: card.value.status,
+    summary: card.value.summary,
+  });
+  if (outputs.value.assetOut?.value !== nextVal) {
+    outputs.value = { ...outputs.value, assetOut: { dataType: "STRING", value: nextVal } };
+  }
+});
 
 const busy = ref(false);
 const viewerVisible = ref(false);
@@ -141,7 +202,7 @@ async function runCardOp(op: "generate_one" | "reroll_one", extraPrompt?: string
       cardId: card.value.cardId,
       op,
       promptPatch: extraPrompt,
-      executionMode: "dry",
+      executionMode: getC2dExecutionMode(),
     });
     if (res.card) localCardOverride.value = { ...card.value, ...res.card };
     if (res.circuitBroken) ElMessage.warning(`单卡已熔断保护: ${res.error}`);
@@ -258,7 +319,7 @@ nodeTools.register({
       projectId: card.value.projectId,
       cardId: card.value.cardId,
       ...args,
-      executionMode: "dry",
+      executionMode: getC2dExecutionMode(),
     });
     if (res.card) localCardOverride.value = { ...card.value, ...res.card };
     emitC2dRefresh(card.value.projectId);
@@ -268,94 +329,216 @@ nodeTools.register({
 </script>
 
 <style lang="scss" scoped>
+.c2dTopToolbar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--el-bg-color-overlay) 96%, transparent);
+  border: 1px solid var(--el-border-color-light);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.16);
+
+  :deep(.el-button + .el-button) {
+    margin-left: 0;
+  }
+}
+
 .c2dVisualCard {
-  width: 310px;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  overflow-x: hidden;
+  word-break: break-word;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
 
-  .metaHeader {
+  .metaLine {
     display: flex;
-    flex-direction: column;
+    align-items: center;
     gap: 4px;
+    min-width: 0;
 
     .subLabel {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
       font-size: 11px;
       color: var(--el-text-color-secondary);
     }
 
-    .pillGroup {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 4px;
+    .miniPill {
+      flex-shrink: 0;
+      font-size: 10px;
+      padding: 1px 5px;
+      border-radius: 4px;
+
+      &.userRef {
+        background: rgba(59, 130, 246, 0.16);
+        color: #60a5fa;
+      }
+
+      &.beforeLine {
+        background: rgba(245, 158, 11, 0.16);
+        color: #fbbf24;
+      }
     }
   }
 
   .noticeBar {
-    padding: 5px 8px;
+    padding: 4px 7px;
     border-radius: 5px;
     font-size: 11px;
     background: var(--el-color-warning-light-9);
     color: var(--el-color-warning-dark-2);
   }
 
-  .warnBar {
-    padding: 4px 8px;
-    border-radius: 5px;
-    font-size: 11px;
-    background: var(--el-fill-color-light);
-    color: var(--el-text-color-secondary);
-  }
-
-  .previewFrame {
+  .mediaViewport {
+    position: relative;
     width: 100%;
-    height: 176px;
-    border-radius: 6px;
+    border-radius: 8px;
     overflow: hidden;
-    background: #808080;
+    background: #0f172a;
     display: flex;
     align-items: center;
     justify-content: center;
-    cursor: zoom-in;
+    cursor: grab;
+
+    &.ratio16x9 {
+      aspect-ratio: 16 / 9;
+    }
+
+    &.ratio3x4 {
+      aspect-ratio: 3 / 4;
+      max-height: 312px;
+    }
+
+    &.ratio9x16 {
+      aspect-ratio: 9 / 16;
+      max-height: 356px;
+    }
+
+    &.ratio1x1 {
+      aspect-ratio: 1 / 1;
+      max-height: 240px;
+    }
 
     .cardImg {
       width: 100%;
       height: 100%;
-      object-fit: contain;
+      object-fit: cover;
+      display: block;
     }
 
-    .emptyBox {
+    .emptyGlass {
+      width: 100%;
+      height: 100%;
+      box-sizing: border-box;
+      border-radius: 8px;
+      border: 1px dashed rgba(148, 163, 184, 0.34);
+      background: linear-gradient(145deg, rgba(15, 23, 42, 0.94), rgba(30, 41, 59, 0.88));
+      color: #cbd5e1;
       display: flex;
       flex-direction: column;
       align-items: center;
+      justify-content: center;
       gap: 4px;
-      color: #f3f4f6;
-      font-size: 12px;
+      padding: 12px;
+      text-align: center;
+
+      .emptyIcon {
+        font-size: 20px;
+        opacity: 0.9;
+      }
+
+      .emptyState {
+        font-size: 12px;
+        font-weight: 600;
+        color: #e2e8f0;
+      }
+
+      .emptyModel {
+        font-size: 10px;
+        color: #94a3b8;
+      }
+    }
+
+    .cornerBadge {
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-size: 10px;
+      line-height: 1.4;
+      background: rgba(15, 23, 42, 0.78);
+      color: #e2e8f0;
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      backdrop-filter: blur(4px);
+
+      &.topLeft {
+        position: absolute;
+        top: 6px;
+        left: 6px;
+      }
+
+      &.locked {
+        background: rgba(16, 185, 129, 0.85);
+        color: #052e16;
+        border-color: transparent;
+      }
+
+      &.danger {
+        background: rgba(239, 68, 68, 0.88);
+        color: #fff;
+        border-color: transparent;
+      }
+
+      &.zoomBtn {
+        cursor: pointer;
+        opacity: 0;
+        transition: opacity 120ms ease;
+      }
+    }
+
+    &:hover .zoomBtn {
+      opacity: 1;
+    }
+
+    .cornerGroup.topRight {
+      position: absolute;
+      top: 6px;
+      right: 6px;
+      display: flex;
+      gap: 4px;
+      align-items: center;
     }
   }
 
-  .summaryText {
-    font-size: 12px;
-    line-height: 1.45;
-    color: var(--el-text-color-regular);
-    display: -webkit-box;
-    -webkit-line-clamp: 3;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
+  .summaryRow {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+
+    .summaryText {
+      flex: 1;
+      min-width: 0;
+      font-size: 11px;
+      line-height: 1.4;
+      color: var(--el-text-color-regular);
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .quickGenBtn {
+      flex-shrink: 0;
+    }
   }
 
   .hiddenFile {
     display: none;
-  }
-
-  .opsBar {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
-
-    :deep(.el-button + .el-button) {
-      margin-left: 0;
-    }
   }
 }
 
@@ -379,8 +562,8 @@ nodeTools.register({
     .histThumb {
       width: 72px;
       height: 72px;
-      object-fit: contain;
-      background: #808080;
+      object-fit: cover;
+      background: #0f172a;
       border-radius: 4px;
     }
 

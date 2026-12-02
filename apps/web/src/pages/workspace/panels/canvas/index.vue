@@ -536,7 +536,7 @@ provide("nodePersistence", () => {
     },
   };
 });
-function applyExternalCanvas(payload?: { nodes?: Node[]; edges?: Edge[] }) {
+function applyExternalCanvas(payload?: { nodes?: Node[]; edges?: Edge[]; resetPositions?: boolean }) {
   if (!payload || !Array.isArray(payload.nodes) || !Array.isArray(payload.edges)) return;
   const existingById = new Map(flow.getNodes.value.map(n => [n.id, n]));
   const incomingIds = new Set(payload.nodes.map(n => n.id));
@@ -547,15 +547,38 @@ function applyExternalCanvas(payload?: { nodes?: Node[]; edges?: Edge[] }) {
     const live = existingById.get(nextNode.id);
     if (live) {
       live.data = { ...(live.data ?? {}), ...(nextNode.data ?? {}) };
+      if (nextNode.style && typeof nextNode.style === "object") {
+        live.style = {
+          ...(typeof live.style === "object" && live.style ? live.style : {}),
+          ...nextNode.style,
+        };
+      }
+      if (payload.resetPositions && nextNode.position) {
+        live.position = { x: nextNode.position.x, y: nextNode.position.y };
+      }
     } else {
       addedNodes.push(nextNode);
     }
   }
   if (addedNodes.length) addNodes(addedNodes);
   flow.setEdges(payload.edges.map(({ interactionWidth: _iw, ...edge }) => edge));
+  void nextTick(() => flow.updateNodeInternals(payload.nodes!.map(n => n.id)));
 }
 
-defineExpose({ canvasId, canvasReady, assetsVisible, getCanvasContext, addNodeAtPointer, readDocumentNode, saveDocumentNode, mountDocumentNode, observeDocumentNode, prepareCanvasDelete, flushSave: flushCanvasSave, cancelSave: cancelCanvasSave, applyExternalCanvas,
+function focusStageNodes(stageId: string) {
+  const all = flow.getNodes.value;
+  let targets = all;
+  if (stageId === "01") targets = all.filter(n => n.id === "c2d_script_01");
+  else if (stageId === "02A") targets = all.filter(n => n.id.startsWith("c2d_02a_"));
+  else if (stageId === "02B" || stageId === "03") targets = all.filter(n => n.id.startsWith("c2d_beat_"));
+  else if (stageId === "04") targets = all.filter(n => n.id.startsWith("c2d_rollout_"));
+  else if (stageId === "05") targets = all.filter(n => n.id === "c2d_cut_05");
+  if (!targets.length) return false;
+  void flow.fitView({ nodes: targets.map(n => n.id), padding: 0.16, maxZoom: 0.92, duration: 260 });
+  return true;
+}
+
+defineExpose({ canvasId, canvasReady, assetsVisible, getCanvasContext, addNodeAtPointer, readDocumentNode, saveDocumentNode, mountDocumentNode, observeDocumentNode, prepareCanvasDelete, flushSave: flushCanvasSave, cancelSave: cancelCanvasSave, applyExternalCanvas, focusStageNodes,
   openNodeSearch: () => nodeSearchRef.value?.open(),
   getCanvases: (signal?: AbortSignal) => {
     if (!canvasMenuRef.value) throw new Error("画布菜单尚未就绪");
@@ -830,7 +853,7 @@ const saveCanvas = debounce((directory: string, fileName: string) => {
   // ACT: 同页保存按顺序完成，防止慢请求覆盖后续修改；不处理多个客户端的并发编辑。
   saving = saving.then(async () => {
     try {
-      await useWorkspaceFiles(directory).writeJson(fileName, { toonflowCanvas: true, nodes: flow.nodes, edges: flow.edges, viewport: flow.viewport });
+      await useWorkspaceFiles(directory).writeJson(fileName, { toonflowCanvas: true, c2dLayoutVersion: 2, nodes: flow.nodes, edges: flow.edges, viewport: flow.viewport });
       saveError = undefined;
       canvasSaveError.value = "";
       if (revision === saveRevision) canvasDirty.value = false;

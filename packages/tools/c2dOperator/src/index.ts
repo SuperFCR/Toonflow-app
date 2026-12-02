@@ -49,6 +49,7 @@ const runStageSchema = z.object({
   pauseAt02a: z.boolean().optional(),
   scriptText: z.string().max(200000).optional(),
   executionMode: z.enum(["dry", "live"]).optional(),
+  forceOverwrite: z.boolean().optional(),
 });
 
 const cardOpSchema = z.object({
@@ -71,6 +72,7 @@ const patchShotSchema = z.object({
     controlLevel: z.enum(["L1", "L2", "L3", "L4"]).optional(),
     durationSec: z.number().optional(),
     audioHandleSec: z.number().optional(),
+    cameraYawDeg: z.number().min(-360).max(360).optional(),
     goal: z.string().optional(),
   }),
 });

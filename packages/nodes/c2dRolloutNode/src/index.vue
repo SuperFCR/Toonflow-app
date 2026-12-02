@@ -1,6 +1,16 @@
 <template>
-  <nodeSkeleton v-bind="nodeProps" :previewReady="true">
-    <div class="c2dRolloutCard nodrag nopan nowheel" @pointerdown.stop @dblclick.stop>
+  <nodeSkeleton v-bind="nodeProps" :previewReady="true" :topVisible="Boolean(node.selected) && !busy" topWidth="max-content">
+    <template #top>
+      <div class="c2dTopToolbar nodrag nopan" @pointerdown.stop @mousedown.stop @dblclick.stop>
+        <el-button size="small" type="primary" :loading="busy" @click.stop="openRolloutDialog">+ Rollout</el-button>
+        <el-button size="small" :disabled="(callData.takes?.length ?? 0) < 1" @click.stop="compareVisible = true">
+          并排对比
+        </el-button>
+        <el-button size="small" @click.stop="highlightLineage">🔗 血缘高亮</el-button>
+      </div>
+    </template>
+
+    <div class="c2dRolloutCard">
       <div class="topTags">
         <el-tag size="small" type="danger" effect="dark">{{ callData.callId }}</el-tag>
         <el-tag size="small" type="info">{{ callData.controlLevel || "L2" }} · {{ callData.durationSec }}s</el-tag>
@@ -13,10 +23,16 @@
         {{ callData.dirtyReason }}
       </div>
 
-      <video v-if="activeVideoUrl" :src="activeVideoUrl" controls preload="metadata" class="videoFrame" />
+      <video
+        v-if="activeVideoUrl"
+        :src="activeVideoUrl"
+        controls
+        preload="metadata"
+        class="videoFrame nodrag nopan"
+        @pointerdown.stop />
       <div v-else class="emptyVideo">尚无视频采样 · 点击下方 Rollout 生成候选 Take</div>
 
-      <div v-if="callData.takes?.length" class="takePills">
+      <div v-if="callData.takes?.length" class="takePills nodrag nopan" @pointerdown.stop>
         <el-button
           v-for="tk in callData.takes"
           :key="tk.takeId"
@@ -28,30 +44,43 @@
         </el-button>
       </div>
 
-      <div class="opsRow">
-        <el-button size="small" type="primary" :loading="busy" @click.stop="openRolloutDialog">+ Rollout</el-button>
-        <el-button size="small" :disabled="(callData.takes?.length ?? 0) < 1" @click.stop="compareVisible = true">
-          并排对比
-        </el-button>
-        <el-button size="small" @click.stop="highlightLineage">🔗 血缘高亮</el-button>
+      <div class="opsRow nodrag nopan" @pointerdown.stop>
+        <el-button size="small" type="primary" plain :loading="busy" @click.stop="openRolloutDialog">+ Rollout</el-button>
+        <el-button size="small" text @click.stop="highlightLineage">🔗 血缘</el-button>
       </div>
     </div>
   </nodeSkeleton>
 
-  <el-dialog v-model="rolloutVisible" :title="`Stage 04 视频 Rollout 采样 · ${callData.callId}`" width="600px" appendToBody>
+  <el-dialog v-model="rolloutVisible" :title="`Stage 04 视频 Rollout 采样 · ${callData.callId}`" width="680px" appendToBody>
     <div class="rolloutForm">
       <div class="formRow">
-        <span>追加采样 Take 数量 (1–3)</span>
-        <el-input-number v-model="rolloutCount" :min="1" :max="3" />
+        <span>追加采样 Take 数量 (1–3) · 模型 {{ callData.model || "MiniMax-H3" }}</span>
+        <div class="rowRight">
+          <el-button size="small" :type="promptMode === 'slots' ? 'primary' : 'default'" @click="promptMode = 'slots'">
+            6 槽结构化
+          </el-button>
+          <el-button size="small" :type="promptMode === 'raw' ? 'primary' : 'default'" @click="switchToRaw">
+            全文预览编辑
+          </el-button>
+          <el-input-number v-model="rolloutCount" size="small" :min="1" :max="3" />
+        </div>
       </div>
-      <div class="slotEditor">
-        <label>镜头 Prompt（支持 6 槽微调，默认 $0 预演模式不扣额度）</label>
-        <el-input v-model="rolloutPrompt" type="textarea" :rows="7" />
+
+      <div v-if="promptMode === 'slots'" class="slotsGrid">
+        <div v-for="meta in slotDefs" :key="meta.key" class="slotCard">
+          <label>{{ meta.label }}</label>
+          <el-input v-model="slotDraft[meta.key]" type="textarea" :rows="2" />
+        </div>
+      </div>
+
+      <div v-else class="slotEditor">
+        <label>完整 Prompt 文本</label>
+        <el-input v-model="rolloutPrompt" type="textarea" :rows="9" />
       </div>
     </div>
     <template #footer>
       <el-button @click="rolloutVisible = false">取消</el-button>
-      <el-button type="primary" :loading="busy" @click="submitRollout">发起 Rollout ($0 预演)</el-button>
+      <el-button type="primary" :loading="busy" @click="submitRollout">发起 Rollout</el-button>
     </template>
   </el-dialog>
 
@@ -74,12 +103,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, reactive, ref, watch, watchEffect } from "vue";
 import { useVueFlow } from "@vue-flow/core";
 import { IconMovie } from "@tabler/icons-vue";
 import { ElButton, ElDialog, ElInput, ElInputNumber, ElMessage, ElTag } from "element-plus";
 import { nodeSkeleton, nodeTools, useNode, z, type NodeHandle } from "@toonflow/nodes-scaffold/runtime";
-import { c2dPost, emitC2dRefresh } from "@toonflow/node-shared/c2dClient";
+import { c2dPost, emitC2dRefresh, getC2dExecutionMode } from "@toonflow/node-shared/c2dClient";
 
 type TakeItem = {
   takeId: string;
@@ -91,12 +120,17 @@ type TakeItem = {
   selected?: boolean;
 };
 
+type PromptSlotKey = "style" | "sceneLight" | "castProps" | "blocking" | "shotAction" | "audioAvoid";
+
 type RolloutData = {
   projectId?: string;
   callId?: string;
+  shotIds?: string[];
   durationSec?: number;
   controlLevel?: string;
+  model?: string;
   promptText?: string;
+  promptSlots?: Partial<Record<PromptSlotKey, string>>;
   takes?: TakeItem[];
   takesCount?: number;
   selectedTakeId?: string | null;
@@ -105,6 +139,15 @@ type RolloutData = {
   upstreamBeatNodeIds?: string[];
   upstreamCardIds?: string[];
 };
+
+const slotDefs: { key: PromptSlotKey; label: string }[] = [
+  { key: "style", label: "STYLE 视觉胶片基调" },
+  { key: "sceneLight", label: "SCENE & LIGHT 场景光影" },
+  { key: "castProps", label: "CAST & PROPS 角色道具" },
+  { key: "blocking", label: "BLOCKING 空间站位" },
+  { key: "shotAction", label: "SHOT & ACTION 运镜动作" },
+  { key: "audioAvoid", label: "AUDIO & AVOID 音轨禁令" },
+];
 
 defineOptions({
   inheritAttrs: false,
@@ -115,7 +158,7 @@ defineOptions({
   ] satisfies NodeHandle[],
 });
 
-const { id: currentNodeId, node, nodeProps } = useNode({ label: "04 视频 Rollout" });
+const { id: currentNodeId, node, nodeProps, outputs } = useNode({ label: "04 视频 Rollout" });
 const flow = useVueFlow();
 const localSelectedTake = ref<string | null>(null);
 watch(() => (node.data as { c2d?: RolloutData }).c2d, () => {
@@ -128,16 +171,57 @@ const activeVideoUrl = computed(() => {
   return hit?.videoUrl ?? callData.value.selectedVideoUrl ?? null;
 });
 
+watchEffect(() => {
+  const st = typeof node.style === "object" && node.style ? (node.style as Record<string, unknown>) : {};
+  if (!st.width) node.style = { ...st, width: "336px" };
+});
+
+watchEffect(() => {
+  const nextVal = JSON.stringify({
+    callId: callData.value.callId,
+    shotIds: callData.value.shotIds,
+    takesCount: callData.value.takesCount ?? 0,
+    selectedTakeId: activeTakeId.value,
+    model: callData.value.model,
+  });
+  if (outputs.value.takeOut?.value !== nextVal) {
+    outputs.value = { ...outputs.value, takeOut: { dataType: "STRING", value: nextVal } };
+  }
+});
+
 const busy = ref(false);
 const rolloutVisible = ref(false);
 const compareVisible = ref(false);
 const rolloutCount = ref(1);
+const promptMode = ref<"slots" | "raw">("slots");
 const rolloutPrompt = ref("");
+const slotDraft = reactive<Record<PromptSlotKey, string>>({
+  style: "",
+  sceneLight: "",
+  castProps: "",
+  blocking: "",
+  shotAction: "",
+  audioAvoid: "",
+});
 
 function openRolloutDialog() {
   rolloutCount.value = 1;
+  const slots = callData.value.promptSlots ?? {};
+  for (const def of slotDefs) {
+    slotDraft[def.key] = String(slots[def.key] || "");
+  }
+  const hasSlots = slotDefs.some(def => slotDraft[def.key].trim().length > 0);
   rolloutPrompt.value = callData.value.promptText || "";
+  promptMode.value = (hasSlots || !rolloutPrompt.value.trim()) ? "slots" : "raw";
   rolloutVisible.value = true;
+}
+
+function switchToRaw() {
+  if (promptMode.value === "slots") {
+    const joined = slotDefs.map(d => slotDraft[d.key].trim()).filter(Boolean).join("\n\n");
+    if (joined) rolloutPrompt.value = joined;
+    promptMode.value = "raw";
+  }
 }
 
 async function submitRollout() {
@@ -147,9 +231,11 @@ async function submitRollout() {
     await c2dPost("rollout", {
       projectId: callData.value.projectId,
       callId: callData.value.callId,
-      promptOverride: rolloutPrompt.value,
+      ...(promptMode.value === "slots"
+        ? { promptSlots: { ...slotDraft } }
+        : { promptOverride: rolloutPrompt.value }),
       numTakes: rolloutCount.value,
-      executionMode: "dry",
+      executionMode: getC2dExecutionMode(),
     });
     ElMessage.success(`已提交 ${callData.value.callId} Rollout 任务 (${rolloutCount.value} Take)`);
     rolloutVisible.value = false;
@@ -186,10 +272,16 @@ function highlightLineage() {
     ...(callData.value.upstreamBeatNodeIds ?? []).map(b => `c2d_${b}`),
     ...(callData.value.upstreamCardIds ?? []).map(c => `c2d_02a_${c}`),
   ]);
+  const matchedIds: string[] = [];
   for (const n of flow.nodes.value) {
-    n.selected = targetIds.has(n.id);
+    const hit = targetIds.has(n.id);
+    n.selected = hit;
+    if (hit) matchedIds.push(n.id);
   }
-  ElMessage.info(`已高亮 ${callData.value.callId} 关联的 ${targetIds.size - 1} 个上游资产与分镜节点`);
+  if (matchedIds.length) {
+    void flow.fitView({ nodes: matchedIds, padding: 0.18, maxZoom: 0.92, duration: 260 });
+  }
+  ElMessage.info(`已聚焦 ${callData.value.callId} 关联的 ${Math.max(0, matchedIds.length - 1)} 个上游资产与分镜节点`);
 }
 
 nodeTools.register({
@@ -219,7 +311,7 @@ nodeTools.register({
       callId: callData.value.callId,
       promptOverride: args.promptOverride,
       numTakes: args.numTakes ?? 1,
-      executionMode: "dry",
+      executionMode: getC2dExecutionMode(),
     });
     emitC2dRefresh(callData.value.projectId);
     return res;
@@ -228,11 +320,30 @@ nodeTools.register({
 </script>
 
 <style lang="scss" scoped>
+.c2dTopToolbar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--el-bg-color-overlay) 96%, transparent);
+  border: 1px solid var(--el-border-color-light);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.16);
+
+  :deep(.el-button + .el-button) {
+    margin-left: 0;
+  }
+}
+
 .c2dRolloutCard {
-  width: 330px;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  overflow-x: hidden;
+  word-break: break-word;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 7px;
 
   .topTags {
     display: flex;
@@ -241,7 +352,7 @@ nodeTools.register({
   }
 
   .dirtyBanner {
-    padding: 5px 8px;
+    padding: 4px 7px;
     border-radius: 5px;
     font-size: 11px;
     background: var(--el-color-warning-light-9);
@@ -250,18 +361,19 @@ nodeTools.register({
 
   .videoFrame {
     width: 100%;
-    height: 170px;
+    height: 168px;
     background: #0f172a;
     border-radius: 6px;
     object-fit: contain;
   }
 
   .emptyVideo {
-    height: 110px;
+    height: 108px;
     border-radius: 6px;
-    background: #0f172a;
+    border: 1px dashed rgba(148, 163, 184, 0.34);
+    background: linear-gradient(145deg, rgba(15, 23, 42, 0.94), rgba(30, 41, 59, 0.86));
     color: #94a3b8;
-    font-size: 12px;
+    font-size: 11px;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -282,6 +394,7 @@ nodeTools.register({
   .opsRow {
     display: flex;
     gap: 6px;
+    justify-content: space-between;
   }
 }
 
@@ -294,13 +407,34 @@ nodeTools.register({
     display: flex;
     align-items: center;
     justify-content: space-between;
+    font-size: 12px;
+
+    .rowRight {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+  }
+
+  .slotsGrid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+
+    .slotCard {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 11px;
+      color: var(--el-text-color-secondary);
+    }
   }
 
   .slotEditor {
     display: flex;
     flex-direction: column;
     gap: 6px;
-    font-size: 13px;
+    font-size: 12px;
   }
 }
 
