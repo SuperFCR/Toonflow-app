@@ -2,9 +2,13 @@
   <nodeSkeleton v-bind="nodeProps" :previewReady="true" :topVisible="Boolean(node.selected) && !busy" topWidth="max-content">
     <template #top>
       <div class="c2dTopToolbar nodrag nopan" @pointerdown.stop @mousedown.stop @dblclick.stop>
-        <el-button size="small" :loading="busy" @click.stop="runAudioOp(card.mediaUrl ? 'reroll_one' : 'generate_one')">
+        <el-button size="small" :loading="busy" @click.stop="handleDirectReroll">
           {{ card.mediaUrl ? "🎲 重抽声线" : "✨ 生成试听" }}
         </el-button>
+        <el-button
+          v-if="card.category !== 'master_track' && card.category !== 'room_tone'"
+          size="small"
+          @click.stop="openTweakDialog">✏️ 改词</el-button>
         <el-button size="small" :loading="busy" @click.stop="fileInputRef?.click()">📤 上传音频</el-button>
         <el-button size="small" @click.stop="openHistory">🕘 {{ card.versionCount ?? 0 }}</el-button>
         <el-button size="small" :type="card.locked ? 'success' : 'default'" @click.stop="toggleLock">
@@ -73,14 +77,57 @@
       </div>
     </div>
   </el-dialog>
+
+  <el-dialog v-model="tweakVisible" :title="`微调声线提示词并重抽 · ${card.title || card.cardId}`" width="540px" appendToBody>
+    <div class="audioTweakBody">
+      <div class="sectionLabel">底层英文声纹指令（view_2a / assets_v2）</div>
+      <div class="basePromptBox">{{ card.basePrompt || card.promptText || "（由 Stage 01 声纹档案自动组装）" }}</div>
+      <div v-if="card.promptOverride" class="activeOverrideNote">
+        <strong>当前已生效英文微调：</strong>{{ card.promptOverride }}
+      </div>
+      <el-input
+        v-model="promptPatch"
+        type="textarea"
+        :rows="3"
+        placeholder="输入音色/语速/情绪修改说明（支持中文或英文；Live 模式下自动转为英文声线描述）" />
+    </div>
+    <template #footer>
+      <el-button @click="tweakVisible = false">取消</el-button>
+      <el-button
+        v-if="card.promptOverride || card.promptNote || promptPatch.trim()"
+        :loading="busy"
+        @click="confirmTweakReroll(true)">清空微调并重抽</el-button>
+      <el-button type="primary" :loading="busy" @click="confirmTweakReroll(false)">确认重抽</el-button>
+    </template>
+  </el-dialog>
+
+  <el-dialog v-model="dryGuardVisible" :title="`重抽模式确认 · ${card.title || card.cardId}`" width="440px" appendToBody>
+    <div class="dryGuardBody">
+      <p>当前处于 <strong>预演$0</strong> 模式，直接重抽会新增本地合成试听音频（原音频保留为历史版本）。是否切换到 <strong>Live</strong> 真实重新生成？</p>
+    </div>
+    <template #footer>
+      <el-button @click="dryGuardVisible = false">取消</el-button>
+      <el-button :loading="busy" @click="confirmDryGuard('dry')">仅生成 $0 预演音频</el-button>
+      <el-button type="primary" :loading="busy" @click="confirmDryGuard('live')">⚡ 切换 Live 真实重抽</el-button>
+    </template>
+  </el-dialog>
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch, watchEffect } from "vue";
+import { computed, onBeforeUnmount, ref, watch, watchEffect } from "vue";
 import { IconMusic } from "@tabler/icons-vue";
-import { ElButton, ElDialog, ElMessage, ElTag } from "element-plus";
+import { ElButton, ElDialog, ElInput, ElMessage, ElTag } from "element-plus";
 import { nodeSkeleton, nodeTools, useNode, z, type NodeHandle } from "@toonflow/nodes-scaffold/runtime";
-import { c2dGet, c2dPost, emitC2dRefresh, getC2dExecutionMode, readFileAsDataUrl } from "@toonflow/node-shared/c2dClient";
+import {
+  c2dGet,
+  c2dPost,
+  emitC2dRefresh,
+  getC2dExecutionMode,
+  onC2dExecutionModeChange,
+  readFileAsDataUrl,
+  setC2dExecutionMode,
+  type C2dExecutionMode,
+} from "@toonflow/node-shared/c2dClient";
 
 type LyricCue = {
   lineId?: string;
@@ -97,11 +144,18 @@ type AudioCardData = {
   title?: string;
   subtitle?: string;
   summary?: string;
+  basePrompt?: string;
+  promptOverride?: string;
+  promptNote?: string;
+  promptText?: string;
   status?: string;
   mediaUrl?: string | null;
   voiceOnly?: boolean;
   singingVoiceConsistencyAlert?: boolean;
   locked?: boolean;
+  provider?: string;
+  model?: string;
+  executionMode?: string;
   versionCount?: number;
   activeVersionId?: string;
   lyricCues?: LyricCue[];
@@ -153,6 +207,16 @@ const fileInputRef = ref<HTMLInputElement>();
 const busy = ref(false);
 const historyVisible = ref(false);
 const historyVersions = ref<HistoryItem[]>([]);
+const tweakVisible = ref(false);
+const dryGuardVisible = ref(false);
+const promptPatch = ref("");
+const currentExecMode = ref<C2dExecutionMode>(getC2dExecutionMode());
+const stopModeListen = onC2dExecutionModeChange((mode) => {
+  currentExecMode.value = mode;
+});
+onBeforeUnmount(() => {
+  stopModeListen();
+});
 
 function formatSec(val?: number | null) {
   return typeof val === "number" && Number.isFinite(val) ? `${val.toFixed(1)}s` : "--";
@@ -164,7 +228,12 @@ function seekToCue(t0?: number | null) {
   void audioEl.value.play().catch(() => undefined);
 }
 
-async function runAudioOp(op: "generate_one" | "reroll_one") {
+async function runAudioOp(
+  op: "generate_one" | "reroll_one",
+  extraPrompt?: string,
+  clearPromptOverride = false,
+  overrideMode?: C2dExecutionMode,
+) {
   if (!card.value.projectId || !card.value.cardId) return;
   busy.value = true;
   try {
@@ -172,7 +241,9 @@ async function runAudioOp(op: "generate_one" | "reroll_one") {
       projectId: card.value.projectId,
       cardId: card.value.cardId,
       op,
-      executionMode: getC2dExecutionMode(),
+      promptPatch: extraPrompt,
+      clearPromptOverride: clearPromptOverride || undefined,
+      executionMode: overrideMode ?? currentExecMode.value,
     });
     if (res.card) localCard.value = { ...card.value, ...res.card };
     ElMessage.success(`音频卡已更新 (${res.card?.activeVersionId || "新版"})`);
@@ -182,6 +253,43 @@ async function runAudioOp(op: "generate_one" | "reroll_one") {
   } finally {
     busy.value = false;
   }
+}
+
+function handleDirectReroll() {
+  if (!card.value.mediaUrl) {
+    void runAudioOp("generate_one");
+    return;
+  }
+  if (currentExecMode.value === "dry" && card.value.executionMode !== "dry_preview") {
+    dryGuardVisible.value = true;
+    return;
+  }
+  void runAudioOp("reroll_one");
+}
+
+async function confirmDryGuard(targetMode: C2dExecutionMode) {
+  dryGuardVisible.value = false;
+  if (targetMode === "live") {
+    currentExecMode.value = "live";
+    setC2dExecutionMode("live");
+  }
+  await runAudioOp("reroll_one", undefined, false, targetMode);
+}
+
+function openTweakDialog() {
+  promptPatch.value = card.value.promptNote || card.value.promptOverride || "";
+  tweakVisible.value = true;
+}
+
+async function confirmTweakReroll(clearOverride = false) {
+  const raw = clearOverride ? "" : promptPatch.value.trim();
+  const shouldClear = clearOverride || (!raw && Boolean(card.value.promptOverride || card.value.promptNote));
+  await runAudioOp(
+    card.value.mediaUrl ? "reroll_one" : "generate_one",
+    raw || undefined,
+    shouldClear,
+  );
+  tweakVisible.value = false;
 }
 
 async function onUploadAudio(ev: Event) {
@@ -265,6 +373,8 @@ nodeTools.register({
   description: "操作此 02A 音频/歌唱母带卡 (generate_one / reroll_one / revert_version / lock_card)",
   parameters: z.strictObject({
     op: z.enum(["generate_one", "reroll_one", "revert_version", "lock_card"]),
+    promptPatch: z.string().optional(),
+    clearPromptOverride: z.boolean().optional(),
     versionId: z.string().optional(),
     locked: z.boolean().optional(),
   }),
@@ -404,6 +514,44 @@ nodeTools.register({
   .hiddenFile {
     display: none;
   }
+}
+
+.audioTweakBody {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+
+  .sectionLabel {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--el-text-color-secondary);
+  }
+
+  .basePromptBox {
+    max-height: 120px;
+    overflow-y: auto;
+    padding: 8px 10px;
+    border-radius: 6px;
+    border: 1px solid var(--el-border-color-lighter);
+    background: var(--el-fill-color-lighter);
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--el-text-color-regular);
+  }
+
+  .activeOverrideNote {
+    padding: 6px 10px;
+    border-radius: 6px;
+    font-size: 12px;
+    background: var(--el-color-primary-light-9);
+    border: 1px solid var(--el-color-primary-light-7);
+  }
+}
+
+.dryGuardBody {
+  font-size: 13px;
+  line-height: 1.55;
+  p { margin: 0; }
 }
 
 .audioHistList {

@@ -3,7 +3,7 @@
     <template #top>
       <div class="c2dTopToolbar nodrag nopan" @pointerdown.stop @mousedown.stop @dblclick.stop>
         <el-button v-if="card.mediaUrl" size="small" title="查看大图" @click.stop="viewerVisible = true">🔍</el-button>
-        <el-button size="small" :loading="busy" @click.stop="runCardOp(card.mediaUrl ? 'reroll_one' : 'generate_one')">
+        <el-button size="small" :loading="busy" @click.stop="handleDirectReroll">
           {{ card.mediaUrl ? "🎲 重抽" : "✨ 生成" }}
         </el-button>
         <el-button size="small" @click.stop="openTweakDialog">✏️ 改词</el-button>
@@ -44,6 +44,7 @@
             @pointerdown.stop
             @click.stop="viewerVisible = true">🔍</button>
           <span v-if="card.status === 'needs_attention'" class="cornerBadge danger">🚨</span>
+          <span v-if="card.executionMode === 'dry_preview'" class="cornerBadge dryBadge">预演占位</span>
           <span v-if="card.locked" class="cornerBadge locked">🔒</span>
           <span v-if="card.activeVersionId" class="cornerBadge">{{ card.activeVersionId }}</span>
         </div>
@@ -70,13 +71,70 @@
 
   <el-image-viewer v-if="viewerVisible && card.mediaUrl" :urlList="[card.mediaUrl]" teleported @close="viewerVisible = false" />
 
-  <el-dialog v-model="tweakVisible" :title="`微调提示词并重抽 · ${card.title || card.cardId}`" width="520px" appendToBody>
-    <div class="dialogBody">
-      <el-input v-model="promptPatch" type="textarea" :rows="5" placeholder="输入外观/材质/光影修改说明" />
+  <el-dialog v-model="tweakVisible" :title="`微调提示词并重抽 · ${card.title || card.cardId}`" width="580px" appendToBody>
+    <div class="tweakDialogBody">
+      <div class="modeBar">
+        <span class="engineMeta">
+          {{ card.provider || "image" }} · {{ card.model || "default" }}
+        </span>
+        <div class="inlineModeSwitch" role="group" aria-label="微调执行模式">
+          <button
+            type="button"
+            class="miniModeBtn"
+            :class="{ active: currentExecMode === 'dry' }"
+            @click="switchExecMode('dry')">预演$0</button>
+          <button
+            type="button"
+            class="miniModeBtn live"
+            :class="{ active: currentExecMode === 'live' }"
+            @click="switchExecMode('live')">⚡ Live 真实生图</button>
+        </div>
+      </div>
+
+      <div class="promptSection">
+        <div class="sectionLabel">底层基准英文 Prompt（来自 view_2a / assets_v2）</div>
+        <div class="basePromptBox">{{ card.basePrompt || card.promptText || "（由 Stage 01 view_2a 自动组装英文生图提示词）" }}</div>
+      </div>
+
+      <div v-if="card.promptOverride" class="activeOverrideNote">
+        <strong>当前已生效英文微调：</strong>{{ card.promptOverride }}
+      </div>
+
+      <div class="promptSection">
+        <div class="sectionLabel">补充 / 微调指令（可选，留空即按原 Prompt 重抽）</div>
+        <el-input
+          v-model="promptPatch"
+          type="textarea"
+          :rows="4"
+          placeholder="输入外观 / 光影 / 材质修改说明（支持中文或英文；Live 模式下自动将引号外中文译为英文追加到底层 Prompt，引号内台词/看板文字原样保留）" />
+      </div>
     </div>
     <template #footer>
       <el-button @click="tweakVisible = false">取消</el-button>
-      <el-button type="primary" :loading="busy" @click="confirmTweakReroll">确认重抽候选</el-button>
+      <el-button
+        v-if="card.promptOverride || card.promptNote || promptPatch.trim()"
+        :loading="busy"
+        @click="confirmTweakReroll(true)">清空微调并重抽</el-button>
+      <el-button type="primary" :loading="busy" @click="confirmTweakReroll(false)">
+        {{ currentExecMode === "live" ? "⚡ 确认微调并 Live 重抽" : "确认微调并预演重抽" }}
+      </el-button>
+    </template>
+  </el-dialog>
+
+  <el-dialog v-model="dryGuardVisible" :title="`重抽模式确认 · ${card.title || card.cardId}`" width="460px" appendToBody>
+    <div class="dryGuardBody">
+      <p>
+        当前画布顶栏处于 <strong>预演$0</strong> 模式。直接重抽将仅在历史栈中新增一张本地 <code>$0</code> 几何占位图
+        （原真实图片会自动保留为 <code>{{ card.activeVersionId || "v1" }}</code>，随时可切回）。
+      </p>
+      <p class="subHint">
+        若要调用真实生图模型（<code>{{ card.provider || "image" }} · {{ card.model || "default" }}</code>）重新绘制，请切换到 <strong>Live</strong> 模式。
+      </p>
+    </div>
+    <template #footer>
+      <el-button @click="dryGuardVisible = false">取消</el-button>
+      <el-button :loading="busy" @click="confirmDryGuard('dry')">仅生成 $0 占位图</el-button>
+      <el-button type="primary" :loading="busy" @click="confirmDryGuard('live')">⚡ 切换 Live 真实重抽</el-button>
     </template>
   </el-dialog>
 
@@ -97,11 +155,20 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch, watchEffect } from "vue";
+import { computed, onBeforeUnmount, ref, watch, watchEffect } from "vue";
 import { IconUserScan } from "@tabler/icons-vue";
 import { ElButton, ElDialog, ElImageViewer, ElInput, ElMessage } from "element-plus";
 import { nodeSkeleton, nodeTools, useNode, z, type NodeHandle } from "@toonflow/nodes-scaffold/runtime";
-import { c2dGet, c2dPost, emitC2dRefresh, getC2dExecutionMode, readFileAsDataUrl } from "@toonflow/node-shared/c2dClient";
+import {
+  c2dGet,
+  c2dPost,
+  emitC2dRefresh,
+  getC2dExecutionMode,
+  onC2dExecutionModeChange,
+  readFileAsDataUrl,
+  setC2dExecutionMode,
+  type C2dExecutionMode,
+} from "@toonflow/node-shared/c2dClient";
 
 type VisualCardData = {
   projectId?: string;
@@ -116,11 +183,17 @@ type VisualCardData = {
   locked?: boolean;
   beforeLine?: boolean;
   summary?: string;
+  basePrompt?: string;
+  promptOverride?: string;
+  promptNote?: string;
   promptText?: string;
   versionCount?: number;
   activeVersionId?: string;
+  provider?: string;
   model?: string;
+  executionMode?: string;
   warnings?: string[];
+  lastError?: string | null;
   parentUpdatedNotice?: { message?: string } | null;
 };
 
@@ -188,25 +261,55 @@ watchEffect(() => {
 const busy = ref(false);
 const viewerVisible = ref(false);
 const tweakVisible = ref(false);
+const dryGuardVisible = ref(false);
 const promptPatch = ref("");
 const historyVisible = ref(false);
 const historyVersions = ref<HistoryItem[]>([]);
 const fileInputRef = ref<HTMLInputElement>();
+const currentExecMode = ref<C2dExecutionMode>(getC2dExecutionMode());
+const stopModeListen = onC2dExecutionModeChange((mode) => {
+  currentExecMode.value = mode;
+});
+onBeforeUnmount(() => {
+  stopModeListen();
+});
 
-async function runCardOp(op: "generate_one" | "reroll_one", extraPrompt?: string) {
+function switchExecMode(mode: C2dExecutionMode) {
+  currentExecMode.value = mode;
+  setC2dExecutionMode(mode);
+}
+
+async function runCardOp(
+  op: "generate_one" | "reroll_one",
+  extraPrompt?: string,
+  clearPromptOverride = false,
+  overrideMode?: C2dExecutionMode,
+) {
   if (!card.value.projectId || !card.value.cardId) return;
+  const effMode = overrideMode ?? currentExecMode.value;
   busy.value = true;
   try {
-    const res = await c2dPost<{ card?: VisualCardData; circuitBroken?: boolean; error?: string }>("cardOp", {
+    const res = await c2dPost<{
+      card?: VisualCardData;
+      circuitBroken?: boolean;
+      error?: string;
+      translatedPromptOverride?: string;
+    }>("cardOp", {
       projectId: card.value.projectId,
       cardId: card.value.cardId,
       op,
       promptPatch: extraPrompt,
-      executionMode: getC2dExecutionMode(),
+      clearPromptOverride: clearPromptOverride || undefined,
+      executionMode: effMode,
     });
     if (res.card) localCardOverride.value = { ...card.value, ...res.card };
-    if (res.circuitBroken) ElMessage.warning(`单卡已熔断保护: ${res.error}`);
-    else ElMessage.success(`${card.value.cardId} 已更新至 ${res.card?.activeVersionId || "新版"}`);
+    if (res.circuitBroken) {
+      ElMessage.warning(`单卡已熔断保护: ${res.error || res.card?.lastError || "请尝试微调提示词或上传参考图"}`);
+    } else if (res.translatedPromptOverride) {
+      ElMessage.success(`${card.value.cardId} 已自动转译微调词并更新至 ${res.card?.activeVersionId || "新版"}`);
+    } else {
+      ElMessage.success(`${card.value.cardId} 已更新至 ${res.card?.activeVersionId || "新版"}`);
+    }
     emitC2dRefresh(card.value.projectId);
   } catch (err) {
     ElMessage.error(err instanceof Error ? err.message : "操作失败");
@@ -215,13 +318,39 @@ async function runCardOp(op: "generate_one" | "reroll_one", extraPrompt?: string
   }
 }
 
+function handleDirectReroll() {
+  if (!card.value.mediaUrl) {
+    void runCardOp("generate_one");
+    return;
+  }
+  if (currentExecMode.value === "dry" && card.value.executionMode !== "dry_preview") {
+    dryGuardVisible.value = true;
+    return;
+  }
+  void runCardOp("reroll_one");
+}
+
+async function confirmDryGuard(targetMode: C2dExecutionMode) {
+  dryGuardVisible.value = false;
+  if (targetMode === "live") {
+    switchExecMode("live");
+  }
+  await runCardOp("reroll_one", undefined, false, targetMode);
+}
+
 function openTweakDialog() {
-  promptPatch.value = "";
+  promptPatch.value = card.value.promptNote || card.value.promptOverride || "";
   tweakVisible.value = true;
 }
 
-async function confirmTweakReroll() {
-  await runCardOp(card.value.mediaUrl ? "reroll_one" : "generate_one", promptPatch.value);
+async function confirmTweakReroll(clearOverride = false) {
+  const raw = clearOverride ? "" : promptPatch.value.trim();
+  const shouldClear = clearOverride || (!raw && Boolean(card.value.promptOverride || card.value.promptNote));
+  await runCardOp(
+    card.value.mediaUrl ? "reroll_one" : "generate_one",
+    raw || undefined,
+    shouldClear,
+  );
   tweakVisible.value = false;
 }
 
@@ -494,6 +623,12 @@ nodeTools.register({
         border-color: transparent;
       }
 
+      &.dryBadge {
+        background: rgba(56, 189, 248, 0.86);
+        color: #082f49;
+        border-color: transparent;
+      }
+
       &.zoomBtn {
         cursor: pointer;
         opacity: 0;
@@ -539,6 +674,105 @@ nodeTools.register({
 
   .hiddenFile {
     display: none;
+  }
+}
+
+.tweakDialogBody {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+
+  .modeBar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+
+    .engineMeta {
+      font-size: 12px;
+      color: var(--el-text-color-secondary);
+      font-family: monospace;
+    }
+
+    .inlineModeSwitch {
+      display: inline-flex;
+      border-radius: 6px;
+      overflow: hidden;
+      border: 1px solid var(--el-border-color);
+
+      .miniModeBtn {
+        border: 0;
+        background: transparent;
+        color: var(--el-text-color-regular);
+        font-size: 11px;
+        padding: 4px 10px;
+        cursor: pointer;
+
+        &.active {
+          background: var(--el-color-primary);
+          color: #fff;
+          font-weight: 600;
+        }
+
+        &.live.active {
+          background: var(--el-color-warning);
+          color: #1e293b;
+        }
+      }
+    }
+  }
+
+  .promptSection {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+
+    .sectionLabel {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--el-text-color-secondary);
+    }
+
+    .basePromptBox {
+      max-height: 148px;
+      overflow-y: auto;
+      padding: 8px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--el-border-color-lighter);
+      background: var(--el-fill-color-lighter);
+      font-size: 12px;
+      line-height: 1.5;
+      color: var(--el-text-color-regular);
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+  }
+
+  .activeOverrideNote {
+    padding: 7px 10px;
+    border-radius: 6px;
+    font-size: 12px;
+    line-height: 1.45;
+    background: var(--el-color-primary-light-9);
+    border: 1px solid var(--el-color-primary-light-7);
+    color: var(--el-text-color-primary);
+  }
+}
+
+.dryGuardBody {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 1.55;
+
+  p {
+    margin: 0;
+  }
+
+  .subHint {
+    font-size: 12px;
+    color: var(--el-text-color-secondary);
   }
 }
 

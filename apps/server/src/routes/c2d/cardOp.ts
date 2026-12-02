@@ -10,6 +10,7 @@ export default router.post("/", validateFields({
   cardId: z.string().min(1).max(128),
   op: z.enum(["generate_one", "reroll_one", "upload_override", "revert_version", "lock_card"]),
   promptPatch: z.string().max(10000).optional(),
+  clearPromptOverride: z.boolean().optional(),
   summaryOverride: z.string().max(4000).optional(),
   versionId: z.string().max(64).optional(),
   locked: z.boolean().optional(),
@@ -20,5 +21,5 @@ export default router.post("/", validateFields({
   executionMode: z.enum(["dry", "live"]).optional(),
 }), async (req, res) => {
   u.mcpControl.assertAppRequest(req);
-  return u.c2d.forwardJson(res, "/api/c2d/cardOp", { method: "POST", body: req.body, timeoutMs: 120000 });
+  return u.c2d.forwardJson(res, "/api/c2d/cardOp", { method: "POST", body: req.body, timeoutMs: 290000 });
 });

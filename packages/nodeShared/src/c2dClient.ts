@@ -79,6 +79,14 @@ export function setC2dExecutionMode(mode: C2dExecutionMode) {
     // ignore storage errors
   }
   window.dispatchEvent(new CustomEvent("c2dExecutionModeChange", { detail: { mode } }));
+  void fetch("/api/c2d/mode", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-toonflow-workspace": "1",
+    },
+    body: JSON.stringify({ executionMode: mode }),
+  }).catch(() => undefined);
 }
 
 export function onC2dExecutionModeChange(callback: (mode: C2dExecutionMode) => void) {

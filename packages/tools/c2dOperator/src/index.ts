@@ -57,6 +57,7 @@ const cardOpSchema = z.object({
   cardId: z.string().min(1).max(128).describe("02A 卡片 ID，例如 CHAR_char_mia_front 或 VOICE_char_mia"),
   op: z.enum(["generate_one", "reroll_one", "revert_version", "lock_card"]),
   promptPatch: z.string().max(4000).optional(),
+  clearPromptOverride: z.boolean().optional(),
   summaryOverride: z.string().max(2000).optional(),
   versionId: z.string().max(64).optional(),
   locked: z.boolean().optional(),
@@ -115,6 +116,19 @@ const plugin: ToolPlugin = {
   createTools({ cwd, config, question, canvas }) {
     const cfg = configSchema.parse(config ?? {});
     const resolvePid = (explicit?: string) => explicit?.trim() || (cwd ? basename(cwd) : "");
+
+    async function resolveEffectiveMode(explicit?: "dry" | "live", signal?: AbortSignal): Promise<"dry" | "live"> {
+      if (explicit === "dry" || explicit === "live") return explicit;
+      try {
+        const res = await callSidecar(cfg.sidecarOrigin, "mode", { signal }) as { executionMode?: string } | null;
+        if (res?.executionMode === "live" || res?.executionMode === "dry") {
+          return res.executionMode;
+        }
+      } catch {
+        // ignore and fall back to configured default
+      }
+      return cfg.defaultExecutionMode;
+    }
 
     async function confirmHeavyOp(toolCallId: string, title: string, summary: string, signal?: AbortSignal) {
       if (cfg.autoApprovePaidOps || !question) return true;
@@ -197,7 +211,7 @@ const plugin: ToolPlugin = {
             });
             return wrapToolOutput(approved);
           }
-          const mode = req.executionMode ?? cfg.defaultExecutionMode;
+          const mode = await resolveEffectiveMode(req.executionMode, signal);
           const ok = await confirmHeavyOp(
             id,
             `确认运行阶段 ${req.stage}`,
@@ -230,7 +244,7 @@ const plugin: ToolPlugin = {
         async execute(id, params, signal) {
           const req = cardOpSchema.parse(params);
           const projectId = resolvePid(req.projectId);
-          const mode = req.executionMode ?? cfg.defaultExecutionMode;
+          const mode = await resolveEffectiveMode(req.executionMode, signal);
           if (req.op === "generate_one" || req.op === "reroll_one") {
             const ok = await confirmHeavyOp(
               id,
@@ -276,7 +290,7 @@ const plugin: ToolPlugin = {
         async execute(id, params, signal) {
           const req = rolloutSchema.parse(params);
           const projectId = resolvePid(req.projectId);
-          const mode = req.executionMode ?? cfg.defaultExecutionMode;
+          const mode = await resolveEffectiveMode(req.executionMode, signal);
           const ok = await confirmHeavyOp(
             id,
             `确认 Stage 04 Rollout (${req.callId})`,

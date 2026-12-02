@@ -739,6 +739,7 @@ onMounted(() => {
   stopModeListen = onC2dExecutionModeChange((mode) => {
     execMode.value = mode;
   });
+  setC2dExecutionMode(execMode.value);
   void loadProjectList().catch(() => undefined);
 });
 
