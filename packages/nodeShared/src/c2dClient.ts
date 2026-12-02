@@ -72,21 +72,28 @@ export function getC2dExecutionMode(): C2dExecutionMode {
   }
 }
 
-export function setC2dExecutionMode(mode: C2dExecutionMode) {
+export async function setC2dExecutionMode(mode: C2dExecutionMode): Promise<void> {
   try {
     window.localStorage.setItem(C2D_MODE_STORAGE_KEY, mode);
   } catch {
     // ignore storage errors
   }
   window.dispatchEvent(new CustomEvent("c2dExecutionModeChange", { detail: { mode } }));
-  void fetch("/api/c2d/mode", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "x-toonflow-workspace": "1",
-    },
-    body: JSON.stringify({ executionMode: mode }),
-  }).catch(() => undefined);
+  try {
+    const res = await fetch("/api/c2d/mode", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-toonflow-workspace": "1",
+      },
+      body: JSON.stringify({ executionMode: mode }),
+    });
+    if (!res.ok) {
+      console.warn(`[c2dClient] Failed to sync executionMode=${mode}: HTTP ${res.status}`);
+    }
+  } catch (err) {
+    console.warn(`[c2dClient] Failed to sync executionMode=${mode}:`, err);
+  }
 }
 
 export function onC2dExecutionModeChange(callback: (mode: C2dExecutionMode) => void) {

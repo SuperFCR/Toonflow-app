@@ -100,6 +100,10 @@
         <strong>当前已生效英文微调：</strong>{{ card.promptOverride }}
       </div>
 
+      <div v-if="currentExecMode === 'dry' && card.mediaUrl && card.executionMode !== 'dry_preview'" class="dryWarnNote">
+        ⚠️ 当前处于 <strong>预演$0</strong> 模式：确认微调重抽仅会生成本地 <code>$0</code> 几何占位图（原 <code>{{ card.activeVersionId || "v1" }}</code> 保留在历史栈可随时切回）；若要调用真实模型生图，请在上方切换为 <strong>⚡ Live 真实生图</strong>。
+      </div>
+
       <div class="promptSection">
         <div class="sectionLabel">补充 / 微调指令（可选，留空即按原 Prompt 重抽）</div>
         <el-input
@@ -274,9 +278,9 @@ onBeforeUnmount(() => {
   stopModeListen();
 });
 
-function switchExecMode(mode: C2dExecutionMode) {
+async function switchExecMode(mode: C2dExecutionMode) {
   currentExecMode.value = mode;
-  setC2dExecutionMode(mode);
+  await setC2dExecutionMode(mode);
 }
 
 async function runCardOp(
@@ -333,7 +337,7 @@ function handleDirectReroll() {
 async function confirmDryGuard(targetMode: C2dExecutionMode) {
   dryGuardVisible.value = false;
   if (targetMode === "live") {
-    switchExecMode("live");
+    await switchExecMode("live");
   }
   await runCardOp("reroll_one", undefined, false, targetMode);
 }
@@ -755,6 +759,16 @@ nodeTools.register({
     line-height: 1.45;
     background: var(--el-color-primary-light-9);
     border: 1px solid var(--el-color-primary-light-7);
+    color: var(--el-text-color-primary);
+  }
+
+  .dryWarnNote {
+    padding: 8px 10px;
+    border-radius: 6px;
+    font-size: 12px;
+    line-height: 1.45;
+    background: var(--el-color-warning-light-9);
+    border: 1px solid var(--el-color-warning-light-5);
     color: var(--el-text-color-primary);
   }
 }

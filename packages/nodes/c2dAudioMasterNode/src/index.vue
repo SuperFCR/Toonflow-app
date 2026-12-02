@@ -80,10 +80,28 @@
 
   <el-dialog v-model="tweakVisible" :title="`微调声线提示词并重抽 · ${card.title || card.cardId}`" width="540px" appendToBody>
     <div class="audioTweakBody">
+      <div class="modeBar">
+        <span class="engineMeta">{{ card.provider || "audio" }} · {{ card.model || "default" }}</span>
+        <div class="inlineModeSwitch" role="group" aria-label="微调声线执行模式">
+          <button
+            type="button"
+            class="miniModeBtn"
+            :class="{ active: currentExecMode === 'dry' }"
+            @click="switchExecMode('dry')">预演$0</button>
+          <button
+            type="button"
+            class="miniModeBtn live"
+            :class="{ active: currentExecMode === 'live' }"
+            @click="switchExecMode('live')">⚡ Live 真实配音</button>
+        </div>
+      </div>
       <div class="sectionLabel">底层英文声纹指令（view_2a / assets_v2）</div>
       <div class="basePromptBox">{{ card.basePrompt || card.promptText || "（由 Stage 01 声纹档案自动组装）" }}</div>
       <div v-if="card.promptOverride" class="activeOverrideNote">
         <strong>当前已生效英文微调：</strong>{{ card.promptOverride }}
+      </div>
+      <div v-if="currentExecMode === 'dry' && card.mediaUrl && card.executionMode !== 'dry_preview'" class="dryWarnNote">
+        ⚠️ 当前处于 <strong>预演$0</strong> 模式：确认重抽仅会生成本地 <code>$0</code> 合成试听音轨（原音轨保留在历史栈）；若要调用真实 TTS 模型重新合成，请在上方切换为 <strong>⚡ Live 真实配音</strong>。
       </div>
       <el-input
         v-model="promptPatch"
@@ -97,7 +115,9 @@
         v-if="card.promptOverride || card.promptNote || promptPatch.trim()"
         :loading="busy"
         @click="confirmTweakReroll(true)">清空微调并重抽</el-button>
-      <el-button type="primary" :loading="busy" @click="confirmTweakReroll(false)">确认重抽</el-button>
+      <el-button type="primary" :loading="busy" @click="confirmTweakReroll(false)">
+        {{ currentExecMode === "live" ? "⚡ 确认微调并 Live 重抽" : "确认微调并预演重抽" }}
+      </el-button>
     </template>
   </el-dialog>
 
@@ -267,11 +287,15 @@ function handleDirectReroll() {
   void runAudioOp("reroll_one");
 }
 
+async function switchExecMode(mode: C2dExecutionMode) {
+  currentExecMode.value = mode;
+  await setC2dExecutionMode(mode);
+}
+
 async function confirmDryGuard(targetMode: C2dExecutionMode) {
   dryGuardVisible.value = false;
   if (targetMode === "live") {
-    currentExecMode.value = "live";
-    setC2dExecutionMode("live");
+    await switchExecMode("live");
   }
   await runAudioOp("reroll_one", undefined, false, targetMode);
 }
@@ -521,6 +545,46 @@ nodeTools.register({
   flex-direction: column;
   gap: 10px;
 
+  .modeBar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+
+    .engineMeta {
+      font-size: 12px;
+      color: var(--el-text-color-secondary);
+      font-family: monospace;
+    }
+
+    .inlineModeSwitch {
+      display: inline-flex;
+      border-radius: 6px;
+      overflow: hidden;
+      border: 1px solid var(--el-border-color);
+
+      .miniModeBtn {
+        border: 0;
+        background: transparent;
+        color: var(--el-text-color-regular);
+        font-size: 11px;
+        padding: 4px 10px;
+        cursor: pointer;
+
+        &.active {
+          background: var(--el-color-primary);
+          color: #fff;
+          font-weight: 600;
+        }
+
+        &.live.active {
+          background: var(--el-color-warning);
+          color: #1e293b;
+        }
+      }
+    }
+  }
+
   .sectionLabel {
     font-size: 12px;
     font-weight: 600;
@@ -545,6 +609,16 @@ nodeTools.register({
     font-size: 12px;
     background: var(--el-color-primary-light-9);
     border: 1px solid var(--el-color-primary-light-7);
+  }
+
+  .dryWarnNote {
+    padding: 8px 10px;
+    border-radius: 6px;
+    font-size: 12px;
+    line-height: 1.45;
+    background: var(--el-color-warning-light-9);
+    border: 1px solid var(--el-color-warning-light-5);
+    color: var(--el-text-color-primary);
   }
 }
 
