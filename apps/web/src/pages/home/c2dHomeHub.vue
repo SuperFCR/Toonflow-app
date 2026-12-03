@@ -73,7 +73,7 @@
           <span>{{ proj.shotsCount }} 镜</span>
           <span v-if="proj.callsTotal > 0">· {{ proj.callsReady }}/{{ proj.callsTotal }} 视频段</span>
           <span v-if="proj.hasFinalMp4" class="finalReady">· ✅ 成片 MP4</span>
-          <span v-if="proj.knownUsd > 0" class="costText">· ${{ proj.knownUsd.toFixed(2) }}</span>
+          <span class="costText">· 现金 ${{ (proj.cashUsd ?? proj.knownUsd).toFixed(2) }} · 订阅等效 ${{ (proj.subscriptionEquivalentUsd ?? 0).toFixed(2) }}</span>
         </div>
       </div>
     </div>
@@ -98,6 +98,8 @@ type C2dProjectItem = {
   callsReady: number;
   hasFinalMp4: boolean;
   knownUsd: number;
+  cashUsd?: number;
+  subscriptionEquivalentUsd?: number;
 };
 
 const router = useRouter();

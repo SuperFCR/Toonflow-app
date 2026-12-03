@@ -19,6 +19,18 @@
         </el-tag>
       </div>
 
+      <div class="topTags">
+        <el-tag size="small">{{ callData.videoProvider || "未知底座" }} · {{ callData.videoModel || callData.model }}</el-tag>
+        <el-tag v-if="callData.openingMode" size="small" type="info">{{ callData.openingMode }}{{ callData.openingMode === "direct_refs" ? " · 0 首帧图" : "" }}</el-tag>
+        <el-tag v-if="callData.promptStatus === 'uncompiled_preview'" size="small" type="warning">意图预览 · 待编译</el-tag>
+      </div>
+      <details v-if="callData.referenceDetails?.length" class="nodrag nopan">
+        <summary>参考素材 {{ callData.referenceDetails.length }}</summary>
+        <div v-for="(reference, idx) in callData.referenceDetails" :key="idx">{{ reference.label || reference.role }} · {{ reference.subject }} · {{ reference.path }}</div>
+      </details>
+      <details v-if="callData.promptV2Gates" class="nodrag nopan">
+        <summary>Prompt 质检</summary><pre>{{ JSON.stringify(callData.promptV2Gates, null, 2) }}</pre>
+      </details>
       <div v-if="callData.dirtyReason" class="dirtyBanner">
         {{ callData.dirtyReason }}
       </div>
@@ -40,7 +52,7 @@
           :type="tk.takeId === activeTakeId ? 'primary' : 'default'"
           :loading="busy"
           @click.stop="chooseTake(tk.takeId)">
-          {{ tk.label }}{{ tk.takeId === activeTakeId ? " ✓" : "" }}
+          {{ tk.label }} · {{ tk.accepted ? "PASS" : "废弃/未过审" }}{{ tk.takeId === activeTakeId ? " ✓" : "" }}
         </el-button>
       </div>
 
@@ -53,6 +65,17 @@
 
   <el-dialog v-model="rolloutVisible" :title="`Stage 04 视频 Rollout 采样 · ${callData.callId}`" width="680px" appendToBody>
     <div class="rolloutForm">
+      <div class="formRow">
+        <el-button :type="currentExecMode === 'dry' ? 'primary' : 'default'" @click="switchExecMode('dry')">预演 $0</el-button>
+        <el-button :type="currentExecMode === 'live' ? 'danger' : 'default'" @click="switchExecMode('live')">Live 真实视频</el-button>
+        <el-select v-model="providerDraft" aria-label="视频底座" @change="onProviderChange">
+          <el-option label="MiniMax-H3" value="minimax_h3" />
+          <el-option label="Seedance 2.0" value="seedance" />
+        </el-select>
+        <el-input v-model="modelDraft" aria-label="视频模型" placeholder="模型 ID" />
+      </div>
+      <p>{{ currentExecMode === "dry" ? "预演仅生成本地占位视频，不调用视频 API。" : "Live 会提交真实视频生成并产生供应商费用或消耗额度。" }}</p>
+      <p v-if="providerDraft !== originalProvider">切换底座将重新编译参考素材与 Prompt；请核对模型和提示词。</p>
       <div class="formRow">
         <span>追加采样 Take 数量 (1–3) · 模型 {{ callData.model || "MiniMax-H3" }}</span>
         <div class="rowRight">
@@ -91,7 +114,9 @@
         <div class="compareFooter">
           <div>
             <strong>{{ tk.label }}</strong>
-            <small> · {{ tk.model || "MiniMax-H3" }} · {{ tk.executionMode || "live" }}</small>
+            <small> · {{ tk.model || callData.videoModel }} · {{ tk.executionMode || "live" }}</small>
+            <div>{{ tk.accepted ? "✓ PASS" : "⚠ 废弃或未过审" }} · {{ tk.reviewStatus || "未审查" }} · {{ tk.elapsedSec ?? "未知" }}s</div>
+            <div v-if="tk.error" role="alert">{{ tk.error }}</div>
           </div>
           <el-button size="small" type="primary" :disabled="tk.takeId === activeTakeId" :loading="busy" @click="chooseTake(tk.takeId)">
             {{ tk.takeId === activeTakeId ? "当前选用 ✓" : "选为定稿" }}
@@ -103,12 +128,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, ref, watch, watchEffect } from "vue";
+import { computed, onBeforeUnmount, reactive, ref, watch, watchEffect } from "vue";
 import { useVueFlow } from "@vue-flow/core";
 import { IconMovie } from "@tabler/icons-vue";
-import { ElButton, ElDialog, ElInput, ElInputNumber, ElMessage, ElTag } from "element-plus";
+import { ElButton, ElDialog, ElInput, ElInputNumber, ElMessage, ElOption, ElSelect, ElTag } from "element-plus";
 import { nodeSkeleton, nodeTools, useNode, z, type NodeHandle } from "@toonflow/nodes-scaffold/runtime";
-import { c2dPost, emitC2dRefresh, getC2dExecutionMode } from "@toonflow/node-shared/c2dClient";
+import { c2dPost, emitC2dRefresh, getC2dExecutionMode, onC2dExecutionModeChange, setC2dExecutionMode, type C2dExecutionMode } from "@toonflow/node-shared/c2dClient";
 
 type TakeItem = {
   takeId: string;
@@ -118,11 +143,22 @@ type TakeItem = {
   model?: string;
   executionMode?: string;
   selected?: boolean;
+  accepted?: boolean;
+  reviewStatus?: string;
+  elapsedSec?: number | null;
+  error?: string | null;
 };
 
 type PromptSlotKey = "style" | "sceneLight" | "castProps" | "blocking" | "shotAction" | "audioAvoid";
 
 type RolloutData = {
+  videoProvider?: string;
+  videoModel?: string;
+  openingMode?: string;
+  generationMode?: string;
+  promptStatus?: string;
+  referenceDetails?: { label?: string; role?: string; subject?: string; path?: string }[];
+  promptV2Gates?: Record<string, unknown>;
   projectId?: string;
   callId?: string;
   shotIds?: string[];
@@ -193,6 +229,19 @@ const busy = ref(false);
 const rolloutVisible = ref(false);
 const compareVisible = ref(false);
 const rolloutCount = ref(1);
+const currentExecMode = ref<C2dExecutionMode>(getC2dExecutionMode());
+const stopModeListener = onC2dExecutionModeChange(mode => { currentExecMode.value = mode; });
+onBeforeUnmount(stopModeListener);
+const providerDraft = ref("minimax_h3");
+const modelDraft = ref("");
+const originalProvider = computed(() => callData.value.videoProvider?.startsWith("seedance") ? "seedance" : callData.value.videoProvider || "minimax_h3");
+async function switchExecMode(mode: C2dExecutionMode) {
+  try { currentExecMode.value = await setC2dExecutionMode(mode); }
+  catch (err) { ElMessage.error(err instanceof Error ? err.message : "切换模式失败"); }
+}
+function onProviderChange() {
+  modelDraft.value = providerDraft.value === "seedance" ? "doubao-seedance-2-0-260128" : "MiniMax-H3";
+}
 const promptMode = ref<"slots" | "raw">("slots");
 const rolloutPrompt = ref("");
 const slotDraft = reactive<Record<PromptSlotKey, string>>({
@@ -206,6 +255,8 @@ const slotDraft = reactive<Record<PromptSlotKey, string>>({
 
 function openRolloutDialog() {
   rolloutCount.value = 1;
+  providerDraft.value = originalProvider.value;
+  modelDraft.value = callData.value.videoModel || callData.value.model || "";
   const slots = callData.value.promptSlots ?? {};
   for (const def of slotDefs) {
     slotDraft[def.key] = String(slots[def.key] || "");
@@ -232,10 +283,12 @@ async function submitRollout() {
       projectId: callData.value.projectId,
       callId: callData.value.callId,
       ...(promptMode.value === "slots"
-        ? { promptSlots: { ...slotDraft } }
-        : { promptOverride: rolloutPrompt.value }),
+        ? (slotDefs.some(d => slotDraft[d.key] !== (callData.value.promptSlots?.[d.key] || "")) ? { promptSlots: { ...slotDraft } } : {})
+        : (rolloutPrompt.value !== (callData.value.promptText || "") ? { promptOverride: rolloutPrompt.value } : {})),
+      videoProvider: providerDraft.value,
+      ...(modelDraft.value && (modelDraft.value !== (callData.value.videoModel || callData.value.model) || providerDraft.value !== originalProvider.value) ? { model: modelDraft.value } : {}),
       numTakes: rolloutCount.value,
-      executionMode: getC2dExecutionMode(),
+      executionMode: currentExecMode.value,
     });
     ElMessage.success(`已提交 ${callData.value.callId} Rollout 任务 (${rolloutCount.value} Take)`);
     rolloutVisible.value = false;
@@ -269,6 +322,7 @@ async function chooseTake(takeId: string) {
 function highlightLineage() {
   const targetIds = new Set<string>([
     currentNodeId,
+    "c2d_script_01",
     ...(callData.value.upstreamBeatNodeIds ?? []).map(b => `c2d_${b}`),
     ...(callData.value.upstreamCardIds ?? []).map(c => `c2d_02a_${c}`),
   ]);
@@ -281,7 +335,8 @@ function highlightLineage() {
   if (matchedIds.length) {
     void flow.fitView({ nodes: matchedIds, padding: 0.18, maxZoom: 0.92, duration: 260 });
   }
-  ElMessage.info(`已聚焦 ${callData.value.callId} 关联的 ${Math.max(0, matchedIds.length - 1)} 个上游资产与分镜节点`);
+  const missing = [...targetIds].filter(id => !matchedIds.includes(id)).length;
+  ElMessage.info(`已聚焦 ${callData.value.callId} 的 ${matchedIds.length} 个关联节点${missing ? `；${missing} 个节点在其他页或场景，请切换顶栏分页查看` : ""}`);
 }
 
 nodeTools.register({
@@ -311,7 +366,7 @@ nodeTools.register({
       callId: callData.value.callId,
       promptOverride: args.promptOverride,
       numTakes: args.numTakes ?? 1,
-      executionMode: getC2dExecutionMode(),
+      executionMode: currentExecMode.value,
     });
     emitC2dRefresh(callData.value.projectId);
     return res;

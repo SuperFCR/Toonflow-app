@@ -2,7 +2,7 @@
   <nodeSkeleton v-bind="nodeProps" :previewReady="true" :topVisible="Boolean(node.selected) && !busy" topWidth="max-content">
     <template #top>
       <div class="c2dTopToolbar nodrag nopan" @pointerdown.stop @mousedown.stop @dblclick.stop>
-        <el-button size="small" :loading="busy" @click.stop="handleDirectReroll">
+        <el-button v-if="card.status !== 'disabled' && card.status !== 'deferred'" size="small" :loading="busy" @click.stop="handleDirectReroll">
           {{ card.mediaUrl ? "🎲 重抽声线" : "✨ 生成试听" }}
         </el-button>
         <el-button
@@ -40,8 +40,8 @@
         class="audioPlayer nodrag nopan"
         @pointerdown.stop />
       <div v-else class="emptyAudio">
-        <span>待生成或上传音频样本 (.wav / .mp3)</span>
-        <el-button size="small" type="primary" plain class="nodrag nopan" :loading="busy" @pointerdown.stop @click.stop="runAudioOp('generate_one')">
+        <span>{{ card.status === 'disabled' ? '保留关闭，不参与生成' : card.status === 'deferred' ? '等待镜后回写' : '待生成或上传音频样本 (.wav / .mp3)' }}</span>
+        <el-button v-if="card.status !== 'disabled' && card.status !== 'deferred'" size="small" type="primary" plain class="nodrag nopan" :loading="busy" @pointerdown.stop @click.stop="runAudioOp('generate_one')">
           生成试听
         </el-button>
       </div>
@@ -51,7 +51,7 @@
       <div v-if="card.lyricCues?.length" class="cuesBox nowheel">
         <div class="cuesHeader">歌词/器乐切轴窗口（点击跳转试听）</div>
         <div
-          v-for="(cue, idx) in card.lyricCues.slice(0, 6)"
+          v-for="(cue, idx) in card.lyricCues"
           :key="idx"
           class="cueRow nodrag nopan"
           @pointerdown.stop

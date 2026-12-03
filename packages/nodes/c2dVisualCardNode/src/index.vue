@@ -3,7 +3,7 @@
     <template #top>
       <div class="c2dTopToolbar nodrag nopan" @pointerdown.stop @mousedown.stop @dblclick.stop>
         <el-button v-if="card.mediaUrl" size="small" title="查看大图" @click.stop="viewerVisible = true">🔍</el-button>
-        <el-button size="small" :loading="busy" @click.stop="handleDirectReroll">
+        <el-button v-if="card.status !== 'deferred' && card.status !== 'disabled'" size="small" :loading="busy" @click.stop="handleDirectReroll">
           {{ card.mediaUrl ? "🎲 重抽" : "✨ 生成" }}
         </el-button>
         <el-button size="small" @click.stop="openTweakDialog">✏️ 改词</el-button>
@@ -30,7 +30,7 @@
         <img v-if="card.mediaUrl" :src="card.mediaUrl" :alt="card.title" class="cardImg" />
         <div v-else class="emptyGlass">
           <span class="emptyIcon">{{ categoryGlyph }}</span>
-          <strong class="emptyState">{{ card.status === "needs_attention" ? "需重抽或人工覆盖" : "待生成 / 上传参考" }}</strong>
+          <strong class="emptyState">{{ card.status === "deferred" ? "等待镜后尾帧回写" : card.status === "disabled" ? "保留关闭" : card.status === "needs_attention" ? "需重抽或人工覆盖" : "待生成 / 上传参考" }}</strong>
           <small class="emptyModel">{{ card.model || "单集模型锁待定" }}</small>
         </div>
 
@@ -50,10 +50,16 @@
         </div>
       </div>
 
+      <div v-if="card.status === 'needs_attention'" class="noticeBar" role="alert">
+        {{ card.lastError || "资产未通过质检" }}
+        <small v-if="card.gateSummary">L1: {{ card.gateSummary.l1_status }} · ArcFace {{ card.gateSummary.arcface_score ?? "未知" }} · {{ card.gateSummary.arcface_embedding_model }}</small>
+        <small v-if="card.gateSummary?.defects?.length">{{ card.gateSummary.defects.join(" · ") }}</small>
+      </div>
+      <div v-if="card.status === 'deferred'" class="noticeBar">等待镜后尾帧回写</div>
       <div class="summaryRow">
         <span class="summaryText" :title="card.summary">{{ card.summary || "暂无资产描述" }}</span>
         <el-button
-          v-if="!card.mediaUrl"
+          v-if="!card.mediaUrl && card.status !== 'deferred' && card.status !== 'disabled'"
           size="small"
           type="primary"
           plain
@@ -198,6 +204,7 @@ type VisualCardData = {
   executionMode?: string;
   warnings?: string[];
   lastError?: string | null;
+  gateSummary?: { l1_status?: string; arcface_score?: number; arcface_embedding_model?: string; defects?: string[] };
   parentUpdatedNotice?: { message?: string } | null;
 };
 

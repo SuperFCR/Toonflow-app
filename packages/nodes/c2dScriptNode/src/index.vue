@@ -106,8 +106,8 @@ const { node, nodeProps, outputs } = useNode({ label: "01 剧本建档" });
 const info = computed<ScriptData>(() => ((node.data as { c2d?: ScriptData }).c2d ?? {}));
 const channelLabel = computed(() => {
   const ch = info.value.channel || "";
-  if (ch.includes("Ch1")) return "Ch1 创意扩写";
-  if (ch.includes("Ch3")) return "Ch3 剧本守恒";
+  if (ch === "idea" || ch.includes("Ch1")) return "Ch1 创意扩写";
+  if (ch === "script" || ch.includes("Ch3")) return "Ch3 剧本守恒";
   return "Ch2 文学改编";
 });
 

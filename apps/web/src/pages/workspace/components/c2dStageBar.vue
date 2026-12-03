@@ -108,9 +108,9 @@
         </template>
       </el-dropdown>
 
-      <el-tooltip content="账本统计：已知 API 花费 + 订阅/预演调用次数 (artifacts/ledger.jsonl)" placement="bottom" :showArrow="false">
+      <el-tooltip content="现金与订阅 API 列表等效价分列；订阅等效金额不是额外实付" placement="bottom" :showArrow="false">
         <span class="ledgerBadge">
-          💰 ${{ ledger.knownUsd.toFixed(2) }} · 订{{ ledger.subscriptionCount }} · 演{{ ledger.dryPreviewCount }}
+          现金 ${{ ledger.cashUsd.toFixed(2) }} · 订阅等效 ${{ ledger.subscriptionEquivalentUsd.toFixed(2) }} · 演{{ ledger.dryPreviewCount }}
         </span>
       </el-tooltip>
 
@@ -158,10 +158,11 @@
     <div v-if="currentAnimaticBeat" class="animaticBody">
       <div class="animaticStage">
         <img
-          v-if="currentAnimaticBeat.draftMediaUrl && !currentAnimaticBeat.draftMediaUrl.endsWith('.mp4')"
+          v-if="currentAnimaticBeat.draftMediaUrl && !isAnimaticVideo"
           :src="currentAnimaticBeat.draftMediaUrl"
           :alt="currentAnimaticBeat.shotId"
           class="animaticImg" />
+        <video v-else-if="isAnimaticVideo" :key="currentAnimaticBeat.shotId" :src="currentAnimaticBeat.draftMediaUrl || undefined" controls preload="metadata" class="animaticImg" />
         <div v-else class="animaticSlate">
           <div class="slateTop">
             <span class="badge">{{ currentAnimaticBeat.shotId }}</span>
@@ -245,6 +246,7 @@ type BeatSummary = {
   controlLevel: string;
   goal: string;
   draftMediaUrl?: string | null;
+  draftMediaRel?: string | null;
 };
 
 type CanvasFilter = {
@@ -266,7 +268,7 @@ type SyncResponse = {
   graph: {
     project: { pausedAt02a: boolean };
     stages: StageItem[];
-    ledger: { knownUsd: number; subscriptionCount: number; dryPreviewCount: number };
+    ledger: { knownUsd: number; cashUsd?: number; subscriptionEquivalentUsd?: number; subscriptionCount: number; dryPreviewCount: number };
     canvasFilter?: CanvasFilter;
     beats02b?: BeatSummary[];
     toonflowCanvas?: { nodes?: unknown[]; edges?: unknown[] };
@@ -299,7 +301,7 @@ const stages = ref<StageItem[]>([
 ]);
 const activeStageId = ref("02A");
 const pausedAt02a = ref(false);
-const ledger = reactive({ knownUsd: 0, subscriptionCount: 0, dryPreviewCount: 0 });
+const ledger = reactive({ knownUsd: 0, cashUsd: 0, subscriptionEquivalentUsd: 0, subscriptionCount: 0, dryPreviewCount: 0 });
 const canvasFilter = reactive<CanvasFilter>({
   sceneFilter: "ALL",
   shotPage: 1,
@@ -322,6 +324,7 @@ const animaticIdx = ref(0);
 const animaticPlaying = ref(false);
 let animaticTimer: ReturnType<typeof setTimeout> | null = null;
 const currentAnimaticBeat = computed(() => beats02b.value[animaticIdx.value] ?? null);
+const isAnimaticVideo = computed(() => /\.mp4(?:[?&#]|$)/i.test(currentAnimaticBeat.value?.draftMediaRel || currentAnimaticBeat.value?.draftMediaUrl || ""));
 
 const newForm = reactive({
   title: "",
@@ -407,6 +410,8 @@ function applyGraphSummary(graph: SyncResponse["graph"]) {
   stages.value = graph.stages || stages.value;
   pausedAt02a.value = !!graph.project?.pausedAt02a;
   ledger.knownUsd = graph.ledger?.knownUsd ?? 0;
+  ledger.cashUsd = graph.ledger?.cashUsd ?? ledger.knownUsd;
+  ledger.subscriptionEquivalentUsd = graph.ledger?.subscriptionEquivalentUsd ?? 0;
   ledger.subscriptionCount = graph.ledger?.subscriptionCount ?? 0;
   ledger.dryPreviewCount = graph.ledger?.dryPreviewCount ?? 0;
   beats02b.value = graph.beats02b || [];
@@ -882,6 +887,11 @@ onScopeDispose(() => {
       .dot {
         background: #3b82f6;
       }
+    }
+
+    &.warning {
+      color: var(--el-color-warning);
+      border-color: var(--el-color-warning);
     }
 
     &.failed {

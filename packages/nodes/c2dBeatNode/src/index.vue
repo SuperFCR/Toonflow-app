@@ -29,6 +29,9 @@
         @pointerdown.stop />
       <img v-else-if="beat.draftMediaUrl" :src="beat.draftMediaUrl" class="draftMedia" />
 
+      <div v-if="beat.cameraPerspective || beat.secondaryMotion" class="goalText">{{ beat.cameraPerspective }} · {{ beat.secondaryMotion }}</div>
+      <div v-if="beat.masterAudioBinding?.track_id" class="goalText">母带 {{ beat.masterAudioBinding.track_id }} [{{ beat.masterAudioBinding.audio_t0 }}–{{ beat.masterAudioBinding.audio_t1 }}] {{ beat.masterAudioBinding.lyric_excerpt }}</div>
+      <div v-if="beat.transitionFromPrev?.cut_motivation" class="goalText">{{ beat.cutTransition }} · {{ beat.transitionFromPrev.cut_motivation }}</div>
       <div class="goalText">{{ beat.goal || "分镜叙事意图" }}</div>
 
       <div class="footerRow">
@@ -45,7 +48,7 @@
     <div class="formGrid">
       <label>景别 (shotSize)</label>
       <el-select v-model="form.shotSize">
-        <el-option v-for="s in ['ECU', 'CU', 'MCU', 'MS', 'MLS', 'WS', 'EWS']" :key="s" :label="s" :value="s" />
+        <el-option v-for="s in ['wide', 'full', 'medium', 'ECU', 'CU', 'MCU', 'MS', 'MLS', 'WS', 'EWS', 'OTS', 'POV']" :key="s" :label="s" :value="s" />
       </el-select>
       <label>运镜 (cameraMotion)</label>
       <el-input v-model="form.cameraMotion" />
@@ -78,6 +81,12 @@ import { nodeSkeleton, nodeTools, useNode, z, type NodeHandle } from "@toonflow/
 import { c2dPost, emitC2dRefresh } from "@toonflow/node-shared/c2dClient";
 
 type BeatData = {
+  cameraPerspective?: string;
+  secondaryMotion?: string;
+  cutTransition?: string;
+  masterAudioBinding?: { track_id?: string; audio_t0?: number; audio_t1?: number; lyric_excerpt?: string };
+  transitionFromPrev?: { cut_motivation?: string };
+  propStateVersions?: Record<string, string>;
   projectId?: string;
   shotId?: string;
   sceneId?: string;
@@ -162,6 +171,7 @@ function openAnimatic() {
 function highlightUpstream() {
   const wantedIds = new Set<string>([
     currentNodeId,
+    "c2d_script_01",
     ...(beat.value.upstreamCardIds ?? []).map(c => `c2d_02a_${c}`),
   ]);
   const matchedIds: string[] = [];

@@ -9,14 +9,23 @@
 
     <div class="c2dCutCard">
       <div class="qcBar">
-        <el-tag size="small" :type="cut.hasFinalMp4 ? 'success' : 'warning'" effect="dark">
-          {{ cut.hasFinalMp4 ? "🎬 成片就绪" : "⏳ 待重拼" }}
+        <el-tag size="small" :type="cut.qc?.ok === false ? 'danger' : cut.qc?.ok === true ? 'success' : 'warning'" effect="dark">
+          {{ cut.qc?.ok === false ? "⚠ QC 未通过" : cut.qc?.ok === true ? "✓ QC 通过" : cut.hasFinalMp4 ? "成片待质检" : "⏳ 待重拼" }}
         </el-tag>
         <el-tag size="small" type="info">总片长 {{ cut.totalTimelineSec ?? 0 }}s</el-tag>
         <el-tag v-if="cut.qc?.lufs != null" size="small" type="success">{{ cut.qc.lufs }} LUFS</el-tag>
         <el-tag v-if="cut.qc?.avDeltaSec != null" size="small" type="info">ΔAV {{ cut.qc.avDeltaSec }}s</el-tag>
       </div>
 
+      <div v-if="cut.qc?.issues?.length" class="qcIssues" role="alert">
+        <div v-for="(issue, idx) in cut.qc.issues" :key="idx">{{ issueText(issue) }}</div>
+      </div>
+      <details v-if="cut.qc?.reworkRecommendations?.length" class="nodrag nopan"><summary>返修建议</summary><pre>{{ JSON.stringify(cut.qc.reworkRecommendations, null, 2) }}</pre></details>
+      <a v-if="cut.qc?.contactSheetUrl" :href="cut.qc.contactSheetUrl" target="_blank" rel="noopener">查看终审接触表</a>
+      <audio v-if="cut.qc?.audioCheckUrl" :src="cut.qc.audioCheckUrl" controls preload="none" />
+      <div v-if="cut.pendingPostAudioCues?.length" role="alert">待补配乐 {{ cut.pendingPostAudioCues.length }} 项</div>
+      <details v-if="cut.postAudioCues?.length" class="nodrag nopan"><summary>后期配乐切轴</summary><pre>{{ JSON.stringify(cut.postAudioCues, null, 2) }}</pre></details>
+      <el-button v-if="cut.cleanMp4Url" size="small" class="nodrag nopan" @click="previewClean = !previewClean">{{ previewClean ? "切回成片" : "干声对照" }}</el-button>
       <video
         v-if="previewMp4Url"
         :src="previewMp4Url"
@@ -33,9 +42,13 @@
           <span class="trackTag">V1</span>
           <div class="trackLane">
             <div
-              v-for="cl in (cut.clips ?? []).slice(0, 18)"
+              v-for="cl in (cut.clips ?? [])"
               :key="cl.callId"
-              class="clipTick"
+              class="clipTick nodrag nopan"
+              role="button"
+              tabindex="0"
+              @click.stop="highlightClip(cl)"
+              @keydown.enter="highlightClip(cl)"
               :class="{ ready: Boolean(cl.videoRel), muted: cl.muted, lcut: (cl.audioHandleSec ?? 0) > 0 }"
               :style="{ flexGrow: Math.max(1, cl.durationSec || 2) }"
               :title="`${cl.callId} (${cl.durationSec ?? 4}s${cl.audioHandleSec ? ` · L-cut +${cl.audioHandleSec}s` : ''})`" />
@@ -81,6 +94,9 @@
               <strong>#{{ idx + 1 }} {{ cl.callId }}</strong>
               <el-tag v-if="cl.audioHandleSec > 0" size="small" type="success">L-cut +{{ cl.audioHandleSec }}s</el-tag>
             </div>
+            <el-button size="small" text @click="highlightClip(cl)">🔗 反查 Rollout / 分镜 / 资产 / 剧本</el-button>
+            <small v-if="cl.rationale">EDL [{{ cl.edlTrimInSec }}–{{ cl.edlTrimOutSec }}s] · {{ cl.transitionIn?.type }} · {{ cl.audioPolicy }}<br />{{ cl.rationale }}</small>
+            <el-tag v-if="cl.flaggedForRegen" size="small" type="danger">建议重生成</el-tag>
             <div v-if="cl.takes?.length" class="takePickRow">
               <span>选用 Take</span>
               <el-select
@@ -96,13 +112,21 @@
               <el-input-number v-model="cl.inSec" size="small" :min="0" :max="14" :step="0.2" />
               <span>出点(s)</span>
               <el-input-number v-model="cl.outSec" size="small" :min="0.4" :max="cl.maxDurationSec || 15" :step="0.2" />
-              <el-switch v-model="cl.muted" activeText="静音" />
+              <el-switch v-if="cut.assemblyMode !== 'native'" v-model="cl.muted" activeText="静音" />
             </div>
           </div>
         </div>
       </div>
 
-      <div class="audioTracksGrid">
+      <div v-if="cut.assemblyMode === 'native'" class="audioTracksGrid">
+        <div class="audioBusCard">
+          <strong>原生 EDL 音轨策略</strong>
+          <small>重拼保留原生母带锁拍、音频手柄与字幕策略；切点可在上方调整。成片重拼后需重新终审。</small>
+          <audio v-if="cut.tracks?.roomToneUrl" :src="cut.tracks.roomToneUrl" controls preload="none" class="busAudio" />
+          <div v-for="track in cut.tracks?.masterTracks || []" :key="track.trackId"><span>{{ track.title }}</span><audio v-if="track.mediaUrl" :src="track.mediaUrl" controls preload="none" class="busAudio" /></div>
+        </div>
+      </div>
+      <div v-else class="audioTracksGrid">
         <div class="audioBusCard">
           <strong>🎙️ A1 对白主轨增益 ({{ tracksForm.dialogueGainDb }} dB)</strong>
           <el-slider v-model="tracksForm.dialogueGainDb" :min="-24" :max="6" :step="1" />
@@ -121,7 +145,7 @@
             <el-switch v-model="tracksForm.masterAudioMuted" activeText="静音" />
           </div>
           <el-slider v-model="tracksForm.masterAudioGainDb" :min="-36" :max="6" :step="1" />
-          <audio v-if="cut.tracks?.masterTrackUrl" :src="cut.tracks.masterTrackUrl" controls preload="none" class="busAudio" />
+          <div v-for="track in cut.tracks?.masterTracks || []" :key="track.trackId"><span>{{ track.title }}</span><audio v-if="track.mediaUrl" :src="track.mediaUrl" controls preload="none" class="busAudio" /></div>
         </div>
         <div class="audioBusCard">
           <div class="busHead">
@@ -142,6 +166,7 @@
 
 <script setup lang="ts">
 import { computed, reactive, ref, watch, watchEffect } from "vue";
+import { useVueFlow } from "@vue-flow/core";
 import { IconScissors } from "@tabler/icons-vue";
 import { ElButton, ElDialog, ElInputNumber, ElMessage, ElOption, ElSelect, ElSlider, ElSwitch, ElTag } from "element-plus";
 import { nodeSkeleton, nodeTools, useNode, z, type NodeHandle } from "@toonflow/nodes-scaffold/runtime";
@@ -154,6 +179,15 @@ type ClipTake = {
 };
 
 type TimelineClip = {
+  upstreamRolloutNodeId?: string;
+  upstreamBeatNodeIds?: string[];
+  upstreamCardIds?: string[];
+  edlTrimInSec?: number;
+  edlTrimOutSec?: number;
+  transitionIn?: { type?: string };
+  audioPolicy?: string;
+  rationale?: string;
+  flaggedForRegen?: boolean;
   callId: string;
   selectedTakeId?: string | null;
   takes?: ClipTake[];
@@ -176,7 +210,12 @@ type FinalVersion = {
 
 type FinalCutData = {
   projectId?: string;
+  assemblyMode?: "native" | "dry_preview";
   finalMp4Url?: string | null;
+  cleanMp4Url?: string | null;
+  postAudioCues?: Record<string, unknown>[];
+  pendingPostAudioCues?: Record<string, unknown>[];
+  edlSummary?: Record<string, unknown>;
   hasFinalMp4?: boolean;
   totalTimelineSec?: number;
   readyClipsCount?: number;
@@ -193,9 +232,14 @@ type FinalCutData = {
     roomToneUrl?: string | null;
     masterTrackUrl?: string | null;
     masterTrackTitle?: string | null;
+    masterTracks?: { trackId: string; title?: string; mediaUrl?: string | null }[];
   };
   qc?: {
-    ok?: boolean;
+    ok?: boolean | null;
+    issues?: (string | Record<string, unknown>)[];
+    reworkRecommendations?: Record<string, unknown>[];
+    contactSheetUrl?: string | null;
+    audioCheckUrl?: string | null;
     lufs?: number | null;
     avDeltaSec?: number | null;
   };
@@ -213,10 +257,27 @@ defineOptions({
 const { node, nodeProps, outputs } = useNode({ label: "05 多轨终剪交付" });
 const cut = computed<FinalCutData>(() => ((node.data as { c2d?: FinalCutData }).c2d ?? {}));
 const selectedVerUrl = ref<string | null>(null);
+const previewClean = ref(false);
+const flow = useVueFlow();
+function issueText(issue: string | Record<string, unknown>) {
+  return typeof issue === "string" ? issue : String(issue.notes || issue.message || issue.reason || JSON.stringify(issue));
+}
+function highlightClip(clip: TimelineClip) {
+  const wanted = new Set(["c2d_script_01", `c2d_${clip.upstreamRolloutNodeId || `rollout_${clip.callId}`}`,
+    ...(clip.upstreamBeatNodeIds || []).map(id => `c2d_${id}`), ...(clip.upstreamCardIds || []).map(id => `c2d_02a_${id}`)]);
+  const matched: string[] = [];
+  for (const n of flow.nodes.value) {
+    n.selected = wanted.has(n.id);
+    if (n.selected) matched.push(n.id);
+  }
+  if (matched.length) void flow.fitView({ nodes: matched, padding: 0.18, maxZoom: 0.92, duration: 260 });
+  const missing = [...wanted].filter(id => !matched.includes(id)).length;
+  ElMessage.info(`已追溯 ${clip.callId}${missing ? `；${missing} 个关联节点在其他页或场景，请切换顶栏分页查看` : ""}`);
+}
 watch(() => cut.value.finalMp4Url, () => {
   selectedVerUrl.value = null;
 });
-const previewMp4Url = computed(() => selectedVerUrl.value ?? cut.value.finalMp4Url ?? null);
+const previewMp4Url = computed(() => previewClean.value ? cut.value.cleanMp4Url : selectedVerUrl.value ?? cut.value.finalMp4Url ?? null);
 
 watchEffect(() => {
   const st = typeof node.style === "object" && node.style ? (node.style as Record<string, unknown>) : {};
@@ -297,8 +358,8 @@ async function saveTimelineOnly() {
   try {
     await c2dPost("editTimeline", {
       projectId: cut.value.projectId,
-      clips: editableClips.value,
-      tracks: { ...tracksForm },
+      clips: editableClips.value.map(cl => cut.value.assemblyMode === "native" ? { ...cl, muted: false } : cl),
+      ...(cut.value.assemblyMode === "native" ? {} : { tracks: { ...tracksForm } }),
     });
     ElMessage.success("Stage 05 多轨入出点与声场参数已保存");
     emitC2dRefresh(cut.value.projectId);
@@ -459,12 +520,16 @@ nodeTools.register({
       .trackLane {
         flex: 1;
         min-width: 0;
-        height: 12px;
+        height: 18px;
+        overflow-x: auto;
         display: flex;
         gap: 2px;
 
         .clipTick {
-          height: 100%;
+          flex-shrink: 0;
+          min-width: 14px;
+          cursor: pointer;
+          height: 12px;
           border-radius: 2px;
           background: rgba(100, 116, 139, 0.45);
           border-bottom: 2px solid transparent;
