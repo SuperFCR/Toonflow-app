@@ -28,7 +28,7 @@
         <div v-if="editState === 'stale'" class="staleBanner">
           <span>{{ cameraEditStateLabel("stale") }}<template v-if="staleReason">：{{ cameraStaleReasonLabel(staleReason) }}</template></span>
           <el-button size="small" :disabled="busy" @click="startFromAuto">以当前自动机位重新开始</el-button>
-          <el-button v-if="mode !== 'fix'" size="small" type="danger" plain :disabled="busy" @click="runApply('clear')">删除这条手控（免费，不调用大模型）</el-button>
+          <el-button v-if="mode !== 'fix'" size="small" type="danger" plain :disabled="busy || readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click="runApply('clear')">删除这条手控（免费，不调用大模型）</el-button>
         </div>
 
         <div ref="stage" class="deskStage">
@@ -136,14 +136,17 @@
         </div>
 
         <div class="footerRow">
-          <span class="busyText">{{ busyText }}</span>
+          <span class="busyText">{{ busyText || (readOnly ? c2dReadOnlyTip : "") }}</span>
           <el-button @click="requestClose">{{ mode === "fix" ? "取消" : "关闭" }}</el-button>
           <template v-if="mode === 'fix'">
             <el-button type="primary" :disabled="!canUsePath" @click="handBack">下一步：看重拍影响</el-button>
           </template>
           <template v-else>
-            <el-button :disabled="busy || !hasRecord" @click="runApply('clear')">{{ wbTerm("clearFree") }}</el-button>
-            <el-button type="primary" :loading="busy" :disabled="!canApply" @click="runApply('save')">{{ wbTerm("applyFree") }}</el-button>
+            <el-button :disabled="busy || readOnly || !hasRecord" :title="readOnly ? c2dReadOnlyTip : ''" @click="runApply('clear')">{{ wbTerm("clearFree") }}</el-button>
+            <el-button type="primary" :loading="busy" :disabled="!canApply || readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click="runApply('save')">{{ wbTerm("applyFree") }}</el-button>
+            <el-tooltip v-if="previsReady" content="接着预演跑 03 编译、04 拍视频、05 剪辑；先估价，确认按钮上写着金额" placement="top" :showArrow="false">
+              <el-button type="success" :disabled="busy" @click="startFilm">🎬 开始出片</el-button>
+            </el-tooltip>
           </template>
         </div>
       </template>
@@ -156,8 +159,8 @@ import { computed, nextTick, onBeforeUnmount, ref, shallowRef, useTemplateRef, w
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { TransformControls } from "three/addons/controls/TransformControls.js";
-import { ElButton, ElDialog, ElMessage, ElMessageBox, ElTag } from "element-plus";
-import { emitC2dRefresh } from "@toonflow/node-shared/c2dClient";
+import { ElButton, ElDialog, ElMessage, ElMessageBox, ElTag, ElTooltip } from "element-plus";
+import { c2dReadOnlyTip, emitC2dOpenRunDialog, emitC2dRefresh, useC2dRunState } from "@toonflow/node-shared/c2dClient";
 import {
   cameraEditStateLabel,
   cameraSourceLabel,
@@ -301,6 +304,9 @@ const shownAllowDraftVideo = computed(() => (keyframes.value.length && preview.v
 const pathUsable = computed(() => keyframes.value.length > 0 && !allKeyframeErrors.value.length && !previewLoading.value && !unsavedPose.value);
 const canApply = computed(() => !busy.value && pathUsable.value && (dirty.value || editState.value === "pending" || editState.value === "stale"));
 const canUsePath = computed(() => !busy.value && pathUsable.value);
+// D7: the project is read-only while it runs; after a previs run the desk offers 开始出片 too.
+const { readOnly, run } = useC2dRunState(() => props.projectId);
+const previsReady = computed(() => !readOnly.value && run.value?.state === "previs_ready");
 
 const playheadPercent = computed(() => percentOf(currentTime.value));
 const ticks = computed(() => {
@@ -1037,6 +1043,21 @@ function requestClose() {
   void beforeClose(() => emit("update:modelValue", false));
 }
 
+// 开始出片 goes on with the applied cameras only: a draft that was never applied stays in this browser.
+async function startFilm() {
+  if (busy.value || !previsReady.value) return;
+  if (dirty.value || unsavedPose.value) {
+    const ok = await ElMessageBox.confirm(
+      "还有没套用的机位草稿。开始出片只用已经套用的机位；草稿留在本机浏览器里，不会进入这次出片。要用它，请先点「按新轨迹重做预演」。",
+      "开始出片",
+      { confirmButtonText: "仍然开始出片", cancelButtonText: "回去套用", type: "warning", closeOnClickModal: false, distinguishCancelAndClose: true },
+    ).then(() => true, () => false);
+    if (!ok) return;
+  }
+  emitC2dOpenRunDialog({ projectId: props.projectId, target: "continue" });
+  emit("update:modelValue", false);
+}
+
 function handBack() {
   if (!canUsePath.value) return;
   emit("next", { keyframes: cloneKeyframes(keyframes.value), interpolation: interpolation.value });
@@ -1047,7 +1068,7 @@ function handBack() {
 let waitAbort: AbortController | null = null;
 
 function confirmMarked(callIds: string[]) {
-  return ElMessageBox.confirm(wbTerm("markedCallsHint").replace("{calls}", callIds.join("、")), "这些段会标为『条件已变·待确认』", {
+  return ElMessageBox.confirm(wbTerm("markedCallsHint").replace("{calls}", callIds.join("、")), "这些段会标为『条件已变·待人工确认』", {
     confirmButtonText: "继续重做预演（免费）",
     cancelButtonText: "取消",
     type: "warning",

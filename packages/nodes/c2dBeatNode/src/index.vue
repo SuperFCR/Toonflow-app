@@ -1,8 +1,7 @@
 <template>
-  <nodeSkeleton v-bind="nodeProps" :previewReady="true" :topVisible="Boolean(node.selected) && !busy" topWidth="max-content">
+  <nodeSkeleton v-bind="nodeProps" :previewReady="true" :topVisible="Boolean(node.selected)" topWidth="max-content">
     <template #top>
       <div class="c2dTopToolbar nodrag nopan" @pointerdown.stop @mousedown.stop @dblclick.stop>
-        <el-button size="small" type="primary" @click.stop="openEdit">📝 {{ beatLabel("studioNote") }}</el-button>
         <el-button size="small" @click.stop="openAnimatic">▶ {{ beatLabel("animatic") }}</el-button>
         <el-button size="small" @click.stop="highlightUpstream">🔗 {{ beatLabel("lineageHighlight") }}</el-button>
       </div>
@@ -40,17 +39,22 @@
         </el-button>
       </div>
 
-      <div v-if="wb && cameraEdit" class="cameraRow nodrag nopan" @pointerdown.stop>
-        <template v-if="cameraEdit.supported">
+      <div v-if="wb && (cameraEdit || wb.callId)" class="cameraRow nodrag nopan" @pointerdown.stop>
+        <template v-if="cameraEdit?.supported">
           <el-tooltip :disabled="!cameraTip" :content="cameraTip" placement="top" :showArrow="false">
             <el-tag size="small" :type="cameraStateTag" effect="plain">{{ cameraEditStateLabel(cameraEdit.state) }}</el-tag>
           </el-tooltip>
           <el-button size="small" text type="primary" @click.stop="openDesk">{{ wbTerm("cameraDesk") }}</el-button>
-          <el-button v-if="wb.callId" size="small" text type="warning" @click.stop="openFix">{{ wbTerm("fixSegment") }}</el-button>
         </template>
-        <el-tooltip v-else :content="cameraEditReasonLabel(cameraEdit.reason ?? '', wb.renderer)" placement="top" :showArrow="false">
+        <el-tooltip v-else-if="cameraEdit" :content="cameraEditReasonLabel(cameraEdit.reason ?? '', wb.renderer)" placement="top" :showArrow="false">
           <el-tag size="small" type="info" effect="plain">{{ wbTerm("cameraEditUnavailable") }}</el-tag>
         </el-tooltip>
+        <template v-if="wb.callId">
+          <el-tooltip :content="runReadOnly ? c2dReadOnlyTip : beatLabel('reviseTip')" placement="top" :showArrow="false">
+            <el-button size="small" text type="warning" :disabled="runReadOnly" @click.stop="openRevise('ask')">{{ wbTerm("fixSegment") }}</el-button>
+          </el-tooltip>
+          <el-button size="small" text @click.stop="openRevise('records')">{{ beatLabel("revisions") }}</el-button>
+        </template>
       </div>
 
       <div v-if="wb && sceneReview && (sceneReview.pending || reviewing)" class="cameraRow nodrag nopan" @pointerdown.stop>
@@ -63,7 +67,8 @@
           text
           type="warning"
           :loading="reviewing"
-          :disabled="reviewing"
+          :disabled="reviewing || runReadOnly"
+          :title="runReadOnly ? c2dReadOnlyTip : ''"
           @click.stop="requestSceneReview">
           {{ reviewing ? wbTerm("sceneReviewRunning") : wbTerm("sceneReviewButton") }}
         </el-button>
@@ -93,49 +98,10 @@
         <span class="metaText">{{ beat.sceneId }} · {{ beat.durationSec }}s</span>
         <div class="footerBtns nodrag nopan" @pointerdown.stop>
           <el-button size="small" text @click.stop="highlightUpstream">🔗 {{ beatLabel("lineage") }}</el-button>
-          <el-button size="small" type="primary" plain @click.stop="openEdit">{{ beatLabel("note") }}</el-button>
         </div>
       </div>
     </div>
   </nodeSkeleton>
-
-  <el-dialog v-model="editVisible" :title="`${beatLabel('studioNote')} · ${beat.shotId}`" width="500px" appendToBody>
-    <div class="readOnlyHint">
-      <template v-if="beat.paramsReadOnly">
-        {{ beatLabel("readOnlyNative") }}
-        <div v-if="cameraEdit && !cameraEdit.supported">{{ cameraEditReasonLabel(cameraEdit.reason ?? "", wb?.renderer) }}</div>
-      </template>
-      <template v-else>
-        {{ beatLabel("offlineHint") }}
-      </template>
-    </div>
-    <div class="formGrid">
-      <label>{{ beatLabel("note") }}</label>
-      <el-input v-model="form.note" type="textarea" :rows="3" maxlength="500" show-word-limit :placeholder="beatLabel('notePlaceholder')" />
-      <label>{{ beatLabel("shotSize") }}</label>
-      <el-select v-model="form.shotSize" :disabled="readOnly">
-        <el-option v-for="s in ['wide', 'full', 'medium', 'ECU', 'CU', 'MCU', 'MS', 'MLS', 'WS', 'EWS', 'OTS', 'POV']" :key="s" :label="s" :value="s" />
-      </el-select>
-      <label>{{ beatLabel("cameraMove") }}</label>
-      <el-input v-model="form.cameraMotion" :disabled="readOnly" />
-      <label>{{ beatLabel("controlLevel") }}</label>
-      <el-select v-model="form.controlLevel" :disabled="readOnly">
-        <el-option v-for="lv in ['L1', 'L2', 'L3', 'L4']" :key="lv" :label="lv" :value="lv" />
-      </el-select>
-      <label>{{ beatLabel("cameraYaw") }}</label>
-      <el-input-number v-model="form.cameraYawDeg" :min="-180" :max="180" :step="5" :disabled="readOnly" />
-      <label>{{ beatLabel("duration") }}</label>
-      <el-input-number v-model="form.durationSec" :min="0.5" :max="15" :step="0.5" :disabled="readOnly" />
-      <label>{{ beatLabel("audioHandle") }}</label>
-      <el-input-number v-model="form.audioHandleSec" :min="0" :max="5" :step="0.2" :disabled="readOnly" />
-      <label>{{ beatLabel("goal") }}</label>
-      <el-input v-model="form.goal" type="textarea" :rows="3" :disabled="readOnly" />
-    </div>
-    <template #footer>
-      <el-button @click="editVisible = false">{{ beatLabel("cancel") }}</el-button>
-      <el-button type="primary" :loading="busy" @click="savePatch">{{ readOnly ? beatLabel("saveNote") : beatLabel("save") }}</el-button>
-    </template>
-  </el-dialog>
 
   <el-dialog v-model="detailVisible" :title="`${wbTerm('details')} · ${beat.shotId}`" width="720px" appendToBody @close="detailVideoEl?.pause()">
     <div v-if="wb" class="wbDetail">
@@ -219,22 +185,34 @@
   </el-dialog>
 
   <cameraDesk v-if="deskMounted && beat.projectId && beat.shotId" v-model="deskVisible" :projectId="beat.projectId" :shotId="beat.shotId" />
-  <fixDialog
-    v-if="fixMounted && beat.projectId && beat.shotId"
-    v-model="fixVisible"
+  <reviseDialog
+    v-if="reviseMounted && beat.projectId && beat.shotId"
+    v-model="reviseVisible"
     :projectId="beat.projectId"
     :shotId="beat.shotId"
     :callId="wb?.callId ?? null"
+    :source="reviseSource"
+    :startAt="reviseStartAt"
+    @navigate="onReviseNavigate"
   />
+  <c2dSpendConfirm ref="spendConfirm" />
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, reactive, ref, useTemplateRef, watch, watchEffect } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch, watchEffect } from "vue";
 import { useVueFlow } from "@vue-flow/core";
 import { IconCamera } from "@tabler/icons-vue";
-import { ElButton, ElDialog, ElImage, ElInput, ElInputNumber, ElMessage, ElMessageBox, ElOption, ElSelect, ElTag, ElTooltip } from "element-plus";
-import { nodeSkeleton, nodeTools, useNode, z, type NodeHandle } from "@toonflow/nodes-scaffold/runtime";
-import { c2dPost, emitC2dRefresh } from "@toonflow/node-shared/c2dClient";
+import { ElButton, ElDialog, ElImage, ElMessage, ElTag, ElTooltip } from "element-plus";
+import { nodeSkeleton, useNode, type NodeHandle } from "@toonflow/nodes-scaffold/runtime";
+import {
+  c2dReadOnlyTip,
+  emitC2dOpenPeerCard,
+  emitC2dRefresh,
+  takeC2dPendingRevise,
+  useC2dRunState,
+  type C2dOpenReviseDetail,
+} from "@toonflow/node-shared/c2dClient";
+import c2dSpendConfirm from "@toonflow/node-shared/c2dSpendConfirm";
 import {
   cameraEditReasonLabel,
   cameraEditStateLabel,
@@ -259,7 +237,7 @@ import { activeSceneReviewJob, startSceneReview, waitC2dJob, type SceneReviewJob
 import { useVideoSegment } from "@toonflow/node-shared/useVideoSegment";
 import { beatLabel } from "./beatLabels";
 import cameraDesk from "./cameraDesk.vue";
-import fixDialog from "./fixDialog.vue";
+import reviseDialog, { type ReviseNavigate } from "./reviseDialog.vue";
 
 type BeatData = BeatMediaFields & {
   cameraPerspective?: string;
@@ -285,16 +263,6 @@ type BeatData = BeatMediaFields & {
   paramsReadOnly?: boolean;
 };
 
-type ShotParams = {
-  shotSize: string;
-  cameraMotion: string;
-  controlLevel: string;
-  cameraYawDeg: number;
-  durationSec: number;
-  audioHandleSec: number;
-  goal: string;
-};
-
 defineOptions({
   inheritAttrs: false,
   icon: IconCamera,
@@ -306,11 +274,10 @@ defineOptions({
 
 const { id: currentNodeId, node, nodeProps, outputs } = useNode({ label: "02B 分镜卡" });
 const flow = useVueFlow();
-const localPatch = ref<Partial<BeatData>>({});
-watch(() => (node.data as { c2d?: BeatData }).c2d, () => {
-  localPatch.value = {};
-});
-const beat = computed<BeatData>(() => ({ ...((node.data as { c2d?: BeatData }).c2d ?? {}), ...localPatch.value }));
+const beat = computed<BeatData>(() => (node.data as { c2d?: BeatData }).c2d ?? {});
+// D7: while the project runs every write button is grey (the stage bar publishes the run state).
+const { readOnly: runReadOnly } = useC2dRunState(() => beat.value.projectId);
+const spendConfirm = useTemplateRef<InstanceType<typeof c2dSpendConfirm>>("spendConfirm");
 
 const TIP_ISSUES = 8;
 const wb = computed(() => beat.value.whitebox ?? null);
@@ -355,17 +322,68 @@ const cameraTip = computed(() => {
 });
 const deskVisible = ref(false);
 const deskMounted = ref(false);
-const fixVisible = ref(false);
-const fixMounted = ref(false);
+const reviseVisible = ref(false);
+const reviseMounted = ref(false);
+const reviseSource = ref<"fix_dialog" | "cut_panel">("fix_dialog");
+const reviseStartAt = ref<"ask" | "records">("ask");
 
 function openDesk() {
   deskMounted.value = true;
   deskVisible.value = true;
 }
 
-function openFix() {
-  fixMounted.value = true;
-  fixVisible.value = true;
+function openRevise(startAt: "ask" | "records", source: "fix_dialog" | "cut_panel" = "fix_dialog") {
+  reviseSource.value = source;
+  reviseStartAt.value = startAt;
+  reviseMounted.value = true;
+  reviseVisible.value = true;
+}
+
+// 「哪里不满意」 from the cut panel: the stage bar moves the canvas here and names this shot (routedShotId).
+function acceptRevise(detail: C2dOpenReviseDetail | null | undefined) {
+  if (!detail || detail.projectId !== beat.value.projectId || detail.routedShotId !== beat.value.shotId) return;
+  if (wb.value?.callId && detail.callId !== wb.value.callId) return;
+  openRevise("ask", detail.source === "cut_panel" ? "cut_panel" : "fix_dialog");
+}
+
+function onOpenReviseEvent(ev: Event) {
+  const detail = (ev as CustomEvent<C2dOpenReviseDetail>).detail;
+  if (!detail?.routedShotId || detail.projectId !== beat.value.projectId || detail.routedShotId !== beat.value.shotId) return;
+  // Taken once, so a second card of the same shot (or a late mount) does not open it again.
+  acceptRevise(takeC2dPendingRevise(beat.value.projectId, beat.value.shotId));
+}
+
+onMounted(() => {
+  window.addEventListener("c2dOpenRevise", onOpenReviseEvent);
+  acceptRevise(takeC2dPendingRevise(beat.value.projectId, beat.value.shotId));
+});
+onBeforeUnmount(() => window.removeEventListener("c2dOpenRevise", onOpenReviseEvent));
+
+function focusNodes(ids: string[]) {
+  const present = ids.filter(id => flow.findNode(id));
+  for (const n of flow.nodes.value) n.selected = present.includes(n.id);
+  if (present.length) void flow.fitView({ nodes: present, padding: 0.25, maxZoom: 0.95, duration: 260 });
+  return present.length > 0;
+}
+
+function onReviseNavigate(target: ReviseNavigate) {
+  const projectId = beat.value.projectId;
+  if (!projectId) return;
+  if (target.kind === "openCard") {
+    const found = target.nodeId ? focusNodes([target.nodeId]) : false;
+    if (found) ElMessage.info(target.message);
+    else ElMessage.warning(`画布上没找到这张 02A 卡${target.nodeId ? `（${target.nodeId}）` : ""}，请在 02A 区域里找它。`);
+    return;
+  }
+  if (!target.callId) return;
+  if (target.kind === "openRollout") {
+    focusNodes([`c2d_rollout_${target.callId}`]);
+    emitC2dOpenPeerCard("rollout", { projectId, callId: target.callId });
+  } else {
+    focusNodes(["c2d_cut_05"]);
+    emitC2dOpenPeerCard("cutPanel", { projectId, callId: target.callId });
+  }
+  ElMessage.info(target.message);
 }
 
 // B13: after a hand-set camera apply the scene is 「待复审」; the gate does not review it, the user asks here (LLM).
@@ -399,22 +417,21 @@ async function followSceneReview(projectId: string, jobId: string) {
   }
 }
 
+// Calls the LLM: the shared spend confirm shows the estimate (or 「调用大模型，费用未知」) before it starts.
 async function requestSceneReview() {
   const review = sceneReview.value;
   const projectId = beat.value.projectId;
-  if (!review || !projectId || reviewing.value) return;
+  if (!review || !projectId || reviewing.value || runReadOnly.value || !spendConfirm.value) return;
   try {
-    await ElMessageBox.confirm(wbTerm("sceneReviewConfirm").replace("{scene}", review.sceneId), wbTerm("sceneReviewButton"), {
-      confirmButtonText: "调用大模型复查",
-      cancelButtonText: "取消",
-      type: "warning",
+    const outcome = await spendConfirm.value.run({
+      title: wbTerm("sceneReviewButton"),
+      actionLabel: "调用大模型复查",
+      request: { projectId, kind: "sceneReview", params: { sceneId: review.sceneId } },
+      fallbackLabel: "调用大模型，费用未知",
+      lines: [wbTerm("sceneReviewConfirm").replace("{scene}", review.sceneId)],
+      exec: () => startSceneReview(projectId, review.sceneId),
     });
-  } catch {
-    return;
-  }
-  try {
-    const { job } = await startSceneReview(projectId, review.sceneId);
-    void followSceneReview(projectId, job.jobId);
+    if (outcome.ok) void followSceneReview(projectId, outcome.result.job.jobId);
   } catch (err) {
     ElMessage.error(err instanceof Error ? err.message : String(err));
   }
@@ -462,34 +479,6 @@ watchEffect(() => {
   }
 });
 
-const editVisible = ref(false);
-const busy = ref(false);
-const readOnly = computed(() => Boolean(beat.value.paramsReadOnly));
-const form = reactive<ShotParams & { note: string }>({
-  shotSize: "MS",
-  cameraMotion: "static",
-  controlLevel: "L2",
-  cameraYawDeg: 0,
-  durationSec: 4.0,
-  audioHandleSec: 0.0,
-  goal: "",
-  note: "",
-});
-let opened: ShotParams & { note: string } = { ...form };
-
-function openEdit() {
-  form.shotSize = beat.value.shotSize || "MS";
-  form.cameraMotion = beat.value.cameraMotion || "static";
-  form.controlLevel = beat.value.controlLevel || "L2";
-  form.cameraYawDeg = beat.value.cameraYawDeg ?? 0;
-  form.durationSec = beat.value.durationSec ?? 4.0;
-  form.audioHandleSec = beat.value.audioHandleSec ?? 0.0;
-  form.goal = beat.value.goal || "";
-  form.note = beat.value.studioNote || "";
-  opened = { ...form };
-  editVisible.value = true;
-}
-
 function openAnimatic() {
   window.dispatchEvent(new CustomEvent("c2dOpenAnimatic", { detail: { shotId: beat.value.shotId } }));
 }
@@ -512,62 +501,6 @@ function highlightUpstream() {
   ElMessage.info(beatLabel("focusedSources", { shot: beat.value.shotId ?? "", n: Math.max(0, matchedIds.length - 1) }));
 }
 
-async function savePatch() {
-  if (!beat.value.projectId || !beat.value.shotId) return;
-  // Send only what changed: native projects accept just the note, and unchanged values are no edit.
-  const keys = (Object.keys(form) as (keyof typeof form)[]).filter(k => form[k] !== opened[k] && (k === "note" || !readOnly.value));
-  if (!keys.length) {
-    editVisible.value = false;
-    return;
-  }
-  const patch = Object.fromEntries(keys.map(k => [k, form[k]]));
-  busy.value = true;
-  try {
-    const res = await c2dPost<{ affectedCalls?: string[] }>("patchShot", {
-      projectId: beat.value.projectId,
-      shotId: beat.value.shotId,
-      patch,
-    });
-    const { note, ...params } = patch as Partial<ShotParams> & { note?: string };
-    localPatch.value = { ...localPatch.value, ...params, ...(note === undefined ? {} : { studioNote: note }) };
-    const marked = res?.affectedCalls?.length ?? 0;
-    ElMessage.success(marked ? beatLabel("savedMarked", { shot: beat.value.shotId, n: marked }) : beatLabel("saved", { shot: beat.value.shotId }));
-    editVisible.value = false;
-    emitC2dRefresh(beat.value.projectId);
-  } catch (err) {
-    ElMessage.error(err instanceof Error ? err.message : beatLabel("saveFailed"));
-  } finally {
-    busy.value = false;
-  }
-}
-
-nodeTools.register({
-  name: "patchBeat",
-  description:
-    "给此分镜写 Studio 批注（note，不触发重拍）。仅在 Offline 预览项目（paramsReadOnly=false）里还能改景别、运镜、机位 Yaw、时长、L-cut 手柄或控制级，改动只影响预览并把对应预览调用标成待重拍；原生项目这些参数只读，后端会拒绝。",
-  parameters: z.strictObject({
-    note: z.string().max(500).optional(),
-    shotSize: z.string().optional(),
-    cameraMotion: z.string().optional(),
-    controlLevel: z.enum(["L1", "L2", "L3", "L4"]).optional(),
-    cameraYawDeg: z.number().min(-360).max(360).optional(),
-    durationSec: z.number().optional(),
-    audioHandleSec: z.number().optional(),
-    goal: z.string().optional(),
-  }),
-  async execute(patch) {
-    if (!beat.value.projectId || !beat.value.shotId) throw new Error("缺少分镜上下文");
-    const res = await c2dPost("patchShot", {
-      projectId: beat.value.projectId,
-      shotId: beat.value.shotId,
-      patch,
-    });
-    const { note, ...params } = patch;
-    localPatch.value = { ...localPatch.value, ...params, ...(note === undefined ? {} : { studioNote: note }) };
-    emitC2dRefresh(beat.value.projectId);
-    return res;
-  },
-});
 </script>
 
 <style lang="scss" scoped>
@@ -706,21 +639,6 @@ nodeTools.register({
       }
     }
   }
-}
-
-.readOnlyHint {
-  margin-bottom: 12px;
-  font-size: 12px;
-  line-height: 1.5;
-  color: var(--el-text-color-secondary);
-}
-
-.formGrid {
-  display: grid;
-  grid-template-columns: 165px 1fr;
-  gap: 10px;
-  align-items: center;
-  font-size: 13px;
 }
 
 .wbDetail {
