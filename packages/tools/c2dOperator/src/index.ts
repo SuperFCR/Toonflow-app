@@ -1,12 +1,28 @@
 import { basename } from "node:path";
 import { z } from "zod";
-import type { ToolPlugin } from "@toonflow/tools-scaffold/runtime";
+import type { QuestionContext, ToolPlugin } from "@toonflow/tools-scaffold/runtime";
 
+// D7: no global offline/live switch and no "auto-approve paid operations". Anything that may cost money is estimated
+// first (POST estimate, read-only) and confirmed by the user through the question channel, with the amount in the
+// confirm option; without a question channel paid operations are refused. Free operations run directly.
 const configSchema = z.object({
   sidecarOrigin: z.string().trim().default("http://127.0.0.1:8795"),
-  autoApprovePaidOps: z.boolean().default(false),
-  defaultExecutionMode: z.enum(["dry", "live"]).default("dry"),
 });
+
+/** A sidecar refusal with its envelope data (errorCode, estimate, estimateToken, blockers …). */
+class SidecarError extends Error {
+  readonly status: number;
+  readonly data: unknown;
+  constructor(message: string, status: number, data: unknown) {
+    super(message);
+    this.status = status;
+    this.data = data;
+  }
+  get errorCode(): string | null {
+    const code = (this.data as { errorCode?: unknown } | null)?.errorCode;
+    return typeof code === "string" ? code : null;
+  }
+}
 
 async function callSidecar(
   origin: string,
@@ -26,7 +42,7 @@ async function callSidecar(
   });
   const payload = await response.json().catch(() => null) as { code?: number; data?: unknown; message?: string } | null;
   if (!payload || payload.code !== 200) {
-    throw new Error(payload?.message || `Code2Verse Sidecar ${route} 调用失败 (HTTP ${response.status})`);
+    throw new SidecarError(payload?.message || `Code2Verse Sidecar ${route} 调用失败 (HTTP ${response.status})`, payload?.code ?? response.status, payload?.data ?? null);
   }
   return payload.data;
 }
@@ -38,18 +54,116 @@ function wrapToolOutput(details: unknown) {
   };
 }
 
+// ---- estimate + confirm (D7 A3 / C1) ----
+
+type CostRange = { min_usd: number | null; max_usd: number | null; unknown_parts?: number | null; label_zh?: string | null };
+type Estimate = {
+  costClass?: "free" | "llm" | "paid";
+  total: CostRange;
+  blockers?: { call_id?: string; code: string; message_zh?: string }[];
+  notes_zh?: string[];
+};
+type EstimateResponse = { estimate: Estimate; estimateToken: string };
+type EstimateRequest = { kind: "run" | "rollout" | "cardOp"; target?: string; fromStage?: string; params?: Record<string, unknown> };
+
+function usd(value: number) {
+  if (value === 0) return "$0";
+  return value < 0.01 ? "< $0.01" : `$${value.toFixed(2)}`;
+}
+
+/** Same rules as the Studio cards: unknown is never $0, 「免费」 only when certainly free. */
+function costText(estimate: Estimate) {
+  const total = estimate.total;
+  if (total.label_zh) return total.label_zh;
+  if (estimate.costClass === "free") return "免费";
+  const unknown = total.unknown_parts ?? 0;
+  if (total.min_usd == null || total.max_usd == null) return "费用未知";
+  if (total.max_usd === 0 && !unknown) return "免费";
+  const range = total.min_usd === total.max_usd ? `约 ${usd(total.min_usd)}` : `约 ${usd(total.min_usd)}–${usd(total.max_usd)}`;
+  return unknown ? `${range}，另有 ${unknown} 项费用未知` : range;
+}
+
+function estimateChangedOf(err: unknown): EstimateResponse | null {
+  if (!(err instanceof SidecarError) || err.errorCode !== "estimate_changed") return null;
+  const data = err.data as Partial<EstimateResponse> | null;
+  return data?.estimate && typeof data.estimateToken === "string" ? { estimate: data.estimate, estimateToken: data.estimateToken } : null;
+}
+
+type PaidOutcome<T> =
+  | { ok: true; result: T; estimate: Estimate }
+  | { ok: false; reason: "no_question_channel" | "blocked" | "declined"; estimate?: Estimate; message: string };
+
+/**
+ * Estimate → ask the user (the confirm option carries the amount) → run with confirmSpend and the estimateToken.
+ * A 409 estimate_changed asks again with the new amount (once); nothing runs without an answer.
+ */
+async function confirmPaid<T>(options: {
+  origin: string;
+  question: QuestionContext | undefined;
+  toolCallId: string;
+  projectId: string;
+  request: EstimateRequest;
+  title: string;
+  action: string;
+  lines: string[];
+  exec: (estimateToken: string) => Promise<T>;
+  signal?: AbortSignal;
+}): Promise<PaidOutcome<T>> {
+  const { origin, question, toolCallId, projectId, request, title, action, lines, exec, signal } = options;
+  if (!question) {
+    return { ok: false, reason: "no_question_channel", message: `没有提问通道，不能确认付费操作「${action}」，已拒绝。请让用户在 Studio 画布上操作（会先估价再确认）。` };
+  }
+  let current = await callSidecar(origin, "estimate", { method: "POST", body: { projectId, ...request }, signal }) as EstimateResponse;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const estimate = current.estimate;
+    if (estimate.blockers?.length) {
+      const why = estimate.blockers.map(b => `${b.call_id ? `${b.call_id}：` : ""}${b.message_zh || b.code}`).join("；");
+      return { ok: false, reason: "blocked", estimate, message: `不能开始：${why}` };
+    }
+    const amount = costText(estimate);
+    const confirmOption = `确认${action}（${amount}）`;
+    const notes = estimate.notes_zh?.length ? `\n说明：${estimate.notes_zh.join("；")}` : "";
+    const changed = attempt > 0 ? "估价刚变了，下面是重新估的金额（还没有开始，也没有花钱）。\n" : "";
+    const answer = await question.ask(toolCallId, {
+      title,
+      question: `${changed}${lines.join("\n")}\n预计费用：${amount}${notes}`,
+      options: [confirmOption, "取消"],
+    }, signal);
+    if (answer.skipped || answer.answer !== confirmOption) {
+      return { ok: false, reason: "declined", estimate, message: "用户没有确认，没有开始，也没有花钱。" };
+    }
+    try {
+      return { ok: true, result: await exec(current.estimateToken), estimate };
+    } catch (err) {
+      const fresh = estimateChangedOf(err);
+      if (!fresh) throw err;
+      current = fresh;
+    }
+  }
+  return { ok: false, reason: "declined", message: "估价连续变化，已停下，没有开始，也没有花钱。请稍后再试。" };
+}
+
+function paidOutput<T>(outcome: PaidOutcome<T>, extra: Record<string, unknown> = {}) {
+  if (outcome.ok) return wrapToolOutput({ ...extra, started: true, costLabel: costText(outcome.estimate), result: outcome.result });
+  return wrapToolOutput({
+    ...extra,
+    started: false,
+    reason: outcome.reason,
+    message: outcome.message,
+    ...(outcome.estimate ? { costLabel: costText(outcome.estimate) } : {}),
+  });
+}
+
+// ---- schemas ----
+
 const getContextSchema = z.object({
   projectId: z.string().max(128).optional().describe("可选项目 ID；省略时自动取当前打开的工作区项目"),
 });
 
-const runStageSchema = z.object({
+const runStartSchema = z.object({
   projectId: z.string().max(128).optional(),
-  stage: z.enum(["01", "02A", "02B", "03", "04", "05", "ALL", "APPROVE_02A"]),
-  approve02a: z.boolean().optional().describe("为 true 时先解除 --pause-at-02a 暂停门禁再运行指定阶段"),
-  pauseAt02a: z.boolean().optional(),
-  scriptText: z.string().max(200000).optional(),
-  executionMode: z.enum(["dry", "live"]).optional(),
-  forceOverwrite: z.boolean().optional(),
+  target: z.enum(["full", "previs", "continue"]).describe("full=一键出片（一路到成片）；previs=先出预演（01→03 白模，停下，不拍视频）；continue=预演之后开始出片"),
+  fromStage: z.literal("upstream_01").optional().describe("从 01 剧本开始重跑（剧本改过之后）"),
 });
 
 const cardOpSchema = z.object({
@@ -61,30 +175,14 @@ const cardOpSchema = z.object({
   summaryOverride: z.string().max(2000).optional(),
   versionId: z.string().max(64).optional(),
   locked: z.boolean().optional(),
-  executionMode: z.enum(["dry", "live"]).optional(),
-});
-
-const patchShotSchema = z.object({
-  projectId: z.string().max(128).optional(),
-  shotId: z.string().min(1).max(128),
-  patch: z.object({
-    note: z.string().max(500).optional(),
-    shotSize: z.string().optional(),
-    cameraMotion: z.string().optional(),
-    controlLevel: z.enum(["L1", "L2", "L3", "L4"]).optional(),
-    durationSec: z.number().optional(),
-    audioHandleSec: z.number().optional(),
-    cameraYawDeg: z.number().min(-360).max(360).optional(),
-    goal: z.string().optional(),
-  }),
 });
 
 const rolloutSchema = z.object({
   projectId: z.string().max(128).optional(),
   callId: z.string().min(1).max(128),
   promptOverride: z.string().max(16000).optional(),
-  numTakes: z.number().int().min(1).max(3).optional(),
-  executionMode: z.enum(["dry", "live"]).optional(),
+  videoProvider: z.string().max(64).optional(),
+  model: z.string().max(128).optional(),
 });
 
 const selectTakeSchema = z.object({
@@ -99,18 +197,14 @@ const editTimelineSchema = z.object({
     callId: z.string(),
     inSec: z.number(),
     outSec: z.number(),
-    muted: z.boolean().optional(),
   })).optional(),
   tracks: z.object({
-    dialogueGainDb: z.number().optional(),
-    roomToneGainDb: z.number().optional(),
-    masterAudioGainDb: z.number().optional(),
-    roomToneMuted: z.boolean().optional(),
-    masterAudioMuted: z.boolean().optional(),
     subtitlesEnabled: z.boolean().optional(),
   }).optional(),
-  reassemble: z.boolean().optional().describe("为 true 时保存后按当前选片和切点导出成片（纯程序出片，会替换当前成片）"),
+  reassemble: z.boolean().optional().describe("为 true 时保存后按当前选片和切点导出成片（免费，纯程序出片，会替换当前成片）"),
 });
+
+const runTitles = { full: "一键出片", previs: "先出预演", continue: "开始出片" } as const;
 
 const plugin: ToolPlugin = {
   validateConfig: raw => configSchema.parse(raw ?? {}),
@@ -118,35 +212,12 @@ const plugin: ToolPlugin = {
     const cfg = configSchema.parse(config ?? {});
     const resolvePid = (explicit?: string) => explicit?.trim() || (cwd ? basename(cwd) : "");
 
-    async function resolveEffectiveMode(explicit?: "dry" | "live", signal?: AbortSignal): Promise<"dry" | "live"> {
-      if (explicit === "dry" || explicit === "live") return explicit;
-      try {
-        const res = await callSidecar(cfg.sidecarOrigin, "mode", { signal }) as { executionMode?: string } | null;
-        if (res?.executionMode === "live" || res?.executionMode === "dry") {
-          return res.executionMode;
-        }
-      } catch {
-        // ignore and fall back to configured default
-      }
-      return cfg.defaultExecutionMode;
-    }
-
-    async function confirmHeavyOp(toolCallId: string, title: string, summary: string, signal?: AbortSignal) {
-      if (cfg.autoApprovePaidOps || !question) return true;
-      const ans = await question.ask(toolCallId, {
-        title,
-        question: summary,
-        options: ["确认执行", "取消操作"],
-      }, signal) as { answer?: string; skipped?: boolean };
-      return !ans.skipped && ans.answer === "确认执行";
-    }
-
     return [
       {
         name: "c2dGetContext",
         label: "读取 Code2Verse 画布上下文与账单",
-        description: "只读获取当前项目的 Stage 01-05 状态、画布选中节点、02A 资产摘要、02B 分镜、04 Takes、05 成片与 ledger.jsonl 账单。",
-        promptSnippet: "读取当前 Code2Verse 项目全景状态、选中节点血缘和账本花费（只读 $0）。",
+        description: "只读获取当前项目的 Stage 01-05 状态、运行状态（运行中时项目只读）、画布选中节点、02A 资产摘要、02B 分镜、04 Takes、05 成片与已花金额。",
+        promptSnippet: "读取当前 Code2Verse 项目全景状态、选中节点血缘和已花金额（只读，免费）。",
         parameters: z.toJSONSchema(getContextSchema, { io: "input", target: "draft-07" }),
         executionMode: "parallel",
         async execute(_id, params, signal) {
@@ -195,124 +266,120 @@ const plugin: ToolPlugin = {
         },
       },
       {
-        name: "c2dRunStage",
-        label: "运行 Code2Verse 流水线阶段",
-        description: "触发 Stage 01 / 02A / 02B / 03 / 04 / 05（遵守 --pause-at-02a 门禁与分级确认）。其中 05 只是按当前选片和切点导出成片：不调用 AI、不重新剪辑、不花钱，会替换当前成片。",
-        promptSnippet: "按阶段触发 Code2Verse 流水线运行。",
-        parameters: z.toJSONSchema(runStageSchema, { io: "input", target: "draft-07" }),
+        name: "c2dRunStart",
+        label: "出片（一键出片 / 先出预演 / 开始出片）",
+        description:
+          "按 Studio 唯一的两种跑法运行流水线：full=一键出片（从当前状态一路到成片，已是最新的阶段跳过），previs=先出预演（01 到 03 白模就停，不拍视频），"
+          + "continue=预演之后开始出片。先估价，再通过提问让用户确认（确认选项上写着金额）；没有提问通道时拒绝。项目运行中（只读）时侧车会拒绝。",
+        promptSnippet: "估价并经用户确认后启动出片（付费）。",
+        parameters: z.toJSONSchema(runStartSchema, { io: "input", target: "draft-07" }),
         executionMode: "sequential",
         async execute(id, params, signal) {
-          const req = runStageSchema.parse(params);
+          const req = runStartSchema.parse(params);
           const projectId = resolvePid(req.projectId);
-          if (req.stage === "APPROVE_02A") {
-            const approved = await callSidecar(cfg.sidecarOrigin, "approve02a", {
+          const title = runTitles[req.target];
+          const from = req.fromStage ? { fromStage: req.fromStage } : {};
+          const outcome = await confirmPaid({
+            origin: cfg.sidecarOrigin,
+            question,
+            toolCallId: id,
+            projectId,
+            request: { kind: "run", target: req.target, ...from },
+            title: `确认${title}`,
+            action: title,
+            lines: [
+              `项目 ${projectId}：${title}${req.fromStage ? "（从 01 剧本开始重跑）" : ""}。`,
+              req.target === "previs"
+                ? "依次跑 01、02A（生成图片和声音，付费媒体）、02B、03 白模，出完白模就停，不拍视频。"
+                : "本次花费上限：确认时的已知最高估价，超过就自动停下；算不出的部分无法封顶。运行期间项目只读。",
+            ],
+            exec: estimateToken => callSidecar(cfg.sidecarOrigin, "runStart", {
               method: "POST",
-              body: { projectId },
+              body: { projectId, target: req.target, ...from, confirmSpend: true, estimateToken },
               signal,
-            });
-            return wrapToolOutput(approved);
-          }
-          const mode = await resolveEffectiveMode(req.executionMode, signal);
-          const ok = await confirmHeavyOp(
-            id,
-            `确认运行阶段 ${req.stage}`,
-            `即将对项目 ${projectId} 运行阶段 ${req.stage}（模式：${mode}）。是否继续？`,
-            signal,
-          );
-          if (!ok) return wrapToolOutput({ cancelled: true, message: "用户取消了阶段运行" });
-          if (req.approve02a) {
-            await callSidecar(cfg.sidecarOrigin, "approve02a", {
-              method: "POST",
-              body: { projectId },
-              signal,
-            });
-          }
-          const res = await callSidecar(cfg.sidecarOrigin, "runStage", {
-            method: "POST",
-            body: { ...req, projectId, executionMode: mode },
+            }),
             signal,
           });
-          return wrapToolOutput(res);
+          return paidOutput(outcome, { projectId, target: req.target });
         },
       },
       {
         name: "c2dCardOp",
         label: "02A 资产单卡原子操作",
-        description: "对 Stage 02A 视觉/音频/母带卡执行 generate_one / reroll_one / revert_version / lock_card（锁定与切回历史为 $0 免确认秒执行）。",
-        promptSnippet: "执行 02A 卡片抽卡、重抽、$0 版本回退或锁定。",
+        description:
+          "对 Stage 02A 视觉/音频/母带卡执行 generate_one / reroll_one（付费媒体：先估价，经提问让用户确认，没有提问通道时拒绝）"
+          + "或 revert_version / lock_card（免费，直接执行）。",
+        promptSnippet: "02A 卡片生成、重抽（付费，先确认）、切回历史版本或锁定（免费）。",
         parameters: z.toJSONSchema(cardOpSchema, { io: "input", target: "draft-07" }),
         executionMode: "sequential",
         async execute(id, params, signal) {
           const req = cardOpSchema.parse(params);
           const projectId = resolvePid(req.projectId);
-          const mode = await resolveEffectiveMode(req.executionMode, signal);
+          const body = { ...req, projectId };
           if (req.op === "generate_one" || req.op === "reroll_one") {
-            const ok = await confirmHeavyOp(
-              id,
-              `确认 02A 单卡操作 (${req.op})`,
-              `将对卡片 ${req.cardId} 执行 ${req.op}（模式：${mode}${req.promptPatch ? `，修改说明：${req.promptPatch}` : ""}）。`,
+            const action = req.op === "generate_one" ? "生成这张卡" : "重抽这张卡";
+            const outcome = await confirmPaid({
+              origin: cfg.sidecarOrigin,
+              question,
+              toolCallId: id,
+              projectId,
+              request: { kind: "cardOp", params: { cardId: req.cardId, op: req.op } },
+              title: `确认${action}（${req.cardId}）`,
+              action,
+              lines: [
+                `卡片 ${req.cardId}：${action}${req.promptPatch ? `，修改说明：${req.promptPatch}` : ""}。新版本设为当前生效版本，旧版本留在历史里可以免费切回。`,
+                "引用这张卡的镜头会标为「条件已变」，之后一键出片会自动重拍它们（付费，另行估价确认）。",
+              ],
+              exec: estimateToken => callSidecar(cfg.sidecarOrigin, "cardOp", {
+                method: "POST",
+                body: { ...body, confirmSpend: true, estimateToken },
+                signal,
+              }),
               signal,
-            );
-            if (!ok) return wrapToolOutput({ cancelled: true, cardId: req.cardId });
+            });
+            return paidOutput(outcome, { cardId: req.cardId, op: req.op });
           }
-          const res = await callSidecar(cfg.sidecarOrigin, "cardOp", {
-            method: "POST",
-            body: { ...req, projectId, executionMode: mode },
-            signal,
-          });
-          return wrapToolOutput(res);
-        },
-      },
-      {
-        name: "c2dPatchShot",
-        label: "Studio 分镜批注",
-        description:
-          "给指定分镜写 Studio 批注（note，不触发重拍）。只有 Offline 预览项目还能改景别、运镜、时长、L/J-cut 手柄 (audioHandleSec) 或控制级 (L1-L4)：改动只影响 Studio 预览，会校验 <=15s 上限，并把对应的预览调用标成待重拍。已跑过原生 Stage 03 的项目这些参数只读，后端返回 native_readonly_shot；要改机位，请让用户在该分镜的节拍卡上用「手控运镜」（免费重做预演，不调用大模型）或「修这一段」（付费重拍），本工具不改机位。",
-        promptSnippet: "给分镜写批注；Offline 预览项目可调分镜参数（$0，只影响预览）。",
-        parameters: z.toJSONSchema(patchShotSchema, { io: "input", target: "draft-07" }),
-        executionMode: "sequential",
-        async execute(_id, params, signal) {
-          const req = patchShotSchema.parse(params);
-          const projectId = resolvePid(req.projectId);
-          const res = await callSidecar(cfg.sidecarOrigin, "patchShot", {
-            method: "POST",
-            body: { ...req, projectId },
-            signal,
-          });
+          const res = await callSidecar(cfg.sidecarOrigin, "cardOp", { method: "POST", body, signal });
           return wrapToolOutput(res);
         },
       },
       {
         name: "c2dRollout",
-        label: "发起 Stage 04 视频 Rollout 采样",
-        description: "为指定 video call 微调提示词并采样 1-3 个候选 Take。",
-        promptSnippet: "对 Stage 04 视频镜头发起多 Take Rollout 采样。",
+        label: "为一个生成段再拍一条（Stage 04）",
+        description:
+          "为指定生成段再拍 1 条生成版本（可改提示词、换模型）。每段最多拍 2 条，拍满后只能换用已有版本或改剪辑。"
+          + "付费：先估价，经提问让用户确认；没有提问通道时拒绝。",
+        promptSnippet: "为一个生成段再拍一条（付费，先确认；每段最多 2 条）。",
         parameters: z.toJSONSchema(rolloutSchema, { io: "input", target: "draft-07" }),
         executionMode: "sequential",
         async execute(id, params, signal) {
           const req = rolloutSchema.parse(params);
-          const projectId = resolvePid(req.projectId);
-          const mode = await resolveEffectiveMode(req.executionMode, signal);
-          const ok = await confirmHeavyOp(
-            id,
-            `确认 Stage 04 Rollout (${req.callId})`,
-            `将为镜头 ${req.callId} 采样 ${req.numTakes ?? 1} 个 Take（模式：${mode}）。`,
-            signal,
-          );
-          if (!ok) return wrapToolOutput({ cancelled: true, callId: req.callId });
-          const res = await callSidecar(cfg.sidecarOrigin, "rollout", {
-            method: "POST",
-            body: { ...req, projectId, executionMode: mode },
+          const { projectId: explicitPid, ...fields } = req;
+          const projectId = resolvePid(explicitPid);
+          const outcome = await confirmPaid({
+            origin: cfg.sidecarOrigin,
+            question,
+            toolCallId: id,
+            projectId,
+            request: { kind: "rollout", params: fields },
+            title: `确认再拍一条（${req.callId}）`,
+            action: "再拍一条",
+            lines: [`生成段 ${req.callId}：再拍 1 条生成版本${req.model ? `（模型 ${req.model}）` : ""}${req.promptOverride ? "，使用改过的提示词" : ""}。每段最多 2 条。`],
+            exec: estimateToken => callSidecar(cfg.sidecarOrigin, "rollout", {
+              method: "POST",
+              body: { ...fields, projectId, confirmSpend: true, estimateToken },
+              signal,
+            }),
             signal,
           });
-          return wrapToolOutput(res);
+          return paidOutput(outcome, { callId: req.callId });
         },
       },
       {
         name: "c2dSelectTake",
         label: "切换 Stage 04 生效视频 Take",
-        description: "记录指定生成段导出时使用的版本（不花钱，不改动当前成片；需要再导出成片才会生效；如果剪辑决策表钉住了版本，导出会被拒绝）。保留全部历史版本并记录修正轨迹。",
-        promptSnippet: "选定 Stage 04 某个 Take 作为成片镜头（$0 即时生效）。",
+        description: "记录指定生成段导出时使用的版本（免费，不改动当前成片；需要再导出成片才会生效；如果剪辑决策表钉住了版本，导出会被拒绝）。保留全部历史版本并记录修正轨迹。",
+        promptSnippet: "选定 Stage 04 某个 Take 作为成片镜头（免费）。",
         parameters: z.toJSONSchema(selectTakeSchema, { io: "input", target: "draft-07" }),
         executionMode: "sequential",
         async execute(_id, params, signal) {
@@ -329,8 +396,8 @@ const plugin: ToolPlugin = {
       {
         name: "c2dEditTimeline",
         label: "调整 Stage 05 切点并导出成片",
-        description: "修改镜头入出点，可选导出成片（纯程序按剪辑决策表出片，不调用 AI、不重新剪辑，会替换当前成片）。音轨增益只在 Offline Mode 项目生效。",
-        promptSnippet: "调整 Stage 05 切点，必要时导出成片。",
+        description: "修改镜头入出点，可选导出成片（免费：纯程序按剪辑决策表出片，不调用 AI、不重新剪辑，会替换当前成片；有提问通道时导出前先确认）。",
+        promptSnippet: "调整 Stage 05 切点，必要时导出成片（免费）。",
         parameters: z.toJSONSchema(editTimelineSchema, { io: "input", target: "draft-07" }),
         executionMode: "sequential",
         async execute(id, params, signal) {
@@ -346,13 +413,16 @@ const plugin: ToolPlugin = {
           }
           let reassembleRes: unknown = null;
           if (req.reassemble) {
-            const ok = await confirmHeavyOp(
-              id,
-              "确认导出 Stage 05 成片（会替换当前成片）",
-              `将使用最新切点与音轨参数对项目 ${projectId} 执行 FFmpeg 成片拼接。`,
-              signal,
-            );
-            if (!ok) return wrapToolOutput({ editRes, reassembleCancelled: true });
+            // Free, but it replaces the current film: ask when a question channel exists.
+            if (question) {
+              const confirmOption = "确认导出成片（免费）";
+              const answer = await question.ask(id, {
+                title: "确认导出 Stage 05 成片（会替换当前成片）",
+                question: `将按最新切点对项目 ${projectId} 导出成片：免费，不调用 AI，会替换当前成片。`,
+                options: [confirmOption, "取消"],
+              }, signal);
+              if (answer.skipped || answer.answer !== confirmOption) return wrapToolOutput({ editRes, reassembleCancelled: true });
+            }
             reassembleRes = await callSidecar(cfg.sidecarOrigin, "reassemble", {
               method: "POST",
               body: { projectId },
