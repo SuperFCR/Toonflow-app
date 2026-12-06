@@ -83,7 +83,7 @@
           </div>
         </template>
         <template v-else>
-          <div class="insHead"><strong>{{ desk.hasFilm ? `成片 ${fmtSec(cut.filmDurationSec)}s` : "还没有成片" }}</strong></div>
+          <div class="insHead"><strong>{{ desk.hasFilm ? `成片 ${fmtSec(cut.filmDurationSec)}s` : noPlacesText }}</strong></div>
           <small class="filmNote">按要求的切点累加 {{ fmtSec(requestedTotal) }}s{{ desk.hasFilm ? "（成片还算了 05 的自动取窗、L/J 重叠和帧对齐）" : "" }}</small>
           <small v-if="edlNote" class="edlNote">{{ edlNote }}</small>
           <small class="filmNote">在时间轴上点一个片段，这里显示它的切点、take 和成片里的实际情况，也在这里改入出点；点空白处或拖标尺移动播放头。</small>
@@ -156,7 +156,7 @@
       <span><i class="sw spill" />声音压在相邻画面下（L-cut 拖尾 / J-cut 提前进）</span>
       <span v-if="desk.hasFilm"><i class="sw req" />要求的切点（从该段起点画，便于比长度）</span>
       <span v-if="desk.hasFilm"><i class="sw req differs" />要求和成片实际不同</span>
-      <span><i class="sw planned" />{{ desk.hasFilm ? "不在当前成片里（按计划排在片尾）" : "计划位置（还没有成片）" }}</span>
+      <span><i class="sw planned" />{{ desk.hasFilm ? "不在当前成片里（按计划排在片尾）" : `计划位置（${noPlacesText}）` }}</span>
       <span><i class="sw newTake" />下次导出换 take</span>
     </div>
   </div>
@@ -217,6 +217,13 @@ const monitorEmptyText = computed(() => {
   if (monitorMode.value === "film") return "还没有成片";
   if (!selected.value) return "点时间轴上的片段，在这里看它的原片";
   return "这段还没有可播放的 take";
+});
+// Why the timeline is in plan order: no film yet, or a film whose report has no per-clip positions
+// (offline previews never have them).
+const noPlacesText = computed(() => {
+  if (!filmUrl.value) return "还没有成片";
+  if (props.cut.qc?.previewOnly || props.cut.assemblyMode === "dry_preview") return "离线预览片，报告里没有各段位置";
+  return "成片报告里没有各段位置";
 });
 const monitorTagText = computed(() => {
   if (monitorMode.value === "film") return desk.value.hasFilm ? "成片" : "成片（时间轴是计划位置，可能对不上）";
@@ -367,7 +374,7 @@ function trackLabel(k: TrackKey) {
 }
 function trackTitle(k: TrackKey) {
   if (k === "req") return "下次导出要求的切点，从每段在成片里的起点画，方便和画面长度对比；橙色表示和成片实际不同";
-  if (k === "v1") return desk.value.hasFilm ? "成片里每段画面的位置（来自成片报告）" : "还没有成片：按要求的切点依次排开";
+  if (k === "v1") return desk.value.hasFilm ? "成片里每段画面的位置（来自成片报告）" : `${noPlacesText.value}：按要求的切点依次排开`;
   if (k === "a1") return desk.value.hasFilm ? "每段的声音；L-cut 时上一段的声音拖进下一段画面，J-cut 时下一段的声音提前进" : "每段的声音；斜纹是 02B 计划的 L-cut 声音手柄";
   const t = props.cut.tracks?.masterTracks?.map(m => m.title).filter(Boolean).join("、");
   return `跟歌曲母带锁定的片段${t ? `（${t}）` : ""}；没有片段锁定时这一轨是空的`;
