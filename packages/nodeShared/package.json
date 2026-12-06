@@ -34,6 +34,7 @@
     "./c2dClient": "./src/c2dClient.ts",
     "./c2dProvenance": "./src/components/c2dProvenance.vue",
     "./c2dWhitebox": "./src/c2dWhitebox.ts",
+    "./c2dCameraEdit": "./src/c2dCameraEdit.ts",
     "./useVideoSegment": "./src/useVideoSegment.ts"
   },
   "scripts": {

@@ -11,7 +11,8 @@
   "peerDependencies": {
     "vue": "^3.5.42",
     "@vue-flow/core": "^1.48.2",
-    "element-plus": "^2.14.5"
+    "element-plus": "^2.14.5",
+    "three": "^0.184.0"
   },
   "dependencies": {
     "@tabler/icons-vue": "^3.46.0"
@@ -19,6 +20,8 @@
   "devDependencies": {
     "@toonflow/node-shared": "workspace:*",
     "@toonflow/nodes-scaffold": "workspace:*",
+    "@types/three": "0.184.0",
+    "three": "0.184.0",
     "typescript": "~6.0.3",
     "vite": "^8.2.2",
     "vue-tsc": "^3.3.11"

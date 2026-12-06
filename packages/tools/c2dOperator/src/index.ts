@@ -267,7 +267,7 @@ const plugin: ToolPlugin = {
         name: "c2dPatchShot",
         label: "Studio 分镜批注",
         description:
-          "给指定分镜写 Studio 批注（note，不触发重拍）。只有 Offline 预览项目还能改景别、运镜、时长、L/J-cut 手柄 (audioHandleSec) 或控制级 (L1-L4)：改动只影响 Studio 预览，会校验 <=15s 上限，并把对应的预览调用标成待重拍。已跑过原生 Stage 03 的项目这些参数只读，后端返回 native_readonly_shot；改机位要等 Stage 03 的补丁接口。",
+          "给指定分镜写 Studio 批注（note，不触发重拍）。只有 Offline 预览项目还能改景别、运镜、时长、L/J-cut 手柄 (audioHandleSec) 或控制级 (L1-L4)：改动只影响 Studio 预览，会校验 <=15s 上限，并把对应的预览调用标成待重拍。已跑过原生 Stage 03 的项目这些参数只读，后端返回 native_readonly_shot；要改机位，请让用户在该分镜的节拍卡上用「手控运镜」（免费重做预演，不调用大模型）或「修这一段」（付费重拍），本工具不改机位。",
         promptSnippet: "给分镜写批注；Offline 预览项目可调分镜参数（$0，只影响预览）。",
         parameters: z.toJSONSchema(patchShotSchema, { io: "input", target: "draft-07" }),
         executionMode: "sequential",
