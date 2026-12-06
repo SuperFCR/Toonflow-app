@@ -572,16 +572,19 @@ function applyExternalCanvas(payload?: { nodes?: Node[]; edges?: Edge[]; resetPo
     .map(({ interactionWidth: _iw, ...edge }) => edge);
   flow.setEdges([...incomingEdges, ...keptUserEdges]);
   void nextTick(() => flow.updateNodeInternals(payload.nodes!.map(n => n.id)));
+  // Reset positions bring back the layout's overlaps; separate again (sizes usually do not change).
+  if (payload.resetPositions) scheduleC2dSeparation();
 }
 
 // C2D: the sidecar lays cards out on a fixed grid, but cards render taller than their row (provenance chips,
 // takes, expanded sections), so a card could cover the one below it. Once sizes are measured, push C2D
 // cards that overlap a card above them in the same column down. Cards only ever move down; user nodes and
-// cards that do not overlap stay where they are.
+// cards that do not overlap stay where they are. Story-line frames (`c2d_frame_*`) are backgrounds under the
+// cards, never obstacles.
 const C2D_CARD_GAP = 24;
 function separateC2dCards() {
   const cards = flow.getNodes.value
-    .filter(n => n.id.startsWith("c2d_") && (n.dimensions?.height ?? 0) > 0 && (n.dimensions?.width ?? 0) > 0)
+    .filter(n => n.id.startsWith("c2d_") && !n.id.startsWith("c2d_frame_") && (n.dimensions?.height ?? 0) > 0 && (n.dimensions?.width ?? 0) > 0)
     .sort((a, b) => a.position.y - b.position.y || a.position.x - b.position.x);
   const placed: { x0: number; x1: number; y0: number; y1: number }[] = [];
   for (const n of cards) {
@@ -608,14 +611,19 @@ flow.onNodesChange((changes) => {
 });
 onScopeDispose(() => scheduleC2dSeparation.cancel());
 
+// `ids:a,b` focuses those nodes (story-line pending jumps); with every scene frame collapsed, 02B/03/04 fall
+// back to the frames.
 function focusStageNodes(stageId: string) {
   const all = flow.getNodes.value;
+  const ids = new Set(stageId.startsWith("ids:") ? stageId.slice(4).split(",") : []);
   let targets = all;
-  if (stageId === "01") targets = all.filter(n => n.id === "c2d_script_01");
+  if (ids.size) targets = all.filter(n => ids.has(n.id));
+  else if (stageId === "01") targets = all.filter(n => n.id === "c2d_script_01");
   else if (stageId === "02A") targets = all.filter(n => n.id.startsWith("c2d_02a_"));
   else if (stageId === "02B" || stageId === "03") targets = all.filter(n => n.id.startsWith("c2d_beat_"));
   else if (stageId === "04") targets = all.filter(n => n.id.startsWith("c2d_rollout_"));
   else if (stageId === "05") targets = all.filter(n => n.id === "c2d_cut_05");
+  if (!targets.length && ["02B", "03", "04"].includes(stageId)) targets = all.filter(n => n.id.startsWith("c2d_frame_"));
   if (!targets.length) return false;
   void flow.fitView({ nodes: targets.map(n => n.id), padding: 0.16, maxZoom: 0.92, duration: 260 });
   return true;

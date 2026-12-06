@@ -31,40 +31,33 @@
         <span>{{ compactStageLabel(st.id) }}</span>
       </button>
 
-      <template v-if="canvasFilter.totalBeatsCount > 0">
-        <el-select
-          :modelValue="canvasFilter.sceneFilter"
-          size="small"
-          class="sceneSelect"
-          @change="changeSceneFilter">
-          <el-option :label="`全部 (${canvasFilter.totalBeatsCount}镜)`" value="ALL" />
-          <el-option
-            v-for="sc in canvasFilter.availableScenes"
-            :key="sc"
-            :label="`场次 ${sc}`"
-            :value="sc" />
-        </el-select>
-        <div v-if="canvasFilter.totalPages > 1" class="pagerGroup">
-          <el-button
-            size="small"
-            text
-            :disabled="canvasFilter.shotPage <= 1 || busy"
-            aria-label="上一页分镜"
-            @click="changeShotPage(canvasFilter.shotPage - 1)">‹</el-button>
-          <span class="pageText">{{ canvasFilter.shotPage }}/{{ canvasFilter.totalPages }}</span>
-          <el-button
-            size="small"
-            text
-            :disabled="canvasFilter.shotPage >= canvasFilter.totalPages || busy"
-            aria-label="下一页分镜"
-            @click="changeShotPage(canvasFilter.shotPage + 1)">›</el-button>
+      <template v-if="storyline">
+        <div class="pendingGroup" role="group" aria-label="待处理">
+          <button
+            v-for="lv in pendingChips"
+            :key="lv.level"
+            type="button"
+            class="pendingChip"
+            :class="lv.level"
+            :title="`点一次跳到下一条${lv.label}`"
+            @click="jumpToPending(lv.level)">{{ lv.label }} {{ lv.count }} ▸</button>
+          <span v-if="storyline.pending.counts.running" class="runningText">运行中 {{ storyline.pending.counts.running }}</span>
+          <span v-if="!pendingChips.length" class="noPending">无待处理</span>
         </div>
+        <el-button size="small" text :disabled="busy" title="收起全部场景框，看全片结构" @click="queueViewOp({ op: 'collapseAll' })">收起全部</el-button>
         <el-button
           size="small"
-          plain
-          title="打开 Stage 02B/03 分镜 Animatic 连续播放器"
-          @click="openAnimatic()">▶ 预演</el-button>
+          text
+          :disabled="busy || !storyline.expandAllAllowed"
+          :title="storyline.expandAllAllowed ? '展开全部场景框' : '超过 60 镜不能全部展开，请逐个展开场景'"
+          @click="queueViewOp({ op: 'expandAll' })">展开全部</el-button>
       </template>
+      <el-button
+        v-if="beats02b.length"
+        size="small"
+        plain
+        title="打开 Stage 02B/03 分镜 Animatic 连续播放器"
+        @click="openAnimatic()">▶ 预演</el-button>
 
       <el-button
         v-if="pausedAt02a"
@@ -114,7 +107,7 @@
         </span>
       </el-tooltip>
 
-      <el-button size="small" text title="重置为整齐多列泳道布局并全览适应" :loading="busy" @click="resetCanvasLayout">⟳ 重排</el-button>
+      <el-button size="small" text title="按故事主线重排全部卡片并全览适应" :loading="busy" @click="resetCanvasLayout">⟳ 重排</el-button>
       <el-button
         size="small"
         :type="agentVisible ? 'primary' : 'default'"
@@ -276,14 +269,21 @@ type BeatSummary = BeatMediaFields & {
   goal: string;
 };
 
-type CanvasFilter = {
-  sceneFilter: string;
-  shotPage: number;
-  shotPageSize: number;
-  totalPages: number;
-  visibleBeatsCount: number;
-  totalBeatsCount: number;
-  availableScenes: string[];
+type PendingLevel = "blocked" | "decide" | "stale";
+type PendingItem = {
+  level: PendingLevel | "running";
+  stage: string;
+  unit: string;
+  id: string;
+  reason: string;
+  sectionId: string | null;
+  visible: boolean;
+  nodeIds: string[];
+};
+type StorylineView = { op: string; [key: string]: unknown };
+type StorylineSummary = {
+  expandAllAllowed: boolean;
+  pending: { counts: Record<PendingLevel | "running", number>; items: PendingItem[] };
 };
 
 type SyncResponse = {
@@ -296,7 +296,7 @@ type SyncResponse = {
     project: { pausedAt02a: boolean };
     stages: StageItem[];
     ledger: { knownUsd: number; cashUsd?: number; subscriptionEquivalentUsd?: number; subscriptionCount: number; dryPreviewCount: number };
-    canvasFilter?: CanvasFilter;
+    storyline?: StorylineSummary;
     beats02b?: BeatSummary[];
     toonflowCanvas?: { nodes?: unknown[]; edges?: unknown[] };
   };
@@ -329,15 +329,13 @@ const stages = ref<StageItem[]>([
 const activeStageId = ref("02A");
 const pausedAt02a = ref(false);
 const ledger = reactive({ knownUsd: 0, cashUsd: 0, subscriptionEquivalentUsd: 0, subscriptionCount: 0, dryPreviewCount: 0 });
-const canvasFilter = reactive<CanvasFilter>({
-  sceneFilter: "ALL",
-  shotPage: 1,
-  shotPageSize: 30,
-  totalPages: 1,
-  visibleBeatsCount: 0,
-  totalBeatsCount: 0,
-  availableScenes: [],
-});
+// Older sidecars send no story line: the pending chips and collapse buttons stay hidden.
+const storyline = ref<StorylineSummary | null>(null);
+const PENDING_LABELS: Record<PendingLevel, string> = { blocked: "阻断", decide: "需要人决定", stale: "过期" };
+const pendingChips = computed(() => (["blocked", "decide", "stale"] as const)
+  .map(level => ({ level, label: PENDING_LABELS[level], count: storyline.value?.pending.counts[level] ?? 0 }))
+  .filter(chip => chip.count > 0));
+const pendingCursor: Record<PendingLevel, number> = { blocked: 0, decide: 0, stale: 0 };
 const beats02b = ref<BeatSummary[]>([]);
 const busy = ref(false);
 const createVisible = ref(false);
@@ -451,15 +449,7 @@ function applyGraphSummary(graph: SyncResponse["graph"]) {
   ledger.subscriptionCount = graph.ledger?.subscriptionCount ?? 0;
   ledger.dryPreviewCount = graph.ledger?.dryPreviewCount ?? 0;
   beats02b.value = graph.beats02b || [];
-  if (graph.canvasFilter) {
-    canvasFilter.sceneFilter = graph.canvasFilter.sceneFilter;
-    canvasFilter.shotPage = graph.canvasFilter.shotPage;
-    canvasFilter.shotPageSize = graph.canvasFilter.shotPageSize;
-    canvasFilter.totalPages = graph.canvasFilter.totalPages;
-    canvasFilter.visibleBeatsCount = graph.canvasFilter.visibleBeatsCount;
-    canvasFilter.totalBeatsCount = graph.canvasFilter.totalBeatsCount;
-    canvasFilter.availableScenes = graph.canvasFilter.availableScenes || [];
-  }
+  storyline.value = graph.storyline ?? null;
 }
 
 async function loadProjectList() {
@@ -477,54 +467,61 @@ async function loadProjectList() {
   }
 }
 
-async function refreshCurrentGraph(projectId: string, reloadCanvasFile = true, resetPositions = false) {
-  if (!projectId) return;
+// Every sync goes through one queue so an older response never lands after a newer one (a collapse undone by a
+// slow job refresh). A plain refresh that is already waiting covers any further plain refresh.
+let syncChain: Promise<void> = Promise.resolve();
+let plainRefreshQueued = false;
+
+function queueSync(task: () => Promise<void>, plain = false): Promise<void> {
+  if (plain) {
+    if (plainRefreshQueued) return syncChain;
+    plainRefreshQueued = true;
+  }
+  const run = syncChain.catch(() => undefined).then(() => {
+    if (plain) plainRefreshQueued = false;
+    return task();
+  });
+  syncChain = run.catch(() => undefined);
+  return run;
+}
+
+// The sidecar places every story-line card, so each sync resets positions (user nodes are left alone).
+async function syncAndApply(projectId: string, opts: { reloadCanvasFile?: boolean; resetLayout?: boolean; view?: StorylineView } = {}) {
   const synced = await http<SyncResponse>({
     method: "POST",
     url: "/api/c2d/syncCanvas",
-    data: {
-      projectId,
-      sceneFilter: canvasFilter.sceneFilter,
-      shotPage: canvasFilter.shotPage,
-      shotPageSize: canvasFilter.shotPageSize,
-      resetLayout: resetPositions,
-      fallback: true,
-    },
+    data: { projectId, resetLayout: !!opts.resetLayout, fallback: true, ...(opts.view ? { view: opts.view } : {}) },
   });
   applyGraphSummary(synced.graph);
   if (synced.workspaceDirectory && workspaceStore.project?.directory !== synced.workspaceDirectory) {
     await workspaceStore.openProject(synced.workspaceDirectory);
   }
-  if (reloadCanvasFile && props.activateCanvas) {
+  if (opts.reloadCanvasFile && props.activateCanvas) {
     await props.activateCanvas(synced.canvasFileName).catch(() => undefined);
   }
   props.applyExternalCanvas?.({
     ...(synced.graph.toonflowCanvas ?? {}),
-    resetPositions,
+    resetPositions: true,
   });
+  return synced;
+}
+
+function refreshCurrentGraph(projectId: string, reloadCanvasFile = true) {
+  if (!projectId) return Promise.resolve();
+  return queueSync(async () => {
+    if (projectId !== activeProjectId.value) return;
+    await syncAndApply(projectId, { reloadCanvasFile });
+  }, true);
 }
 
 async function switchProject(projectId: string) {
   if (!projectId) return;
   busy.value = true;
   try {
-    canvasFilter.sceneFilter = "ALL";
-    canvasFilter.shotPage = 1;
-    const synced = await http<SyncResponse>({
-      method: "POST",
-      url: "/api/c2d/syncCanvas",
-      data: { projectId, fallback: true },
+    await queueSync(async () => {
+      const synced = await syncAndApply(projectId, { reloadCanvasFile: true });
+      connectEvents(synced.projectId);
     });
-    applyGraphSummary(synced.graph);
-    await workspaceStore.openProject(synced.workspaceDirectory);
-    if (props.activateCanvas) {
-      await props.activateCanvas(synced.canvasFileName).catch(() => undefined);
-    }
-    props.applyExternalCanvas?.({
-      ...(synced.graph.toonflowCanvas ?? {}),
-      resetPositions: true,
-    });
-    connectEvents(synced.projectId);
   } catch (err) {
     ElMessage.error(err instanceof Error ? err.message : "切换项目失败");
   } finally {
@@ -532,31 +529,40 @@ async function switchProject(projectId: string) {
   }
 }
 
-async function changeSceneFilter(scene: string) {
+function queueViewOp(view: StorylineView) {
   const pid = activeProjectId.value;
-  if (!pid) return;
-  canvasFilter.sceneFilter = scene || "ALL";
-  canvasFilter.shotPage = 1;
-  busy.value = true;
-  try {
-    await refreshCurrentGraph(pid, false, true);
-    props.focusStage?.("02B");
-  } finally {
-    busy.value = false;
-  }
+  if (!pid) return Promise.resolve();
+  return queueSync(async () => {
+    await syncAndApply(pid, { view });
+  }).catch((err) => {
+    ElMessage.error(err instanceof Error ? err.message : "切换场景框失败");
+  });
 }
 
-async function changeShotPage(page: number) {
-  const pid = activeProjectId.value;
-  if (!pid) return;
-  canvasFilter.shotPage = Math.max(1, Math.min(page, canvasFilter.totalPages));
-  busy.value = true;
-  try {
-    await refreshCurrentGraph(pid, false, true);
-    props.focusStage?.("02B");
-  } finally {
-    busy.value = false;
+function waitForCanvas() {
+  return nextTick().then(() => new Promise<void>(resolve => setTimeout(resolve, 160)));
+}
+
+// Each click goes to the next item of that level; a collapsed section is opened first.
+async function jumpToPending(level: PendingLevel) {
+  const items = (storyline.value?.pending.items ?? []).filter(it => it.level === level);
+  if (!items.length) return;
+  const index = pendingCursor[level] % items.length;
+  pendingCursor[level] = index + 1;
+  const item = items[index];
+  if (!item.visible && item.sectionId) {
+    await queueViewOp({ op: "reveal", sectionId: item.sectionId });
+    await waitForCanvas();
   }
+  if (item.nodeIds.length) props.focusStage?.(`ids:${item.nodeIds.join(",")}`);
+  else props.focusStage?.(item.stage);
+  ElMessage.info({ message: `${PENDING_LABELS[level]} ${index + 1}/${items.length} · ${item.stage} ${item.id} · ${item.reason}`, grouping: true });
+}
+
+function handleStorylineView(ev: Event) {
+  const detail = (ev as CustomEvent<{ projectId?: string; op?: StorylineView }>).detail;
+  if (!detail?.op || (detail.projectId && detail.projectId !== activeProjectId.value)) return;
+  void queueViewOp(detail.op);
 }
 
 async function resetCanvasLayout() {
@@ -564,9 +570,10 @@ async function resetCanvasLayout() {
   if (!pid) return;
   busy.value = true;
   try {
-    await refreshCurrentGraph(pid, false, true);
+    await queueSync(() => syncAndApply(pid, { resetLayout: true }).then(() => undefined));
+    await waitForCanvas();
     props.focusStage?.("ALL");
-    ElMessage.success("画布已重置为紧凑多列泳道布局");
+    ElMessage.success("已按故事主线重排");
   } finally {
     busy.value = false;
   }
@@ -824,6 +831,7 @@ watch(activeProjectId, (pid) => {
 onMounted(() => {
   window.addEventListener("c2dRefresh", handleCustomRefresh);
   window.addEventListener("c2dOpenAnimatic", handleOpenAnimaticEvent);
+  window.addEventListener("c2dStorylineView", handleStorylineView);
   stopModeListen = onC2dExecutionModeChange((mode) => {
     execMode.value = mode;
   });
@@ -840,6 +848,7 @@ onMounted(() => {
 onScopeDispose(() => {
   window.removeEventListener("c2dRefresh", handleCustomRefresh);
   window.removeEventListener("c2dOpenAnimatic", handleOpenAnimaticEvent);
+  window.removeEventListener("c2dStorylineView", handleStorylineView);
   stopModeListen?.();
   stopAnimaticTimer();
   eventSource?.close();
@@ -901,22 +910,42 @@ onScopeDispose(() => {
     width: 196px;
   }
 
-  .sceneSelect {
-    width: 112px;
-  }
-
-  .pagerGroup {
+  .pendingGroup {
     display: inline-flex;
     align-items: center;
-    gap: 2px;
-    padding: 0 4px;
-    border-radius: 6px;
-    background: var(--el-fill-color-light);
+    gap: 4px;
 
-    .pageText {
+    .pendingChip {
+      padding: 2px 7px;
+      border-radius: 999px;
+      border: 1px solid currentColor;
+      background: var(--el-fill-color-blank);
       font-size: 11px;
-      color: var(--el-text-color-secondary);
       white-space: nowrap;
+      cursor: pointer;
+
+      &.blocked {
+        color: #e5484d;
+      }
+
+      &.decide {
+        color: #d97706;
+      }
+
+      &.stale {
+        color: #8e4ec6;
+      }
+    }
+
+    .runningText,
+    .noPending {
+      font-size: 11px;
+      white-space: nowrap;
+      color: var(--el-text-color-secondary);
+    }
+
+    .runningText {
+      color: #3b82f6;
     }
   }
 
