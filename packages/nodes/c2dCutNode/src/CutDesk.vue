@@ -1,0 +1,978 @@
+<template>
+  <div class="cutDesk">
+    <div class="deskTop">
+      <div class="monitor">
+        <video
+          v-show="monitorSrc"
+          ref="videoEl"
+          :src="monitorSrc || undefined"
+          preload="metadata"
+          playsinline
+          @loadedmetadata="onLoaded"
+          @play="onPlay"
+          @pause="onPause"
+          @ended="onPause"
+          @seeked="syncPlayhead"
+          @timeupdate="onTimeUpdate"
+          @click="togglePlay" />
+        <div v-if="!monitorSrc" class="monitorEmpty">{{ monitorEmptyText }}</div>
+        <div v-if="monitorSrc" class="monitorTag">{{ monitorTagText }}</div>
+      </div>
+
+      <div class="inspector">
+        <template v-if="selected && openedSel">
+          <div class="insHead">
+            <strong>#{{ selectedIndex + 1 }} {{ selected.callId }}</strong>
+            <span class="clipMarks">
+              <el-tag v-if="openedSel.appliedTransition" size="small" :type="['l_cut', 'j_cut'].includes(openedSel.appliedTransition.mode || '') ? 'success' : 'info'"
+                :title="transitionTitle(openedSel)">{{ transitionTagText(openedSel) }}</el-tag>
+              <el-tag v-if="openedSel.audioHandleSec > 0" size="small" type="info" effect="plain"
+                :title="planHandleTitle(openedSel, openedClips)">02B 计划·出点声音手柄 +{{ openedSel.audioHandleSec }}s</el-tag>
+            </span>
+          </div>
+          <div class="insTags">
+            <el-tag v-if="openedSel.flaggedForRegen" size="small" type="danger">建议重生成</el-tag>
+            <el-tag v-if="desk.hasFilm && !openedSel.inFilm" size="small" type="info">不在当前成片里</el-tag>
+            <el-tag v-if="!openedSel.videoRel && !openedSel.exportOffListFile" size="small" type="warning">还没有可用的 take</el-tag>
+          </div>
+          <small v-if="overlapNote(openedSel)" class="filmNote">{{ overlapNote(openedSel) }}</small>
+          <small v-for="line in filmLines(openedSel, cut.edlFile)" :key="line" class="filmNote">{{ line }}</small>
+          <small v-if="!openedSel.inFilm" class="filmNote">{{ trimSourceText(openedSel, cut.edlFile) }} {{ fmtSec(openedSel.inSec) }}–{{ fmtSec(openedSel.outSec) }}s</small>
+
+          <div class="sourceBox">
+            <div class="sourceBar" title="这条 take 的全长；点一下在上面看原片的这个位置" @click="onSourceBarClick">
+              <div v-if="openedSel.appliedInSec != null && openedSel.appliedOutSec != null" class="win applied"
+                :style="winStyle(openedSel.appliedInSec, openedSel.appliedOutSec)">成片实际</div>
+              <div class="win requested" :class="{ differs: requestDiffers }" :style="winStyle(selected.inSec, selected.outSec)">要求</div>
+              <div v-if="sourceTime != null" class="srcHead" :style="{ left: `${pct(sourceTime)}%` }" />
+            </div>
+            <div class="sourceScale"><span>原片 0s</span><span>{{ fmtSec(sourceMax) }}s</span></div>
+          </div>
+
+          <div v-if="selected.takes?.length" class="takePickRow">
+            <span>选用 Take</span>
+            <el-select
+              :modelValue="selected.selectedTakeId || undefined"
+              :placeholder="selected.exportOffListFile ? `成片在用列表外的片段 ${selected.exportOffListFile}` : '请选择'"
+              size="small"
+              style="flex: 1"
+              :disabled="busy"
+              @change="(tid: string) => emit('switchTake', selected!.callId, tid)">
+              <el-option v-for="t in selected.takes" :key="t.takeId" :label="t.label" :value="t.takeId" />
+            </el-select>
+          </div>
+          <div class="trimRow">
+            <span>入点(s)</span>
+            <el-input-number v-model="selected.inSec" size="small" :min="0" :max="14" :step="0.2" />
+            <span>出点(s)</span>
+            <el-input-number v-model="selected.outSec" size="small" :min="0.4" :max="selected.maxDurationSec || 15" :step="0.2" />
+            <el-switch v-if="cut.assemblyMode !== 'native'" v-model="selected.muted" activeText="静音" />
+          </div>
+          <div v-if="monitorMode === 'source' && monitorSrc" class="trimRow">
+            <el-button size="small" @click="markIn">用当前画面做入点</el-button>
+            <el-button size="small" @click="markOut">用当前画面做出点</el-button>
+          </div>
+          <small v-if="selected.rationale" class="filmNote">剪辑表 [{{ selected.edlTrimInSec }}–{{ selected.edlTrimOutSec }}s] · {{ selected.transitionIn?.type }} · {{ selected.audioPolicy }}：{{ selected.rationale }}</small>
+          <div v-if="clipIssues.length" class="clipIssues" role="alert">
+            <small v-for="(issue, idx) in clipIssues" :key="idx">{{ issueText(issue, openedClips) }}</small>
+          </div>
+          <div class="insActions">
+            <el-button v-if="filmUrl && selectedPlace && !selectedPlace.planned" size="small" type="primary" plain @click="playInFilm">在成片里播放这段</el-button>
+            <el-button v-if="selectedSourceUrl" size="small" plain @click="showSource">看这段原片</el-button>
+            <el-button size="small" text @click="emit('locate', openedSel)">🔗 反查 Rollout / 分镜 / 资产 / 剧本</el-button>
+          </div>
+        </template>
+        <template v-else>
+          <div class="insHead"><strong>{{ desk.hasFilm ? `成片 ${fmtSec(cut.filmDurationSec)}s` : "还没有成片" }}</strong></div>
+          <small class="filmNote">按要求的切点累加 {{ fmtSec(requestedTotal) }}s{{ desk.hasFilm ? "（成片还算了 05 的自动取窗、L/J 重叠和帧对齐）" : "" }}</small>
+          <small v-if="edlNote" class="edlNote">{{ edlNote }}</small>
+          <small class="filmNote">在时间轴上点一个片段，这里显示它的切点、take 和成片里的实际情况，也在这里改入出点；点空白处或拖标尺移动播放头。</small>
+        </template>
+      </div>
+    </div>
+
+    <div class="transport">
+      <el-button size="small" :disabled="!monitorSrc" @click="togglePlay">{{ playing ? "❚❚ 暂停" : "▶ 播放" }}</el-button>
+      <span class="timecode">{{ tc(playheadSec) }} / {{ tc(desk.totalSec) }}</span>
+      <el-radio-group :modelValue="monitorMode" size="small" @change="(m: string | number | boolean | undefined) => setMode(m === 'film' ? 'film' : 'source')">
+        <el-radio-button value="film" :disabled="!filmUrl">成片</el-radio-button>
+        <el-radio-button value="source" :disabled="!selectedSourceUrl">选中片段的原片</el-radio-button>
+      </el-radio-group>
+      <span class="spacer" />
+      <small class="hint">Ctrl+滚轮缩放 · Shift+滚轮左右移动</small>
+      <el-button-group>
+        <el-button size="small" title="缩小" @click="zoom(1.5)">－</el-button>
+        <el-button size="small" title="放大" @click="zoom(1 / 1.5)">＋</el-button>
+        <el-button size="small" title="显示整条时间轴" @click="fit">全片</el-button>
+      </el-button-group>
+    </div>
+
+    <div v-if="clips.length" class="timelineRow">
+      <div class="trackHeads">
+        <div class="headRuler">{{ desk.hasFilm ? "成片时间" : "计划时间" }}</div>
+        <div v-for="k in desk.tracks" :key="k" class="trackHead" :class="k" :style="{ height: `${headHeight(k)}px` }" :title="trackTitle(k)">
+          {{ trackLabel(k) }}
+        </div>
+      </div>
+      <div class="timelineBox">
+        <Timeline
+          ref="chart"
+          :groups="groups"
+          :items="desk.items"
+          :markers="markers"
+          :activeItems="activeItems"
+          :viewportMin="-1000"
+          :viewportMax="totalMs + 3000"
+          :maxViewportDuration="totalMs + 4000"
+          :minViewportDuration="400"
+          :initialViewportStart="-250"
+          :initialViewportEnd="initialEnd"
+          :minTimestampWidth="70"
+          :renderTimestampLabel="rulerLabel"
+          @click="onChartClick"
+          @pointerdown="onChartDown"
+          @pointermove="onChartMove"
+          @pointerup="scrubbing = false"
+          @changeViewport="(v: { start: number; end: number }) => (viewport = v)"
+          @changeStacking="(s: Record<string, { laneCount: number }>) => (a1Lanes = Math.max(1, s.a1?.laneCount ?? 1))">
+          <template #item="{ item }">
+            <div class="itemBody" :title="item.title">
+              <span v-if="item.headSec" class="spill head" :style="{ width: spillWidth(item, item.headSec) }" />
+              <span v-if="item.tailSec" class="spill tail" :style="{ width: spillWidth(item, item.tailSec) }" />
+              <span v-if="item.headBadge" class="itemBadge">{{ item.headBadge }}</span>
+              <span class="itemLabel">{{ item.label }}</span>
+              <span v-if="item.badge" class="itemBadge">{{ item.badge }}</span>
+              <span v-if="item.tailBadge" class="itemBadge right">{{ item.tailBadge }}</span>
+            </div>
+          </template>
+        </Timeline>
+      </div>
+    </div>
+    <div v-else class="monitorEmpty small">还没有可剪的片段</div>
+
+    <div class="legend">
+      <span><i class="sw v1" />画面</span>
+      <span><i class="sw a1" />声音</span>
+      <span><i class="sw spill" />声音压在相邻画面下（L-cut 拖尾 / J-cut 提前进）</span>
+      <span v-if="desk.hasFilm"><i class="sw req" />要求的切点（从该段起点画，便于比长度）</span>
+      <span v-if="desk.hasFilm"><i class="sw req differs" />要求和成片实际不同</span>
+      <span><i class="sw planned" />{{ desk.hasFilm ? "不在当前成片里（按计划排在片尾）" : "计划位置（还没有成片）" }}</span>
+      <span><i class="sw newTake" />下次导出换 take</span>
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { computed, nextTick, onBeforeUnmount, ref } from "vue";
+import { ElButton, ElButtonGroup, ElInputNumber, ElOption, ElRadioButton, ElRadioGroup, ElSelect, ElSwitch, ElTag } from "element-plus";
+import { Timeline, type TimelineGroup, type TimelineMarker } from "./vendor/vue-timeline-chart/vue-timeline-chart.js";
+import "./vendor/vue-timeline-chart/style.css";
+import {
+  edlNoteFor, filmLines, fmtSec, issueText, overlapNote, planHandleTitle, transitionTagText, transitionTitle, trimSourceText,
+  type FinalCutData, type QcIssue, type TimelineClip,
+} from "./cutModel";
+import { buildDeskTracks, type DeskItem, type TrackKey } from "./deskTracks";
+
+const props = defineProps<{ cut: FinalCutData; clips: TimelineClip[]; busy?: boolean }>();
+const emit = defineEmits<{ switchTake: [callId: string, takeId: string]; locate: [clip: TimelineClip] }>();
+
+const openedClips = computed(() => props.cut.clips ?? []);
+const desk = computed(() => buildDeskTracks(props.cut, openedClips.value, props.clips));
+const totalMs = computed(() => Math.round(desk.value.totalSec * 1000));
+// Set once: a changed initial viewport would reset the zoom on every edit. Long films open on their
+// first 75s so clip names stay readable; "全片" shows everything.
+const initialEnd = Math.round(Math.min(desk.value.totalSec, 75) * 1000) + 400;
+const requestedTotal = computed(() => props.clips.reduce((s, c) => s + Math.max(0.2, c.outSec - c.inSec), 0));
+const edlNote = computed(() => edlNoteFor(props.cut));
+
+// ---- selection ----
+const selectedId = ref<string | null>(null);
+const selected = computed(() => props.clips.find(c => c.callId === selectedId.value) ?? null);
+const selectedIndex = computed(() => props.clips.findIndex(c => c.callId === selectedId.value));
+// Film facts and the take list as compiled (the edited copy only changes in/out and mute).
+const openedSel = computed(() => (selectedId.value ? openedClips.value.find(c => c.callId === selectedId.value) ?? selected.value : null));
+const selectedPlace = computed(() => (selectedId.value ? desk.value.places.get(selectedId.value) ?? null : null));
+const selectedSourceUrl = computed(() => openedSel.value?.videoUrl || null);
+const activeItems = computed(() => (selectedId.value ? (["req", "v1", "a1", "a3"] as const).map(k => `${k}:${selectedId.value}`) : []));
+const clipIssues = computed<QcIssue[]>(() => (props.cut.qc?.issues ?? []).filter(i => typeof i !== "string" && i.call_id === selectedId.value));
+const requestDiffers = computed(() => {
+  const o = openedSel.value;
+  const s = selected.value;
+  if (!o || !s || o.appliedInSec == null || o.appliedOutSec == null) return false;
+  return Math.abs(o.appliedInSec - s.inSec) >= 0.02 || Math.abs(o.appliedOutSec - s.outSec) >= 0.02;
+});
+
+// ---- monitor ----
+const videoEl = ref<HTMLVideoElement | null>(null);
+const filmUrl = computed(() => props.cut.finalMp4Url || null);
+const monitorMode = ref<"film" | "source">(filmUrl.value ? "film" : "source");
+const monitorSrc = computed(() => (monitorMode.value === "film" ? filmUrl.value : selectedSourceUrl.value));
+const playing = ref(false);
+const videoTime = ref(0);
+const sourceDuration = ref<number | null>(null);
+let pendingSeek: number | null = null;
+let autoPlay = false;
+
+const monitorEmptyText = computed(() => {
+  if (monitorMode.value === "film") return "还没有成片";
+  if (!selected.value) return "点时间轴上的片段，在这里看它的原片";
+  return "这段还没有可播放的 take";
+});
+const monitorTagText = computed(() => {
+  if (monitorMode.value === "film") return desk.value.hasFilm ? "成片" : "成片（时间轴是计划位置，可能对不上）";
+  const take = openedSel.value?.takes?.find(t => t.takeId === openedSel.value?.selectedTakeId)?.label;
+  return `原片 · ${selectedId.value}${take ? ` · ${take}` : ""}`;
+});
+
+// Desk timeline seconds under the playhead.
+const playheadSec = computed(() => {
+  if (monitorMode.value === "film") return videoTime.value;
+  const p = selectedPlace.value;
+  if (!p) return 0;
+  return Math.min(p.end, Math.max(p.start, p.start + (videoTime.value - p.sourceIn)));
+});
+// Source second of the selected take under the playhead (null when the playhead is outside the clip).
+const sourceTime = computed(() => {
+  if (monitorMode.value === "source") return monitorSrc.value ? videoTime.value : null;
+  const p = selectedPlace.value;
+  if (!p || p.planned || videoTime.value < p.start || videoTime.value > p.end) return null;
+  return p.sourceIn + (videoTime.value - p.start);
+});
+
+function onLoaded() {
+  const v = videoEl.value;
+  if (!v) return;
+  if (monitorMode.value === "source") sourceDuration.value = Number.isFinite(v.duration) ? v.duration : null;
+  if (pendingSeek != null) {
+    v.currentTime = Math.max(0, pendingSeek);
+    pendingSeek = null;
+  }
+  videoTime.value = v.currentTime;
+  if (autoPlay) void v.play().catch(() => {});
+  autoPlay = false;
+}
+
+// Seek after a source change (applied once the new file has loaded) or right away.
+async function seekVideo(sec: number, play = false) {
+  const before = videoEl.value?.currentSrc;
+  await nextTick();
+  const v = videoEl.value;
+  if (!v) return;
+  if (v.readyState >= 1 && v.currentSrc === before) {
+    v.currentTime = Math.max(0, sec);
+    videoTime.value = v.currentTime;
+    if (play) void v.play().catch(() => {});
+  } else {
+    pendingSeek = sec;
+    autoPlay = play;
+  }
+}
+
+let raf = 0;
+function tick() {
+  const v = videoEl.value;
+  if (!v) return;
+  videoTime.value = v.currentTime;
+  followPlayhead();
+  if (!v.paused) raf = requestAnimationFrame(tick);
+}
+function onPlay() {
+  playing.value = true;
+  cancelAnimationFrame(raf);
+  raf = requestAnimationFrame(tick);
+}
+function onPause() {
+  playing.value = false;
+  syncPlayhead();
+}
+function syncPlayhead() {
+  if (videoEl.value) videoTime.value = videoEl.value.currentTime;
+}
+function onTimeUpdate() {
+  if (!playing.value) syncPlayhead();
+}
+function togglePlay() {
+  const v = videoEl.value;
+  if (!v || !monitorSrc.value) return;
+  if (v.paused) void v.play().catch(() => {});
+  else v.pause();
+}
+
+// Every monitor switch goes through here so the seek that goes with it is not lost.
+// Default: back to the film at the current playhead; a source starts at its in-point.
+function setMode(mode: "film" | "source", sec?: number, play = false) {
+  if (mode === monitorMode.value) {
+    if (sec != null) void seekVideo(sec, play);
+    return;
+  }
+  const fallback = mode === "film" ? playheadSec.value : selected.value?.inSec ?? 0;
+  videoEl.value?.pause();
+  monitorMode.value = mode;
+  void seekVideo(sec ?? fallback, play);
+}
+
+function selectClip(callId: string, sourceSec?: number) {
+  const changed = selectedId.value !== callId;
+  selectedId.value = callId;
+  if (changed) sourceDuration.value = null;
+  if (monitorMode.value === "source") {
+    videoEl.value?.pause();
+    void seekVideo(sourceSec ?? selected.value?.inSec ?? 0);
+  }
+}
+
+function playInFilm() {
+  const p = selectedPlace.value;
+  if (p) setMode("film", p.start, true);
+}
+function showSource() {
+  setMode("source", selected.value?.inSec ?? 0);
+}
+const round2 = (v: number) => Math.round(v * 100) / 100;
+function markIn() {
+  if (selected.value && videoEl.value) selected.value.inSec = round2(videoEl.value.currentTime);
+}
+function markOut() {
+  if (selected.value && videoEl.value) selected.value.outSec = round2(videoEl.value.currentTime);
+}
+
+// ---- source bar ----
+const sourceMax = computed(() => Math.max(
+  0.4,
+  selected.value?.maxDurationSec ?? 0,
+  selected.value?.outSec ?? 0,
+  openedSel.value?.appliedOutSec ?? 0,
+  monitorMode.value === "source" ? sourceDuration.value ?? 0 : 0,
+));
+const pct = (v: number) => Math.min(100, Math.max(0, (v / sourceMax.value) * 100));
+function winStyle(a: number, b: number) {
+  return { left: `${pct(a)}%`, width: `${Math.max(0.5, pct(b) - pct(a))}%` };
+}
+function onSourceBarClick(ev: MouseEvent) {
+  if (!selectedSourceUrl.value) return;
+  const box = (ev.currentTarget as HTMLElement).getBoundingClientRect();
+  setMode("source", ((ev.clientX - box.left) / box.width) * sourceMax.value);
+}
+
+// ---- timeline ----
+type ChartApi = { setViewport: (start?: number, end?: number) => void };
+const chart = ref<ChartApi | null>(null);
+const viewport = ref({ start: -250, end: initialEnd });
+const a1Lanes = ref(1);
+const scrubbing = ref(false);
+
+const TRACK_LABELS: Record<TrackKey, string> = { req: "要求的切点", v1: "V1 画面", a1: "A1 声音", a3: "A3 歌曲母带" };
+function trackLabel(k: TrackKey) {
+  return k === "v1" && !desk.value.hasFilm ? "V1 画面（计划）" : TRACK_LABELS[k];
+}
+function trackTitle(k: TrackKey) {
+  if (k === "req") return "下次导出要求的切点，从每段在成片里的起点画，方便和画面长度对比；橙色表示和成片实际不同";
+  if (k === "v1") return desk.value.hasFilm ? "成片里每段画面的位置（来自成片报告）" : "还没有成片：按要求的切点依次排开";
+  if (k === "a1") return desk.value.hasFilm ? "每段的声音；L-cut 时上一段的声音拖进下一段画面，J-cut 时下一段的声音提前进" : "每段的声音；斜纹是 02B 计划的 L-cut 声音手柄";
+  const t = props.cut.tracks?.masterTracks?.map(m => m.title).filter(Boolean).join("、");
+  return `跟歌曲母带锁定的片段${t ? `（${t}）` : ""}；没有片段锁定时这一轨是空的`;
+}
+// Fixed heights so the header column lines up with the chart rows (see the CSS variables below).
+const ROW = { req: 18, v1: 30, a1: 22, a3: 18 } as const;
+const PAD = 1 + 3 + 3;
+function headHeight(k: TrackKey) {
+  if (k === "a1") return PAD + a1Lanes.value * ROW.a1 + (a1Lanes.value - 1) * 2;
+  return PAD + ROW[k];
+}
+const groups = computed<TimelineGroup[]>(() => desk.value.tracks.map((k): TimelineGroup => {
+  const css: Record<string, string> = { "--group-items-height": `${ROW[k]}px` };
+  if (k !== "a1") return { id: k, label: TRACK_LABELS[k], cssVariables: css };
+  // Overlapping sound (L/J) goes to a second lane.
+  return { id: k, label: TRACK_LABELS[k], cssVariables: { ...css, "--item-stack-height": `${ROW.a1}px` }, stacking: { enabled: true, maxLanes: 2 } };
+}));
+const markers = computed<TimelineMarker[]>(() => {
+  const at = Math.round(playheadSec.value * 1000);
+  const css = { "--item-background": "#f43f5e", "--item-marker-width": "2px" };
+  return [
+    { id: "playhead", type: "marker", start: at, className: "playhead", cssVariables: css },
+    { id: "playhead-ruler", type: "marker", group: "_timestamps", start: at, className: "playhead", cssVariables: css },
+  ];
+});
+
+function rulerLabel(ts: number, scale: { unit: string; step: number }) {
+  if (ts < 0) return "";
+  const s = ts / 1000;
+  const m = Math.floor(s / 60);
+  const rest = s - m * 60;
+  const fine = scale.unit === "seconds" && scale.step < 1;
+  return `${m}:${(fine ? rest.toFixed(1) : String(Math.round(rest))).padStart(fine ? 4 : 2, "0")}`;
+}
+function tc(sec: number) {
+  const s = Math.max(0, sec);
+  const m = Math.floor(s / 60);
+  return `${m}:${(s - m * 60).toFixed(2).padStart(5, "0")}`;
+}
+function spillWidth(item: DeskItem, sec: number) {
+  return `${Math.min(100, ((sec * 1000) / Math.max(1, item.end - item.start)) * 100)}%`;
+}
+
+function clipAt(sec: number) {
+  for (const cl of props.clips) {
+    const p = desk.value.places.get(cl.callId);
+    if (p && sec >= p.start && sec < p.end) return cl;
+  }
+  return null;
+}
+function seekTimeline(sec: number) {
+  if (monitorMode.value === "film") {
+    if (!filmUrl.value) return;
+    const dur = videoEl.value?.duration;
+    void seekVideo(Math.min(Number.isFinite(dur) ? dur! : desk.value.totalSec, Math.max(0, sec)));
+    return;
+  }
+  // Source monitor: show the clip under that time, at the matching source second.
+  const cl = clipAt(sec) ?? selected.value;
+  const src = cl ? sourceAt(cl.callId, sec) : undefined;
+  if (!cl || src == null) return;
+  if (cl.callId !== selectedId.value) selectClip(cl.callId, src);
+  else void seekVideo(src);
+}
+type ChartEvent = { time: number; event: MouseEvent | PointerEvent; item: DeskItem | TimelineMarker | null; group: TimelineGroup | null };
+// Source second of a clip at a desk time, clamped to the clip.
+function sourceAt(callId: string, sec: number) {
+  const p = desk.value.places.get(callId);
+  return p ? p.sourceIn + Math.min(p.end, Math.max(p.start, sec)) - p.start : undefined;
+}
+function onChartClick({ time, item }: ChartEvent) {
+  const sec = time / 1000;
+  if (item && item.type === "range") {
+    // A sound tail can lie under the next picture: the clicked item decides the clip, not the time.
+    if (monitorMode.value === "source") return selectClip(item.callId, sourceAt(item.callId, sec));
+    if (item.callId !== selectedId.value) selectClip(item.callId);
+  }
+  seekTimeline(sec);
+}
+function onChartDown({ time, item, event }: ChartEvent) {
+  if (item || event.button !== 0) return;
+  scrubbing.value = true;
+  seekTimeline(time / 1000);
+}
+function onChartMove({ time, event }: ChartEvent) {
+  if (!scrubbing.value) return;
+  if (!((event as PointerEvent).buttons & 1)) {
+    scrubbing.value = false;
+    return;
+  }
+  seekTimeline(time / 1000);
+}
+
+function zoom(factor: number) {
+  const { start, end } = viewport.value;
+  const span = end - start;
+  const ph = playheadSec.value * 1000;
+  const centre = ph >= start && ph <= end ? ph : (start + end) / 2;
+  const s = centre - (centre - start) * factor;
+  chart.value?.setViewport(s, s + span * factor);
+}
+function fit() {
+  chart.value?.setViewport(-250, totalMs.value + 400);
+}
+// While playing, page the view forward when the playhead nears the right edge.
+function followPlayhead() {
+  const { start, end } = viewport.value;
+  const span = end - start;
+  const ph = playheadSec.value * 1000;
+  if (ph > end - span * 0.04 || ph < start) chart.value?.setViewport(ph - span * 0.1, ph + span * 0.9);
+}
+
+// Without a film the monitor shows sources: start on the first clip.
+if (!filmUrl.value && props.clips[0]) selectClip(props.clips[0].callId);
+
+onBeforeUnmount(() => {
+  cancelAnimationFrame(raf);
+  videoEl.value?.pause();
+});
+</script>
+
+<style lang="scss" scoped>
+.cutDesk {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.deskTop {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(320px, 1fr);
+  gap: 10px;
+  height: 330px;
+}
+
+.monitor {
+  position: relative;
+  min-width: 0;
+  border-radius: 6px;
+  background: #05070c;
+  overflow: hidden;
+
+  video {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+    cursor: pointer;
+  }
+
+  .monitorTag {
+    position: absolute;
+    left: 8px;
+    top: 6px;
+    padding: 1px 6px;
+    border-radius: 3px;
+    font-size: 11px;
+    color: #e2e8f0;
+    background: rgba(15, 23, 42, 0.72);
+    pointer-events: none;
+  }
+}
+
+.monitorEmpty {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #94a3b8;
+  font-size: 12px;
+
+  &.small {
+    height: 60px;
+    border: 1px dashed var(--el-border-color);
+    border-radius: 6px;
+  }
+}
+
+.inspector {
+  min-width: 0;
+  overflow-y: auto;
+  border: 1px solid var(--el-border-color-light);
+  border-radius: 6px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+
+  .insHead {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 6px;
+
+    strong {
+      min-width: 0;
+      word-break: break-all;
+    }
+
+    .clipMarks {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin-left: auto;
+    }
+  }
+
+  .insTags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+
+    &:empty {
+      display: none;
+    }
+  }
+
+  .filmNote {
+    font-size: 11px;
+    color: var(--el-text-color-secondary);
+  }
+
+  .edlNote {
+    font-size: 11px;
+    color: var(--el-color-warning);
+  }
+
+  .clipIssues {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    color: var(--el-color-warning);
+  }
+
+  .takePickRow,
+  .trimRow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+
+    :deep(.el-button + .el-button) {
+      margin-left: 0;
+    }
+  }
+
+  .insActions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+
+    :deep(.el-button + .el-button) {
+      margin-left: 0;
+    }
+  }
+}
+
+.sourceBox {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sourceBar {
+  position: relative;
+  height: 34px;
+  border-radius: 4px;
+  background: repeating-linear-gradient(90deg, #1e293b 0 9px, #233046 9px 10px);
+  cursor: pointer;
+  overflow: hidden;
+
+  .win {
+    position: absolute;
+    box-sizing: border-box;
+    font-size: 10px;
+    line-height: 14px;
+    padding: 0 4px;
+    white-space: nowrap;
+    overflow: hidden;
+    border-radius: 3px;
+  }
+
+  .applied {
+    top: 2px;
+    height: 15px;
+    background: #2563eb;
+    color: #fff;
+  }
+
+  .requested {
+    bottom: 2px;
+    height: 15px;
+    border: 1px dashed #94a3b8;
+    color: #cbd5e1;
+
+    &.differs {
+      border-color: #f59e0b;
+      color: #fbbf24;
+    }
+  }
+
+  .srcHead {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    margin-left: -1px;
+    background: #f43f5e;
+  }
+}
+
+.sourceScale {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+  color: var(--el-text-color-secondary);
+}
+
+.transport {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px;
+  border-radius: 6px;
+  background: var(--el-fill-color-light);
+
+  .timecode {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12px;
+    min-width: 116px;
+  }
+
+  .spacer {
+    flex: 1;
+  }
+
+  .hint {
+    color: var(--el-text-color-secondary);
+  }
+}
+
+.timelineRow {
+  display: flex;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #0f1420;
+  color: #cbd5e1;
+  border: 1px solid #1f2937;
+}
+
+.trackHeads {
+  flex: 0 0 96px;
+  border-right: 1px solid #1f2937;
+  font-size: 11px;
+
+  .headRuler {
+    height: 22px;
+    line-height: 22px;
+    padding: 0 6px;
+    color: #64748b;
+    background: rgba(148, 163, 184, 0.06);
+  }
+
+  .trackHead {
+    box-sizing: border-box;
+    border-top: 1px solid rgba(148, 163, 184, 0.15);
+    padding: 3px 6px;
+    display: flex;
+    align-items: center;
+    font-weight: 600;
+    color: #e2e8f0;
+    cursor: help;
+
+    &.req {
+      color: #94a3b8;
+      font-weight: 400;
+    }
+
+    &.v1 {
+      box-shadow: inset 3px 0 #3b82f6;
+    }
+
+    &.a1 {
+      box-shadow: inset 3px 0 #10b981;
+    }
+
+    &.a3 {
+      box-shadow: inset 3px 0 #f43f5e;
+    }
+  }
+}
+
+.timelineBox {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  --group-padding-top: 3px;
+  --group-padding-bottom: 3px;
+  --item-stack-gap: 2px;
+  --timestamp-padding-block: 3px;
+  --timestamp-line-height: 16px;
+  --item-range-border-radius: 3px;
+  --group-border-top: 1px solid rgba(148, 163, 184, 0.15);
+  --gridline-border-left: 1px solid rgba(148, 163, 184, 0.12);
+
+  :deep(.group-label) {
+    display: none;
+  }
+
+  :deep(.timestamps) {
+    cursor: ew-resize;
+  }
+
+  // Ungrouped markers (the playhead) sit above the tracks and let clicks through.
+  :deep(.markers) {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    pointer-events: none;
+  }
+
+  :deep(.marker.playhead) {
+    contain: none;
+    pointer-events: none;
+  }
+
+  :deep(.timestamps .marker.playhead)::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    bottom: 0;
+    transform: translateX(-50%);
+    border: 6px solid transparent;
+    border-top: 8px solid #f43f5e;
+    border-bottom: 0;
+  }
+
+  :deep(.item) {
+    opacity: 1;
+    color: #fff;
+  }
+
+  :deep(.item.v1) {
+    background: #2563eb;
+  }
+
+  :deep(.item.a1) {
+    background: #047857;
+  }
+
+  :deep(.item.a3) {
+    background: #be123c;
+  }
+
+  :deep(.item.req) {
+    background: rgba(148, 163, 184, 0.08);
+    outline: 1px dashed #64748b;
+    outline-offset: -1px;
+    color: #94a3b8;
+  }
+
+  :deep(.item.req.differs) {
+    outline-color: #f59e0b;
+    color: #fbbf24;
+  }
+
+  :deep(.item.planned) {
+    background: #334155;
+    outline: 1px dashed #94a3b8;
+    outline-offset: -1px;
+  }
+
+  :deep(.item.noTake) {
+    background: #475569;
+    color: #cbd5e1;
+  }
+
+  :deep(.item.newTake) {
+    box-shadow: inset 0 -3px #f59e0b;
+  }
+
+  :deep(.item.missingTake) {
+    box-shadow: inset 0 -3px #ef4444;
+  }
+
+  :deep(.item.regen) {
+    box-shadow: inset 0 3px #ef4444;
+  }
+
+  :deep(.item.muted) {
+    opacity: 0.45;
+  }
+
+  :deep(.item:hover) {
+    filter: brightness(1.15);
+  }
+
+  :deep(.item.active) {
+    outline: 2px solid #fde047;
+    outline-offset: -2px;
+  }
+}
+
+.itemBody {
+  position: relative;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 4px;
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+
+  .itemLabel {
+    position: relative;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .spill {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    background: repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.28) 0 4px, transparent 4px 8px);
+
+    &.head {
+      left: 0;
+      border-right: 1px solid rgba(255, 255, 255, 0.6);
+    }
+
+    &.tail {
+      right: 0;
+      border-left: 1px solid rgba(255, 255, 255, 0.6);
+    }
+  }
+
+  .itemBadge {
+    position: relative;
+    flex-shrink: 0;
+    padding: 0 4px;
+    border-radius: 8px;
+    font-size: 10px;
+    line-height: 14px;
+    background: rgba(15, 23, 42, 0.7);
+
+    &.right {
+      margin-left: auto;
+    }
+  }
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  font-size: 11px;
+  color: var(--el-text-color-secondary);
+
+  span {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .sw {
+    display: inline-block;
+    width: 18px;
+    height: 10px;
+    border-radius: 2px;
+
+    &.v1 {
+      background: #2563eb;
+    }
+
+    &.a1 {
+      background: #047857;
+    }
+
+    &.spill {
+      background: #047857 repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.35) 0 3px, transparent 3px 6px);
+    }
+
+    &.req {
+      outline: 1px dashed #64748b;
+      outline-offset: -1px;
+    }
+
+    &.req.differs {
+      outline-color: #f59e0b;
+    }
+
+    &.planned {
+      background: #334155;
+      outline: 1px dashed #94a3b8;
+      outline-offset: -1px;
+    }
+
+    &.newTake {
+      background: #2563eb;
+      box-shadow: inset 0 -3px #f59e0b;
+    }
+  }
+}
+</style>
