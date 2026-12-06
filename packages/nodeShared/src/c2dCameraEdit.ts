@@ -155,7 +155,16 @@ export type FixImpact = {
   exact: boolean;
   calls: FixImpactCall[];
   invocations: string[][];
-  cost: { min_usd: number; max_usd: number; unknown_calls: string[] };
+  /**
+   * min/max/unknown_calls: the video re-shoots only. `total` (D7 C4) adds opening images and model steps and is the
+   * figure to show (A3): unknown parts stay unknown. Older sidecars send no `total`.
+   */
+  cost: {
+    min_usd: number | null;
+    max_usd: number | null;
+    unknown_calls: string[];
+    total?: { min_usd: number | null; max_usd: number | null; unknown_parts: number; label_zh?: string; approximate?: boolean };
+  };
   budget: { limit_usd: number | null; spent_usd: number | null; remaining_usd: number | null };
   blockers: FixBlocker[];
   llm_steps_zh: string[];

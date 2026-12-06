@@ -425,12 +425,15 @@ const needsReshoot = computed(() => mode.value === "camera" || mode.value === "r
 const quotaMax = computed(() => Math.max(0, ...(impact.value?.calls ?? []).map(call => call.quota?.max ?? 0)));
 const runResult = computed(() => (job.value?.status === "succeeded" ? job.value.result : null));
 const impactClass = computed<C2dCostClass>(() => impact.value?.costClass ?? (mode.value === "swap" ? "free" : mode.value === "reedit" ? "llm" : "paid"));
+// cost.total also counts the opening images and model steps (D7 C4); min/max alone are the video re-shoots.
 const impactCost = computed<C2dCostRange>(() => {
   const cost = impact.value?.cost;
+  const total = cost?.total;
   return {
-    min_usd: cost?.min_usd ?? null,
-    max_usd: cost?.max_usd ?? null,
-    unknown_parts: cost?.unknown_calls.length ?? 0,
+    min_usd: total ? total.min_usd : cost?.min_usd ?? null,
+    max_usd: total ? total.max_usd : cost?.max_usd ?? null,
+    unknown_parts: total ? total.unknown_parts : cost?.unknown_calls.length ?? 0,
+    approximate: total?.approximate,
     costClass: impact.value?.costClass,
   };
 });
