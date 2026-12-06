@@ -68,6 +68,7 @@ const patchShotSchema = z.object({
   projectId: z.string().max(128).optional(),
   shotId: z.string().min(1).max(128),
   patch: z.object({
+    note: z.string().max(500).optional(),
     shotSize: z.string().optional(),
     cameraMotion: z.string().optional(),
     controlLevel: z.enum(["L1", "L2", "L3", "L4"]).optional(),
@@ -264,9 +265,10 @@ const plugin: ToolPlugin = {
       },
       {
         name: "c2dPatchShot",
-        label: "微调 02B/03 分镜参数",
-        description: "修改指定分镜的景别、运镜、时长、L/J-cut 手柄 (audioHandleSec) 或控制级 (L1-L4)，自动校验 <=15s 上限并向下游传播脏标记。",
-        promptSnippet: "局部修改 02B 分镜或 03 控制级参数（$0 即时生效）。",
+        label: "Studio 分镜批注",
+        description:
+          "给指定分镜写 Studio 批注（note，不触发重拍）。只有 Offline 预览项目还能改景别、运镜、时长、L/J-cut 手柄 (audioHandleSec) 或控制级 (L1-L4)：改动只影响 Studio 预览，会校验 <=15s 上限，并把对应的预览调用标成待重拍。已跑过原生 Stage 03 的项目这些参数只读，后端返回 native_readonly_shot；改机位要等 Stage 03 的补丁接口。",
+        promptSnippet: "给分镜写批注；Offline 预览项目可调分镜参数（$0，只影响预览）。",
         parameters: z.toJSONSchema(patchShotSchema, { io: "input", target: "draft-07" }),
         executionMode: "sequential",
         async execute(_id, params, signal) {

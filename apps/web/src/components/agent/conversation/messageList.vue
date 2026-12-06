@@ -231,7 +231,7 @@ watch([() => props.active, messageList], async ([active, element]) => {
 const welcomeSuggestions = [
   { label: "全景体检与账单概览", description: "读取 01–05 阶段进度与 ledger 花费", icon: IconVector, prompt: "请调用 c2dGetContext 读取当前项目的全阶段进度、待办卡点与 ledger 账单。" },
   { label: "优化选中画布节点", description: "分析当前选定资产卡或分镜并提出修改建议", icon: IconPhoto, prompt: "请检查当前画布选中的节点，给出 Stage 02A 视觉提示词或锁定策略建议。" },
-  { label: "精修 02B 分镜与 L-cut", description: "微调景别、运镜或声轨重叠手柄", icon: IconMovie, prompt: "请审阅 Stage 02B 分镜的景别节奏与 L-cut 音频手柄配置，指出可优化镜头。" },
+  { label: "审阅 02B 分镜与 L-cut", description: "检查景别、运镜和声轨重叠手柄，给出批注建议", icon: IconMovie, prompt: "请审阅 Stage 02B 分镜的景别节奏与 L-cut 音频手柄配置，指出可优化镜头。" },
   { label: "排查 04 Rollout 与 05 终剪", description: "检查脏镜头重抽与 A2/A3 混音参数", icon: IconScissors, prompt: "请排查 Stage 04 待重抽或缺失视频的镜头，并检查 Stage 05 多轨增益设置。" },
 ];
 </script>

@@ -2,7 +2,7 @@
   <nodeSkeleton v-bind="nodeProps" :previewReady="true" :topVisible="Boolean(node.selected) && !busy" topWidth="max-content">
     <template #top>
       <div class="c2dTopToolbar nodrag nopan" @pointerdown.stop @mousedown.stop @dblclick.stop>
-        <el-button size="small" type="primary" @click.stop="openEdit">✏️ 微调</el-button>
+        <el-button size="small" type="primary" @click.stop="openEdit">📝 Studio 批注</el-button>
         <el-button size="small" @click.stop="openAnimatic">▶ 预演连播</el-button>
         <el-button size="small" @click.stop="highlightUpstream">🔗 血缘高亮</el-button>
       </div>
@@ -33,41 +33,52 @@
       <div v-if="beat.masterAudioBinding?.track_id" class="goalText">母带 {{ beat.masterAudioBinding.track_id }} [{{ beat.masterAudioBinding.audio_t0 }}–{{ beat.masterAudioBinding.audio_t1 }}] {{ beat.masterAudioBinding.lyric_excerpt }}</div>
       <div v-if="beat.transitionFromPrev?.cut_motivation" class="goalText">{{ beat.cutTransition }} · {{ beat.transitionFromPrev.cut_motivation }}</div>
       <div class="goalText">{{ beat.goal || "分镜叙事意图" }}</div>
+      <div v-if="beat.studioNote" class="noteText">📝 {{ beat.studioNote }}</div>
 
       <div class="footerRow">
         <span class="metaText">{{ beat.sceneId }} · {{ beat.durationSec }}s</span>
         <div class="footerBtns nodrag nopan" @pointerdown.stop>
           <el-button size="small" text @click.stop="highlightUpstream">🔗 血缘</el-button>
-          <el-button size="small" type="primary" plain @click.stop="openEdit">微调</el-button>
+          <el-button size="small" type="primary" plain @click.stop="openEdit">批注</el-button>
         </div>
       </div>
     </div>
   </nodeSkeleton>
 
-  <el-dialog v-model="editVisible" :title="`微调 02B/03 分镜 · ${beat.shotId}`" width="500px" appendToBody>
+  <el-dialog v-model="editVisible" :title="`Studio 批注 · ${beat.shotId}`" width="500px" appendToBody>
+    <div class="readOnlyHint">
+      <template v-if="beat.paramsReadOnly">
+        这个项目已经跑过原生 Stage 03，运镜、景别、机位朝向、时长等参数由流水线决定，这里只读。改机位要等 Stage 03 提供补丁接口；现在只能写批注，批注不会触发重拍。
+      </template>
+      <template v-else>
+        Offline 预览项目：改参数只影响 Studio 预览，改了的分镜对应的预览调用会标成待重拍。批注不会触发重拍。
+      </template>
+    </div>
     <div class="formGrid">
+      <label>批注</label>
+      <el-input v-model="form.note" type="textarea" :rows="3" maxlength="500" show-word-limit placeholder="写给自己或协作者的备注" />
       <label>景别 (shotSize)</label>
-      <el-select v-model="form.shotSize">
+      <el-select v-model="form.shotSize" :disabled="readOnly">
         <el-option v-for="s in ['wide', 'full', 'medium', 'ECU', 'CU', 'MCU', 'MS', 'MLS', 'WS', 'EWS', 'OTS', 'POV']" :key="s" :label="s" :value="s" />
       </el-select>
       <label>运镜 (cameraMotion)</label>
-      <el-input v-model="form.cameraMotion" />
+      <el-input v-model="form.cameraMotion" :disabled="readOnly" />
       <label>控制级 (L1–L4)</label>
-      <el-select v-model="form.controlLevel">
+      <el-select v-model="form.controlLevel" :disabled="readOnly">
         <el-option v-for="lv in ['L1', 'L2', 'L3', 'L4']" :key="lv" :label="lv" :value="lv" />
       </el-select>
       <label>机位朝向 Yaw (°)</label>
-      <el-input-number v-model="form.cameraYawDeg" :min="-180" :max="180" :step="5" />
+      <el-input-number v-model="form.cameraYawDeg" :min="-180" :max="180" :step="5" :disabled="readOnly" />
       <label>时长 (秒, 含手柄需 &lt;= 15s)</label>
-      <el-input-number v-model="form.durationSec" :min="0.5" :max="15" :step="0.5" />
+      <el-input-number v-model="form.durationSec" :min="0.5" :max="15" :step="0.5" :disabled="readOnly" />
       <label>L/J-cut 声轨手柄 (秒)</label>
-      <el-input-number v-model="form.audioHandleSec" :min="0" :max="5" :step="0.2" />
+      <el-input-number v-model="form.audioHandleSec" :min="0" :max="5" :step="0.2" :disabled="readOnly" />
       <label>镜头叙事描述</label>
-      <el-input v-model="form.goal" type="textarea" :rows="3" />
+      <el-input v-model="form.goal" type="textarea" :rows="3" :disabled="readOnly" />
     </div>
     <template #footer>
       <el-button @click="editVisible = false">取消</el-button>
-      <el-button type="primary" :loading="busy" @click="savePatch">保存并标记受影响下游</el-button>
+      <el-button type="primary" :loading="busy" @click="savePatch">{{ readOnly ? "保存批注" : "保存" }}</el-button>
     </template>
   </el-dialog>
 </template>
@@ -101,6 +112,18 @@ type BeatData = {
   masterAudioSync?: boolean;
   draftMediaUrl?: string | null;
   upstreamCardIds?: string[];
+  studioNote?: string;
+  paramsReadOnly?: boolean;
+};
+
+type ShotParams = {
+  shotSize: string;
+  cameraMotion: string;
+  controlLevel: string;
+  cameraYawDeg: number;
+  durationSec: number;
+  audioHandleSec: number;
+  goal: string;
 };
 
 defineOptions({
@@ -143,7 +166,8 @@ watchEffect(() => {
 
 const editVisible = ref(false);
 const busy = ref(false);
-const form = reactive({
+const readOnly = computed(() => Boolean(beat.value.paramsReadOnly));
+const form = reactive<ShotParams & { note: string }>({
   shotSize: "MS",
   cameraMotion: "static",
   controlLevel: "L2",
@@ -151,7 +175,9 @@ const form = reactive({
   durationSec: 4.0,
   audioHandleSec: 0.0,
   goal: "",
+  note: "",
 });
+let opened: ShotParams & { note: string } = { ...form };
 
 function openEdit() {
   form.shotSize = beat.value.shotSize || "MS";
@@ -161,6 +187,8 @@ function openEdit() {
   form.durationSec = beat.value.durationSec ?? 4.0;
   form.audioHandleSec = beat.value.audioHandleSec ?? 0.0;
   form.goal = beat.value.goal || "";
+  form.note = beat.value.studioNote || "";
+  opened = { ...form };
   editVisible.value = true;
 }
 
@@ -188,16 +216,24 @@ function highlightUpstream() {
 
 async function savePatch() {
   if (!beat.value.projectId || !beat.value.shotId) return;
+  // Send only what changed: native projects accept just the note, and unchanged values are no edit.
+  const keys = (Object.keys(form) as (keyof typeof form)[]).filter(k => form[k] !== opened[k] && (k === "note" || !readOnly.value));
+  if (!keys.length) {
+    editVisible.value = false;
+    return;
+  }
+  const patch = Object.fromEntries(keys.map(k => [k, form[k]]));
   busy.value = true;
   try {
-    const patch = { ...form };
-    await c2dPost("patchShot", {
+    const res = await c2dPost<{ affectedCalls?: string[] }>("patchShot", {
       projectId: beat.value.projectId,
       shotId: beat.value.shotId,
       patch,
     });
-    localPatch.value = { ...localPatch.value, ...patch };
-    ElMessage.success(`分镜 ${beat.value.shotId} 已更新并向下游传播脏标记`);
+    const { note, ...params } = patch as Partial<ShotParams> & { note?: string };
+    localPatch.value = { ...localPatch.value, ...params, ...(note === undefined ? {} : { studioNote: note }) };
+    const marked = res?.affectedCalls?.length ?? 0;
+    ElMessage.success(marked ? `分镜 ${beat.value.shotId} 已保存，${marked} 个预览调用标为待重拍` : `分镜 ${beat.value.shotId} 已保存`);
     editVisible.value = false;
     emitC2dRefresh(beat.value.projectId);
   } catch (err) {
@@ -209,8 +245,10 @@ async function savePatch() {
 
 nodeTools.register({
   name: "patchBeat",
-  description: "局部修改此 02B/03 分镜节点的景别、运镜、机位Yaw角、时长、L-cut 手柄或 L1-L4 控制级",
+  description:
+    "给此分镜写 Studio 批注（note，不触发重拍）。仅在 Offline 预览项目（paramsReadOnly=false）里还能改景别、运镜、机位 Yaw、时长、L-cut 手柄或控制级，改动只影响预览并把对应预览调用标成待重拍；原生项目这些参数只读，后端会拒绝。",
   parameters: z.strictObject({
+    note: z.string().max(500).optional(),
     shotSize: z.string().optional(),
     cameraMotion: z.string().optional(),
     controlLevel: z.enum(["L1", "L2", "L3", "L4"]).optional(),
@@ -226,7 +264,8 @@ nodeTools.register({
       shotId: beat.value.shotId,
       patch,
     });
-    localPatch.value = { ...localPatch.value, ...patch };
+    const { note, ...params } = patch;
+    localPatch.value = { ...localPatch.value, ...params, ...(note === undefined ? {} : { studioNote: note }) };
     emitC2dRefresh(beat.value.projectId);
     return res;
   },
@@ -283,6 +322,13 @@ nodeTools.register({
     overflow: hidden;
   }
 
+  .noteText {
+    font-size: 12px;
+    line-height: 1.45;
+    color: var(--el-color-warning-dark-2);
+    white-space: pre-wrap;
+  }
+
   .footerRow {
     display: flex;
     align-items: center;
@@ -304,6 +350,13 @@ nodeTools.register({
       }
     }
   }
+}
+
+.readOnlyHint {
+  margin-bottom: 12px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--el-text-color-secondary);
 }
 
 .formGrid {
