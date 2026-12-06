@@ -288,6 +288,12 @@ export const issueCodeTerms: Record<string, Term> = {
   camera_pitch: { zh: "俯仰偏差", en: "Camera tilt off" },
   frustum_unresolved: { zh: "视锥未解决", en: "Camera view not worked out" },
   draft_actor_collision: { zh: "人物相撞", en: "People bump into each other" },
+  // Blender geometry checks (stage03_previs/spatial_agent.py rule names); 生成段 = Segment (glossary).
+  geo_tiny_static_subject: { zh: "主体太小又几乎不动", en: "Subject tiny and nearly still" },
+  geo_dead_time: { zh: "画面停滞，机位和人物都几乎不动", en: "Nothing moves: camera and people nearly still" },
+  geo_subject_screen_overlap: { zh: "主体在画面里叠在一起", en: "Subjects overlap on screen" },
+  geo_first_frame_anomaly: { zh: "首帧跳变", en: "Jump on the first frame" },
+  geo_adjacent_subshot_too_similar: { zh: "同一生成段里相邻镜头太像", en: "Next shot in the segment looks too similar" },
 };
 
 function pick(map: Record<string, Term>, key: string, lang: WhiteboxLang) {
