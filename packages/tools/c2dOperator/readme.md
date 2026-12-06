@@ -7,4 +7,4 @@
 - `c2dPatchShot`：局部修改 Stage 02B/03 分镜参数与 L/J-cut 手柄
 - `c2dRollout`：发起 Stage 04 镜头多 Take 采样
 - `c2dSelectTake`：不可变切换 Stage 04 镜头生效 Take
-- `c2dEditTimeline`：调整 Stage 05 多轨剪辑入出点/音轨增益并按需触发 FFmpeg 重拼
+- `c2dEditTimeline`：调整 Stage 05 入出点（音轨增益只在 Offline Mode 项目生效），按需导出成片（纯程序出片，不调用 AI，会替换当前成片）

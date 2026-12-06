@@ -561,7 +561,16 @@ function applyExternalCanvas(payload?: { nodes?: Node[]; edges?: Edge[]; resetPo
     }
   }
   if (addedNodes.length) addNodes(addedNodes);
-  flow.setEdges(payload.edges.map(({ interactionWidth: _iw, ...edge }) => edge));
+  // Compiled C2D edges (`edge_c2d_*`) are replaced wholesale; edges the user drew are kept while both
+  // ends still exist, so a stage refresh no longer wipes hand-made links.
+  const incomingEdges = payload.edges.map(({ interactionWidth: _iw, ...edge }) => edge);
+  const incomingEdgeIds = new Set(incomingEdges.map(e => e.id));
+  const staleSet = new Set(staleIds);
+  const nodeIds = new Set([...existingById.keys()].filter(id => !staleSet.has(id)).concat(addedNodes.map(n => n.id)));
+  const keptUserEdges = flow.getEdges.value
+    .filter(e => !e.id.startsWith("edge_c2d_") && !incomingEdgeIds.has(e.id) && nodeIds.has(e.source) && nodeIds.has(e.target))
+    .map(({ interactionWidth: _iw, ...edge }) => edge);
+  flow.setEdges([...incomingEdges, ...keptUserEdges]);
   void nextTick(() => flow.updateNodeInternals(payload.nodes!.map(n => n.id)));
 }
 
@@ -853,7 +862,12 @@ const saveCanvas = debounce((directory: string, fileName: string) => {
   // ACT: 同页保存按顺序完成，防止慢请求覆盖后续修改；不处理多个客户端的并发编辑。
   saving = saving.then(async () => {
     try {
-      await useWorkspaceFiles(directory).writeJson(fileName, { toonflowCanvas: true, c2dLayoutVersion: 2, nodes: flow.nodes, edges: flow.edges, viewport: flow.viewport });
+      // C2D: keep the layout version the sidecar wrote instead of forcing 2 (a stale tab would otherwise
+      // downgrade a newer layout and the sidecar would drop the user's node positions). Plain canvases get none.
+      const files = useWorkspaceFiles(directory);
+      const onDisk = await files.readJson<{ c2dLayoutVersion?: unknown } | null>(fileName).catch(() => null);
+      const layout = typeof onDisk?.c2dLayoutVersion === "number" ? { c2dLayoutVersion: onDisk.c2dLayoutVersion } : {};
+      await files.writeJson(fileName, { toonflowCanvas: true, ...layout, nodes: flow.nodes, edges: flow.edges, viewport: flow.viewport });
       saveError = undefined;
       canvasSaveError.value = "";
       if (revision === saveRevision) canvasDirty.value = false;

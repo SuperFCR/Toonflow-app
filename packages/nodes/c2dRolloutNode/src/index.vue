@@ -50,14 +50,14 @@
           :key="tk.takeId"
           size="small"
           :type="tk.takeId === activeTakeId ? 'primary' : 'default'"
-          :loading="busy"
-          @click.stop="chooseTake(tk.takeId)">
-          {{ tk.label }} · {{ tk.accepted ? "PASS" : "废弃/未过审" }}{{ tk.takeId === activeTakeId ? " ✓" : "" }}
+          @click.stop="previewTake(tk.takeId)">
+          {{ tk.label }} · {{ takeStatusLabel(tk) }}{{ tk.takeId === committedTakeId ? " · 导出用" : "" }}
         </el-button>
       </div>
 
       <div class="opsRow nodrag nopan" @pointerdown.stop>
         <el-button size="small" type="primary" plain :loading="busy" @click.stop="openRolloutDialog">+ Rollout</el-button>
+        <el-button v-if="previewTakeId && previewTakeId !== committedTakeId" size="small" type="primary" :loading="busy" @click.stop="chooseTake(previewTakeId)">设为导出用版本</el-button>
         <el-button size="small" text @click.stop="highlightLineage">🔗 血缘</el-button>
       </div>
     </div>
@@ -66,7 +66,7 @@
   <el-dialog v-model="rolloutVisible" :title="`Stage 04 视频 Rollout 采样 · ${callData.callId}`" width="680px" appendToBody>
     <div class="rolloutForm">
       <div class="formRow">
-        <el-button :type="currentExecMode === 'dry' ? 'primary' : 'default'" @click="switchExecMode('dry')">预演 $0</el-button>
+        <el-button :type="currentExecMode === 'dry' ? 'primary' : 'default'" @click="switchExecMode('dry')">Offline Mode</el-button>
         <el-button :type="currentExecMode === 'live' ? 'danger' : 'default'" @click="switchExecMode('live')">Live 真实视频</el-button>
         <el-select v-model="providerDraft" aria-label="视频底座" @change="onProviderChange">
           <el-option label="MiniMax-H3" value="minimax_h3" />
@@ -74,10 +74,11 @@
         </el-select>
         <el-input v-model="modelDraft" aria-label="视频模型" placeholder="模型 ID" />
       </div>
-      <p>{{ currentExecMode === "dry" ? "预演仅生成本地占位视频，不调用视频 API。" : "Live 会提交真实视频生成并产生供应商费用或消耗额度。" }}</p>
-      <p v-if="providerDraft !== originalProvider">切换底座将重新编译参考素材与 Prompt；请核对模型和提示词。</p>
+      <p>{{ currentExecMode === "dry" ? "Offline Mode 只生成本地占位视频（彩条），不调用任何视频接口。" : "Live 会提交真实视频生成并产生供应商费用或消耗额度。" }}</p>
+      <p v-if="currentExecMode !== 'dry'">判官不通过时会自动再拍，实际付费视频条数可能多于轮数；每段累计生成条数有上限（项目设置里的「每段最多生成条数」，默认 3 条），到达上限后任务会失败。</p>
+      <p v-if="switchesWholeFilm" role="alert">注意：视频底座和模型是全片设置，不是这一段的设置。在这里换底座或模型会让全片改用新的底座/模型：其它段已有的生成版本会失效、需要重新付费生成，全片提示词也会重新编译（换底座时由大模型重写）。只想重拍这一段，请保持原底座和模型。</p>
       <div class="formRow">
-        <span>追加采样 Take 数量 (1–3) · 模型 {{ callData.model || "MiniMax-H3" }}</span>
+        <span>{{ currentExecMode === "dry" ? "追加离线占位版本数（1–3）" : "重拍轮数（1–3）" }} · 模型 {{ callData.model || "MiniMax-H3" }}</span>
         <div class="rowRight">
           <el-button size="small" :type="promptMode === 'slots' ? 'primary' : 'default'" @click="promptMode = 'slots'">
             6 槽结构化
@@ -109,17 +110,17 @@
 
   <el-dialog v-model="compareVisible" :title="`多 Take 并排对比选片 · ${callData.callId}`" width="840px" appendToBody>
     <div class="compareGrid">
-      <div v-for="tk in callData.takes" :key="tk.takeId" class="compareCell" :class="{ selectedCell: tk.takeId === activeTakeId }">
+      <div v-for="tk in callData.takes" :key="tk.takeId" class="compareCell" :class="{ selectedCell: tk.takeId === committedTakeId }">
         <video v-if="tk.videoUrl" :src="tk.videoUrl" controls preload="metadata" class="compareVid" />
         <div class="compareFooter">
           <div>
             <strong>{{ tk.label }}</strong>
             <small> · {{ tk.model || callData.videoModel }} · {{ tk.executionMode || "live" }}</small>
-            <div>{{ tk.accepted ? "✓ PASS" : "⚠ 废弃或未过审" }} · {{ tk.reviewStatus || "未审查" }} · {{ tk.elapsedSec ?? "未知" }}s</div>
+            <div>{{ takeStatusLabel(tk) }} · 用时 {{ tk.elapsedSec ?? "未知" }} 秒</div>
             <div v-if="tk.error" role="alert">{{ tk.error }}</div>
           </div>
-          <el-button size="small" type="primary" :disabled="tk.takeId === activeTakeId" :loading="busy" @click="chooseTake(tk.takeId)">
-            {{ tk.takeId === activeTakeId ? "当前选用 ✓" : "选为定稿" }}
+          <el-button size="small" type="primary" :disabled="tk.takeId === committedTakeId" :loading="busy" @click="chooseTake(tk.takeId)">
+            {{ tk.takeId === committedTakeId ? "当前导出用 ✓" : "设为导出用版本" }}
           </el-button>
         </div>
       </div>
@@ -131,7 +132,7 @@
 import { computed, onBeforeUnmount, reactive, ref, watch, watchEffect } from "vue";
 import { useVueFlow } from "@vue-flow/core";
 import { IconMovie } from "@tabler/icons-vue";
-import { ElButton, ElDialog, ElInput, ElInputNumber, ElMessage, ElOption, ElSelect, ElTag } from "element-plus";
+import { ElButton, ElDialog, ElInput, ElInputNumber, ElMessage, ElMessageBox, ElOption, ElSelect, ElTag } from "element-plus";
 import { nodeSkeleton, nodeTools, useNode, z, type NodeHandle } from "@toonflow/nodes-scaffold/runtime";
 import { c2dPost, emitC2dRefresh, getC2dExecutionMode, onC2dExecutionModeChange, setC2dExecutionMode, type C2dExecutionMode } from "@toonflow/node-shared/c2dClient";
 
@@ -196,12 +197,31 @@ defineOptions({
 
 const { id: currentNodeId, node, nodeProps, outputs } = useNode({ label: "04 视频 Rollout" });
 const flow = useVueFlow();
+// Clicking a take on the card only previews it; the take used for export changes only through
+// "设为导出用版本" (it never touches the current film until the user exports again).
 const localSelectedTake = ref<string | null>(null);
+const previewTakeId = ref<string | null>(null);
 watch(() => (node.data as { c2d?: RolloutData }).c2d, () => {
   localSelectedTake.value = null;
+  previewTakeId.value = null;
 });
 const callData = computed<RolloutData>(() => ((node.data as { c2d?: RolloutData }).c2d ?? {}));
-const activeTakeId = computed(() => localSelectedTake.value ?? callData.value.selectedTakeId ?? null);
+const committedTakeId = computed(() => localSelectedTake.value ?? callData.value.selectedTakeId ?? null);
+const activeTakeId = computed(() => previewTakeId.value ?? committedTakeId.value);
+
+function previewTake(takeId: string) {
+  previewTakeId.value = takeId === committedTakeId.value ? null : takeId;
+}
+
+// Status comes from where the take came from and what review said, never from a single "accepted" flag.
+function takeStatusLabel(tk: TakeItem): string {
+  if (tk.executionMode === "dry_preview") return "离线占位·未审查";
+  const st = String(tk.reviewStatus || "").toLowerCase();
+  if (st === "passed") return "已过审";
+  if (st === "rejected" || st === "failed") return tk.takeId === committedTakeId.value ? "被拒·仍在导出用" : "被拒";
+  if (st === "unavailable" || st === "needs_confirmation") return "审查不可用·待确认";
+  return "未审查";
+}
 const activeVideoUrl = computed(() => {
   const hit = callData.value.takes?.find(t => t.takeId === activeTakeId.value);
   return hit?.videoUrl ?? callData.value.selectedVideoUrl ?? null;
@@ -217,7 +237,7 @@ watchEffect(() => {
     callId: callData.value.callId,
     shotIds: callData.value.shotIds,
     takesCount: callData.value.takesCount ?? 0,
-    selectedTakeId: activeTakeId.value,
+    selectedTakeId: committedTakeId.value,
     model: callData.value.model,
   });
   if (outputs.value.takeOut?.value !== nextVal) {
@@ -235,6 +255,9 @@ onBeforeUnmount(stopModeListener);
 const providerDraft = ref("minimax_h3");
 const modelDraft = ref("");
 const originalProvider = computed(() => callData.value.videoProvider?.startsWith("seedance") ? "seedance" : callData.value.videoProvider || "minimax_h3");
+// Provider/model are compiled for the whole film, so changing them here affects every call.
+const switchesWholeFilm = computed(() => providerDraft.value !== originalProvider.value
+  || (!!modelDraft.value && modelDraft.value !== (callData.value.videoModel || callData.value.model)));
 async function switchExecMode(mode: C2dExecutionMode) {
   try { currentExecMode.value = await setC2dExecutionMode(mode); }
   catch (err) { ElMessage.error(err instanceof Error ? err.message : "切换模式失败"); }
@@ -275,11 +298,30 @@ function switchToRaw() {
   }
 }
 
+const WHOLE_FILM_SWITCH = "whole_film_provider_switch";
+
+// Ask before a re-roll switches the whole film's provider/model; closing or Esc counts as cancel.
+async function confirmWholeFilmSwitch(serverMessage: string): Promise<boolean> {
+  const detail = serverMessage.replace(/^whole_film_provider_switch:\s*/, "").split("已拒绝")[0].trim();
+  return ElMessageBox.confirm(
+    `${detail} 确认后会把全片切换到新的底座/模型，并开始重拍 ${callData.value.callId}。`,
+    "这会切换全片的视频底座/模型",
+    {
+      confirmButtonText: "确认切换全片",
+      cancelButtonText: "取消",
+      type: "warning",
+      autofocus: false,
+      closeOnClickModal: false,
+      distinguishCancelAndClose: true,
+    },
+  ).then(() => true, () => false);
+}
+
 async function submitRollout() {
   if (!callData.value.projectId || !callData.value.callId) return;
   busy.value = true;
   try {
-    await c2dPost("rollout", {
+    const body: Record<string, unknown> = {
       projectId: callData.value.projectId,
       callId: callData.value.callId,
       ...(promptMode.value === "slots"
@@ -289,8 +331,21 @@ async function submitRollout() {
       ...(modelDraft.value && (modelDraft.value !== (callData.value.videoModel || callData.value.model) || providerDraft.value !== originalProvider.value) ? { model: modelDraft.value } : {}),
       numTakes: rolloutCount.value,
       executionMode: currentExecMode.value,
-    });
-    ElMessage.success(`已提交 ${callData.value.callId} Rollout 任务 (${rolloutCount.value} Take)`);
+    };
+    try {
+      await c2dPost("rollout", body);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "";
+      if (!msg.startsWith(WHOLE_FILM_SWITCH)) throw err;
+      if (!(await confirmWholeFilmSwitch(msg))) {
+        ElMessage.info("已取消，未提交 Rollout，全片底座/模型保持不变");
+        return;
+      }
+      await c2dPost("rollout", { ...body, confirmWholeFilmSwitch: true });
+    }
+    ElMessage.success(currentExecMode.value === "dry"
+      ? `已提交：为 ${callData.value.callId} 追加 ${rolloutCount.value} 条离线占位版本`
+      : `已提交：${callData.value.callId} 重拍 ${rolloutCount.value} 轮`);
     rolloutVisible.value = false;
     emitC2dRefresh(callData.value.projectId);
   } catch (err) {
@@ -310,7 +365,8 @@ async function chooseTake(takeId: string) {
       takeId,
     });
     localSelectedTake.value = takeId;
-    ElMessage.success(`已选定 ${takeId} 为生效版本并记录轨迹`);
+    previewTakeId.value = null;
+    ElMessage.success(`已把 ${takeId} 记为导出用版本；需要点「导出成片」才会替换成片`);
     emitC2dRefresh(callData.value.projectId);
   } catch (err) {
     ElMessage.error(err instanceof Error ? err.message : "选片失败");

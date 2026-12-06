@@ -87,7 +87,7 @@
             type="button"
             class="miniModeBtn"
             :class="{ active: currentExecMode === 'dry' }"
-            @click="switchExecMode('dry')">预演$0</button>
+            @click="switchExecMode('dry')">Offline Mode</button>
           <button
             type="button"
             class="miniModeBtn live"
@@ -101,7 +101,7 @@
         <strong>当前已生效英文微调：</strong>{{ card.promptOverride }}
       </div>
       <div v-if="currentExecMode === 'dry' && card.mediaUrl && card.executionMode !== 'dry_preview'" class="dryWarnNote">
-        ⚠️ 当前处于 <strong>预演$0</strong> 模式：确认重抽仅会生成本地 <code>$0</code> 合成试听音轨（原音轨保留在历史栈）；若要调用真实 TTS 模型重新合成，请在上方切换为 <strong>⚡ Live 真实配音</strong>。
+        ⚠️ 当前处于 <strong>Offline Mode</strong>：确认后会生成离线合成的试听音频，并<strong>替换当前生效版本</strong>（原音频保留在历史里可以切回），引用它的镜头会被标记待重拍；若要调用真实 TTS 模型重新合成，请在上方切换为 <strong>⚡ Live 真实配音</strong>。
       </div>
       <el-input
         v-model="promptPatch"
@@ -116,18 +116,18 @@
         :loading="busy"
         @click="confirmTweakReroll(true)">清空微调并重抽</el-button>
       <el-button type="primary" :loading="busy" @click="confirmTweakReroll(false)">
-        {{ currentExecMode === "live" ? "⚡ 确认微调并 Live 重抽" : "确认微调并预演重抽" }}
+        {{ currentExecMode === "live" ? "⚡ 确认微调并 Live 重抽" : "确认微调并生成 Offline 占位音频" }}
       </el-button>
     </template>
   </el-dialog>
 
   <el-dialog v-model="dryGuardVisible" :title="`重抽模式确认 · ${card.title || card.cardId}`" width="440px" appendToBody>
     <div class="dryGuardBody">
-      <p>当前处于 <strong>预演$0</strong> 模式，直接重抽会新增本地合成试听音频（原音频保留为历史版本）。是否切换到 <strong>Live</strong> 真实重新生成？</p>
+      <p>当前处于 <strong>Offline Mode</strong>，直接重抽会生成离线合成的试听音频，并<strong>替换当前生效版本</strong>（原音频保留在历史里），引用它的镜头会被标记待重拍。是否切换到 <strong>Live</strong> 真实重新生成？</p>
     </div>
     <template #footer>
       <el-button @click="dryGuardVisible = false">取消</el-button>
-      <el-button :loading="busy" @click="confirmDryGuard('dry')">仅生成 $0 预演音频</el-button>
+      <el-button :loading="busy" @click="confirmDryGuard('dry')">仅生成离线占位音频（会替换当前版本）</el-button>
       <el-button type="primary" :loading="busy" @click="confirmDryGuard('live')">⚡ 切换 Live 真实重抽</el-button>
     </template>
   </el-dialog>

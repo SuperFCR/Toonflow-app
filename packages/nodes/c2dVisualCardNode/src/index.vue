@@ -44,7 +44,7 @@
             @pointerdown.stop
             @click.stop="viewerVisible = true">🔍</button>
           <span v-if="card.status === 'needs_attention'" class="cornerBadge danger">🚨</span>
-          <span v-if="card.executionMode === 'dry_preview'" class="cornerBadge dryBadge">预演占位</span>
+          <span v-if="card.executionMode === 'dry_preview'" class="cornerBadge dryBadge">Offline 占位</span>
           <span v-if="card.locked" class="cornerBadge locked">🔒</span>
           <span v-if="card.activeVersionId" class="cornerBadge">{{ card.activeVersionId }}</span>
         </div>
@@ -88,7 +88,7 @@
             type="button"
             class="miniModeBtn"
             :class="{ active: currentExecMode === 'dry' }"
-            @click="switchExecMode('dry')">预演$0</button>
+            @click="switchExecMode('dry')">Offline Mode</button>
           <button
             type="button"
             class="miniModeBtn live"
@@ -107,7 +107,7 @@
       </div>
 
       <div v-if="currentExecMode === 'dry' && card.mediaUrl && card.executionMode !== 'dry_preview'" class="dryWarnNote">
-        ⚠️ 当前处于 <strong>预演$0</strong> 模式：确认微调重抽仅会生成本地 <code>$0</code> 几何占位图（原 <code>{{ card.activeVersionId || "v1" }}</code> 保留在历史栈可随时切回）；若要调用真实模型生图，请在上方切换为 <strong>⚡ Live 真实生图</strong>。
+        ⚠️ 当前处于 <strong>Offline Mode</strong>：确认后会生成一张离线占位图，并<strong>替换当前生效版本</strong>（原 <code>{{ card.activeVersionId || "v1" }}</code> 保留在历史里可以切回），引用它的镜头会被标记待重拍；若要调用真实模型生图，请在上方切换为 <strong>⚡ Live 真实生图</strong>。
       </div>
 
       <div class="promptSection">
@@ -126,7 +126,7 @@
         :loading="busy"
         @click="confirmTweakReroll(true)">清空微调并重抽</el-button>
       <el-button type="primary" :loading="busy" @click="confirmTweakReroll(false)">
-        {{ currentExecMode === "live" ? "⚡ 确认微调并 Live 重抽" : "确认微调并预演重抽" }}
+        {{ currentExecMode === "live" ? "⚡ 确认微调并 Live 重抽" : "确认微调并生成 Offline 占位图" }}
       </el-button>
     </template>
   </el-dialog>
@@ -134,8 +134,8 @@
   <el-dialog v-model="dryGuardVisible" :title="`重抽模式确认 · ${card.title || card.cardId}`" width="460px" appendToBody>
     <div class="dryGuardBody">
       <p>
-        当前画布顶栏处于 <strong>预演$0</strong> 模式。直接重抽将仅在历史栈中新增一张本地 <code>$0</code> 几何占位图
-        （原真实图片会自动保留为 <code>{{ card.activeVersionId || "v1" }}</code>，随时可切回）。
+        当前画布顶栏处于 <strong>Offline Mode</strong>。直接重抽会生成一张离线占位图，并<strong>替换当前生效版本</strong>
+        （原真实图片保留为 <code>{{ card.activeVersionId || "v1" }}</code>，可以切回）；引用它的镜头会被标记待重拍，切回原图也不会撤销这个标记。
       </p>
       <p class="subHint">
         若要调用真实生图模型（<code>{{ card.provider || "image" }} · {{ card.model || "default" }}</code>）重新绘制，请切换到 <strong>Live</strong> 模式。
@@ -143,7 +143,7 @@
     </div>
     <template #footer>
       <el-button @click="dryGuardVisible = false">取消</el-button>
-      <el-button :loading="busy" @click="confirmDryGuard('dry')">仅生成 $0 占位图</el-button>
+      <el-button :loading="busy" @click="confirmDryGuard('dry')">仅生成离线占位图（会替换当前版本）</el-button>
       <el-button type="primary" :loading="busy" @click="confirmDryGuard('live')">⚡ 切换 Live 真实重抽</el-button>
     </template>
   </el-dialog>

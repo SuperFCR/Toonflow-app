@@ -108,7 +108,7 @@ const editTimelineSchema = z.object({
     masterAudioMuted: z.boolean().optional(),
     subtitlesEnabled: z.boolean().optional(),
   }).optional(),
-  reassemble: z.boolean().optional().describe("为 true 时保存后立即触发 FFmpeg 重拼成片"),
+  reassemble: z.boolean().optional().describe("为 true 时保存后按当前选片和切点导出成片（纯程序出片，会替换当前成片）"),
 });
 
 const plugin: ToolPlugin = {
@@ -196,7 +196,7 @@ const plugin: ToolPlugin = {
       {
         name: "c2dRunStage",
         label: "运行 Code2Verse 流水线阶段",
-        description: "触发 Stage 01 / 02A / 02B / 03 / 04 / 05（遵守 --pause-at-02a 门禁与分级确认）。",
+        description: "触发 Stage 01 / 02A / 02B / 03 / 04 / 05（遵守 --pause-at-02a 门禁与分级确认）。其中 05 只是按当前选片和切点导出成片：不调用 AI、不重新剪辑、不花钱，会替换当前成片。",
         promptSnippet: "按阶段触发 Code2Verse 流水线运行。",
         parameters: z.toJSONSchema(runStageSchema, { io: "input", target: "draft-07" }),
         executionMode: "sequential",
@@ -309,7 +309,7 @@ const plugin: ToolPlugin = {
       {
         name: "c2dSelectTake",
         label: "切换 Stage 04 生效视频 Take",
-        description: "为指定 video call 不可变选定生效 Take（保留全部历史 Take 并自动记录修正轨迹，$0 秒级生效）。",
+        description: "记录指定生成段导出时使用的版本（不花钱，不改动当前成片；需要再导出成片才会生效；如果剪辑决策表钉住了版本，导出会被拒绝）。保留全部历史版本并记录修正轨迹。",
         promptSnippet: "选定 Stage 04 某个 Take 作为成片镜头（$0 即时生效）。",
         parameters: z.toJSONSchema(selectTakeSchema, { io: "input", target: "draft-07" }),
         executionMode: "sequential",
@@ -326,9 +326,9 @@ const plugin: ToolPlugin = {
       },
       {
         name: "c2dEditTimeline",
-        label: "编辑 Stage 05 多轨时间轴并重拼成片",
-        description: "修改镜头入出点 trim、对白/RoomTone/歌唱母带增益，并可触发 FFmpeg 重拼成片。",
-        promptSnippet: "调整 Stage 05 剪辑切点与多轨声场并重拼 MP4。",
+        label: "调整 Stage 05 切点并导出成片",
+        description: "修改镜头入出点，可选导出成片（纯程序按剪辑决策表出片，不调用 AI、不重新剪辑，会替换当前成片）。音轨增益只在 Offline Mode 项目生效。",
+        promptSnippet: "调整 Stage 05 切点，必要时导出成片。",
         parameters: z.toJSONSchema(editTimelineSchema, { io: "input", target: "draft-07" }),
         executionMode: "sequential",
         async execute(id, params, signal) {
@@ -346,7 +346,7 @@ const plugin: ToolPlugin = {
           if (req.reassemble) {
             const ok = await confirmHeavyOp(
               id,
-              "确认触发 Stage 05 成片重拼",
+              "确认导出 Stage 05 成片（会替换当前成片）",
               `将使用最新切点与音轨参数对项目 ${projectId} 执行 FFmpeg 成片拼接。`,
               signal,
             );

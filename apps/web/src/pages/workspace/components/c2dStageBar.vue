@@ -84,7 +84,7 @@
           type="button"
           class="modeBtn"
           :class="{ active: execMode === 'dry' }"
-          @click="changeExecMode('dry')">预演$0</button>
+          @click="changeExecMode('dry')">Offline Mode</button>
         <button
           type="button"
           class="modeBtn live"
@@ -102,7 +102,7 @@
             <el-dropdown-item command="02B">运行 Stage 02B 导演分镜</el-dropdown-item>
             <el-dropdown-item command="03">运行 Stage 03 空间与预演帧</el-dropdown-item>
             <el-dropdown-item command="04">运行 Stage 04 视频 Rollout</el-dropdown-item>
-            <el-dropdown-item command="05">运行 Stage 05 多轨终剪</el-dropdown-item>
+            <el-dropdown-item command="05">05 导出成片</el-dropdown-item>
             <el-dropdown-item divided command="ALL">运行全流程 (ALL)</el-dropdown-item>
           </el-dropdown-menu>
         </template>
@@ -578,13 +578,18 @@ async function triggerStage(stageId: string) {
   const pid = activeProjectId.value;
   if (!pid) return;
   const existingDone = stages.value.some(s => s.id === stageId && s.status === "done");
-  const modeLabel = execMode.value === "live" ? "Live 真实生成（将计费）" : "$0 预演模式";
+  const modeLabel = execMode.value === "live" ? "Live 真实生成（将计费）" : "Offline Mode（离线占位：不调用 AI，也不调用任何付费接口）";
   if (existingDone || execMode.value === "live" || stageId === "ALL") {
+    // Stage 05 only re-exports the film from the current takes and cut points: no AI, no re-edit, no cost.
+    const exportOnly = stageId === "05";
+    const allNote = stageId === "ALL" ? "（其中第 05 步只按当前选片导出成片，不调用 AI、不计费。）" : "";
     const confirmed = await ElMessageBox.confirm(
-      existingDone
-        ? `阶段 ${stageId} 已有生成产物（系统将在改写前自动备份到 .studio_backups/）。确定以【${modeLabel}】重跑阶段 ${stageId}？`
-        : `即将以【${modeLabel}】执行阶段 ${stageId}。是否确认继续？`,
-      `确认运行阶段 ${stageId}`,
+      exportOnly
+        ? "将按当前选片和切点导出成片，并替换当前成片；不调用 AI、不重新剪辑、不花钱。导出后需要重新做质检终审。"
+        : existingDone
+          ? `阶段 ${stageId} 已有生成产物（系统将在改写前自动备份到 .studio_backups/）。确定以【${modeLabel}】重跑阶段 ${stageId}？${allNote}`
+          : `即将以【${modeLabel}】执行阶段 ${stageId}。是否确认继续？${allNote}`,
+      exportOnly ? "确认导出成片" : `确认运行阶段 ${stageId}`,
       {
         type: execMode.value === "live" || existingDone ? "warning" : "info",
         confirmButtonText: "确认执行",

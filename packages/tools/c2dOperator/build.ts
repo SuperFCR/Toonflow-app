@@ -31,7 +31,7 @@ await createToolConfig({
       title: "默认生成模式",
       value: "dry",
       options: [
-        { label: "$0 本地预演模式 (dry，零 API 额度消耗)", value: "dry" },
+        { label: "Offline Mode（离线占位：不调用 AI，也不调用任何付费接口）", value: "dry" },
         { label: "真实供应商生成模式 (live)", value: "live" },
       ],
     },

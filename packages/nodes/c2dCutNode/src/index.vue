@@ -3,15 +3,13 @@
     <template #top>
       <div class="c2dTopToolbar nodrag nopan" @pointerdown.stop @mousedown.stop @dblclick.stop>
         <el-button size="small" type="primary" @click.stop="openTimelineDrawer">🎞️ 多轨剪辑台</el-button>
-        <el-button size="small" type="success" :loading="busy" @click.stop="triggerReassemble">🔄 重拼 MP4</el-button>
+        <el-button size="small" type="success" :loading="busy" @click.stop="triggerReassemble()">📤 导出成片</el-button>
       </div>
     </template>
 
     <div class="c2dCutCard">
       <div class="qcBar">
-        <el-tag size="small" :type="cut.qc?.ok === false ? 'danger' : cut.qc?.ok === true ? 'success' : 'warning'" effect="dark">
-          {{ cut.qc?.ok === false ? "⚠ QC 未通过" : cut.qc?.ok === true ? "✓ QC 通过" : cut.hasFinalMp4 ? "成片待质检" : "⏳ 待重拼" }}
-        </el-tag>
+        <el-tag size="small" :type="qcTagType" effect="dark">{{ qcTagText }}</el-tag>
         <el-tag size="small" type="info">总片长 {{ cut.totalTimelineSec ?? 0 }}s</el-tag>
         <el-tag v-if="cut.qc?.lufs != null" size="small" type="success">{{ cut.qc.lufs }} LUFS</el-tag>
         <el-tag v-if="cut.qc?.avDeltaSec != null" size="small" type="info">ΔAV {{ cut.qc.avDeltaSec }}s</el-tag>
@@ -34,7 +32,7 @@
         class="finalVideo nodrag nopan"
         @pointerdown.stop />
       <div v-else class="emptyFinal">
-        已就绪片段 {{ cut.readyClipsCount ?? 0 }} / {{ cut.totalClipsCount ?? 0 }} · 展开时间轴可精修或 FFmpeg 重拼
+        已选片段 {{ cut.readyClipsCount ?? 0 }} / {{ cut.totalClipsCount ?? 0 }}（其中离线占位 {{ selectedOfflineCount }} 段，未过审 {{ selectedUnreviewedCount }} 段）· 打开剪辑台可微调切点，再导出成片
       </div>
 
       <div class="multiTrackMini" aria-label="Stage 05 多轨工程时间轴缩略">
@@ -58,7 +56,7 @@
           <span class="trackTag a2">A2</span>
           <div class="trackBar a2">{{ cut.tracks?.roomToneUrl ? "Room Tone 连续底噪" : "无底噪轨" }}</div>
           <span class="trackTag s1">S1</span>
-          <div class="trackBar s1">{{ cut.tracks?.subtitlesEnabled !== false ? "字幕开启" : "字幕关" }}</div>
+          <div class="trackBar s1">{{ subtitleStatusText }}</div>
         </div>
         <div v-if="cut.tracks?.masterTrackUrl || cut.tracks?.masterTrackTitle" class="trackRowMini">
           <span class="trackTag a3">A3</span>
@@ -79,12 +77,12 @@
 
       <div class="actionBar nodrag nopan" @pointerdown.stop>
         <el-button size="small" type="primary" plain @click.stop="openTimelineDrawer">🎞️ 剪辑台</el-button>
-        <el-button size="small" type="success" :loading="busy" @click.stop="triggerReassemble">重拼 MP4</el-button>
+        <el-button size="small" type="success" :loading="busy" @click.stop="triggerReassemble()">导出成片</el-button>
       </div>
     </div>
   </nodeSkeleton>
 
-  <el-dialog v-model="drawerVisible" title="Stage 05 多轨剪辑时间轴与声场重拼工作台" width="960px" appendToBody>
+  <el-dialog v-model="drawerVisible" title="Stage 05 剪辑时间轴 · 调整切点后导出成片" width="960px" appendToBody>
     <div class="timelineWorkbench">
       <div class="trackSection">
         <div class="trackTitle">V1 视频主轨 + Take 切换 + A1 对白/L-J-cut 重叠手柄</div>
@@ -121,7 +119,7 @@
       <div v-if="cut.assemblyMode === 'native'" class="audioTracksGrid">
         <div class="audioBusCard">
           <strong>原生 EDL 音轨策略</strong>
-          <small>重拼保留原生母带锁拍、音频手柄与字幕策略；切点可在上方调整。成片重拼后需重新终审。</small>
+          <small>导出时沿用原生母带锁拍、音频手柄与字幕策略；切点可在上方调整。导出后需要重新终审。</small>
           <audio v-if="cut.tracks?.roomToneUrl" :src="cut.tracks.roomToneUrl" controls preload="none" class="busAudio" />
           <div v-for="track in cut.tracks?.masterTracks || []" :key="track.trackId"><span>{{ track.title }}</span><audio v-if="track.mediaUrl" :src="track.mediaUrl" controls preload="none" class="busAudio" /></div>
         </div>
@@ -149,17 +147,16 @@
         </div>
         <div class="audioBusCard">
           <div class="busHead">
-            <strong>💬 S1 字幕时间轴同步</strong>
-            <el-switch v-model="tracksForm.subtitlesEnabled" activeText="开启" />
+            <strong>💬 S1 字幕：Offline Mode 不烧字幕</strong>
           </div>
-          <small>重拼产出自动写入版本化 `renders/final_vN.mp4` 并保留历史可回退</small>
+          <small>每次导出都会另存一个编号版本 `renders/final_vN.mp4`，可在版本条里对比预览（暂不支持一键回退）</small>
         </div>
       </div>
     </div>
     <template #footer>
       <el-button @click="drawerVisible = false">关闭</el-button>
       <el-button :loading="busy" @click="saveTimelineOnly">仅保存切点</el-button>
-      <el-button type="primary" :loading="busy" @click="saveAndReassemble">🎬 保存并 FFmpeg 重拼成片</el-button>
+      <el-button type="primary" :loading="busy" @click="saveAndReassemble">🎬 保存切点并导出成片</el-button>
     </template>
   </el-dialog>
 </template>
@@ -168,7 +165,7 @@
 import { computed, reactive, ref, watch, watchEffect } from "vue";
 import { useVueFlow } from "@vue-flow/core";
 import { IconScissors } from "@tabler/icons-vue";
-import { ElButton, ElDialog, ElInputNumber, ElMessage, ElOption, ElSelect, ElSlider, ElSwitch, ElTag } from "element-plus";
+import { ElButton, ElDialog, ElInputNumber, ElMessage, ElMessageBox, ElOption, ElSelect, ElSlider, ElSwitch, ElTag } from "element-plus";
 import { nodeSkeleton, nodeTools, useNode, z, type NodeHandle } from "@toonflow/nodes-scaffold/runtime";
 import { c2dPost, emitC2dRefresh } from "@toonflow/node-shared/c2dClient";
 
@@ -198,6 +195,8 @@ type TimelineClip = {
   audioHandleSec: number;
   muted: boolean;
   videoRel?: string | null;
+  selectedExecutionMode?: string | null;
+  selectedReviewStatus?: string | null;
 };
 
 type FinalVersion = {
@@ -228,7 +227,8 @@ type FinalCutData = {
     masterAudioGainDb?: number;
     roomToneMuted?: boolean;
     masterAudioMuted?: boolean;
-    subtitlesEnabled?: boolean;
+    subtitlesEnabled?: boolean | null;
+    subtitlesSource?: string;
     roomToneUrl?: string | null;
     masterTrackUrl?: string | null;
     masterTrackTitle?: string | null;
@@ -236,6 +236,9 @@ type FinalCutData = {
   };
   qc?: {
     ok?: boolean | null;
+    status?: "passed" | "failed" | "unknown" | "not_applicable";
+    label?: string;
+    previewOnly?: boolean;
     issues?: (string | Record<string, unknown>)[];
     reworkRecommendations?: Record<string, unknown>[];
     contactSheetUrl?: string | null;
@@ -254,7 +257,7 @@ defineOptions({
   ] satisfies NodeHandle[],
 });
 
-const { node, nodeProps, outputs } = useNode({ label: "05 多轨终剪交付" });
+const { node, nodeProps, outputs } = useNode({ label: "05 剪辑导出" });
 const cut = computed<FinalCutData>(() => ((node.data as { c2d?: FinalCutData }).c2d ?? {}));
 const selectedVerUrl = ref<string | null>(null);
 const previewClean = ref(false);
@@ -296,6 +299,32 @@ watchEffect(() => {
   }
 });
 
+// "Selected" is not "ready": say how many selected clips are offline placeholders or not passed review.
+const selectedOfflineCount = computed(() => (cut.value.clips ?? []).filter(c => c.videoRel && c.selectedExecutionMode === "dry_preview").length);
+const selectedUnreviewedCount = computed(() => (cut.value.clips ?? []).filter(c => c.videoRel && c.selectedExecutionMode !== "dry_preview"
+  && String(c.selectedReviewStatus || "").toLowerCase() !== "passed").length);
+
+// The subtitle track only reports what the film actually has; there is no switch (none was ever wired,
+// and burning subtitles is decided by the final-cut settings, not by Studio).
+const subtitleStatusText = computed(() => {
+  if (cut.value.assemblyMode !== "native" || cut.value.qc?.previewOnly) return "Offline Mode 不烧字幕";
+  if (!cut.value.hasFinalMp4) return "尚未导出";
+  const on = cut.value.tracks?.subtitlesEnabled;
+  return on === true ? "成片有字幕" : on === false ? "成片无字幕" : "字幕状态未知";
+});
+
+// A dry stitch of placeholder takes has a film but no QC verdict: never show it as passed.
+const qcTagType = computed(() => {
+  if (cut.value.qc?.status === "not_applicable") return "info";
+  return cut.value.qc?.ok === false ? "danger" : cut.value.qc?.ok === true ? "success" : "warning";
+});
+const qcTagText = computed(() => {
+  if (cut.value.qc?.status === "not_applicable") return cut.value.qc.label || "Offline Mode · QC 不适用";
+  if (cut.value.qc?.ok === false) return "⚠ QC 未通过";
+  if (cut.value.qc?.ok === true) return "✓ QC 通过";
+  return cut.value.hasFinalMp4 ? "成片待质检" : "⏳ 尚未导出";
+});
+
 function isVerSelected(ver: FinalVersion) {
   if (selectedVerUrl.value) return selectedVerUrl.value === ver.mediaUrl;
   return Boolean(ver.isCurrentFinal);
@@ -310,7 +339,6 @@ const tracksForm = reactive({
   masterAudioGainDb: -3,
   roomToneMuted: false,
   masterAudioMuted: false,
-  subtitlesEnabled: true,
 });
 
 function openTimelineDrawer() {
@@ -320,7 +348,6 @@ function openTimelineDrawer() {
   tracksForm.masterAudioGainDb = cut.value.tracks?.masterAudioGainDb ?? -3;
   tracksForm.roomToneMuted = cut.value.tracks?.roomToneMuted ?? false;
   tracksForm.masterAudioMuted = cut.value.tracks?.masterAudioMuted ?? false;
-  tracksForm.subtitlesEnabled = cut.value.tracks?.subtitlesEnabled ?? true;
   drawerVisible.value = true;
 }
 
@@ -351,17 +378,33 @@ function validateClips(): boolean {
   return true;
 }
 
+// Only clips the user actually moved are sent: untouched clips keep following the EDL
+// (speech-tail guard and automatic trims stay active instead of being frozen as overrides).
+function changedClips(): TimelineClip[] {
+  const shown = new Map((cut.value.clips ?? []).map(c => [c.callId, c]));
+  // A native cut has no per-clip mute (the EDL audio policy applies), so compare against the value
+  // that will be sent; the server also clears leftover preview mutes on save.
+  const native = cut.value.assemblyMode === "native";
+  return editableClips.value.filter(cl => {
+    const orig = shown.get(cl.callId);
+    const wantMuted = native ? false : Boolean(cl.muted);
+    return !orig || orig.inSec !== cl.inSec || orig.outSec !== cl.outSec || Boolean(orig.muted) !== wantMuted;
+  });
+}
+
 async function saveTimelineOnly() {
   if (!cut.value.projectId) return false;
   if (!validateClips()) return false;
   busy.value = true;
   try {
-    await c2dPost("editTimeline", {
+    const native = cut.value.assemblyMode === "native";
+    const res = await c2dPost<{ changedClips?: string[] }>("editTimeline", {
       projectId: cut.value.projectId,
-      clips: editableClips.value.map(cl => cut.value.assemblyMode === "native" ? { ...cl, muted: false } : cl),
-      ...(cut.value.assemblyMode === "native" ? {} : { tracks: { ...tracksForm } }),
+      clips: changedClips().map(cl => native ? { ...cl, muted: false } : cl),
+      ...(native ? {} : { tracks: { ...tracksForm } }),
     });
-    ElMessage.success("Stage 05 多轨入出点与声场参数已保存");
+    const n = res?.changedClips?.length ?? 0;
+    ElMessage.success(n ? `已保存 ${n} 个改动过的切点` : "切点没有改动；未改动的片段继续跟随剪辑决策表");
     emitC2dRefresh(cut.value.projectId);
     return true;
   } catch (err) {
@@ -372,36 +415,65 @@ async function saveTimelineOnly() {
   }
 }
 
-async function triggerReassemble() {
-  if (!cut.value.projectId) return;
+// Re-assembly replaces renders/final.mp4, so it always asks first (UI button and assistant tool alike).
+// When the assistant asks, the dialog is tied to the tool call: if the call is aborted or times out the
+// dialog closes and a late click can no longer start a re-assembly.
+async function confirmReassemble(signal?: AbortSignal): Promise<boolean> {
+  if (signal?.aborted) return false;
+  const message = cut.value.assemblyMode === "native"
+    ? "将按当前成片用到的 take 和切点重新导出，并替换当前成片；只叠加你在成片之后改过的选片和切点。不调用 AI、不重新剪辑；配乐只复用已绑定的音频，不生成新配乐，也不消耗额度。导出后需要重新终审。"
+    : "将用 Offline Mode 的占位片段导出一版预览，并替换当前预览。预览没有 QC 结论，不能当作成片交付。";
+  let onAbort = () => {};
+  const aborted = new Promise<false>(resolve => {
+    onAbort = () => { ElMessageBox.close(); resolve(false); };
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
+  try {
+    const answered = ElMessageBox.confirm(message, cut.value.assemblyMode === "native" ? "确认导出成片（会替换当前成片）" : "确认导出预览", {
+      confirmButtonText: "导出",
+      cancelButtonText: "取消",
+      type: "warning",
+      distinguishCancelAndClose: true,
+    }).then(() => !signal?.aborted, () => false);
+    return await Promise.race([answered, aborted]);
+  } finally {
+    signal?.removeEventListener("abort", onAbort);
+  }
+}
+
+async function triggerReassemble(skipConfirm = false) {
+  if (!cut.value.projectId) return false;
+  if (!skipConfirm && !(await confirmReassemble())) return false;
   busy.value = true;
   try {
     await c2dPost("reassemble", { projectId: cut.value.projectId });
-    ElMessage.success("已触发 FFmpeg 多轨终剪重拼任务");
+    ElMessage.success("已开始导出成片");
     emitC2dRefresh(cut.value.projectId);
+    return true;
   } catch (err) {
     ElMessage.error(err instanceof Error ? err.message : "触发终剪失败");
+    return false;
   } finally {
     busy.value = false;
   }
 }
 
 async function saveAndReassemble() {
+  if (!(await confirmReassemble())) return;
   const ok = await saveTimelineOnly();
   if (!ok) return;
-  await triggerReassemble();
-  drawerVisible.value = false;
+  if (await triggerReassemble(true)) drawerVisible.value = false;
 }
 
 nodeTools.register({
   name: "reassembleFinalCut",
-  description: "可选更新 Stage 05 多轨音视频增益并触发 FFmpeg 成片重拼",
+  description: "可选更新 Stage 05 音轨增益，并按当前选片和切点导出成片（纯程序出片，不调用 AI、不重新剪辑；会替换当前成片，需用户在界面确认）",
   parameters: z.strictObject({
     roomToneGainDb: z.number().optional(),
     dialogueGainDb: z.number().optional(),
     reassemble: z.boolean().optional(),
   }),
-  async execute(args) {
+  async execute(args, { signal } = {}) {
     if (!cut.value.projectId) throw new Error("缺少 projectId");
     if (args.roomToneGainDb !== undefined || args.dialogueGainDb !== undefined) {
       await c2dPost("editTimeline", {
@@ -413,6 +485,7 @@ nodeTools.register({
       });
     }
     if (args.reassemble !== false) {
+      if (!(await confirmReassemble(signal))) return { reassembled: false, reason: "用户取消了导出或请求已超时" };
       const res = await c2dPost("reassemble", { projectId: cut.value.projectId });
       emitC2dRefresh(cut.value.projectId);
       return res;
