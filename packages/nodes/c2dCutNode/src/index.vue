@@ -11,7 +11,7 @@
       <div class="qcBar">
         <el-tag size="small" :type="qcTagType" effect="dark">{{ qcTagText }}</el-tag>
         <el-tag v-if="cut.filmDurationSec != null" size="small" type="info" :title="lengthTitle">成片 {{ fmtSec(cut.filmDurationSec) }}s</el-tag>
-        <el-tag v-else size="small" type="info" title="按切点累加，没算自动延长、L/J 重叠和帧对齐">按切点累加 {{ cut.totalTimelineSec ?? 0 }}s</el-tag>
+        <el-tag v-else size="small" type="info" title="按切点累加，没算 05 的自动取窗和帧对齐">按切点累加 {{ cut.totalTimelineSec ?? 0 }}s</el-tag>
         <el-tag v-if="cut.qc?.lufs != null" size="small" type="success">{{ cut.qc.lufs }} LUFS</el-tag>
         <el-tag v-if="cut.qc?.avDeltaSec != null" size="small" type="info">ΔAV {{ cut.qc.avDeltaSec }}s</el-tag>
       </div>
@@ -109,8 +109,9 @@
               <strong>#{{ idx + 1 }} {{ cl.callId }}</strong>
               <span class="clipMarks">
                 <el-tag v-if="cl.appliedTransition" size="small" :type="['l_cut', 'j_cut'].includes(cl.appliedTransition.mode || '') ? 'success' : 'info'"
-                  :title="transitionTitle(cl)">成片：{{ transitionText(cl) }}</el-tag>
-                <el-tag v-if="cl.audioHandleSec > 0" size="small" type="info" effect="plain">{{ cl.inFilm ? "02B 计划" : "计划" }} L-cut +{{ cl.audioHandleSec }}s</el-tag>
+                  :title="transitionTitle(cl)">{{ transitionTagText(cl) }}</el-tag>
+                <el-tag v-if="cl.audioHandleSec > 0" size="small" type="info" effect="plain"
+                  :title="planHandleTitle(cl)">02B 计划·出点声音手柄 +{{ cl.audioHandleSec }}s</el-tag>
               </span>
             </div>
             <small v-if="overlapNote(cl)" class="filmNote">{{ overlapNote(cl) }}</small>
@@ -201,6 +202,7 @@ type ClipTake = {
 
 type AppliedTransition = {
   mode?: string | null;
+  fromCallId?: string | null;
   label?: string | null;
   requestedOverlapSec?: number | null;
   actualOverlapSec?: number | null;
@@ -210,7 +212,7 @@ type AppliedTransition = {
 type QcCheck = {
   key: string;
   label: string;
-  status: "passed" | "warning" | "failed" | "not_run";
+  status: "passed" | "warning" | "failed" | "needs_confirmation" | "not_run";
   source?: string | null;
   avDeltaSec?: number | null;
   truePeakDbfs?: number | null;
@@ -218,6 +220,8 @@ type QcCheck = {
   warnCount?: number;
   failCount?: number;
   framesChecked?: number | null;
+  audioChecked?: boolean | null;
+  flaggedChecks?: string[];
   matchesFilm?: boolean | null;
   summary?: string | null;
 };
@@ -243,8 +247,13 @@ type TimelineClip = {
   // The current film (from its report): applied trim while its take is kept, position, join to the previous segment.
   inFilm?: boolean;
   filmTakeKept?: boolean;
+  // The film's take file is not in this project (re-export is refused until it is synced back).
+  filmTakeUnresolved?: boolean;
+  // The export will use a different take from the film (newer Studio pick).
+  exportChangesTake?: boolean;
   appliedInSec?: number | null;
   appliedOutSec?: number | null;
+  appliedReason?: string | null;
   appliedReasonLabel?: string | null;
   filmStartSec?: number | null;
   filmEndSec?: number | null;
@@ -352,9 +361,12 @@ function issueClip(issue: string | Record<string, unknown>) {
 const fmtSec = (v: number | null | undefined) => (v == null ? "?" : String(Math.round(v * 100) / 100));
 const lengthTitle = computed(() => {
   const req = cut.value.totalTimelineSec;
-  return `05 记录的成片时长。按切点累加是 ${req ?? "?"}s（没算自动延长、L/J 重叠和帧对齐）`;
+  return `05 记录的成片时长。按切点累加是 ${req ?? "?"}s（没算 05 的自动取窗和帧对齐）`;
 });
-const CHECK_STATUS_TEXT: Record<QcCheck["status"], string> = { passed: "通过", warning: "有提醒", failed: "未通过", not_run: "未运行" };
+const CHECK_STATUS_TEXT: Record<QcCheck["status"], string> = {
+  passed: "通过", warning: "有提醒", failed: "未通过", needs_confirmation: "待人工确认", not_run: "未运行",
+};
+const VERIFY_CHECK_LABELS: Record<string, string> = { visual_integrity: "画面完整", continuity: "跨镜一致", audio_edit: "声音剪辑" };
 function checkStatusText(ck: QcCheck) {
   const base = CHECK_STATUS_TEXT[ck.status] || ck.status;
   if (ck.key === "final_cut_verify" && ck.status !== "not_run" && ck.matchesFilm === false) return `${base}（核的是旧成片）`;
@@ -368,6 +380,9 @@ function checkTitle(ck: QcCheck) {
   if (ck.warnCount) parts.push(`提醒 ${ck.warnCount} 条`);
   if (ck.failCount) parts.push(`未通过 ${ck.failCount} 条`);
   if (ck.framesChecked != null) parts.push(`看了 ${ck.framesChecked} 帧`);
+  if (ck.audioChecked) parts.push("听了声音");
+  if (ck.flaggedChecks?.length) parts.push(`有问题的项：${ck.flaggedChecks.map(k => VERIFY_CHECK_LABELS[k] || k).join("、")}`);
+  if (ck.status === "needs_confirmation") parts.push(ck.key === "g6_physical" ? "有测量没拿到结果，需要人工确认" : "判官没有给出可用结论，需要人工确认");
   if (ck.matchesFilm === true) parts.push("核的就是当前成片");
   if (ck.matchesFilm == null && ck.key === "final_cut_verify" && ck.status !== "not_run") parts.push("无法确认核的是不是当前成片");
   if (ck.summary) parts.push(ck.summary);
@@ -375,9 +390,15 @@ function checkTitle(ck: QcCheck) {
 }
 
 // L/J marks: what the film did when there is a film, else 02B's plan.
+const clipIndex = computed(() => new Map((cut.value.clips ?? []).map((c, i) => [c.callId, i])));
+function neighbour(cl: TimelineClip, step: number) {
+  const i = clipIndex.value.get(cl.callId);
+  return i == null ? null : (cut.value.clips ?? [])[i + step] ?? null;
+}
+// Marks sit on the clip a join leads into, with or without a film.
 function tickMode(cl: TimelineClip) {
   if (cl.inFilm) return cl.appliedTransition?.mode ?? null;
-  return (cl.audioHandleSec ?? 0) > 0 ? "l_cut" : null;
+  return (neighbour(cl, -1)?.audioHandleSec ?? 0) > 0 ? "l_cut" : null;
 }
 function tickLength(cl: TimelineClip) {
   if (cl.filmStartSec != null && cl.filmEndSec != null) return cl.filmEndSec - cl.filmStartSec;
@@ -389,42 +410,78 @@ function transitionText(cl: TimelineClip) {
   const ov = tr.actualOverlapSec ?? 0;
   return ["l_cut", "j_cut"].includes(tr.mode || "") && ov > 0 ? `${tr.label} +${fmtSec(ov)}s` : tr.label || tr.mode || "";
 }
+function transitionTagText(cl: TimelineClip) {
+  const tr = cl.appliedTransition;
+  if (!tr) return "";
+  return tr.mode === "opening" ? "成片：片头" : `成片·接上一段：${transitionText(cl)}`;
+}
 function transitionTitle(cl: TimelineClip) {
-  return cl.appliedTransition?.motivation ? `剪辑动机：${cl.appliedTransition.motivation}` : "";
+  const tr = cl.appliedTransition;
+  if (!tr) return "";
+  const from = tr.fromCallId ? `从 ${tr.fromCallId} 接进来` : "";
+  return [from, tr.motivation ? `剪辑动机：${tr.motivation}` : ""].filter(Boolean).join(" · ");
+}
+// 02B's handle extends this clip's sound past its out-point, so it shows up on the join into the next clip.
+function planHandleTitle(cl: TimelineClip) {
+  const next = neighbour(cl, 1);
+  if (!next) return "最后一段，后面没有可接的片段";
+  if (!cl.inFilm || !next.appliedTransition) return `计划：接 ${next.callId} 时声音延后 ${cl.audioHandleSec}s 切（L-cut）`;
+  return `接 ${next.callId} 时成片实际是：${transitionText(next) || "?"}`;
 }
 function tickTitle(cl: TimelineClip) {
   if (cl.inFilm) {
     const pos = cl.filmStartSec != null ? ` · 成片 ${fmtSec(cl.filmStartSec)}–${fmtSec(cl.filmEndSec)}s` : "";
-    return `${cl.callId}${pos} · ${transitionText(cl) || "?"}`;
+    const join = cl.appliedTransition?.mode === "opening" ? "片头" : `接上一段：${transitionText(cl) || "?"}`;
+    return `${cl.callId}${pos} · ${join}`;
   }
-  return `${cl.callId} (${cl.durationSec ?? 4}s${cl.audioHandleSec ? ` · 计划 L-cut +${cl.audioHandleSec}s` : ""})`;
+  const prev = neighbour(cl, -1);
+  return `${cl.callId} (${cl.durationSec ?? 4}s${prev?.audioHandleSec ? ` · 计划从 ${prev.callId} L-cut +${prev.audioHandleSec}s 接进来` : ""})`;
 }
 function overlapNote(cl: TimelineClip) {
   const tr = cl.appliedTransition;
   const req = tr?.requestedOverlapSec ?? 0;
   const act = tr?.actualOverlapSec ?? 0;
-  if (!tr || req <= 0 || Math.abs(req - act) < 0.01) return "";
-  return `剪辑表要求声音重叠 ${fmtSec(req)}s，成片实际 ${fmtSec(act)}s${act <= 0 ? "，落成了硬切" : ""}`;
+  if (!tr || tr.mode === "opening" || req <= 0 || Math.abs(req - act) < 0.01) return "";
+  return `接上一段时要求声音重叠 ${fmtSec(req)}s，成片实际 ${fmtSec(act)}s${act <= 0 ? "，落成了硬切" : ""}`;
 }
 const TRIM_SOURCE_TEXT: Record<string, string> = {
-  studio: "你保存的切点", current_final_cut: "成片手动指定", edl: "剪辑表要求", none: "没有剪辑表，按整段",
+  studio: "你保存的切点", current_final_cut: "成片手动指定", edl: "剪辑表要求",
 };
+// Without an EDL row the in/out shown are the planned length; stage 05 picks its own window from it.
+function trimSourceText(cl: TimelineClip) {
+  if (cl.trimSource === "none") {
+    if (cut.value.edlFile === "edit_decision_plan.json") return "剪辑表里没有这段，按计划时长";
+    if (cut.value.edlFile === "edit_plan.json") return "旧剪辑表不读，按计划时长";
+    return "没有剪辑表，按计划时长";
+  }
+  return TRIM_SOURCE_TEXT[cl.trimSource || "edl"] || "要求";
+}
 const TIMING_TEXT: Record<string, string> = {
-  report: "按报告", report_audio: "按报告换算", estimated: "推算，没算 L/J 重叠和帧对齐",
+  report: "按报告", report_audio: "按报告换算", estimated: "推算：按实际切点累加，未做帧对齐",
 };
 function filmLines(edited: TimelineClip) {
   // Compare with the values the desk was opened with, not the ones being edited.
   const cl = (cut.value.clips ?? []).find(c => c.callId === edited.callId) ?? edited;
   if (!cl.inFilm) return [];
   const lines: string[] = [];
-  const req = `${TRIM_SOURCE_TEXT[cl.trimSource || "edl"] || "要求"} ${fmtSec(cl.inSec)}–${fmtSec(cl.outSec)}s`;
-  if (!cl.filmTakeKept) {
-    lines.push("成片里这段用的是另一条 take，下次导出换成上面选的这条");
-  } else if (cl.appliedInSec != null && cl.appliedOutSec != null) {
-    const same = Math.abs(cl.appliedInSec - cl.inSec) < 0.02 && Math.abs(cl.appliedOutSec - cl.outSec) < 0.02;
-    const applied = `成片实际 ${fmtSec(cl.appliedInSec)}–${fmtSec(cl.appliedOutSec)}s${cl.appliedReasonLabel ? `（${cl.appliedReasonLabel}）` : ""}`;
-    lines.push(same ? applied : cl.trimSource === "studio" ? `${applied}；下次导出改用你保存的 ${fmtSec(cl.inSec)}–${fmtSec(cl.outSec)}s` : `${req} → ${applied}`);
+  const req = `${trimSourceText(cl)} ${fmtSec(cl.inSec)}–${fmtSec(cl.outSec)}s`;
+  const applied = cl.appliedInSec != null && cl.appliedOutSec != null
+    ? `成片实际 ${fmtSec(cl.appliedInSec)}–${fmtSec(cl.appliedOutSec)}s${cl.appliedReasonLabel ? `（${cl.appliedReasonLabel}）` : ""}`
+    : "";
+  // Stage 05 locks these to the song master before it reads any saved cut.
+  const masterLocked = cl.appliedReason === "master_audio_sync_locked";
+  if (cl.filmTakeUnresolved) {
+    lines.push("成片用的 take 文件不在本项目里，同步回来之前不能重新导出");
+    if (applied) lines.push(applied);
+  } else if (cl.exportChangesTake) {
+    lines.push(`成片里这段用的是另一条 take，下次导出换成${cl.takes?.length && cl.selectedTakeId ? "上面选的这条" : "新选的 take"}`);
+  } else if (applied) {
+    const same = Math.abs((cl.appliedInSec ?? 0) - cl.inSec) < 0.02 && Math.abs((cl.appliedOutSec ?? 0) - cl.outSec) < 0.02;
+    if (same) lines.push(applied);
+    else if (cl.trimSource === "studio" && !masterLocked) lines.push(`${applied}；下次导出改用你保存的 ${fmtSec(cl.inSec)}–${fmtSec(cl.outSec)}s`);
+    else lines.push(`${req} → ${applied}`);
   }
+  if (masterLocked) lines.push("这段跟歌曲母带锁定，改切点导出时不会生效");
   if (cl.filmStartSec != null) {
     lines.push(`在成片 ${fmtSec(cl.filmStartSec)}–${fmtSec(cl.filmEndSec)}s（${TIMING_TEXT[cl.filmTimingSource || ""] || "来源未知"}）`);
   }
@@ -433,8 +490,9 @@ function filmLines(edited: TimelineClip) {
 const edlNote = computed(() => {
   if (cut.value.assemblyMode !== "native") return "";
   const tail = cut.value.filmDurationSec != null ? "；下面的「成片实际」是这版成片真正用的切点" : "";
-  if (cut.value.edlFile === "edit_plan.json") return `剪辑表是旧文件名 edit_plan.json，重新导出不会读它${tail}`;
-  if (!cut.value.edlFile) return `这个项目没有剪辑决策表，切点按整段${tail}`;
+  const auto = "切点由 05 从计划时长出发自动决定（留气口、切在静音处或保住台词尾音）";
+  if (cut.value.edlFile === "edit_plan.json") return `剪辑表是旧文件名 edit_plan.json，重新导出不会读它，${auto}${tail}`;
+  if (!cut.value.edlFile) return `这个项目没有剪辑决策表，${auto}${tail}`;
   return "";
 });
 function highlightClip(clip: TimelineClip) {
@@ -717,6 +775,10 @@ nodeTools.register({
 
     .failed {
       color: var(--el-color-danger);
+    }
+
+    .needs_confirmation {
+      color: var(--el-color-warning);
     }
   }
 
