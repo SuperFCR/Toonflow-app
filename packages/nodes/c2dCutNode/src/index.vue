@@ -988,16 +988,25 @@ nodeTools.register({
 
         .clipHead {
           display: flex;
+          flex-wrap: wrap;
           align-items: center;
           justify-content: space-between;
-          gap: 6px;
+          gap: 4px 6px;
           font-size: 12px;
 
+          strong {
+            min-width: 0;
+            word-break: break-all;
+          }
+
+          // Long call ids push the marks onto their own line instead of past the block edge.
           .clipMarks {
             display: flex;
             flex-wrap: wrap;
             justify-content: flex-end;
             gap: 4px;
+            margin-left: auto;
+            max-width: 100%;
           }
         }
 
