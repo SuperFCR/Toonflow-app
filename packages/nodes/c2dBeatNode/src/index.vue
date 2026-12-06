@@ -40,6 +40,19 @@
         </el-button>
       </div>
 
+      <div v-if="wb && cameraEdit" class="cameraRow nodrag nopan" @pointerdown.stop>
+        <template v-if="cameraEdit.supported">
+          <el-tooltip :disabled="!cameraTip" :content="cameraTip" placement="top" :showArrow="false">
+            <el-tag size="small" :type="cameraStateTag" effect="plain">{{ cameraEditStateLabel(cameraEdit.state) }}</el-tag>
+          </el-tooltip>
+          <el-button size="small" text type="primary" @click.stop="openDesk">{{ wbTerm("cameraDesk") }}</el-button>
+          <el-button v-if="wb.callId" size="small" text type="warning" @click.stop="openFix">{{ wbTerm("fixSegment") }}</el-button>
+        </template>
+        <el-tooltip v-else :content="cameraEditReasonLabel(cameraEdit.reason ?? '', wb.renderer)" placement="top" :showArrow="false">
+          <el-tag size="small" type="info" effect="plain">{{ wbTerm("cameraEditUnavailable") }}</el-tag>
+        </el-tooltip>
+      </div>
+
       <template v-if="media.kind === 'video'">
         <video ref="cardVideo" :src="media.url" controls preload="metadata" class="draftMedia nodrag nopan" @pointerdown.stop />
         <div v-if="mediaCaption" class="mediaCaption">{{ wbTerm("segment") }} · {{ mediaCaption }}</div>
@@ -73,7 +86,8 @@
   <el-dialog v-model="editVisible" :title="`Studio 批注 · ${beat.shotId}`" width="500px" appendToBody>
     <div class="readOnlyHint">
       <template v-if="beat.paramsReadOnly">
-        这个项目已经跑过原生 Stage 03，运镜、景别、机位朝向、时长等参数由流水线决定，这里只读。改机位要等 Stage 03 提供补丁接口；现在只能写批注，批注不会触发重拍。
+        这个项目已经跑过原生 Stage 03，运镜、景别、机位朝向、时长等参数由流水线决定，这里只读。改机位请用『手控运镜』；这里只存批注，流水线不读。
+        <div v-if="cameraEdit && !cameraEdit.supported">{{ cameraEditReasonLabel(cameraEdit.reason ?? "", wb?.renderer) }}</div>
       </template>
       <template v-else>
         Offline 预览项目：改参数只影响 Studio 预览，改了的分镜对应的预览调用会标成待重拍。批注不会触发重拍。
@@ -144,6 +158,13 @@
             <dt>{{ wbTerm("measured") }}</dt>
             <dd class="wbMeasured">{{ wb.camera.measuredText }}</dd>
           </template>
+          <template v-if="wb.camera.cameraSource">
+            <dt>{{ wbTerm("cameraSource") }}</dt>
+            <dd>
+              {{ cameraSourceLabel(wb.camera.cameraSource) }}<template v-if="cameraEdit?.source"> · {{ cameraSourceLabel(cameraEdit.source) }}</template>
+              <template v-if="cameraEdit?.note">：{{ cameraEdit.note }}</template>
+            </dd>
+          </template>
         </dl>
       </section>
 
@@ -180,6 +201,15 @@
       </section>
     </div>
   </el-dialog>
+
+  <cameraDesk v-if="deskMounted && beat.projectId && beat.shotId" v-model="deskVisible" :projectId="beat.projectId" :shotId="beat.shotId" />
+  <fixDialog
+    v-if="fixMounted && beat.projectId && beat.shotId"
+    v-model="fixVisible"
+    :projectId="beat.projectId"
+    :shotId="beat.shotId"
+    :callId="wb?.callId ?? null"
+  />
 </template>
 
 <script setup lang="ts">
@@ -190,6 +220,10 @@ import { ElButton, ElDialog, ElImage, ElInput, ElInputNumber, ElMessage, ElOptio
 import { nodeSkeleton, nodeTools, useNode, z, type NodeHandle } from "@toonflow/nodes-scaffold/runtime";
 import { c2dPost, emitC2dRefresh } from "@toonflow/node-shared/c2dClient";
 import {
+  cameraEditReasonLabel,
+  cameraEditStateLabel,
+  cameraSourceLabel,
+  cameraStaleReasonLabel,
   countIssues,
   formatPrimitives,
   geometryCheckRan,
@@ -205,6 +239,8 @@ import {
   type BeatMediaFields,
 } from "@toonflow/node-shared/c2dWhitebox";
 import { useVideoSegment } from "@toonflow/node-shared/useVideoSegment";
+import cameraDesk from "./cameraDesk.vue";
+import fixDialog from "./fixDialog.vue";
 
 type BeatData = BeatMediaFields & {
   cameraPerspective?: string;
@@ -287,6 +323,32 @@ const detailImages = computed(() => {
     return url ? [{ key, label: wbTerm(key), url }] : [];
   });
 });
+// Hand-set camera path (Stage 03 patch); the dialogs mount on first use so a page of cards stays light.
+const cameraEdit = computed(() => wb.value?.cameraEdit ?? null);
+const cameraStateTag = computed(() => ({ none: "info", pending: "warning", applied: "success", stale: "danger" } as const)[cameraEdit.value?.state ?? "none"]);
+const cameraTip = computed(() => {
+  const edit = cameraEdit.value;
+  if (!edit) return "";
+  if (edit.state === "stale") return edit.staleReason ? cameraStaleReasonLabel(edit.staleReason) : "";
+  if (edit.state === "none") return "";
+  const parts = [edit.source ? cameraSourceLabel(edit.source) : "", edit.keyframeCount ? `${edit.keyframeCount} 个关键帧` : "", edit.note];
+  return parts.filter(Boolean).join(" · ");
+});
+const deskVisible = ref(false);
+const deskMounted = ref(false);
+const fixVisible = ref(false);
+const fixMounted = ref(false);
+
+function openDesk() {
+  deskMounted.value = true;
+  deskVisible.value = true;
+}
+
+function openFix() {
+  fixMounted.value = true;
+  fixVisible.value = true;
+}
+
 const issueGroups = computed(() => {
   const stages = [...new Set(["pre", "post", "review", ...wbIssues.value.map(i => i.stage)])];
   return stages.map(stage => ({ stage, items: wbIssues.value.filter(i => i.stage === stage) })).filter(g => g.items.length);
@@ -459,6 +521,21 @@ nodeTools.register({
     object-fit: cover;
     border-radius: 6px;
     background: #0f172a;
+  }
+
+  .cameraRow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+
+    :deep(.el-button + .el-button) {
+      margin-left: 0;
+    }
+
+    :deep(.el-button) {
+      padding: 0 4px;
+    }
   }
 
   .wbRow {
