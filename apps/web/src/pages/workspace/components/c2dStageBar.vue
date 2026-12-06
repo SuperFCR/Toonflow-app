@@ -68,6 +68,11 @@
     </div>
 
     <div class="rightCluster">
+      <el-tooltip v-if="runLock?.readOnly" :content="runLockTip" placement="bottom" :showArrow="false">
+        <el-tag size="small" type="warning" effect="dark" class="runLockTag">
+          🔒 {{ runLock.label || "运行中·只读" }} · {{ runLock.holder?.entry || "命令行" }}
+        </el-tag>
+      </el-tooltip>
       <el-tag v-if="runningJobTitle" size="small" type="primary" effect="dark">
         ⏳ {{ runningJobTitle }} ({{ runningJobPct }}%)
       </el-tag>
@@ -86,7 +91,13 @@
       </div>
 
       <el-dropdown trigger="click" @command="handleRunCommand">
-        <el-button size="small" type="success" plain :loading="busy">⚡ 运行 ▾</el-button>
+        <el-button
+          size="small"
+          type="success"
+          plain
+          :loading="busy"
+          :disabled="!!runLock?.readOnly"
+          :title="runLock?.readOnly ? runLockTip : ''">⚡ 运行 ▾</el-button>
         <template #dropdown>
           <el-dropdown-menu>
             <el-dropdown-item command="01">运行 Stage 01 剧本建档</el-dropdown-item>
@@ -286,6 +297,17 @@ type StorylineSummary = {
   pending: { counts: Record<PendingLevel | "running", number>; items: PendingItem[] };
 };
 
+// C14: a command-line runner (c2d_run / c2d_generate / final cut) holding the project; the sidecar answers 423
+// to every write while readOnly is true. Runners the Studio started itself are held but not readOnly.
+type RunLockView = {
+  held: boolean;
+  readOnly: boolean;
+  label: string | null;
+  text: string | null;
+  ownedByStudio?: boolean;
+  holder: { entry?: string; pid?: number; host?: string; user?: string; command?: string; started_at?: string; state?: string } | null;
+};
+
 type SyncResponse = {
   projectId: string;
   workspaceDirectory: string;
@@ -293,7 +315,7 @@ type SyncResponse = {
   revision: string;
   fellBackFrom?: string;
   graph: {
-    project: { pausedAt02a: boolean };
+    project: { pausedAt02a: boolean; runLock?: RunLockView | null };
     stages: StageItem[];
     ledger: { knownUsd: number; cashUsd?: number; subscriptionEquivalentUsd?: number; subscriptionCount: number; dryPreviewCount: number };
     storyline?: StorylineSummary;
@@ -342,6 +364,13 @@ const createVisible = ref(false);
 const scriptFileRef = ref<HTMLInputElement>();
 const runningJobTitle = ref("");
 const runningJobPct = ref(0);
+const runLock = ref<RunLockView | null>(null);
+const runLockTip = computed(() => {
+  const lock = runLock.value;
+  if (!lock?.readOnly) return "";
+  const command = lock.holder?.command ? `命令：${lock.holder.command}。` : "";
+  return `命令行运行器 ${lock.text || ""} 正在运行这个项目，结束前 Studio 只能看、不能改。${command}`;
+});
 const execMode = ref<C2dExecutionMode>(getC2dExecutionMode());
 
 const animaticVisible = ref(false);
@@ -375,6 +404,7 @@ const activeProjectId = computed(() => {
 
 let eventSource: EventSource | null = null;
 let jobPollTimer: ReturnType<typeof setInterval> | null = null;
+let runLockTimer: ReturnType<typeof setInterval> | null = null;
 let stopModeListen: (() => void) | null = null;
 
 function compactStageLabel(id: string) {
@@ -410,11 +440,12 @@ function watchActiveJobsUntilSettled(projectId: string) {
   let idleTicks = 0;
   jobPollTimer = setInterval(async () => {
     try {
-      const data = await http<{ jobs: { jobId: string; status: string; title?: string; progress?: number; error?: string }[] }>({
+      const data = await http<{ jobs: { jobId: string; status: string; title?: string; progress?: number; error?: string }[]; runLock?: RunLockView | null }>({
         method: "GET",
         url: "/api/c2d/jobs",
         params: { projectId },
       });
+      if (data.runLock !== undefined) applyRunLock(data.runLock, projectId);
       const active = (data.jobs || []).find(j => j.status === "queued" || j.status === "running");
       if (active) {
         idleTicks = 0;
@@ -440,9 +471,31 @@ function watchActiveJobsUntilSettled(projectId: string) {
   }, 550);
 }
 
+// A runner can start or stop outside the Studio: poll the cheap jobs endpoint, refresh the graph when it stops.
+function applyRunLock(next: RunLockView | null, projectId: string) {
+  const was = runLock.value;
+  runLock.value = next;
+  const stopped = !!was?.readOnly && !next?.readOnly;
+  const started = !was?.readOnly && !!next?.readOnly;
+  if (stopped) void refreshCurrentGraph(projectId, true);
+  else if (started) ElMessage.warning({ message: `项目${next?.label || "运行中·只读"}：${next?.text || ""}`, grouping: true });
+}
+
+async function pollRunLock() {
+  const pid = activeProjectId.value;
+  if (!pid || document.visibilityState === "hidden") return;
+  try {
+    const data = await http<{ runLock?: RunLockView | null }>({ method: "GET", url: "/api/c2d/jobs", params: { projectId: pid } });
+    if (pid === activeProjectId.value && data.runLock !== undefined) applyRunLock(data.runLock, pid);
+  } catch {
+    // the next tick retries; the stage bar keeps the last known state
+  }
+}
+
 function applyGraphSummary(graph: SyncResponse["graph"]) {
   stages.value = graph.stages || stages.value;
   pausedAt02a.value = !!graph.project?.pausedAt02a;
+  runLock.value = graph.project?.runLock ?? null;
   ledger.knownUsd = graph.ledger?.knownUsd ?? 0;
   ledger.cashUsd = graph.ledger?.cashUsd ?? ledger.knownUsd;
   ledger.subscriptionEquivalentUsd = graph.ledger?.subscriptionEquivalentUsd ?? 0;
@@ -843,6 +896,7 @@ onMounted(() => {
       execMode.value = "dry";
     });
   void loadProjectList().catch(() => undefined);
+  runLockTimer = setInterval(() => void pollRunLock(), 5000);
 });
 
 onScopeDispose(() => {
@@ -855,6 +909,10 @@ onScopeDispose(() => {
   if (jobPollTimer) {
     clearInterval(jobPollTimer);
     jobPollTimer = null;
+  }
+  if (runLockTimer) {
+    clearInterval(runLockTimer);
+    runLockTimer = null;
   }
 });
 </script>
@@ -947,6 +1005,12 @@ onScopeDispose(() => {
     .runningText {
       color: #3b82f6;
     }
+  }
+
+  .runLockTag {
+    max-width: 260px;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .stagePill {
