@@ -5,6 +5,8 @@ import { validateFields } from "@/lib/middleware";
 
 const router = Router();
 
+// generate_one / reroll_one are paid: the sidecar wants confirmSpend true and the estimateToken of an estimate with
+// kind cardOp (409 estimate_changed when it moved). The other ops are free. A request with executionMode gets 400.
 export default router.post("/", validateFields({
   projectId: z.string().min(1).max(128),
   cardId: z.string().min(1).max(128),
@@ -18,7 +20,8 @@ export default router.post("/", validateFields({
   uploadFilename: z.string().max(256).optional(),
   model: z.string().max(128).optional(),
   unlockEpisodeModel: z.boolean().optional(),
-  executionMode: z.enum(["dry", "live"]).optional(),
+  confirmSpend: z.boolean().optional(),
+  estimateToken: z.string().max(256).optional(),
 }), async (req, res) => {
   u.mcpControl.assertAppRequest(req);
   return u.c2d.forwardJson(res, "/api/c2d/cardOp", { method: "POST", body: req.body, timeoutMs: 290000 });
