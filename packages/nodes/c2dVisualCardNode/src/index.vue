@@ -3,14 +3,20 @@
     <template #top>
       <div class="c2dTopToolbar nodrag nopan" @pointerdown.stop @mousedown.stop @dblclick.stop>
         <el-button v-if="shownMediaUrl" size="small" title="查看大图" @click.stop="viewerVisible = true">🔍</el-button>
-        <el-button v-if="card.status !== 'deferred' && card.status !== 'disabled'" size="small" :loading="busy" @click.stop="handleDirectReroll">
-          {{ card.mediaUrl ? "🎲 重抽" : "✨ 生成" }}
+        <el-button
+          v-if="card.status !== 'deferred' && card.status !== 'disabled'"
+          size="small"
+          :loading="busy"
+          :disabled="readOnly"
+          :title="readOnly ? c2dReadOnlyTip : '付费媒体：先估价，确认按钮上写着金额'"
+          @click.stop="handleDirectReroll">
+          {{ card.mediaUrl ? "🎲 重抽（付费）" : "✨ 生成（付费）" }}
         </el-button>
-        <el-button size="small" @click.stop="openTweakDialog">✏️ 改词</el-button>
-        <el-button size="small" :loading="busy" @click.stop="fileInputRef?.click()">📤 上传</el-button>
+        <el-button size="small" :disabled="readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click.stop="openTweakDialog">✏️ 改词</el-button>
+        <el-button size="small" :loading="busy" :disabled="readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click.stop="fileInputRef?.click()">📤 上传（免费）</el-button>
         <el-button size="small" @click.stop="openHistory">🕘 {{ card.versionCount ?? 0 }}</el-button>
-        <el-button size="small" :type="card.locked ? 'success' : 'default'" @click.stop="toggleLock">
-          {{ card.locked ? "🔓 解锁" : "🔒 锁定" }}
+        <el-button size="small" :type="card.locked ? 'success' : 'default'" :disabled="readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click.stop="toggleLock">
+          {{ card.locked ? "🔓 解锁（免费）" : "🔒 锁定（免费）" }}
         </el-button>
       </div>
     </template>
@@ -44,7 +50,7 @@
             @pointerdown.stop
             @click.stop="viewerVisible = true">🔍</button>
           <span v-if="card.status === 'needs_attention'" class="cornerBadge danger">🚨</span>
-          <span v-if="card.executionMode === 'dry_preview'" class="cornerBadge dryBadge">Offline 占位</span>
+          <span v-if="card.executionMode === 'dry_preview'" class="cornerBadge dryBadge" title="旧离线预演项目留下的占位图，不是真实生成">旧离线占位</span>
           <span v-if="card.locked" class="cornerBadge locked">🔒</span>
           <span v-if="card.activeVersionId" class="cornerBadge">{{ card.activeVersionId }}</span>
         </div>
@@ -70,9 +76,11 @@
           plain
           class="quickGenBtn nodrag nopan"
           :loading="busy"
+          :disabled="readOnly"
+          :title="readOnly ? c2dReadOnlyTip : '付费媒体：先估价，确认按钮上写着金额'"
           @pointerdown.stop
           @click.stop="runCardOp('generate_one')">
-          生成
+          生成（付费）
         </el-button>
       </div>
 
@@ -88,32 +96,17 @@
         <span class="engineMeta">
           {{ card.provider || "image" }} · {{ card.model || "default" }}
         </span>
-        <div class="inlineModeSwitch" role="group" aria-label="微调执行模式">
-          <button
-            type="button"
-            class="miniModeBtn"
-            :class="{ active: currentExecMode === 'dry' }"
-            @click="switchExecMode('dry')">Offline Mode</button>
-          <button
-            type="button"
-            class="miniModeBtn live"
-            :class="{ active: currentExecMode === 'live' }"
-            @click="switchExecMode('live')">⚡ Live 真实生图</button>
-        </div>
+        <span class="costHint">重抽是付费媒体，先估价再确认</span>
       </div>
 
       <div class="promptSection">
         <div class="sectionLabel">{{ card.basePromptLabel || "底层基准英文 Prompt" }}</div>
         <div class="basePromptBox">{{ card.basePrompt || card.promptText || "（由 Stage 01 view_2a 自动组装英文生图提示词）" }}</div>
-        <div class="liveNote">Live 重抽由 02A 流水线按当前剧本重新拼 prompt，再追加下面的微调；Offline 占位图只用上面这段文字。</div>
+        <div class="liveNote">重抽由 02A 流水线按当前剧本重新拼 prompt，再追加下面的微调。</div>
       </div>
 
       <div v-if="card.promptOverride" class="activeOverrideNote">
         <strong>当前已生效英文微调：</strong>{{ card.promptOverride }}
-      </div>
-
-      <div v-if="currentExecMode === 'dry' && card.mediaUrl && card.executionMode !== 'dry_preview'" class="dryWarnNote">
-        ⚠️ 当前处于 <strong>Offline Mode</strong>：确认后会生成一张离线占位图，并<strong>替换当前生效版本</strong>（原 <code>{{ card.activeVersionId || "v1" }}</code> 保留在历史里可以切回），引用它的镜头会被标记待重拍；若要调用真实模型生图，请在上方切换为 <strong>⚡ Live 真实生图</strong>。
       </div>
 
       <div class="promptSection">
@@ -122,7 +115,7 @@
           v-model="promptPatch"
           type="textarea"
           :rows="4"
-          placeholder="输入外观 / 光影 / 材质修改说明（支持中文或英文；Live 模式下自动将引号外中文译为英文追加到底层 Prompt，引号内台词/看板文字原样保留）" />
+          placeholder="输入外观 / 光影 / 材质修改说明（支持中文或英文；引号外的中文自动译为英文追加到底层 Prompt，引号内台词/看板文字原样保留）" />
       </div>
     </div>
     <template #footer>
@@ -130,61 +123,46 @@
       <el-button
         v-if="card.promptOverride || card.promptNote || promptPatch.trim()"
         :loading="busy"
-        @click="confirmTweakReroll(true)">清空微调并重抽</el-button>
-      <el-button type="primary" :loading="busy" @click="confirmTweakReroll(false)">
-        {{ currentExecMode === "live" ? "⚡ 确认微调并 Live 重抽" : "确认微调并生成 Offline 占位图" }}
+        :disabled="readOnly"
+        @click="confirmTweakReroll(true)">清空微调并重抽（付费）</el-button>
+      <el-button type="primary" :loading="busy" :disabled="readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click="confirmTweakReroll(false)">
+        按微调重抽（付费，先估价）
       </el-button>
     </template>
   </el-dialog>
 
-  <el-dialog v-model="dryGuardVisible" :title="`重抽模式确认 · ${card.title || card.cardId}`" width="460px" appendToBody>
-    <div class="dryGuardBody">
-      <p>
-        当前画布顶栏处于 <strong>Offline Mode</strong>。直接重抽会生成一张离线占位图，并<strong>替换当前生效版本</strong>
-        （原真实图片保留为 <code>{{ card.activeVersionId || "v1" }}</code>，可以切回）；引用它的镜头会被标记待重拍，切回原图也不会撤销这个标记。
-      </p>
-      <p class="subHint">
-        若要调用真实生图模型（<code>{{ card.provider || "image" }} · {{ card.model || "default" }}</code>）重新绘制，请切换到 <strong>Live</strong> 模式。
-      </p>
-    </div>
-    <template #footer>
-      <el-button @click="dryGuardVisible = false">取消</el-button>
-      <el-button :loading="busy" @click="confirmDryGuard('dry')">仅生成离线占位图（会替换当前版本）</el-button>
-      <el-button type="primary" :loading="busy" @click="confirmDryGuard('live')">⚡ 切换 Live 真实重抽</el-button>
-    </template>
-  </el-dialog>
-
-  <el-dialog v-model="historyVisible" :title="`候选版本历史 ($0 秒切) · ${card.title || card.cardId}`" width="620px" appendToBody>
+  <el-dialog v-model="historyVisible" :title="`候选版本历史（切换免费） · ${card.title || card.cardId}`" width="620px" appendToBody>
     <div class="historyGrid">
       <div v-for="ver in historyVersions" :key="ver.versionId" class="historyItem" :class="{ activeVer: ver.active }">
         <img v-if="ver.mediaUrl" :src="ver.mediaUrl" class="histThumb" />
         <div class="histMeta">
           <strong>{{ ver.versionId }} ({{ ver.sourceType }})</strong>
           <small>{{ ver.model || "default" }}</small>
-          <el-button size="small" type="primary" :disabled="ver.active" :loading="busy" @click="revertTo(ver.versionId)">
-            {{ ver.active ? "当前生效" : "$0 切回此版" }}
+          <el-button size="small" type="primary" :disabled="ver.active || readOnly" :title="readOnly ? c2dReadOnlyTip : ''" :loading="busy" @click="revertTo(ver.versionId)">
+            {{ ver.active ? "当前生效" : "切回此版（免费）" }}
           </el-button>
         </div>
       </div>
     </div>
   </el-dialog>
+  <c2dSpendConfirm ref="spendConfirm" />
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch, watchEffect } from "vue";
+import { computed, ref, useTemplateRef, watch, watchEffect } from "vue";
 import { IconUserScan } from "@tabler/icons-vue";
 import { ElButton, ElDialog, ElImageViewer, ElInput, ElMessage } from "element-plus";
 import { nodeSkeleton, nodeTools, useNode, z, type NodeHandle } from "@toonflow/nodes-scaffold/runtime";
 import {
   c2dGet,
   c2dPost,
+  c2dReadOnlyTip,
   emitC2dRefresh,
-  getC2dExecutionMode,
-  onC2dExecutionModeChange,
+  isProjectRunningError,
   readFileAsDataUrl,
-  setC2dExecutionMode,
-  type C2dExecutionMode,
+  useC2dRunState,
 } from "@toonflow/node-shared/c2dClient";
+import c2dSpendConfirm from "@toonflow/node-shared/c2dSpendConfirm";
 import c2dProvenance, { type C2dProvenance } from "@toonflow/node-shared/c2dProvenance";
 
 type VisualCardData = {
@@ -294,55 +272,52 @@ watchEffect(() => {
 const busy = ref(false);
 const viewerVisible = ref(false);
 const tweakVisible = ref(false);
-const dryGuardVisible = ref(false);
 const promptPatch = ref("");
 const historyVisible = ref(false);
 const historyVersions = ref<HistoryItem[]>([]);
 const fileInputRef = ref<HTMLInputElement>();
-const currentExecMode = ref<C2dExecutionMode>(getC2dExecutionMode());
-const stopModeListen = onC2dExecutionModeChange((mode) => {
-  currentExecMode.value = mode;
-});
-onBeforeUnmount(() => {
-  stopModeListen();
-});
+// D7: read-only while the project runs; generating costs money, so it goes through the shared estimate + confirm.
+const { readOnly } = useC2dRunState(() => card.value.projectId);
+const spendConfirm = useTemplateRef<InstanceType<typeof c2dSpendConfirm>>("spendConfirm");
 
-async function switchExecMode(mode: C2dExecutionMode): Promise<boolean> {
-  const prev = currentExecMode.value;
-  try {
-    const confirmed = await setC2dExecutionMode(mode);
-    currentExecMode.value = confirmed;
-    return true;
-  } catch (err) {
-    currentExecMode.value = prev;
-    ElMessage.error(err instanceof Error ? err.message : "切换运行模式失败");
-    return false;
-  }
+type PaidOp = "generate_one" | "reroll_one";
+type CardOpResult = { card?: VisualCardData; circuitBroken?: boolean; error?: string; translatedPromptOverride?: string };
+
+function opError(err: unknown, fallback: string) {
+  return isProjectRunningError(err) ? c2dReadOnlyTip : err instanceof Error ? err.message : fallback;
 }
 
-async function runCardOp(
-  op: "generate_one" | "reroll_one",
-  extraPrompt?: string,
-  clearPromptOverride = false,
-  overrideMode?: C2dExecutionMode,
-) {
-  if (!card.value.projectId || !card.value.cardId) return;
-  const effMode = overrideMode ?? currentExecMode.value;
+/** Estimate → confirm with the amount → cardOp with confirmSpend. Resolves null when the user did not confirm. */
+async function confirmPaidCardOp(op: PaidOp, body: Record<string, unknown>, signal?: AbortSignal) {
+  const projectId = card.value.projectId;
+  const cardId = card.value.cardId;
+  if (!projectId || !cardId) throw new Error("缺少卡片上下文");
+  if (readOnly.value) throw new Error(c2dReadOnlyTip);
+  if (!spendConfirm.value) throw new Error("确认窗口没有就绪，没有开始生成");
+  const label = op === "generate_one" ? "生成这张图" : "重抽这张图";
+  const outcome = await spendConfirm.value.run({
+    title: `${label} · ${card.value.title || cardId}`,
+    actionLabel: label,
+    request: { projectId, kind: "cardOp", params: { cardId, op } },
+    lines: [
+      `${card.value.provider || "image"} · ${card.value.model || "default"}：生成新版本并设为当前生效版本，旧版本留在历史里，可以免费切回。`,
+      "引用这张卡的镜头会标为「条件已变」；之后点「一键出片」会自动重拍它们（付费，先估价确认）。",
+    ],
+    signal,
+    exec: estimateToken => c2dPost<CardOpResult>("cardOp", { projectId, cardId, op, ...body, confirmSpend: true, estimateToken }),
+  });
+  return outcome.ok ? outcome.result : null;
+}
+
+async function runCardOp(op: PaidOp, extraPrompt?: string, clearPromptOverride = false): Promise<boolean> {
+  if (!card.value.projectId || !card.value.cardId || busy.value) return false;
   busy.value = true;
   try {
-    const res = await c2dPost<{
-      card?: VisualCardData;
-      circuitBroken?: boolean;
-      error?: string;
-      translatedPromptOverride?: string;
-    }>("cardOp", {
-      projectId: card.value.projectId,
-      cardId: card.value.cardId,
-      op,
-      promptPatch: extraPrompt,
-      clearPromptOverride: clearPromptOverride || undefined,
-      executionMode: effMode,
+    const res = await confirmPaidCardOp(op, {
+      ...(extraPrompt ? { promptPatch: extraPrompt } : {}),
+      ...(clearPromptOverride ? { clearPromptOverride: true } : {}),
     });
+    if (!res) return false;
     if (res.card) localCardOverride.value = { ...card.value, ...res.card };
     if (res.circuitBroken) {
       ElMessage.warning(`单卡已熔断保护: ${res.error || res.card?.lastError || "请尝试微调提示词或上传参考图"}`);
@@ -352,32 +327,17 @@ async function runCardOp(
       ElMessage.success(`${card.value.cardId} 已更新至 ${res.card?.activeVersionId || "新版"}`);
     }
     emitC2dRefresh(card.value.projectId);
+    return true;
   } catch (err) {
-    ElMessage.error(err instanceof Error ? err.message : "操作失败");
+    ElMessage.error(opError(err, "操作失败"));
+    return false;
   } finally {
     busy.value = false;
   }
 }
 
 function handleDirectReroll() {
-  if (!card.value.mediaUrl) {
-    void runCardOp("generate_one");
-    return;
-  }
-  if (currentExecMode.value === "dry" && card.value.executionMode !== "dry_preview") {
-    dryGuardVisible.value = true;
-    return;
-  }
-  void runCardOp("reroll_one");
-}
-
-async function confirmDryGuard(targetMode: C2dExecutionMode) {
-  if (targetMode === "live") {
-    const ok = await switchExecMode("live");
-    if (!ok) return;
-  }
-  dryGuardVisible.value = false;
-  await runCardOp("reroll_one", undefined, false, targetMode);
+  void runCardOp(card.value.mediaUrl ? "reroll_one" : "generate_one");
 }
 
 function openTweakDialog() {
@@ -388,19 +348,19 @@ function openTweakDialog() {
 async function confirmTweakReroll(clearOverride = false) {
   const raw = clearOverride ? "" : promptPatch.value.trim();
   const shouldClear = clearOverride || (!raw && Boolean(card.value.promptOverride || card.value.promptNote));
-  await runCardOp(
+  const done = await runCardOp(
     card.value.mediaUrl ? "reroll_one" : "generate_one",
     raw || undefined,
     shouldClear,
   );
-  tweakVisible.value = false;
+  if (done) tweakVisible.value = false;
 }
 
 async function onUploadFile(ev: Event) {
   const input = ev.target as HTMLInputElement;
   const file = input.files?.[0];
   input.value = "";
-  if (!file || !card.value.projectId || !card.value.cardId) return;
+  if (!file || !card.value.projectId || !card.value.cardId || readOnly.value) return;
   busy.value = true;
   try {
     const b64 = await readFileAsDataUrl(file);
@@ -415,14 +375,14 @@ async function onUploadFile(ev: Event) {
     ElMessage.success("已上传覆盖并自动完成中性灰归一化与锁定");
     emitC2dRefresh(card.value.projectId);
   } catch (err) {
-    ElMessage.error(err instanceof Error ? err.message : "上传失败");
+    ElMessage.error(opError(err, "上传失败"));
   } finally {
     busy.value = false;
   }
 }
 
 async function toggleLock() {
-  if (!card.value.projectId || !card.value.cardId) return;
+  if (!card.value.projectId || !card.value.cardId || readOnly.value) return;
   busy.value = true;
   try {
     const res = await c2dPost<{ card?: VisualCardData; locked?: boolean }>("cardOp", {
@@ -434,7 +394,7 @@ async function toggleLock() {
     if (res.card) localCardOverride.value = { ...card.value, ...res.card };
     emitC2dRefresh(card.value.projectId);
   } catch (err) {
-    ElMessage.error(err instanceof Error ? err.message : "锁定切换失败");
+    ElMessage.error(opError(err, "锁定切换失败"));
   } finally {
     busy.value = false;
   }
@@ -455,7 +415,7 @@ async function openHistory() {
 }
 
 async function revertTo(versionId: string) {
-  if (!card.value.projectId || !card.value.cardId) return;
+  if (!card.value.projectId || !card.value.cardId || readOnly.value) return;
   busy.value = true;
   try {
     const res = await c2dPost<{ card?: VisualCardData }>("cardOp", {
@@ -465,11 +425,11 @@ async function revertTo(versionId: string) {
       versionId,
     });
     if (res.card) localCardOverride.value = { ...card.value, ...res.card };
-    ElMessage.success(`已 $0 秒切回 ${versionId}`);
+    ElMessage.success(`已切回 ${versionId}（免费）`);
     await openHistory();
     emitC2dRefresh(card.value.projectId);
   } catch (err) {
-    ElMessage.error(err instanceof Error ? err.message : "版本回退失败");
+    ElMessage.error(opError(err, "版本回退失败"));
   } finally {
     busy.value = false;
   }
@@ -477,23 +437,36 @@ async function revertTo(versionId: string) {
 
 nodeTools.register({
   name: "cardOp",
-  description: "对当前 02A 视觉资产卡执行单卡操作 (generate_one / reroll_one / revert_version / lock_card)",
+  description:
+    "对当前 02A 视觉资产卡执行单卡操作。generate_one / reroll_one 是付费媒体：界面上先弹估价，用户点带金额的确认按钮才会生成，"
+    + "用户不确认就返回 started=false；revert_version（切回历史版本）和 lock_card（锁定/解锁）免费。项目运行中（只读）时全部拒绝。",
   parameters: z.strictObject({
     op: z.enum(["generate_one", "reroll_one", "revert_version", "lock_card"]),
     promptPatch: z.string().optional(),
     versionId: z.string().optional(),
     locked: z.boolean().optional(),
   }),
-  async execute(args) {
-    if (!card.value.projectId || !card.value.cardId) throw new Error("缺少卡片上下文");
+  async execute(args, { signal }) {
+    const projectId = card.value.projectId;
+    const cardId = card.value.cardId;
+    if (!projectId || !cardId) throw new Error("缺少卡片上下文");
+    if (readOnly.value) throw new Error(c2dReadOnlyTip);
+    if (args.op === "generate_one" || args.op === "reroll_one") {
+      const res = await confirmPaidCardOp(args.op, args.promptPatch ? { promptPatch: args.promptPatch } : {}, signal);
+      if (!res) return { started: false, message: "用户没有确认，没有生成，也没有花钱。" };
+      if (res.card) localCardOverride.value = { ...card.value, ...res.card };
+      emitC2dRefresh(projectId);
+      return { started: true, ...res };
+    }
     const res = await c2dPost<{ card?: VisualCardData }>("cardOp", {
-      projectId: card.value.projectId,
-      cardId: card.value.cardId,
-      ...args,
-      executionMode: getC2dExecutionMode(),
+      projectId,
+      cardId,
+      op: args.op,
+      ...(args.versionId ? { versionId: args.versionId } : {}),
+      ...(args.locked === undefined ? {} : { locked: args.locked }),
     });
     if (res.card) localCardOverride.value = { ...card.value, ...res.card };
-    emitC2dRefresh(card.value.projectId);
+    emitC2dRefresh(projectId);
     return res;
   },
 });
@@ -736,31 +709,9 @@ nodeTools.register({
       font-family: monospace;
     }
 
-    .inlineModeSwitch {
-      display: inline-flex;
-      border-radius: 6px;
-      overflow: hidden;
-      border: 1px solid var(--el-border-color);
-
-      .miniModeBtn {
-        border: 0;
-        background: transparent;
-        color: var(--el-text-color-regular);
-        font-size: 11px;
-        padding: 4px 10px;
-        cursor: pointer;
-
-        &.active {
-          background: var(--el-color-primary);
-          color: #fff;
-          font-weight: 600;
-        }
-
-        &.live.active {
-          background: var(--el-color-warning);
-          color: #1e293b;
-        }
-      }
+    .costHint {
+      font-size: 12px;
+      color: var(--el-color-warning-dark-2);
     }
   }
 
@@ -798,33 +749,6 @@ nodeTools.register({
     background: var(--el-color-primary-light-9);
     border: 1px solid var(--el-color-primary-light-7);
     color: var(--el-text-color-primary);
-  }
-
-  .dryWarnNote {
-    padding: 8px 10px;
-    border-radius: 6px;
-    font-size: 12px;
-    line-height: 1.45;
-    background: var(--el-color-warning-light-9);
-    border: 1px solid var(--el-color-warning-light-5);
-    color: var(--el-text-color-primary);
-  }
-}
-
-.dryGuardBody {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  font-size: 13px;
-  line-height: 1.55;
-
-  p {
-    margin: 0;
-  }
-
-  .subHint {
-    font-size: 12px;
-    color: var(--el-text-color-secondary);
   }
 }
 

@@ -2,10 +2,7 @@
   <nodeSkeleton v-bind="nodeProps" :previewReady="true" :topVisible="Boolean(node.selected) && !busy" topWidth="max-content">
     <template #top>
       <div class="c2dTopToolbar nodrag nopan" @pointerdown.stop @mousedown.stop @dblclick.stop>
-        <el-button size="small" type="primary" @click.stop="openEditor">✏️ 编辑剧本 / 重跑 01</el-button>
-        <el-button v-if="info.pausedAt02a" size="small" type="success" :loading="busy" @click.stop="release02a">
-          ✅ 放行 02A
-        </el-button>
+        <el-button size="small" type="primary" :disabled="readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click.stop="openEditor">✏️ 编辑剧本</el-button>
       </div>
     </template>
 
@@ -16,7 +13,6 @@
           {{ info.canonAuditOk !== false ? "G1 门禁 PASS" : "G1 待复核" }}
         </el-tag>
         <el-tag v-if="info.aspectRatio" size="small" type="info">{{ info.aspectRatio }}</el-tag>
-        <el-tag v-if="info.pausedAt02a" size="small" type="warning" effect="dark">⏸ 停在 02A</el-tag>
       </div>
 
       <div class="statsGrid">
@@ -41,41 +37,48 @@
       <div class="excerptBox nowheel">{{ info.sourceExcerpt || "暂无剧本摘要" }}</div>
 
       <div class="actionRow nodrag nopan" @pointerdown.stop>
-        <el-button size="small" text type="primary" @click.stop="openEditor">✏️ 编辑剧本</el-button>
-        <el-button v-if="info.pausedAt02a" size="small" type="success" :loading="busy" @click.stop="release02a">放行 02A</el-button>
+        <el-button size="small" text type="primary" :disabled="readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click.stop="openEditor">✏️ 编辑剧本</el-button>
+        <span v-if="readOnly" class="readOnlyText">{{ c2dReadOnlyTip }}</span>
       </div>
     </div>
   </nodeSkeleton>
 
-  <el-dialog v-model="dialogVisible" title="Stage 01 剧本编辑与三通道重跑（自动保护 02A 已锁资产）" width="640px" appendToBody>
+  <el-dialog v-model="dialogVisible" title="编辑剧本" width="640px" appendToBody>
     <div class="editorBody">
+      <p class="editorNote">分两步：先保存剧本（免费，不生成任何东西），再打开出片对话框，从 01 剧本开始重跑；估价确认之前不会开始运行，也不花钱。</p>
       <div class="editorRow">
         <span>剧目名称</span>
         <el-input v-model="draftTitle" placeholder="输入项目标题" />
-      </div>
-      <div class="editorRow">
-        <span>重跑后停在 02A 审卡 (`--pause-at-02a`)</span>
-        <el-switch v-model="draftPause02a" />
       </div>
       <el-input
         v-model="draftText"
         type="textarea"
         :rows="12"
         placeholder="粘贴创意 (Ch1) / 小说章节 (Ch2) / 成品剧本 (Ch3，原台词 100% 逐字守恒)" />
+      <div v-if="readOnly" class="readOnlyText">{{ c2dReadOnlyTip }}</div>
     </div>
     <template #footer>
       <el-button @click="dialogVisible = false">取消</el-button>
-      <el-button type="primary" :loading="busy" @click="submitRerun">保存并重跑 Stage 01</el-button>
+      <el-button type="primary" :loading="busy" :disabled="readOnly || !draftText.trim()" @click="submitSave">保存剧本（免费），再选怎么出片</el-button>
     </template>
   </el-dialog>
+  <c2dSpendConfirm ref="spendConfirm" />
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watchEffect } from "vue";
+import { computed, ref, useTemplateRef, watchEffect } from "vue";
 import { IconScript } from "@tabler/icons-vue";
-import { ElButton, ElDialog, ElInput, ElMessage, ElSwitch, ElTag } from "element-plus";
+import { ElButton, ElDialog, ElInput, ElMessage, ElTag } from "element-plus";
 import { nodeSkeleton, nodeTools, useNode, z, type NodeHandle } from "@toonflow/nodes-scaffold/runtime";
-import { c2dPost, emitC2dRefresh, getC2dExecutionMode } from "@toonflow/node-shared/c2dClient";
+import {
+  c2dPost,
+  c2dReadOnlyTip,
+  emitC2dOpenRunDialog,
+  emitC2dRefresh,
+  isProjectRunningError,
+  useC2dRunState,
+} from "@toonflow/node-shared/c2dClient";
+import c2dSpendConfirm from "@toonflow/node-shared/c2dSpendConfirm";
 
 type ScriptData = {
   projectId?: string;
@@ -89,7 +92,6 @@ type ScriptData = {
   scenesCount?: number;
   propsCount?: number;
   canonAuditOk?: boolean;
-  pausedAt02a?: boolean;
   sourceExcerpt?: string;
   sourceText?: string;
 };
@@ -132,73 +134,78 @@ watchEffect(() => {
 const dialogVisible = ref(false);
 const draftTitle = ref("");
 const draftText = ref("");
-const draftPause02a = ref(true);
 const busy = ref(false);
+// D7: read-only while the project runs; running from the script goes through the one run dialog and its estimate.
+const { readOnly } = useC2dRunState(() => info.value.projectId);
+const spendConfirm = useTemplateRef<InstanceType<typeof c2dSpendConfirm>>("spendConfirm");
 
 function openEditor() {
+  if (readOnly.value) return;
   draftTitle.value = info.value.title || "";
   draftText.value = info.value.sourceText || info.value.sourceExcerpt || "";
-  draftPause02a.value = info.value.pausedAt02a ?? true;
   dialogVisible.value = true;
 }
 
-async function submitRerun() {
-  if (!info.value.projectId) return;
-  busy.value = true;
-  try {
-    await c2dPost("runStage", {
-      projectId: info.value.projectId,
-      stage: "01",
-      title: draftTitle.value,
-      scriptText: draftText.value,
-      aspectRatio: info.value.aspectRatio || "16:9",
-      pauseAt02a: draftPause02a.value,
-      executionMode: getC2dExecutionMode(),
-      forceOverwrite: true,
-    });
-    ElMessage.success("已触发 Stage 01 重跑（已自动备份并保护 02A 锁定资产）");
-    dialogVisible.value = false;
-    emitC2dRefresh(info.value.projectId);
-  } catch (err) {
-    ElMessage.error(err instanceof Error ? err.message : "重跑失败");
-  } finally {
-    busy.value = false;
-  }
+/** Free: writes source/source.txt (and the title) only; generates nothing. */
+function saveScript(projectId: string, scriptText: string, title?: string) {
+  return c2dPost<{ ok?: boolean; message_zh?: string }>("saveScript", {
+    projectId,
+    scriptText,
+    ...(title?.trim() ? { title: title.trim() } : {}),
+  });
 }
 
-async function release02a() {
-  if (!info.value.projectId) return;
+async function submitSave() {
+  const projectId = info.value.projectId;
+  if (!projectId || readOnly.value || !draftText.value.trim()) return;
   busy.value = true;
   try {
-    await c2dPost("approve02a", { projectId: info.value.projectId });
-    ElMessage.success("已解除 02A 暂停门禁，可继续运行下游阶段");
-    emitC2dRefresh(info.value.projectId);
+    await saveScript(projectId, draftText.value, draftTitle.value);
+    ElMessage.success("剧本已保存（免费）。下面选怎么出片；不确认就不会运行。");
+    dialogVisible.value = false;
+    emitC2dRefresh(projectId);
+    emitC2dOpenRunDialog({ projectId, fromStage: "upstream_01" });
   } catch (err) {
-    ElMessage.error(err instanceof Error ? err.message : "放行失败");
+    ElMessage.error(isProjectRunningError(err) ? c2dReadOnlyTip : err instanceof Error ? err.message : "保存剧本失败");
   } finally {
     busy.value = false;
   }
 }
 
 nodeTools.register({
-  name: "rerunStage01",
-  description: "修改此项目的剧本内容并重跑 Stage 01（不会覆盖 02A 已锁定资产）",
+  name: "rerunFromScript",
+  description:
+    "保存此项目的剧本（免费），然后从 01 剧本开始重跑：full=一键出片（一路到成片），previs=先出预演（停在白模，不拍视频）。"
+    + "开始前会在界面上弹出估价，由用户点带金额的确认按钮；用户不确认就只保存剧本、不运行。项目运行中（只读）时会拒绝。",
   parameters: z.strictObject({
     scriptText: z.string().min(1),
-    pauseAt02a: z.boolean().optional(),
+    title: z.string().max(200).optional(),
+    target: z.enum(["full", "previs"]),
   }),
-  async execute({ scriptText, pauseAt02a }) {
-    if (!info.value.projectId) throw new Error("缺少 projectId");
-    const res = await c2dPost("runStage", {
-      projectId: info.value.projectId,
-      stage: "01",
-      scriptText,
-      pauseAt02a: pauseAt02a ?? true,
-      executionMode: getC2dExecutionMode(),
-      forceOverwrite: true,
+  async execute({ scriptText, title, target }, { signal }) {
+    const projectId = info.value.projectId;
+    if (!projectId) throw new Error("缺少 projectId");
+    if (readOnly.value) throw new Error(c2dReadOnlyTip);
+    if (!spendConfirm.value) throw new Error("确认窗口没有就绪，没有保存也没有运行");
+    await saveScript(projectId, scriptText, title);
+    emitC2dRefresh(projectId);
+    const outcome = await spendConfirm.value.run({
+      title: target === "full" ? "确认一键出片（从 01 剧本重跑）" : "确认先出预演（从 01 剧本重跑）",
+      actionLabel: target === "full" ? "一键出片" : "先出预演",
+      request: { projectId, kind: "run", target, fromStage: "upstream_01" },
+      lines: ["剧本已保存。这次从 01 剧本开始重跑，后面的阶段按新剧本重新跑；已经花掉的钱不会退。"],
+      signal,
+      exec: estimateToken => c2dPost<{ ok?: boolean; job?: unknown }>("runStart", {
+        projectId,
+        target,
+        fromStage: "upstream_01",
+        confirmSpend: true,
+        estimateToken,
+      }),
     });
-    emitC2dRefresh(info.value.projectId);
-    return res;
+    if (!outcome.ok) return { saved: true, started: false, message: "剧本已保存；用户没有确认，没有开始运行，也没有花钱。" };
+    emitC2dRefresh(projectId);
+    return { saved: true, started: true, result: outcome.result };
   },
 });
 </script>
@@ -258,6 +265,11 @@ nodeTools.register({
     }
   }
 
+  .readOnlyText {
+    font-size: 12px;
+    color: var(--el-color-warning-dark-2);
+  }
+
   .excerptBox {
     max-height: 104px;
     overflow-y: auto;
@@ -288,6 +300,18 @@ nodeTools.register({
     justify-content: space-between;
     gap: 12px;
     font-size: 13px;
+  }
+
+  .editorNote {
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--el-text-color-secondary);
+  }
+
+  .readOnlyText {
+    font-size: 12px;
+    color: var(--el-color-warning-dark-2);
   }
 }
 </style>

@@ -2,17 +2,25 @@
   <nodeSkeleton v-bind="nodeProps" :previewReady="true" :topVisible="Boolean(node.selected) && !busy" topWidth="max-content">
     <template #top>
       <div class="c2dTopToolbar nodrag nopan" @pointerdown.stop @mousedown.stop @dblclick.stop>
-        <el-button v-if="card.status !== 'disabled' && card.status !== 'deferred'" size="small" :loading="busy" @click.stop="handleDirectReroll">
-          {{ card.mediaUrl ? (card.category === "voice" ? "🎲 重抽声线" : "🎲 重抽") : "✨ 生成试听" }}
+        <el-button
+          v-if="card.status !== 'disabled' && card.status !== 'deferred'"
+          size="small"
+          :loading="busy"
+          :disabled="readOnly"
+          :title="readOnly ? c2dReadOnlyTip : '付费媒体：先估价，确认按钮上写着金额'"
+          @click.stop="handleDirectReroll">
+          {{ card.mediaUrl ? (card.category === "voice" ? "🎲 重抽声线（付费）" : "🎲 重抽（付费）") : "✨ 生成试听（付费）" }}
         </el-button>
         <el-button
           v-if="card.category !== 'master_track' && card.category !== 'room_tone'"
           size="small"
+          :disabled="readOnly"
+          :title="readOnly ? c2dReadOnlyTip : ''"
           @click.stop="openTweakDialog">✏️ 改词</el-button>
-        <el-button size="small" :loading="busy" @click.stop="fileInputRef?.click()">📤 上传音频</el-button>
+        <el-button size="small" :loading="busy" :disabled="readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click.stop="fileInputRef?.click()">📤 上传音频（免费）</el-button>
         <el-button size="small" @click.stop="openHistory">🕘 {{ card.versionCount ?? 0 }}</el-button>
-        <el-button size="small" :type="card.locked ? 'success' : 'default'" @click.stop="toggleLock">
-          {{ card.locked ? "🔓 解锁" : "🔒 锁定" }}
+        <el-button size="small" :type="card.locked ? 'success' : 'default'" :disabled="readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click.stop="toggleLock">
+          {{ card.locked ? "🔓 解锁（免费）" : "🔒 锁定（免费）" }}
         </el-button>
       </div>
     </template>
@@ -27,6 +35,7 @@
         <el-tag v-if="card.singingVoiceConsistencyAlert && card.category === 'voice'" size="small" type="warning">
           🎵 一致性提醒
         </el-tag>
+        <el-tag v-if="card.executionMode === 'dry_preview'" size="small" type="info" title="旧离线预演项目留下的占位音频，不是真实生成">旧离线占位</el-tag>
         <el-tag v-if="card.locked" size="small" type="success">🔒</el-tag>
         <el-tag v-if="card.activeVersionId" size="small" type="info">{{ card.activeVersionId }}</el-tag>
       </div>
@@ -41,8 +50,18 @@
         @pointerdown.stop />
       <div v-else class="emptyAudio">
         <span>{{ card.status === 'disabled' ? '保留关闭，不参与生成' : card.status === 'deferred' ? '等待镜后回写' : '待生成或上传音频样本 (.wav / .mp3)' }}</span>
-        <el-button v-if="card.status !== 'disabled' && card.status !== 'deferred'" size="small" type="primary" plain class="nodrag nopan" :loading="busy" @pointerdown.stop @click.stop="runAudioOp('generate_one')">
-          生成试听
+        <el-button
+          v-if="card.status !== 'disabled' && card.status !== 'deferred'"
+          size="small"
+          type="primary"
+          plain
+          class="nodrag nopan"
+          :loading="busy"
+          :disabled="readOnly"
+          :title="readOnly ? c2dReadOnlyTip : '付费媒体：先估价，确认按钮上写着金额'"
+          @pointerdown.stop
+          @click.stop="runAudioOp('generate_one')">
+          生成试听（付费）
         </el-button>
       </div>
 
@@ -67,13 +86,13 @@
     </div>
   </nodeSkeleton>
 
-  <el-dialog v-model="historyVisible" :title="`音频版本历史 ($0 秒切) · ${card.title || card.cardId}`" width="520px" appendToBody>
+  <el-dialog v-model="historyVisible" :title="`音频版本历史（切换免费） · ${card.title || card.cardId}`" width="520px" appendToBody>
     <div class="audioHistList">
       <div v-for="ver in historyVersions" :key="ver.versionId" class="audioHistRow">
         <span><strong>{{ ver.versionId }}</strong> ({{ ver.sourceType }})</span>
         <audio v-if="ver.mediaUrl" :src="ver.mediaUrl" controls preload="none" class="miniAudio" />
-        <el-button size="small" type="primary" :disabled="ver.active" :loading="busy" @click="revertVersion(ver.versionId)">
-          {{ ver.active ? "当前生效" : "切回" }}
+        <el-button size="small" type="primary" :disabled="ver.active || readOnly" :title="readOnly ? c2dReadOnlyTip : ''" :loading="busy" @click="revertVersion(ver.versionId)">
+          {{ ver.active ? "当前生效" : "切回（免费）" }}
         </el-button>
       </div>
     </div>
@@ -83,18 +102,7 @@
     <div class="audioTweakBody">
       <div class="modeBar">
         <span class="engineMeta">{{ card.provider || "audio" }} · {{ card.model || "default" }}</span>
-        <div class="inlineModeSwitch" role="group" aria-label="微调声线执行模式">
-          <button
-            type="button"
-            class="miniModeBtn"
-            :class="{ active: currentExecMode === 'dry' }"
-            @click="switchExecMode('dry')">Offline Mode</button>
-          <button
-            type="button"
-            class="miniModeBtn live"
-            :class="{ active: currentExecMode === 'live' }"
-            @click="switchExecMode('live')">⚡ Live 真实配音</button>
-        </div>
+        <span class="costHint">重抽是付费媒体，先估价再确认</span>
       </div>
       <div class="sectionLabel">{{ card.basePromptLabel || "底层英文声纹指令" }}</div>
       <div class="basePromptBox">{{ card.basePrompt || card.promptText || "（由 Stage 01 声纹档案自动组装）" }}</div>
@@ -102,58 +110,47 @@
         <summary>当时实际发给声线模型的 prompt</summary>
         <div class="basePromptBox">{{ card.provenance.prompt.text }}</div>
       </details>
-      <div class="liveNote">Live 重抽交给 02A 流水线重新生成声线，并带上下面的微调；Offline 只生成占位音频。</div>
+      <div class="liveNote">重抽交给 02A 流水线重新生成声线，并带上下面的微调。</div>
       <div v-if="card.promptOverride" class="activeOverrideNote">
         <strong>当前已生效英文微调：</strong>{{ card.promptOverride }}
-      </div>
-      <div v-if="currentExecMode === 'dry' && card.mediaUrl && card.executionMode !== 'dry_preview'" class="dryWarnNote">
-        ⚠️ 当前处于 <strong>Offline Mode</strong>：确认后会生成离线合成的试听音频，并<strong>替换当前生效版本</strong>（原音频保留在历史里可以切回），引用它的镜头会被标记待重拍；若要调用真实 TTS 模型重新合成，请在上方切换为 <strong>⚡ Live 真实配音</strong>。
       </div>
       <el-input
         v-model="promptPatch"
         type="textarea"
         :rows="3"
-        placeholder="输入音色/语速/情绪修改说明（支持中文或英文；Live 模式下自动转为英文声线描述）" />
+        placeholder="输入音色/语速/情绪修改说明（支持中文或英文；自动转为英文声线描述）" />
     </div>
     <template #footer>
       <el-button @click="tweakVisible = false">取消</el-button>
       <el-button
         v-if="card.promptOverride || card.promptNote || promptPatch.trim()"
         :loading="busy"
-        @click="confirmTweakReroll(true)">清空微调并重抽</el-button>
-      <el-button type="primary" :loading="busy" @click="confirmTweakReroll(false)">
-        {{ currentExecMode === "live" ? "⚡ 确认微调并 Live 重抽" : "确认微调并生成 Offline 占位音频" }}
+        :disabled="readOnly"
+        @click="confirmTweakReroll(true)">清空微调并重抽（付费）</el-button>
+      <el-button type="primary" :loading="busy" :disabled="readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click="confirmTweakReroll(false)">
+        按微调重抽（付费，先估价）
       </el-button>
     </template>
   </el-dialog>
 
-  <el-dialog v-model="dryGuardVisible" :title="`重抽模式确认 · ${card.title || card.cardId}`" width="440px" appendToBody>
-    <div class="dryGuardBody">
-      <p>当前处于 <strong>Offline Mode</strong>，直接重抽会生成离线合成的试听音频，并<strong>替换当前生效版本</strong>（原音频保留在历史里），引用它的镜头会被标记待重拍。是否切换到 <strong>Live</strong> 真实重新生成？</p>
-    </div>
-    <template #footer>
-      <el-button @click="dryGuardVisible = false">取消</el-button>
-      <el-button :loading="busy" @click="confirmDryGuard('dry')">仅生成离线占位音频（会替换当前版本）</el-button>
-      <el-button type="primary" :loading="busy" @click="confirmDryGuard('live')">⚡ 切换 Live 真实重抽</el-button>
-    </template>
-  </el-dialog>
+  <c2dSpendConfirm ref="spendConfirm" />
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch, watchEffect } from "vue";
+import { computed, ref, useTemplateRef, watch, watchEffect } from "vue";
 import { IconMusic } from "@tabler/icons-vue";
 import { ElButton, ElDialog, ElInput, ElMessage, ElTag } from "element-plus";
 import { nodeSkeleton, nodeTools, useNode, z, type NodeHandle } from "@toonflow/nodes-scaffold/runtime";
 import {
   c2dGet,
   c2dPost,
+  c2dReadOnlyTip,
   emitC2dRefresh,
-  getC2dExecutionMode,
-  onC2dExecutionModeChange,
+  isProjectRunningError,
   readFileAsDataUrl,
-  setC2dExecutionMode,
-  type C2dExecutionMode,
+  useC2dRunState,
 } from "@toonflow/node-shared/c2dClient";
+import c2dSpendConfirm from "@toonflow/node-shared/c2dSpendConfirm";
 import c2dProvenance, { type C2dProvenance } from "@toonflow/node-shared/c2dProvenance";
 
 type LyricCue = {
@@ -238,15 +235,16 @@ const busy = ref(false);
 const historyVisible = ref(false);
 const historyVersions = ref<HistoryItem[]>([]);
 const tweakVisible = ref(false);
-const dryGuardVisible = ref(false);
 const promptPatch = ref("");
-const currentExecMode = ref<C2dExecutionMode>(getC2dExecutionMode());
-const stopModeListen = onC2dExecutionModeChange((mode) => {
-  currentExecMode.value = mode;
-});
-onBeforeUnmount(() => {
-  stopModeListen();
-});
+// D7: read-only while the project runs; generating costs money, so it goes through the shared estimate + confirm.
+const { readOnly } = useC2dRunState(() => card.value.projectId);
+const spendConfirm = useTemplateRef<InstanceType<typeof c2dSpendConfirm>>("spendConfirm");
+
+type PaidOp = "generate_one" | "reroll_one";
+
+function opError(err: unknown, fallback: string) {
+  return isProjectRunningError(err) ? c2dReadOnlyTip : err instanceof Error ? err.message : fallback;
+}
 
 function formatSec(val?: number | null) {
   return typeof val === "number" && Number.isFinite(val) ? `${val.toFixed(1)}s` : "--";
@@ -258,65 +256,51 @@ function seekToCue(t0?: number | null) {
   void audioEl.value.play().catch(() => undefined);
 }
 
-async function runAudioOp(
-  op: "generate_one" | "reroll_one",
-  extraPrompt?: string,
-  clearPromptOverride = false,
-  overrideMode?: C2dExecutionMode,
-) {
-  if (!card.value.projectId || !card.value.cardId) return;
+/** Estimate → confirm with the amount → cardOp with confirmSpend. Resolves null when the user did not confirm. */
+async function confirmPaidAudioOp(op: PaidOp, body: Record<string, unknown>, signal?: AbortSignal) {
+  const projectId = card.value.projectId;
+  const cardId = card.value.cardId;
+  if (!projectId || !cardId) throw new Error("缺少音频卡上下文");
+  if (readOnly.value) throw new Error(c2dReadOnlyTip);
+  if (!spendConfirm.value) throw new Error("确认窗口没有就绪，没有开始生成");
+  const label = op === "generate_one" ? "生成试听" : card.value.category === "voice" ? "重抽声线" : "重抽这条音频";
+  const outcome = await spendConfirm.value.run({
+    title: `${label} · ${card.value.title || cardId}`,
+    actionLabel: label,
+    request: { projectId, kind: "cardOp", params: { cardId, op } },
+    lines: [
+      `${card.value.provider || "audio"} · ${card.value.model || "default"}：生成新版本并设为当前生效版本，旧版本留在历史里，可以免费切回。`,
+      "引用这张卡的镜头会标为「条件已变」；之后点「一键出片」会自动重拍它们（付费，先估价确认）。",
+    ],
+    signal,
+    exec: estimateToken => c2dPost<{ card?: AudioCardData }>("cardOp", { projectId, cardId, op, ...body, confirmSpend: true, estimateToken }),
+  });
+  return outcome.ok ? outcome.result : null;
+}
+
+async function runAudioOp(op: PaidOp, extraPrompt?: string, clearPromptOverride = false): Promise<boolean> {
+  if (!card.value.projectId || !card.value.cardId || busy.value) return false;
   busy.value = true;
   try {
-    const res = await c2dPost<{ card?: AudioCardData }>("cardOp", {
-      projectId: card.value.projectId,
-      cardId: card.value.cardId,
-      op,
-      promptPatch: extraPrompt,
-      clearPromptOverride: clearPromptOverride || undefined,
-      executionMode: overrideMode ?? currentExecMode.value,
+    const res = await confirmPaidAudioOp(op, {
+      ...(extraPrompt ? { promptPatch: extraPrompt } : {}),
+      ...(clearPromptOverride ? { clearPromptOverride: true } : {}),
     });
+    if (!res) return false;
     if (res.card) localCard.value = { ...card.value, ...res.card };
     ElMessage.success(`音频卡已更新 (${res.card?.activeVersionId || "新版"})`);
     emitC2dRefresh(card.value.projectId);
+    return true;
   } catch (err) {
-    ElMessage.error(err instanceof Error ? err.message : "音频生成失败");
+    ElMessage.error(opError(err, "音频生成失败"));
+    return false;
   } finally {
     busy.value = false;
   }
 }
 
 function handleDirectReroll() {
-  if (!card.value.mediaUrl) {
-    void runAudioOp("generate_one");
-    return;
-  }
-  if (currentExecMode.value === "dry" && card.value.executionMode !== "dry_preview") {
-    dryGuardVisible.value = true;
-    return;
-  }
-  void runAudioOp("reroll_one");
-}
-
-async function switchExecMode(mode: C2dExecutionMode): Promise<boolean> {
-  const prev = currentExecMode.value;
-  try {
-    const confirmed = await setC2dExecutionMode(mode);
-    currentExecMode.value = confirmed;
-    return true;
-  } catch (err) {
-    currentExecMode.value = prev;
-    ElMessage.error(err instanceof Error ? err.message : "切换运行模式失败");
-    return false;
-  }
-}
-
-async function confirmDryGuard(targetMode: C2dExecutionMode) {
-  if (targetMode === "live") {
-    const ok = await switchExecMode("live");
-    if (!ok) return;
-  }
-  dryGuardVisible.value = false;
-  await runAudioOp("reroll_one", undefined, false, targetMode);
+  void runAudioOp(card.value.mediaUrl ? "reroll_one" : "generate_one");
 }
 
 function openTweakDialog() {
@@ -327,19 +311,19 @@ function openTweakDialog() {
 async function confirmTweakReroll(clearOverride = false) {
   const raw = clearOverride ? "" : promptPatch.value.trim();
   const shouldClear = clearOverride || (!raw && Boolean(card.value.promptOverride || card.value.promptNote));
-  await runAudioOp(
+  const done = await runAudioOp(
     card.value.mediaUrl ? "reroll_one" : "generate_one",
     raw || undefined,
     shouldClear,
   );
-  tweakVisible.value = false;
+  if (done) tweakVisible.value = false;
 }
 
 async function onUploadAudio(ev: Event) {
   const input = ev.target as HTMLInputElement;
   const file = input.files?.[0];
   input.value = "";
-  if (!file || !card.value.projectId || !card.value.cardId) return;
+  if (!file || !card.value.projectId || !card.value.cardId || readOnly.value) return;
   busy.value = true;
   try {
     const b64 = await readFileAsDataUrl(file);
@@ -354,14 +338,14 @@ async function onUploadAudio(ev: Event) {
     ElMessage.success("音频上传覆盖成功并已锁定");
     emitC2dRefresh(card.value.projectId);
   } catch (err) {
-    ElMessage.error(err instanceof Error ? err.message : "上传失败");
+    ElMessage.error(opError(err, "上传失败"));
   } finally {
     busy.value = false;
   }
 }
 
 async function toggleLock() {
-  if (!card.value.projectId || !card.value.cardId) return;
+  if (!card.value.projectId || !card.value.cardId || readOnly.value) return;
   busy.value = true;
   try {
     const res = await c2dPost<{ card?: AudioCardData }>("cardOp", {
@@ -373,7 +357,7 @@ async function toggleLock() {
     if (res.card) localCardOverride(res.card);
     emitC2dRefresh(card.value.projectId);
   } catch (err) {
-    ElMessage.error(err instanceof Error ? err.message : "锁定操作失败");
+    ElMessage.error(opError(err, "锁定操作失败"));
   } finally {
     busy.value = false;
   }
@@ -394,7 +378,7 @@ async function openHistory() {
 }
 
 async function revertVersion(versionId: string) {
-  if (!card.value.projectId || !card.value.cardId) return;
+  if (!card.value.projectId || !card.value.cardId || readOnly.value) return;
   busy.value = true;
   try {
     const res = await c2dPost<{ card?: AudioCardData }>("cardOp", {
@@ -404,8 +388,11 @@ async function revertVersion(versionId: string) {
       versionId,
     });
     if (res.card) localCardOverride(res.card);
+    ElMessage.success(`已切回 ${versionId}（免费）`);
     await openHistory();
     emitC2dRefresh(card.value.projectId);
+  } catch (err) {
+    ElMessage.error(opError(err, "版本回退失败"));
   } finally {
     busy.value = false;
   }
@@ -413,7 +400,9 @@ async function revertVersion(versionId: string) {
 
 nodeTools.register({
   name: "audioCardOp",
-  description: "操作此 02A 音频/歌唱母带卡 (generate_one / reroll_one / revert_version / lock_card)",
+  description:
+    "操作此 02A 音频/歌唱母带卡。generate_one / reroll_one 是付费媒体：界面上先弹估价，用户点带金额的确认按钮才会生成，"
+    + "用户不确认就返回 started=false；revert_version（切回历史版本）和 lock_card（锁定/解锁）免费。项目运行中（只读）时全部拒绝。",
   parameters: z.strictObject({
     op: z.enum(["generate_one", "reroll_one", "revert_version", "lock_card"]),
     promptPatch: z.string().optional(),
@@ -421,16 +410,30 @@ nodeTools.register({
     versionId: z.string().optional(),
     locked: z.boolean().optional(),
   }),
-  async execute(args) {
-    if (!card.value.projectId || !card.value.cardId) throw new Error("缺少音频卡上下文");
+  async execute(args, { signal }) {
+    const projectId = card.value.projectId;
+    const cardId = card.value.cardId;
+    if (!projectId || !cardId) throw new Error("缺少音频卡上下文");
+    if (readOnly.value) throw new Error(c2dReadOnlyTip);
+    if (args.op === "generate_one" || args.op === "reroll_one") {
+      const res = await confirmPaidAudioOp(args.op, {
+        ...(args.promptPatch ? { promptPatch: args.promptPatch } : {}),
+        ...(args.clearPromptOverride ? { clearPromptOverride: true } : {}),
+      }, signal);
+      if (!res) return { started: false, message: "用户没有确认，没有生成，也没有花钱。" };
+      if (res.card) localCardOverride(res.card);
+      emitC2dRefresh(projectId);
+      return { started: true, ...res };
+    }
     const res = await c2dPost<{ card?: AudioCardData }>("cardOp", {
-      projectId: card.value.projectId,
-      cardId: card.value.cardId,
-      ...args,
-      executionMode: getC2dExecutionMode(),
+      projectId,
+      cardId,
+      op: args.op,
+      ...(args.versionId ? { versionId: args.versionId } : {}),
+      ...(args.locked === undefined ? {} : { locked: args.locked }),
     });
     if (res.card) localCardOverride(res.card);
-    emitC2dRefresh(card.value.projectId);
+    emitC2dRefresh(projectId);
     return res;
   },
 });
@@ -576,31 +579,9 @@ nodeTools.register({
       font-family: monospace;
     }
 
-    .inlineModeSwitch {
-      display: inline-flex;
-      border-radius: 6px;
-      overflow: hidden;
-      border: 1px solid var(--el-border-color);
-
-      .miniModeBtn {
-        border: 0;
-        background: transparent;
-        color: var(--el-text-color-regular);
-        font-size: 11px;
-        padding: 4px 10px;
-        cursor: pointer;
-
-        &.active {
-          background: var(--el-color-primary);
-          color: #fff;
-          font-weight: 600;
-        }
-
-        &.live.active {
-          background: var(--el-color-warning);
-          color: #1e293b;
-        }
-      }
+    .costHint {
+      font-size: 12px;
+      color: var(--el-color-warning-dark-2);
     }
   }
 
@@ -629,22 +610,6 @@ nodeTools.register({
     background: var(--el-color-primary-light-9);
     border: 1px solid var(--el-color-primary-light-7);
   }
-
-  .dryWarnNote {
-    padding: 8px 10px;
-    border-radius: 6px;
-    font-size: 12px;
-    line-height: 1.45;
-    background: var(--el-color-warning-light-9);
-    border: 1px solid var(--el-color-warning-light-5);
-    color: var(--el-text-color-primary);
-  }
-}
-
-.dryGuardBody {
-  font-size: 13px;
-  line-height: 1.55;
-  p { margin: 0; }
 }
 
 .audioHistList {
