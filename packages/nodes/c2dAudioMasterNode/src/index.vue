@@ -47,6 +47,7 @@
       </div>
 
       <div class="summaryLine">{{ card.summary || card.subtitle }}</div>
+      <c2dProvenance :provenance="card.provenance" :basePrompt="card.basePrompt" :title="card.title || card.cardId" />
 
       <div v-if="card.lyricCues?.length" class="cuesBox nowheel">
         <div class="cuesHeader">歌词/器乐切轴窗口（点击跳转试听）</div>
@@ -95,8 +96,13 @@
             @click="switchExecMode('live')">⚡ Live 真实配音</button>
         </div>
       </div>
-      <div class="sectionLabel">底层英文声纹指令（view_2a / assets_v2）</div>
+      <div class="sectionLabel">{{ card.basePromptLabel || "底层英文声纹指令" }}</div>
       <div class="basePromptBox">{{ card.basePrompt || card.promptText || "（由 Stage 01 声纹档案自动组装）" }}</div>
+      <details v-if="card.provenance?.prompt?.source === 'voice_meta' && card.provenance.prompt.text" class="sentPrompt">
+        <summary>当时实际发给声线模型的 prompt</summary>
+        <div class="basePromptBox">{{ card.provenance.prompt.text }}</div>
+      </details>
+      <div class="liveNote">Live 重抽交给 02A 流水线重新生成声线，并带上下面的微调；Offline 只生成占位音频。</div>
       <div v-if="card.promptOverride" class="activeOverrideNote">
         <strong>当前已生效英文微调：</strong>{{ card.promptOverride }}
       </div>
@@ -148,6 +154,7 @@ import {
   setC2dExecutionMode,
   type C2dExecutionMode,
 } from "@toonflow/node-shared/c2dClient";
+import c2dProvenance, { type C2dProvenance } from "@toonflow/node-shared/c2dProvenance";
 
 type LyricCue = {
   lineId?: string;
@@ -165,6 +172,9 @@ type AudioCardData = {
   subtitle?: string;
   summary?: string;
   basePrompt?: string;
+  basePromptSource?: string;
+  basePromptLabel?: string;
+  provenance?: C2dProvenance | null;
   promptOverride?: string;
   promptNote?: string;
   promptText?: string;
@@ -656,5 +666,19 @@ nodeTools.register({
       width: 220px;
     }
   }
+}
+.sentPrompt {
+  margin: 4px 0 8px;
+
+  summary {
+    cursor: pointer;
+    color: var(--el-text-color-secondary);
+    font-size: 12px;
+  }
+}
+.liveNote {
+  margin: 2px 0 8px;
+  color: var(--el-text-color-secondary);
+  font-size: 12px;
 }
 </style>

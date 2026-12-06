@@ -2,7 +2,7 @@
   <nodeSkeleton v-bind="nodeProps" :previewReady="true" :topVisible="Boolean(node.selected) && !busy" topWidth="max-content">
     <template #top>
       <div class="c2dTopToolbar nodrag nopan" @pointerdown.stop @mousedown.stop @dblclick.stop>
-        <el-button v-if="card.mediaUrl" size="small" title="查看大图" @click.stop="viewerVisible = true">🔍</el-button>
+        <el-button v-if="shownMediaUrl" size="small" title="查看大图" @click.stop="viewerVisible = true">🔍</el-button>
         <el-button v-if="card.status !== 'deferred' && card.status !== 'disabled'" size="small" :loading="busy" @click.stop="handleDirectReroll">
           {{ card.mediaUrl ? "🎲 重抽" : "✨ 生成" }}
         </el-button>
@@ -27,17 +27,17 @@
       </div>
 
       <div class="mediaViewport" :class="aspectClass">
-        <img v-if="card.mediaUrl" :src="card.mediaUrl" :alt="card.title" class="cardImg" />
+        <img v-if="shownMediaUrl" :src="shownMediaUrl" :alt="card.title" class="cardImg" />
         <div v-else class="emptyGlass">
           <span class="emptyIcon">{{ categoryGlyph }}</span>
-          <strong class="emptyState">{{ card.status === "deferred" ? "等待镜后尾帧回写" : card.status === "disabled" ? "保留关闭" : card.status === "needs_attention" ? "需重抽或人工覆盖" : "待生成 / 上传参考" }}</strong>
-          <small class="emptyModel">{{ card.model || "单集模型锁待定" }}</small>
+          <strong class="emptyState">{{ emptyStateText }}</strong>
+          <small v-if="card.category !== 'style'" class="emptyModel">{{ card.model || "单集模型锁待定" }}</small>
         </div>
 
         <span class="cornerBadge topLeft">{{ card.aspect || "3:4" }}</span>
         <div class="cornerGroup topRight">
           <button
-            v-if="card.mediaUrl"
+            v-if="shownMediaUrl"
             type="button"
             class="cornerBadge zoomBtn nodrag nopan"
             title="查看大图"
@@ -52,10 +52,15 @@
 
       <div v-if="card.status === 'needs_attention'" class="noticeBar" role="alert">
         {{ card.lastError || "资产未通过质检" }}
-        <small v-if="card.gateSummary">L1: {{ card.gateSummary.l1_status }} · ArcFace {{ card.gateSummary.arcface_score ?? "未知" }} · {{ card.gateSummary.arcface_embedding_model }}</small>
+        <small v-if="card.gateSummary">L1: {{ card.gateSummary.l1_status }} · ArcFace {{ card.gateSummary.arcface_score ?? (card.gateSummary.arcfaceNote || "未记录") }}<template v-if="card.gateSummary.arcface_score != null && card.gateSummary.arcface_embedding_model"> · {{ card.gateSummary.arcface_embedding_model }}</template></small>
+        <small v-if="card.gateSummary?.arcfaceNote && card.gateSummary.arcface_score != null">{{ card.gateSummary.arcfaceNote }}</small>
         <small v-if="card.gateSummary?.defects?.length">{{ card.gateSummary.defects.join(" · ") }}</small>
       </div>
-      <div v-if="card.status === 'deferred'" class="noticeBar">等待镜后尾帧回写</div>
+      <div v-if="card.status === 'deferred' && card.writeback" class="noticeBar">
+        04 已用镜头 {{ card.writeback.shotId || "?" }}（{{ card.writeback.producerCall || "?" }}）尾帧回写，图为回写结果
+      </div>
+      <div v-else-if="card.status === 'deferred'" class="noticeBar">等待镜后尾帧回写</div>
+      <c2dProvenance :provenance="card.provenance" :basePrompt="card.basePrompt" :title="card.title || card.cardId" :note="card.gateSummary?.arcfaceNote" />
       <div class="summaryRow">
         <span class="summaryText" :title="card.summary">{{ card.summary || "暂无资产描述" }}</span>
         <el-button
@@ -75,7 +80,7 @@
     </div>
   </nodeSkeleton>
 
-  <el-image-viewer v-if="viewerVisible && card.mediaUrl" :urlList="[card.mediaUrl]" teleported @close="viewerVisible = false" />
+  <el-image-viewer v-if="viewerVisible && shownMediaUrl" :urlList="[shownMediaUrl]" teleported @close="viewerVisible = false" />
 
   <el-dialog v-model="tweakVisible" :title="`微调提示词并重抽 · ${card.title || card.cardId}`" width="580px" appendToBody>
     <div class="tweakDialogBody">
@@ -98,8 +103,9 @@
       </div>
 
       <div class="promptSection">
-        <div class="sectionLabel">底层基准英文 Prompt（来自 view_2a / assets_v2）</div>
+        <div class="sectionLabel">{{ card.basePromptLabel || "底层基准英文 Prompt" }}</div>
         <div class="basePromptBox">{{ card.basePrompt || card.promptText || "（由 Stage 01 view_2a 自动组装英文生图提示词）" }}</div>
+        <div class="liveNote">Live 重抽由 02A 流水线按当前剧本重新拼 prompt，再追加下面的微调；Offline 占位图只用上面这段文字。</div>
       </div>
 
       <div v-if="card.promptOverride" class="activeOverrideNote">
@@ -179,6 +185,7 @@ import {
   setC2dExecutionMode,
   type C2dExecutionMode,
 } from "@toonflow/node-shared/c2dClient";
+import c2dProvenance, { type C2dProvenance } from "@toonflow/node-shared/c2dProvenance";
 
 type VisualCardData = {
   projectId?: string;
@@ -204,8 +211,13 @@ type VisualCardData = {
   executionMode?: string;
   warnings?: string[];
   lastError?: string | null;
-  gateSummary?: { l1_status?: string; arcface_score?: number; arcface_embedding_model?: string; defects?: string[] };
+  gateSummary?: { l1_status?: string; arcface_score?: number; arcface_embedding_model?: string; defects?: string[]; arcfaceNote?: string };
   parentUpdatedNotice?: { message?: string } | null;
+  basePromptSource?: string;
+  basePromptLabel?: string;
+  producer?: string;
+  provenance?: C2dProvenance | null;
+  writeback?: { producerCall?: string; shotId?: string; model?: string; provider?: string; mediaUrl?: string | null } | null;
 };
 
 type HistoryItem = {
@@ -231,6 +243,16 @@ watch(() => (node.data as { c2d?: VisualCardData }).c2d, () => {
   localCardOverride.value = null;
 });
 const card = computed<VisualCardData>(() => localCardOverride.value ?? ((node.data as { c2d?: VisualCardData }).c2d ?? {}));
+
+const shownMediaUrl = computed(() => card.value.mediaUrl || card.value.writeback?.mediaUrl || "");
+const emptyStateText = computed(() => {
+  if (card.value.category === "style" && card.value.producer === "text_only") return "纯文字画风说明，没有生成过图片";
+  const st = card.value.status;
+  if (st === "deferred") return "等待镜后尾帧回写";
+  if (st === "disabled") return "保留关闭";
+  if (st === "needs_attention") return "需重抽或人工覆盖";
+  return "待生成 / 上传参考";
+});
 
 const aspectClass = computed(() => {
   const asp = String(card.value.aspect || "3:4").trim();
@@ -838,5 +860,10 @@ nodeTools.register({
       font-size: 12px;
     }
   }
+}
+.liveNote {
+  margin-top: 4px;
+  color: var(--el-text-color-secondary);
+  font-size: 12px;
 }
 </style>
