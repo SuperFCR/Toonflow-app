@@ -3,7 +3,7 @@
     <template #top>
       <div class="c2dTopToolbar nodrag nopan" @pointerdown.stop @mousedown.stop @dblclick.stop>
         <el-button v-if="card.status !== 'disabled' && card.status !== 'deferred'" size="small" :loading="busy" @click.stop="handleDirectReroll">
-          {{ card.mediaUrl ? "🎲 重抽声线" : "✨ 生成试听" }}
+          {{ card.mediaUrl ? (card.category === "voice" ? "🎲 重抽声线" : "🎲 重抽") : "✨ 生成试听" }}
         </el-button>
         <el-button
           v-if="card.category !== 'master_track' && card.category !== 'room_tone'"

@@ -29,7 +29,9 @@
         <div v-for="(reference, idx) in callData.referenceDetails" :key="idx">{{ reference.label || reference.role }} · {{ reference.subject }} · {{ reference.path }}</div>
       </details>
       <details v-if="callData.promptV2Gates" class="nodrag nopan">
-        <summary>Prompt 质检</summary><pre>{{ JSON.stringify(callData.promptV2Gates, null, 2) }}</pre>
+        <summary>Prompt 质检{{ gatesPromptNote ? " · 不是当前这一版" : "" }}</summary>
+        <div v-if="gatesPromptNote" class="takeNote">{{ gatesPromptNote }}</div>
+        <pre>{{ JSON.stringify(callData.promptV2Gates, null, 2) }}</pre>
       </details>
       <div v-if="callData.dirtyReason" class="dirtyBanner">
         {{ callData.dirtyReason }}
@@ -53,6 +55,11 @@
           @click.stop="previewTake(tk.takeId)">
           {{ tk.label }} · {{ takeStatusLabel(tk) }}{{ tk.takeId === committedTakeId ? " · 导出用" : "" }}
         </el-button>
+      </div>
+      <div v-for="(line, idx) in exportNotes" :key="`export-${idx}`" class="takeNote">{{ line }}</div>
+      <div v-if="activeTake?.independentReview" class="takeNote" :class="{ bad: activeTake.independentReview.status === 'rejected' }" :title="activeTake.independentReview.reason || ''">
+        {{ independentReviewText(activeTake) }}
+        <div v-if="activeTake.independentReview.reason" class="takeNoteReason">{{ activeTake.independentReview.reason }}</div>
       </div>
 
       <div class="opsRow nodrag nopan" @pointerdown.stop>
@@ -90,6 +97,8 @@
         </div>
       </div>
 
+      <p class="dialogNote">下面是这一段当前的提示词，不一定是已有 take 当时发出的那一版；每条 take 实际发出的 prompt 在「并排对比」里看。</p>
+      <p v-if="promptMode === 'slots'" class="dialogNote">这里按旧的 6 槽格式拆开显示，和现在实际的提示词结构不完全对应；改了任何一槽，都会按这 6 槽的顺序重新拼成全文，原文的段落顺序可能会变。</p>
       <div v-if="promptMode === 'slots'" class="slotsGrid">
         <div v-for="meta in slotDefs" :key="meta.key" class="slotCard">
           <label>{{ meta.label }}</label>
@@ -117,6 +126,12 @@
             <strong>{{ tk.label }}</strong>
             <small> · {{ tk.model || callData.videoModel }} · {{ tk.executionMode || "live" }}</small>
             <div>{{ takeStatusLabel(tk) }} · 用时 {{ tk.elapsedSec ?? "未知" }} 秒</div>
+            <div v-if="tk.independentReview" :title="tk.independentReview.reason || ''">{{ independentReviewText(tk) }}</div>
+            <details v-if="tk.sentPrompt" class="sentPrompt">
+              <summary>{{ sentPromptTitle(tk) }}</summary>
+              <pre>{{ tk.sentPrompt }}</pre>
+            </details>
+            <div v-else>当时发出的 prompt：未记录</div>
             <div v-if="tk.error" role="alert">{{ tk.error }}</div>
           </div>
           <el-button size="small" type="primary" :disabled="tk.takeId === committedTakeId" :loading="busy" @click="chooseTake(tk.takeId)">
@@ -148,6 +163,16 @@ type TakeItem = {
   reviewStatus?: string;
   elapsedSec?: number | null;
   error?: string | null;
+  selectedSource?: string | null;
+  sentPrompt?: string | null;
+  sentPromptSource?: string | null;
+  independentReview?: {
+    status?: string | null;
+    disposition?: string | null;
+    dispositionLabel?: string | null;
+    reason?: string | null;
+    evidenceFrames?: number | null;
+  } | null;
 };
 
 type PromptSlotKey = "style" | "sceneLight" | "castProps" | "blocking" | "shotAction" | "audioAvoid";
@@ -172,6 +197,13 @@ type RolloutData = {
   takesCount?: number;
   selectedTakeId?: string | null;
   selectedVideoUrl?: string | null;
+  exportTakeId?: string | null;
+  exportTakeSource?: string | null;
+  exportOffListFile?: string | null;
+  exportOffListUrl?: string | null;
+  filmTakeId?: string | null;
+  filmOffListFile?: string | null;
+  exportChangesFilm?: boolean;
   dirtyReason?: string | null;
   upstreamBeatNodeIds?: string[];
   upstreamCardIds?: string[];
@@ -206,8 +238,71 @@ watch(() => (node.data as { c2d?: RolloutData }).c2d, () => {
   previewTakeId.value = null;
 });
 const callData = computed<RolloutData>(() => ((node.data as { c2d?: RolloutData }).c2d ?? {}));
-const committedTakeId = computed(() => localSelectedTake.value ?? callData.value.selectedTakeId ?? null);
+// "导出用" marks the take the export really uses (the current film's take, or a Studio pick saved after that
+// film), not only 04's own pick. Older graphs without `exportTakeId` fall back to 04's pick.
+const exportTakeId = computed(() => ("exportTakeId" in callData.value
+  ? callData.value.exportTakeId ?? null
+  : callData.value.selectedTakeId ?? null));
+const committedTakeId = computed(() => localSelectedTake.value ?? exportTakeId.value);
 const activeTakeId = computed(() => previewTakeId.value ?? committedTakeId.value);
+const activeTake = computed(() => callData.value.takes?.find(t => t.takeId === activeTakeId.value) ?? null);
+
+const PICK_SOURCE_LABELS: Record<string, string> = {
+  studio_selection: "Studio 手选",
+  generation_log: "生成日志",
+  sampling_state: "采样记录",
+  inferred_latest: "没有记录，按时间推测",
+};
+const takeLabel = (takeId?: string | null) => callData.value.takes?.find(t => t.takeId === takeId)?.label ?? takeId ?? "";
+const exportNotes = computed<string[]>(() => {
+  const d = callData.value;
+  if (!("exportTakeId" in d) || localSelectedTake.value) return [];
+  const notes: string[] = [];
+  if (d.exportOffListFile) {
+    notes.push(`导出用的是不在 take 列表里的片段 ${d.exportOffListFile}（例如手工合并的片段）`);
+  }
+  if (d.exportChangesFilm) {
+    notes.push(`当前成片用的是 ${d.filmTakeId ? takeLabel(d.filmTakeId) : d.filmOffListFile || "另一条"}，下次导出会换成 ${takeLabel(d.exportTakeId)}`);
+  }
+  const pick = d.takes?.find(t => t.selected);
+  if (d.exportTakeSource === "current_final_cut" && (d.exportTakeId || d.exportOffListFile)) {
+    if (pick && pick.takeId !== d.exportTakeId) {
+      notes.push(`04 自己选的是 ${pick.label}（${PICK_SOURCE_LABELS[pick.selectedSource || ""] || "来源未记录"}），导出沿用当前成片`);
+    } else if (!pick) {
+      notes.push("04 没有选定版本，导出沿用当前成片");
+    }
+  }
+  return notes;
+});
+
+const REVIEW_LABELS: Record<string, string> = { rejected: "被拒", unavailable: "审查不可用", passed: "通过" };
+function independentReviewText(tk: TakeItem): string {
+  const r = tk.independentReview;
+  if (!r) return "";
+  const parts = [`独立审片（${tk.label}）：${REVIEW_LABELS[r.status || ""] || r.status || "结论未记录"}`];
+  if (r.dispositionLabel) parts.push(r.dispositionLabel);
+  if (r.evidenceFrames) parts.push(`看了 ${r.evidenceFrames} 帧`);
+  return parts.join(" · ");
+}
+const SENT_SOURCE_LABELS: Record<string, string> = {
+  sampling_state: "采样记录",
+  generation_log: "生成日志",
+  attempt_snapshot: "这次尝试的记录",
+  attempt_job: "这次尝试的记录",
+};
+function sentPromptTitle(tk: TakeItem): string {
+  const n = tk.sentPrompt?.length ?? 0;
+  if (tk.executionMode === "dry_preview") return `离线占位记下的文字（${n} 字符，没有发给视频模型）`;
+  return `当时发出的 prompt（${n} 字符 · 来自${SENT_SOURCE_LABELS[tk.sentPromptSource || ""] || "未知记录"}）`;
+}
+// The QC record measures one version of the prompt; say so when it is not the current one.
+const gatesPromptNote = computed(() => {
+  const metrics = (callData.value.promptV2Gates as { metrics?: { chars?: unknown } } | undefined)?.metrics;
+  const chars = metrics?.chars;
+  const current = callData.value.promptText?.length ?? 0;
+  if (typeof chars !== "number" || !current || chars === current) return "";
+  return `下面的质检是对 ${chars} 字符的那一版提示词做的，当前提示词是 ${current} 字符，不是同一版`;
+});
 
 function previewTake(takeId: string) {
   previewTakeId.value = takeId === committedTakeId.value ? null : takeId;
@@ -224,7 +319,8 @@ function takeStatusLabel(tk: TakeItem): string {
 }
 const activeVideoUrl = computed(() => {
   const hit = callData.value.takes?.find(t => t.takeId === activeTakeId.value);
-  return hit?.videoUrl ?? callData.value.selectedVideoUrl ?? null;
+  if (hit?.videoUrl) return hit.videoUrl;
+  return callData.value.exportOffListUrl ?? callData.value.selectedVideoUrl ?? null;
 });
 
 watchEffect(() => {
@@ -507,6 +603,42 @@ nodeTools.register({
     gap: 6px;
     justify-content: space-between;
   }
+
+  .takeNote {
+    font-size: 11px;
+    line-height: 1.45;
+    color: var(--el-text-color-secondary);
+
+    &.bad {
+      color: var(--el-color-danger);
+    }
+
+    .takeNoteReason {
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      color: var(--el-text-color-secondary);
+    }
+  }
+}
+
+.rolloutForm .dialogNote {
+  margin: 0;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+
+.compareFooter > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.compareFooter .sentPrompt pre {
+  max-height: 220px;
+  overflow: auto;
+  white-space: pre-wrap;
+  font-size: 11px;
 }
 
 .rolloutForm {
