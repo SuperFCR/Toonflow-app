@@ -87,6 +87,20 @@
           {{ stageBarLabel("compileIssues", { n: compileIssues.length }) }}
         </el-tag>
       </el-tooltip>
+      <template v-if="offlineData?.found">
+        <el-tooltip :content="offlineTip" placement="bottom" :showArrow="false">
+          <el-tag size="small" type="warning" effect="plain" class="runLockTag">⚠ {{ stageBarLabel("offlineFound") }}</el-tag>
+        </el-tooltip>
+        <el-button
+          v-if="offlineData.cleanup?.available"
+          size="small"
+          type="warning"
+          plain
+          :disabled="readOnly"
+          :loading="cleaningOffline"
+          :title="readOnly ? readOnlyTip : offlineData.cleanup?.desc_zh || ''"
+          @click="cleanOfflineData">{{ offlineData.cleanup?.label_zh || stageBarLabel("offlineCleanup") }}</el-button>
+      </template>
       <el-tag v-if="runningJobTitle && !readOnly" size="small" type="primary" effect="dark">
         ⏳ {{ runningJobTitle }} ({{ runningJobPct }}%)
       </el-tag>
@@ -117,7 +131,7 @@
       <p class="createHint">这一步只登记原文和画幅，不生成任何东西、不花钱。建好后会打开出片对话框，由你选「一键出片」或「先出预演给我看」。</p>
       <div class="formRow">
         <span>项目标题</span>
-        <el-input v-model="newForm.title" placeholder="例如：雨夜追缉第一集" />
+        <el-input v-model="newForm.title" placeholder="例如：雨夜追缉第一集" :maxlength="120" showWordLimit />
       </div>
       <div class="formRow">
         <span>画幅比例</span>
@@ -308,7 +322,20 @@ type StorylineSummary = {
 // D7: running = a live run-lock holder (Studio run, command-line c2d_run / c2d_generate, a Studio job) or a queued
 // Studio job (runLock.activeJob). The sidecar answers 423 to every write then; the stage bar and every card are read-only.
 type RunLockView = C2dRunLock;
-type ProjectSummaryFields = { runLock?: RunLockView | null; run?: C2dRunInfo | null; spend?: C2dSpend | null };
+// D7 E3: fake data the deleted Offline Mode wrote (graph.project.offlineData); cleanup is free and undoable.
+type OfflineDataView = {
+  found?: boolean;
+  legacyProject?: boolean;
+  banner_zh?: string | null;
+  items?: { kind: string; label_zh: string; count: number }[];
+  cleanup?: { available?: boolean; label_zh?: string; desc_zh?: string } | null;
+};
+type ProjectSummaryFields = {
+  runLock?: RunLockView | null;
+  run?: C2dRunInfo | null;
+  spend?: C2dSpend | null;
+  offlineData?: OfflineDataView | null;
+};
 type LedgerSummary = {
   knownUsd: number;
   cashUsd?: number;
@@ -384,13 +411,27 @@ const runningJobTitle = ref("");
 const runningJobPct = ref(0);
 const runLock = ref<RunLockView | null>(null);
 const compileIssues = ref<CompileIssue[]>([]);
+const offlineData = ref<OfflineDataView | null>(null);
+const cleaningOffline = ref(false);
+const offlineTip = computed(() => {
+  const det = offlineData.value;
+  if (!det?.found) return "";
+  const items = (det.items ?? []).map(i => `${i.label_zh} ${i.count}`).join("；");
+  return [det.banner_zh || stageBarLabel("offlineFound"), items, det.cleanup?.desc_zh].filter(Boolean).join("。");
+});
 const compileIssuesTip = computed(() => stageBarLabel("compileIssuesTip", {
   list: compileIssues.value.map((i) => `${i.section}${i.error ? `（${i.error}）` : ""}`).join("；"),
 }));
 const readOnly = computed(() => isC2dReadOnly(runLock.value));
 const studioRunning = computed(() => run.value?.state === "running" && run.value.startedBy === "studio");
-// 「停止」 only works on a run the Studio started (runStop answers 403 not_studio_run otherwise).
-const canStopRun = computed(() => readOnly.value && (studioRunning.value || runLock.value?.holder?.entry === "studio:studio_run"));
+// 「停止」 only works on a run the Studio started (runStop answers 403 not_studio_run otherwise): the sidecar says so
+// in runLock.stoppable while the lock is held; a queued 出片 job has no holder yet and is cancelled instead.
+const canStopRun = computed(() => {
+  const lock = runLock.value;
+  if (!readOnly.value) return false;
+  if (lock?.held) return typeof lock.stoppable === "boolean" ? lock.stoppable : studioRunning.value;
+  return lock?.activeJob?.jobType === "studio_run" || studioRunning.value;
+});
 const stopping = ref(false);
 const runProgressText = computed(() => {
   const current = run.value;
@@ -563,6 +604,7 @@ function applyProjectFields(graph: GraphSummary, projectId: string) {
 
 function applyGraphSummary(graph: SyncResponse["graph"], projectId: string) {
   compileIssues.value = Array.isArray(graph.compileIssues) ? graph.compileIssues : [];
+  offlineData.value = graph.project?.offlineData ?? null;
   beats02b.value = graph.beats02b || [];
   storyline.value = graph.storyline ?? null;
   callShots.value = Object.fromEntries((graph.calls04 ?? []).map(call => [call.callId, call.shotIds ?? []]));
@@ -763,10 +805,35 @@ async function stopRun() {
     ElMessage.info(res?.message_zh || stageBarLabel("stopSent"));
     await pollRunLock();
   } catch (err) {
-    if (err instanceof C2dApiError && err.errorCode === "not_studio_run") ElMessage.warning(stageBarLabel("stopOnlyStudio"));
+    if (err instanceof C2dApiError && err.errorCode === "not_studio_run") ElMessage.warning(err.message || stageBarLabel("stopOnlyStudio"));
     else ElMessage.error(err instanceof Error ? err.message : stageBarLabel("stopFailed"));
   } finally {
     stopping.value = false;
+  }
+}
+
+// D7 E3: never automatic; the user presses 「清理（免费，可退回）」 and can undo it in 返修记录.
+async function cleanOfflineData() {
+  const pid = activeProjectId.value;
+  const det = offlineData.value;
+  if (!pid || !det?.found || cleaningOffline.value) return;
+  const ok = await ElMessageBox.confirm(det.cleanup?.desc_zh || stageBarLabel("offlineCleanupConfirm"), det.banner_zh || stageBarLabel("offlineFound"), {
+    confirmButtonText: det.cleanup?.label_zh || stageBarLabel("offlineCleanup"),
+    cancelButtonText: stageBarLabel("cancel"),
+    type: "warning",
+    distinguishCancelAndClose: true,
+  }).then(() => true, () => false);
+  if (!ok) return;
+  cleaningOffline.value = true;
+  try {
+    await c2dPost<{ ok?: boolean; job?: { jobId?: string } }>("offlineCleanup", { projectId: pid });
+    ElMessage.info(stageBarLabel("offlineCleanupStarted"));
+    watchActiveJobsUntilSettled(pid);
+    await pollRunLock();
+  } catch (err) {
+    ElMessage.error(err instanceof Error ? err.message : stageBarLabel("offlineCleanupFailed"));
+  } finally {
+    cleaningOffline.value = false;
   }
 }
 

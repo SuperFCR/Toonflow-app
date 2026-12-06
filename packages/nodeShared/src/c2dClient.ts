@@ -84,6 +84,11 @@ export type C2dRunLock = {
   label: string | null;
   text: string | null;
   ownedByStudio?: boolean;
+  startedBy?: "studio" | "cli" | null;
+  source_zh?: string | null;
+  /** True only for a run the Studio started as its own process; runStop answers 403 not_studio_run otherwise. */
+  stoppable?: boolean;
+  jobId?: string | null;
   holder: C2dRunLockHolder | null;
   activeJob?: C2dActiveJob | null;
 };

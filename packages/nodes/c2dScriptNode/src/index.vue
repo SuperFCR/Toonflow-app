@@ -13,6 +13,12 @@
           {{ info.canonAuditOk !== false ? "G1 门禁 PASS" : "G1 待复核" }}
         </el-tag>
         <el-tag v-if="info.aspectRatio" size="small" type="info">{{ info.aspectRatio }}</el-tag>
+        <el-tag
+          v-if="info.scriptPending"
+          size="small"
+          type="warning"
+          effect="plain"
+          title="剧本已保存但还没用上；在出片对话框里选「从 01 剧本开始重跑」才会按新剧本出片（会先估价再确认）">剧本已改 · 待从 01 重跑</el-tag>
       </div>
 
       <div class="statsGrid">
@@ -48,7 +54,7 @@
       <p class="editorNote">分两步：先保存剧本（免费，不生成任何东西），再打开出片对话框，从 01 剧本开始重跑；估价确认之前不会开始运行，也不花钱。</p>
       <div class="editorRow">
         <span>剧目名称</span>
-        <el-input v-model="draftTitle" placeholder="输入项目标题" />
+        <el-input v-model="draftTitle" placeholder="输入项目标题" :maxlength="120" showWordLimit />
       </div>
       <el-input
         v-model="draftText"
@@ -94,6 +100,8 @@ type ScriptData = {
   canonAuditOk?: boolean;
   sourceExcerpt?: string;
   sourceText?: string;
+  /** D7: a saved text waits for 「从 01 剧本开始重跑」 (graph stage01.scriptPending). */
+  scriptPending?: boolean;
 };
 
 defineOptions({
@@ -179,7 +187,7 @@ nodeTools.register({
     + "开始前会在界面上弹出估价，由用户点带金额的确认按钮；用户不确认就只保存剧本、不运行。项目运行中（只读）时会拒绝。",
   parameters: z.strictObject({
     scriptText: z.string().min(1),
-    title: z.string().max(200).optional(),
+    title: z.string().max(120).optional(), // same cap as the saveScript route and the sidecar (TITLE_MAX_CHARS)
     target: z.enum(["full", "previs"]),
   }),
   async execute({ scriptText, title, target }, { signal }) {

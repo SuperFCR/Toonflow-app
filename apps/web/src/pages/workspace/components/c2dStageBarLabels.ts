@@ -58,6 +58,14 @@ const TERMS = {
   stopSent: { zh: "已发出停止，运行结束后项目恢复可改", en: "Stop sent; the project can be changed again once the run ends" },
   stopFailed: { zh: "停止失败", en: "Could not stop the run" },
   stopOnlyStudio: { zh: "这次运行不是 Studio 启动的，请到启动它的终端里停止", en: "This run was not started in the Studio; stop it in the terminal that started it" },
+  offlineFound: { zh: "这个项目里有旧离线模式写入的假数据", en: "This project holds fake data the old Offline Mode wrote" },
+  offlineCleanup: { zh: "清理（免费，可退回）", en: "Clean up (free, undoable)" },
+  offlineCleanupConfirm: {
+    zh: "把假数据移到备份目录，选用改回流水线自己的选用；不调用大模型、不花钱，可以在「返修记录」里退回",
+    en: "Moves the fake data to a backup folder and restores the pipeline's own selections; no model calls, no cost, undoable from the revision history",
+  },
+  offlineCleanupStarted: { zh: "已开始清理，完成后画布自动刷新", en: "Cleanup started; the canvas refreshes when it is done" },
+  offlineCleanupFailed: { zh: "清理失败", en: "Cleanup failed" },
   previsReady: { zh: "预演已出 · 等你调机位", en: "Previs ready · adjust the cameras" },
   previsReadyTip: {
     zh: "白模已出、还没拍视频。在白模卡的「手控运镜」里调机位、套用都免费；调好后点「开始出片」。",
