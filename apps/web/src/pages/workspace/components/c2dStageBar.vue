@@ -157,12 +157,20 @@
   <el-dialog v-model="animaticVisible" title="🎬 Stage 02B / 03 分镜 Animatic 连续播放器 ($0)" width="740px" appendToBody @closed="stopAnimaticTimer">
     <div v-if="currentAnimaticBeat" class="animaticBody">
       <div class="animaticStage">
+        <video
+          v-if="animaticMedia?.kind === 'video'"
+          ref="animaticVideo"
+          :src="animaticMedia.url"
+          controls
+          preload="metadata"
+          class="animaticImg"
+          @error="onAnimaticVideoError" />
         <img
-          v-if="currentAnimaticBeat.draftMediaUrl && !isAnimaticVideo"
-          :src="currentAnimaticBeat.draftMediaUrl"
+          v-else-if="animaticMedia?.kind === 'image'"
+          :src="animaticMedia.url"
           :alt="currentAnimaticBeat.shotId"
           class="animaticImg" />
-        <video v-else-if="isAnimaticVideo" :key="currentAnimaticBeat.shotId" :src="currentAnimaticBeat.draftMediaUrl || undefined" controls preload="metadata" class="animaticImg" />
+        <img v-else-if="animaticPlateUrl" :src="animaticPlateUrl" :alt="wbTerm('plate')" class="animaticImg plate" />
         <div v-else class="animaticSlate">
           <div class="slateTop">
             <span class="badge">{{ currentAnimaticBeat.shotId }}</span>
@@ -174,9 +182,18 @@
           <p class="slateGoal">{{ currentAnimaticBeat.goal }}</p>
         </div>
         <div class="animaticHud">
-          <span>#{{ animaticIdx + 1 }}/{{ beats02b.length }} · {{ currentAnimaticBeat.shotId }}</span>
-          <span>{{ currentAnimaticBeat.shotSize }} · {{ currentAnimaticBeat.cameraMotion }} · {{ currentAnimaticBeat.durationSec }}s</span>
-          <span v-if="currentAnimaticBeat.audioHandleSec > 0" class="lcutChip">L-cut +{{ currentAnimaticBeat.audioHandleSec }}s</span>
+          <div class="hudRow">
+            <span>#{{ animaticIdx + 1 }}/{{ beats02b.length }} · {{ currentAnimaticBeat.shotId }}</span>
+            <span>{{ currentAnimaticBeat.shotSize }} · {{ currentAnimaticBeat.cameraMotion }} · {{ currentAnimaticBeat.durationSec }}s</span>
+            <span v-if="currentAnimaticBeat.audioHandleSec > 0" class="lcutChip">L-cut +{{ currentAnimaticBeat.audioHandleSec }}s</span>
+          </div>
+          <div v-if="animaticWb" class="hudRow">
+            <span v-if="animaticWb.renderer">{{ rendererLabel(animaticWb.renderer) }}</span>
+            <span v-if="animaticPrimitives" class="hudPrims" :title="animaticPrimitives">{{ animaticPrimitives }}</span>
+            <span v-if="animaticIssues.error" class="hudError">{{ severityLabel("error") }} {{ animaticIssues.error }}</span>
+            <span v-if="animaticIssues.warn" class="hudWarn">{{ severityLabel("warn") }} {{ animaticIssues.warn }}</span>
+            <span v-if="animaticNotice" class="hudWarn">{{ notRenderedLabel(animaticNotice) }}</span>
+          </div>
         </div>
       </div>
       <div class="animaticControls">
@@ -202,9 +219,21 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onScopeDispose, reactive, ref, watch } from "vue";
+import { computed, nextTick, onMounted, onScopeDispose, reactive, ref, useTemplateRef, watch } from "vue";
 import http from "@/lib/http";
 import { getC2dExecutionMode, onC2dExecutionModeChange, setC2dExecutionMode, type C2dExecutionMode } from "@toonflow/node-shared/c2dClient";
+import {
+  countIssues,
+  formatPrimitives,
+  notRenderedLabel,
+  rendererLabel,
+  resolveBeatMedia,
+  severityLabel,
+  wbTerm,
+  whiteboxNotice,
+  type BeatMediaFields,
+} from "@toonflow/node-shared/c2dWhitebox";
+import { useVideoSegment } from "@toonflow/node-shared/useVideoSegment";
 import { useWorkspaceStore } from "@/stores/workspace";
 import {
   ElButton,
@@ -235,7 +264,7 @@ type StageItem = {
   status: string;
 };
 
-type BeatSummary = {
+type BeatSummary = BeatMediaFields & {
   shotId: string;
   sceneId: string;
   shotSize: string;
@@ -245,8 +274,6 @@ type BeatSummary = {
   audioHandleSec: number;
   controlLevel: string;
   goal: string;
-  draftMediaUrl?: string | null;
-  draftMediaRel?: string | null;
 };
 
 type CanvasFilter = {
@@ -324,7 +351,16 @@ const animaticIdx = ref(0);
 const animaticPlaying = ref(false);
 let animaticTimer: ReturnType<typeof setTimeout> | null = null;
 const currentAnimaticBeat = computed(() => beats02b.value[animaticIdx.value] ?? null);
-const isAnimaticVideo = computed(() => /\.mp4(?:[?&#]|$)/i.test(currentAnimaticBeat.value?.draftMediaRel || currentAnimaticBeat.value?.draftMediaUrl || ""));
+const animaticMedia = computed(() => (currentAnimaticBeat.value ? resolveBeatMedia(currentAnimaticBeat.value) : null));
+const animaticPlateUrl = computed(() => (animaticMedia.value?.kind === "none" ? animaticMedia.value.plateUrl : null));
+const animaticWb = computed(() => currentAnimaticBeat.value?.whitebox ?? null);
+const animaticPrimitives = computed(() => formatPrimitives(animaticWb.value?.camera?.primitives));
+const animaticIssues = computed(() => countIssues(animaticWb.value?.issues));
+const animaticNotice = computed(() => whiteboxNotice(animaticWb.value));
+const animaticVideoEl = useTemplateRef<HTMLVideoElement>("animaticVideo");
+useVideoSegment(animaticVideoEl, () => (animaticMedia.value?.kind === "video" ? animaticMedia.value.segment : null), {
+  onEnd: advanceAnimatic,
+});
 
 const newForm = reactive({
   title: "",
@@ -640,26 +676,62 @@ async function release02aGate() {
   }
 }
 
-function stopAnimaticTimer() {
-  animaticPlaying.value = false;
+function clearAnimaticTimer() {
   if (animaticTimer) {
     clearTimeout(animaticTimer);
     animaticTimer = null;
   }
 }
 
+function stopAnimaticTimer() {
+  animaticPlaying.value = false;
+  clearAnimaticTimer();
+  animaticVideoEl.value?.pause();
+}
+
+// Stills and slates have no end of their own, so they are held for about their duration.
 function scheduleNextAnimatic() {
+  clearAnimaticTimer();
   if (!animaticPlaying.value || !currentAnimaticBeat.value) return;
   const ms = Math.max(900, Math.min(4500, Math.round((currentAnimaticBeat.value.durationSec || 2.5) * 650)));
   animaticTimer = setTimeout(() => {
-    if (!animaticPlaying.value) return;
-    if (animaticIdx.value < beats02b.value.length - 1) {
-      animaticIdx.value += 1;
-      scheduleNextAnimatic();
-    } else {
-      animaticPlaying.value = false;
-    }
+    animaticTimer = null;
+    advanceAnimatic();
   }, ms);
+}
+
+function advanceAnimatic() {
+  if (!animaticPlaying.value) return;
+  clearAnimaticTimer();
+  if (animaticIdx.value < beats02b.value.length - 1) {
+    animaticIdx.value += 1;
+    void playCurrentAnimatic();
+  } else {
+    animaticPlaying.value = false;
+  }
+}
+
+// A video advances when its segment ends (useVideoSegment onEnd); if it cannot start, fall back to the timer.
+async function playCurrentAnimatic() {
+  if (animaticMedia.value?.kind !== "video") {
+    scheduleNextAnimatic();
+    return;
+  }
+  const idx = animaticIdx.value;
+  await nextTick();
+  if (!animaticPlaying.value || animaticIdx.value !== idx) return;
+  const el = animaticVideoEl.value;
+  if (!el) {
+    scheduleNextAnimatic();
+    return;
+  }
+  el.play().catch(() => {
+    if (animaticPlaying.value && animaticIdx.value === idx) scheduleNextAnimatic();
+  });
+}
+
+function onAnimaticVideoError() {
+  if (animaticPlaying.value) scheduleNextAnimatic();
 }
 
 function openAnimatic(shotId?: string) {
@@ -680,7 +752,7 @@ function toggleAnimaticPlay() {
   } else {
     if (animaticIdx.value >= beats02b.value.length - 1) animaticIdx.value = 0;
     animaticPlaying.value = true;
-    scheduleNextAnimatic();
+    void playCurrentAnimatic();
   }
 }
 
@@ -988,6 +1060,10 @@ onScopeDispose(() => {
     width: 100%;
     height: 100%;
     object-fit: contain;
+
+    &.plate {
+      opacity: 0.7;
+    }
   }
 
   .animaticSlate {
@@ -1020,19 +1096,43 @@ onScopeDispose(() => {
     }
   }
 
+  // Top edge, so it never covers the video controls.
   .animaticHud {
     position: absolute;
     left: 10px;
     right: 10px;
-    bottom: 10px;
+    top: 10px;
     display: flex;
-    align-items: center;
-    gap: 10px;
+    flex-direction: column;
+    gap: 3px;
     padding: 5px 10px;
     border-radius: 6px;
     background: rgba(15, 23, 42, 0.82);
     color: #f8fafc;
     font-size: 12px;
+
+    .hudRow {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+      white-space: nowrap;
+    }
+
+    .hudPrims {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      color: #cbd5e1;
+    }
+
+    .hudError {
+      color: #fca5a5;
+    }
+
+    .hudWarn {
+      color: #fcd34d;
+    }
 
     .lcutChip {
       margin-left: auto;

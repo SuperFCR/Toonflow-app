@@ -20,14 +20,39 @@
         <el-tag v-if="beat.masterAudioSync" size="small" type="danger">🎵 锁拍</el-tag>
       </div>
 
-      <video
-        v-if="beat.draftMediaUrl && beat.draftMediaUrl.includes('.mp4')"
-        :src="beat.draftMediaUrl"
-        controls
-        preload="metadata"
-        class="draftMedia nodrag nopan"
-        @pointerdown.stop />
-      <img v-else-if="beat.draftMediaUrl" :src="beat.draftMediaUrl" class="draftMedia" />
+      <div v-if="wb" class="wbRow">
+        <el-tag v-if="wb.renderer" size="small" type="info" effect="plain">{{ rendererLabel(wb.renderer) }}</el-tag>
+        <el-tag v-if="wb.camera?.newTerm" size="small" type="warning" effect="plain">{{ wbTerm("newTerm") }}</el-tag>
+        <el-tooltip v-if="wbIssues.length" placement="top" :showArrow="false" :popperStyle="{ maxWidth: '300px', lineHeight: '1.6' }">
+          <template #content>
+            <div v-for="(issue, i) in wbIssues.slice(0, TIP_ISSUES)" :key="i">
+              {{ severityLabel(issue.severity) }} · {{ issueLabel(issue.code) }}{{ issue.entity ? ` · ${issue.entity}` : "" }}
+            </div>
+            <div v-if="wbIssues.length > TIP_ISSUES">{{ wbTerm("moreIssues").replace("{n}", String(wbIssues.length)) }}</div>
+          </template>
+          <span class="issueChips">
+            <el-tag v-if="issueCounts.error" size="small" type="danger">{{ severityLabel("error") }} {{ issueCounts.error }}</el-tag>
+            <el-tag v-if="issueCounts.warn" size="small" type="warning">{{ severityLabel("warn") }} {{ issueCounts.warn }}</el-tag>
+          </span>
+        </el-tooltip>
+        <el-button class="wbDetailBtn nodrag nopan" size="small" text type="primary" @pointerdown.stop @click.stop="detailVisible = true">
+          {{ wbTerm("details") }}
+        </el-button>
+      </div>
+
+      <template v-if="media.kind === 'video'">
+        <video ref="cardVideo" :src="media.url" controls preload="metadata" class="draftMedia nodrag nopan" @pointerdown.stop />
+        <div v-if="mediaCaption" class="mediaCaption">{{ wbTerm("segment") }} · {{ mediaCaption }}</div>
+      </template>
+      <img v-else-if="media.kind === 'image'" :src="media.url" class="draftMedia" />
+      <div v-else-if="media.reason || media.plateUrl" class="notRendered">
+        <span v-if="media.reason">{{ notRenderedLabel(media.reason) }}</span>
+        <template v-if="media.plateUrl">
+          <img :src="media.plateUrl" :alt="wbTerm('plate')" class="draftMedia" />
+          <span class="mediaCaption">{{ wbTerm("plate") }}</span>
+        </template>
+      </div>
+      <div v-if="media.kind !== 'none' && wbNotice" class="wbHint">{{ notRenderedLabel(wbNotice) }}</div>
 
       <div v-if="beat.cameraPerspective || beat.secondaryMotion" class="goalText">{{ beat.cameraPerspective }} · {{ beat.secondaryMotion }}</div>
       <div v-if="beat.masterAudioBinding?.track_id" class="goalText">母带 {{ beat.masterAudioBinding.track_id }} [{{ beat.masterAudioBinding.audio_t0 }}–{{ beat.masterAudioBinding.audio_t1 }}] {{ beat.masterAudioBinding.lyric_excerpt }}</div>
@@ -81,17 +106,107 @@
       <el-button type="primary" :loading="busy" @click="savePatch">{{ readOnly ? "保存批注" : "保存" }}</el-button>
     </template>
   </el-dialog>
+
+  <el-dialog v-model="detailVisible" :title="`${wbTerm('details')} · ${beat.shotId}`" width="720px" appendToBody @close="detailVideoEl?.pause()">
+    <div v-if="wb" class="wbDetail">
+      <div class="wbTags">
+        <el-tag v-if="wb.renderer" size="small" type="info">{{ rendererLabel(wb.renderer) }}</el-tag>
+        <el-tag v-if="wb.controlLevel" size="small" type="info">{{ wb.controlLevel }}</el-tag>
+        <el-tag v-if="wb.camera?.newTerm" size="small" type="warning">{{ wbTerm("newTerm") }}</el-tag>
+        <el-tag v-if="issueCounts.error" size="small" type="danger">{{ severityLabel("error") }} {{ issueCounts.error }}</el-tag>
+        <el-tag v-if="issueCounts.warn" size="small" type="warning">{{ severityLabel("warn") }} {{ issueCounts.warn }}</el-tag>
+      </div>
+      <div v-if="wbNotice" class="wbReason">{{ notRenderedLabel(wbNotice) }}</div>
+
+      <section v-if="wb.video" class="wbSection">
+        <h4>{{ wbTerm("segment") }} <small>{{ segmentCaption(wb.video) }}</small></h4>
+        <video ref="detailVideo" :src="wb.video.url" controls preload="metadata" class="wbVideo" />
+      </section>
+
+      <section v-if="detailImages.length" class="wbImages">
+        <figure v-for="img in detailImages" :key="img.key">
+          <el-image :src="img.url" :previewSrcList="[img.url]" previewTeleported fit="contain" />
+          <figcaption>{{ img.label }}</figcaption>
+        </figure>
+      </section>
+
+      <section v-if="wb.camera" class="wbSection">
+        <dl class="wbCamera">
+          <dt>{{ wbTerm("cameraText") }}</dt>
+          <dd>{{ [wb.camera.sourceMove, wb.camera.sourceMotion].filter(Boolean).join(" · ") || "—" }}</dd>
+          <dt>{{ wbTerm("cameraPrimitives") }}</dt>
+          <dd>{{ formatPrimitives(wb.camera.primitives) || "—" }}</dd>
+          <template v-if="wb.camera.note">
+            <dt>{{ wbTerm("note") }}</dt>
+            <dd>{{ wb.camera.note }}</dd>
+          </template>
+          <template v-if="wb.camera.measuredText">
+            <dt>{{ wbTerm("measured") }}</dt>
+            <dd class="wbMeasured">{{ wb.camera.measuredText }}</dd>
+          </template>
+        </dl>
+      </section>
+
+      <section v-if="wbIssues.length || geometryChecked" class="wbSection">
+        <h4>{{ wbTerm("issues") }}</h4>
+        <p v-if="!wbIssues.length" class="wbMuted">{{ wbTerm("noIssues") }}</p>
+        <div v-for="group in issueGroups" :key="group.stage" class="wbIssueGroup">
+          <div class="wbIssueStage">{{ issueStageLabel(group.stage) }}</div>
+          <ul>
+            <li v-for="(issue, i) in group.items" :key="i">
+              <el-tag size="small" :type="issue.severity === 'error' ? 'danger' : 'warning'">{{ severityLabel(issue.severity) }}</el-tag>
+              <strong>{{ issueLabel(issue.code) }}</strong>
+              <code v-if="issueLabel(issue.code) !== issue.code">{{ issue.code }}</code>
+              <span v-if="issue.entity" class="wbMuted">{{ issue.entity }}</span>
+              <div v-if="issue.detail" class="wbIssueDetail">{{ issue.detail }}</div>
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <section v-if="wb.autoCorrected?.length" class="wbSection">
+        <h4>{{ wbTerm("autoCorrected") }}</h4>
+        <ul>
+          <li v-for="(fix, i) in wb.autoCorrected" :key="i">
+            <code>{{ fix.action }}</code>
+            <span v-if="fix.factor != null">×{{ fix.factor }}</span>
+          </li>
+        </ul>
+      </section>
+
+      <section v-if="wb.godview?.url" class="wbSection">
+        <h4>{{ wbTerm("godview") }} <small>{{ wb.godview.location }}</small></h4>
+        <el-image :src="wb.godview.url" :previewSrcList="[wb.godview.url]" previewTeleported fit="contain" class="wbGodview" />
+      </section>
+    </div>
+  </el-dialog>
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, ref, watch, watchEffect } from "vue";
+import { computed, reactive, ref, useTemplateRef, watch, watchEffect } from "vue";
 import { useVueFlow } from "@vue-flow/core";
 import { IconCamera } from "@tabler/icons-vue";
-import { ElButton, ElDialog, ElInput, ElInputNumber, ElMessage, ElOption, ElSelect, ElTag } from "element-plus";
+import { ElButton, ElDialog, ElImage, ElInput, ElInputNumber, ElMessage, ElOption, ElSelect, ElTag, ElTooltip } from "element-plus";
 import { nodeSkeleton, nodeTools, useNode, z, type NodeHandle } from "@toonflow/nodes-scaffold/runtime";
 import { c2dPost, emitC2dRefresh } from "@toonflow/node-shared/c2dClient";
+import {
+  countIssues,
+  formatPrimitives,
+  geometryCheckRan,
+  issueLabel,
+  issueStageLabel,
+  notRenderedLabel,
+  rendererLabel,
+  resolveBeatMedia,
+  segmentCaption,
+  severityLabel,
+  wbTerm,
+  whiteboxNotice,
+  type BeatMediaFields,
+} from "@toonflow/node-shared/c2dWhitebox";
+import { useVideoSegment } from "@toonflow/node-shared/useVideoSegment";
 
-type BeatData = {
+type BeatData = BeatMediaFields & {
   cameraPerspective?: string;
   secondaryMotion?: string;
   cutTransition?: string;
@@ -110,7 +225,6 @@ type BeatData = {
   controlLevel?: string;
   onerTag?: string;
   masterAudioSync?: boolean;
-  draftMediaUrl?: string | null;
   upstreamCardIds?: string[];
   studioNote?: string;
   paramsReadOnly?: boolean;
@@ -142,6 +256,41 @@ watch(() => (node.data as { c2d?: BeatData }).c2d, () => {
   localPatch.value = {};
 });
 const beat = computed<BeatData>(() => ({ ...((node.data as { c2d?: BeatData }).c2d ?? {}), ...localPatch.value }));
+
+const TIP_ISSUES = 8;
+const wb = computed(() => beat.value.whitebox ?? null);
+const wbIssues = computed(() => wb.value?.issues ?? []);
+const issueCounts = computed(() => countIssues(wbIssues.value));
+const wbNotice = computed(() => whiteboxNotice(wb.value));
+// An empty issue list proves nothing unless Stage 03 checked this shot (not before Stage 03, on Studio preview, or for Blender L1/L2).
+const geometryChecked = computed(() => geometryCheckRan(wb.value));
+const media = computed(() => resolveBeatMedia(beat.value));
+const mediaCaption = computed(() => {
+  const m = media.value;
+  if (m.kind !== "video" || (!m.segment && !m.callId)) return "";
+  return segmentCaption({ callId: m.callId, t0: m.segment?.t0 ?? 0, t1: m.segment?.t1 ?? 0, wholeFile: !m.segment, approx: m.approx });
+});
+const cardVideoEl = useTemplateRef<HTMLVideoElement>("cardVideo");
+useVideoSegment(cardVideoEl, () => (media.value.kind === "video" ? media.value.segment : null));
+
+const detailVisible = ref(false);
+const detailVideoEl = useTemplateRef<HTMLVideoElement>("detailVideo");
+useVideoSegment(detailVideoEl, () => {
+  const v = wb.value?.video;
+  return v && !v.wholeFile ? { t0: v.t0, t1: v.t1 } : null;
+}, { loop: true });
+const detailImages = computed(() => {
+  const w = wb.value;
+  if (!w) return [];
+  return (["still", "stillEnd", "plate"] as const).flatMap((key) => {
+    const url = w[key]?.url;
+    return url ? [{ key, label: wbTerm(key), url }] : [];
+  });
+});
+const issueGroups = computed(() => {
+  const stages = [...new Set(["pre", "post", "review", ...wbIssues.value.map(i => i.stage)])];
+  return stages.map(stage => ({ stage, items: wbIssues.value.filter(i => i.stage === stage) })).filter(g => g.items.length);
+});
 
 watchEffect(() => {
   const st = typeof node.style === "object" && node.style ? (node.style as Record<string, unknown>) : {};
@@ -312,6 +461,49 @@ nodeTools.register({
     background: #0f172a;
   }
 
+  .wbRow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+
+    .issueChips {
+      display: inline-flex;
+      gap: 4px;
+    }
+
+    .wbDetailBtn {
+      margin-left: auto;
+      padding: 0 4px;
+    }
+  }
+
+  .mediaCaption {
+    margin-top: -3px;
+    font-size: 11px;
+    color: var(--el-text-color-secondary);
+  }
+
+  .wbHint {
+    font-size: 11px;
+    color: var(--el-color-warning-dark-2);
+  }
+
+  .notRendered {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 8px;
+    border: 1px dashed var(--el-border-color);
+    border-radius: 6px;
+    font-size: 12px;
+    color: var(--el-text-color-secondary);
+
+    .draftMedia {
+      opacity: 0.75;
+    }
+  }
+
   .goalText {
     font-size: 12px;
     line-height: 1.45;
@@ -365,5 +557,137 @@ nodeTools.register({
   gap: 10px;
   align-items: center;
   font-size: 13px;
+}
+
+.wbDetail {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  font-size: 13px;
+
+  .wbTags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .wbReason {
+    color: var(--el-color-warning-dark-2);
+  }
+
+  h4 {
+    margin: 0 0 6px;
+    font-size: 13px;
+
+    small {
+      margin-left: 6px;
+      font-weight: normal;
+      color: var(--el-text-color-secondary);
+    }
+  }
+
+  .wbVideo,
+  .wbGodview {
+    display: block;
+    width: 100%;
+    border-radius: 6px;
+    background: #0f172a;
+  }
+
+  .wbVideo {
+    max-height: 360px;
+  }
+
+  .wbGodview {
+    height: 360px;
+  }
+
+  .wbImages {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+
+    figure {
+      margin: 0;
+    }
+
+    .el-image {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      border-radius: 6px;
+      background: #0f172a;
+    }
+
+    figcaption {
+      margin-top: 2px;
+      font-size: 12px;
+      color: var(--el-text-color-secondary);
+      text-align: center;
+    }
+  }
+
+  .wbCamera {
+    display: grid;
+    grid-template-columns: 90px 1fr;
+    gap: 6px 10px;
+    margin: 0;
+
+    dt {
+      color: var(--el-text-color-secondary);
+    }
+
+    dd {
+      margin: 0;
+      word-break: break-word;
+    }
+
+    .wbMeasured {
+      font-size: 12px;
+      color: var(--el-text-color-regular);
+    }
+  }
+
+  .wbMuted {
+    margin: 0;
+    color: var(--el-text-color-secondary);
+  }
+
+  ul {
+    margin: 0;
+    padding-left: 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+
+  code {
+    font-size: 11px;
+    color: var(--el-text-color-secondary);
+  }
+
+  .wbIssueGroup + .wbIssueGroup {
+    margin-top: 8px;
+  }
+
+  .wbIssueStage {
+    margin-bottom: 4px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--el-text-color-secondary);
+  }
+
+  .wbIssueDetail {
+    flex-basis: 100%;
+    font-size: 12px;
+    color: var(--el-text-color-regular);
+  }
 }
 </style>
