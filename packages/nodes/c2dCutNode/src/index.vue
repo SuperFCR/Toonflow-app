@@ -424,9 +424,13 @@ function transitionTitle(cl: TimelineClip) {
 // 02B's handle extends this clip's sound past its out-point, so it shows up on the join into the next clip.
 function planHandleTitle(cl: TimelineClip) {
   const next = neighbour(cl, 1);
-  if (!next) return "最后一段，后面没有可接的片段";
-  if (!cl.inFilm || !next.appliedTransition) return `计划：接 ${next.callId} 时声音延后 ${cl.audioHandleSec}s 切（L-cut）`;
-  return `接 ${next.callId} 时成片实际是：${transitionText(next) || "?"}`;
+  const plan = next ? `计划：接 ${next.callId} 时声音延后 ${cl.audioHandleSec}s 切（L-cut）` : "计划：最后一段，后面没有可接的片段";
+  if (!cl.inFilm) return plan;
+  // The join out of this clip in the film is the one whose previous clip is this clip (the film's order may differ).
+  const joined = (cut.value.clips ?? []).find(c => c.appliedTransition?.fromCallId === cl.callId);
+  if (joined) return `${plan}；成片里接 ${joined.callId} 时实际是：${transitionText(joined) || "?"}`;
+  if (next?.appliedTransition && !next.appliedTransition.fromCallId) return `${plan}；成片里接 ${next.callId} 时实际是：${transitionText(next) || "?"}`;
+  return `${plan}；成片里这段后面接的片段不在当前计划里`;
 }
 function tickTitle(cl: TimelineClip) {
   if (cl.inFilm) {
@@ -474,7 +478,8 @@ function filmLines(edited: TimelineClip) {
     lines.push("成片用的 take 文件不在本项目里，同步回来之前不能重新导出");
     if (applied) lines.push(applied);
   } else if (cl.exportChangesTake) {
-    lines.push(`成片里这段用的是另一条 take，下次导出换成${cl.takes?.length && cl.selectedTakeId ? "上面选的这条" : "新选的 take"}`);
+    const picked = cl.takes?.find(t => t.takeId === cl.selectedTakeId)?.label;
+    lines.push(`成片里这段用的是另一条 take，下次导出换成${picked ? `「${picked}」` : "新选的 take"}`);
   } else if (applied) {
     const same = Math.abs((cl.appliedInSec ?? 0) - cl.inSec) < 0.02 && Math.abs((cl.appliedOutSec ?? 0) - cl.outSec) < 0.02;
     if (same) lines.push(applied);
