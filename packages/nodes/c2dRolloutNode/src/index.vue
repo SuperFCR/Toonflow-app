@@ -53,7 +53,7 @@
           size="small"
           :type="tk.takeId === activeTakeId ? 'primary' : 'default'"
           @click.stop="previewTake(tk.takeId)">
-          {{ tk.label }} · {{ takeStatusLabel(tk) }}{{ tk.takeId === committedTakeId ? " · 导出用" : "" }}
+          {{ takePillText(tk) }}
         </el-button>
       </div>
       <div v-for="(line, idx) in exportNotes" :key="`export-${idx}`" class="takeNote">{{ line }}</div>
@@ -316,6 +316,12 @@ function takeStatusLabel(tk: TakeItem): string {
   if (st === "rejected" || st === "failed") return tk.takeId === committedTakeId.value ? "被拒·仍在导出用" : "被拒";
   if (st === "unavailable" || st === "needs_confirmation") return "审查不可用·待确认";
   return "未审查";
+}
+// "被拒·仍在导出用" already says it is the export take; do not add "· 导出用" a second time.
+function takePillText(tk: TakeItem): string {
+  const status = takeStatusLabel(tk);
+  const exportMark = tk.takeId === committedTakeId.value && !status.includes("导出用") ? " · 导出用" : "";
+  return `${tk.label} · ${status}${exportMark}`;
 }
 const activeVideoUrl = computed(() => {
   const hit = callData.value.takes?.find(t => t.takeId === activeTakeId.value);

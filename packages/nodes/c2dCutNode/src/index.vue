@@ -16,11 +16,20 @@
       </div>
 
       <div v-if="cut.qc?.issues?.length" class="qcIssues" role="alert">
-        <div v-for="(issue, idx) in cut.qc.issues" :key="idx">{{ issueText(issue) }}</div>
+        <div
+          v-for="(issue, idx) in cut.qc.issues"
+          :key="idx"
+          class="nodrag nopan"
+          :class="{ clamped: !qcExpanded }"
+          :title="qcExpanded ? '点击收起' : '点击展开全文'"
+          @click.stop="qcExpanded = !qcExpanded">{{ issueText(issue) }}</div>
       </div>
       <details v-if="cut.qc?.reworkRecommendations?.length" class="nodrag nopan"><summary>返修建议</summary><pre>{{ JSON.stringify(cut.qc.reworkRecommendations, null, 2) }}</pre></details>
       <a v-if="cut.qc?.contactSheetUrl" :href="cut.qc.contactSheetUrl" target="_blank" rel="noopener">查看终审接触表</a>
-      <audio v-if="cut.qc?.audioCheckUrl" :src="cut.qc.audioCheckUrl" controls preload="none" />
+      <div v-if="cut.qc?.audioCheckUrl" class="qcAudio">
+        <span>终审时听的成片音频</span>
+        <audio :src="cut.qc.audioCheckUrl" controls preload="none" />
+      </div>
       <div v-if="cut.pendingPostAudioCues?.length" role="alert">待补配乐 {{ cut.pendingPostAudioCues.length }} 项</div>
       <details v-if="cut.postAudioCues?.length" class="nodrag nopan"><summary>后期配乐切轴</summary><pre>{{ JSON.stringify(cut.postAudioCues, null, 2) }}</pre></details>
       <el-button v-if="cut.cleanMp4Url" size="small" class="nodrag nopan" @click="previewClean = !previewClean">{{ previewClean ? "切回成片" : "干声对照" }}</el-button>
@@ -47,7 +56,7 @@
               tabindex="0"
               @click.stop="highlightClip(cl)"
               @keydown.enter="highlightClip(cl)"
-              :class="{ ready: Boolean(cl.videoRel), muted: cl.muted, lcut: (cl.audioHandleSec ?? 0) > 0 }"
+              :class="{ ready: Boolean(cl.videoRel || cl.exportOffListFile), muted: cl.muted, lcut: (cl.audioHandleSec ?? 0) > 0 }"
               :style="{ flexGrow: Math.max(1, cl.durationSec || 2) }"
               :title="`${cl.callId} (${cl.durationSec ?? 4}s${cl.audioHandleSec ? ` · L-cut +${cl.audioHandleSec}s` : ''})`" />
           </div>
@@ -99,6 +108,7 @@
               <span>选用 Take</span>
               <el-select
                 :modelValue="cl.selectedTakeId || undefined"
+                :placeholder="cl.exportOffListFile ? `成片在用列表外的片段 ${cl.exportOffListFile}` : '请选择'"
                 size="small"
                 style="flex: 1"
                 @change="(tid: string) => switchClipTake(cl.callId, tid)">
@@ -195,6 +205,7 @@ type TimelineClip = {
   audioHandleSec: number;
   muted: boolean;
   videoRel?: string | null;
+  exportOffListFile?: string | null;
   selectedExecutionMode?: string | null;
   selectedReviewStatus?: string | null;
 };
@@ -261,6 +272,8 @@ const { node, nodeProps, outputs } = useNode({ label: "05 剪辑导出" });
 const cut = computed<FinalCutData>(() => ((node.data as { c2d?: FinalCutData }).c2d ?? {}));
 const selectedVerUrl = ref<string | null>(null);
 const previewClean = ref(false);
+// Final-review text can be a long paragraph; show 3 lines until clicked.
+const qcExpanded = ref(false);
 const flow = useVueFlow();
 function issueText(issue: string | Record<string, unknown>) {
   return typeof issue === "string" ? issue : String(issue.notes || issue.message || issue.reason || JSON.stringify(issue));
@@ -526,6 +539,29 @@ nodeTools.register({
     display: flex;
     flex-wrap: wrap;
     gap: 4px;
+  }
+
+  .qcIssues > div {
+    cursor: pointer;
+
+    &.clamped {
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+  }
+
+  .qcAudio {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-size: 11px;
+    color: var(--el-text-color-secondary);
+
+    audio {
+      width: 100%;
+    }
   }
 
   .finalVideo {
