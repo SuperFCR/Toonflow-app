@@ -3,7 +3,7 @@
     v-if="chips.length"
     type="button"
     class="c2dProvChip nodrag nopan"
-    title="点开看这张卡是怎么来的"
+    :title="`${chipText}（点开看这张卡是怎么来的）`"
     @pointerdown.stop
     @mousedown.stop
     @dblclick.stop
@@ -147,6 +147,7 @@ const visible = ref(false);
 const flow = useVueFlow();
 
 const chips = computed(() => props.provenance?.chip ?? []);
+const chipText = computed(() => chips.value.map(c => c.text).join(" → "));
 const made = computed(() => props.provenance?.made ?? {});
 const prompt = computed(() => props.provenance?.prompt ?? {});
 const inputs = computed(() => props.provenance?.inputs ?? []);
@@ -190,9 +191,10 @@ function focusUpstream(u: Upstream) {
 <style scoped lang="scss">
 .c2dProvChip {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 3px;
+  overflow: hidden;
   width: 100%;
   margin: 4px 0 2px;
   padding: 3px 6px;
@@ -210,7 +212,15 @@ function focusUpstream(u: Upstream) {
   }
 
   .arrow {
+    flex-shrink: 0;
     color: var(--el-text-color-placeholder);
+  }
+
+  .seg {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 }
 

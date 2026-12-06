@@ -574,6 +574,40 @@ function applyExternalCanvas(payload?: { nodes?: Node[]; edges?: Edge[]; resetPo
   void nextTick(() => flow.updateNodeInternals(payload.nodes!.map(n => n.id)));
 }
 
+// C2D: the sidecar lays cards out on a fixed grid, but cards render taller than their row (provenance chips,
+// takes, expanded sections), so a card could cover the one below it. Once sizes are measured, push C2D
+// cards that overlap a card above them in the same column down. Cards only ever move down; user nodes and
+// cards that do not overlap stay where they are.
+const C2D_CARD_GAP = 24;
+function separateC2dCards() {
+  const cards = flow.getNodes.value
+    .filter(n => n.id.startsWith("c2d_") && (n.dimensions?.height ?? 0) > 0 && (n.dimensions?.width ?? 0) > 0)
+    .sort((a, b) => a.position.y - b.position.y || a.position.x - b.position.x);
+  const placed: { x0: number; x1: number; y0: number; y1: number }[] = [];
+  for (const n of cards) {
+    const { width, height } = n.dimensions;
+    const x0 = n.position.x;
+    const x1 = x0 + width;
+    let y = n.position.y;
+    for (let bumped = true; bumped;) {
+      bumped = false;
+      for (const p of placed) {
+        if (x0 < p.x1 && p.x0 < x1 && y < p.y1 + C2D_CARD_GAP && y + height > p.y0) {
+          y = p.y1 + C2D_CARD_GAP;
+          bumped = true;
+        }
+      }
+    }
+    if (y !== n.position.y) n.position = { x: n.position.x, y };
+    placed.push({ x0, x1, y0: y, y1: y + height });
+  }
+}
+const scheduleC2dSeparation = debounce(separateC2dCards, 200);
+flow.onNodesChange((changes) => {
+  if (changes.some(c => c.type === "dimensions" && c.id.startsWith("c2d_"))) scheduleC2dSeparation();
+});
+onScopeDispose(() => scheduleC2dSeparation.cancel());
+
 function focusStageNodes(stageId: string) {
   const all = flow.getNodes.value;
   let targets = all;
