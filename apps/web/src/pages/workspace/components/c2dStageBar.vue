@@ -58,69 +58,49 @@
         plain
         :title="stageBarLabel('animaticTip')"
         @click="openAnimatic()">▶ {{ stageBarLabel("animatic") }}</el-button>
-
-      <el-button
-        v-if="pausedAt02a"
-        size="small"
-        type="warning"
-        :loading="busy"
-        @click="release02aGate">✅ {{ stageBarLabel("release02a") }}</el-button>
     </div>
 
     <div class="rightCluster">
-      <el-tooltip v-if="runLock?.readOnly" :content="runLockTip" placement="bottom" :showArrow="false">
-        <el-tag size="small" type="warning" effect="dark" class="runLockTag">
-          🔒 {{ runLock.label || "运行中·只读" }} · {{ runLock.holder?.entry || "命令行" }}
-        </el-tag>
+      <template v-if="readOnly">
+        <el-tooltip :content="readOnlyTip" placement="bottom" :showArrow="false">
+          <el-tag size="small" type="warning" effect="dark" class="runLockTag">
+            🔒 {{ stageBarLabel("readOnly") }}<template v-if="runProgressText"> · {{ runProgressText }}</template>
+          </el-tag>
+        </el-tooltip>
+        <el-button v-if="canStopRun" size="small" type="danger" plain :loading="stopping" @click="stopRun">{{ stageBarLabel("stop") }}</el-button>
+      </template>
+      <template v-else-if="run?.state === 'previs_ready'">
+        <el-tooltip :content="stageBarLabel('previsReadyTip')" placement="bottom" :showArrow="false">
+          <el-tag size="small" type="success" effect="plain">{{ stageBarLabel("previsReady") }}</el-tag>
+        </el-tooltip>
+        <el-button size="small" type="success" @click="openRunDialog({ target: 'continue' })">{{ stageBarLabel("startFilm") }}</el-button>
+      </template>
+      <el-tooltip
+        v-else-if="(run?.state === 'stopped' || run?.state === 'failed') && run.stoppedReason_zh"
+        :content="run.stoppedReason_zh"
+        placement="bottom"
+        :showArrow="false">
+        <el-tag size="small" type="info" effect="plain">{{ stageBarLabel("runEnded", { state: stageBarLabel(run.state === "stopped" ? "runStopped" : "runFailed") }) }}</el-tag>
       </el-tooltip>
       <el-tooltip v-if="compileIssues.length" :content="compileIssuesTip" placement="bottom" :showArrow="false">
         <el-tag size="small" type="danger" effect="plain" class="runLockTag">
           {{ stageBarLabel("compileIssues", { n: compileIssues.length }) }}
         </el-tag>
       </el-tooltip>
-      <el-tag v-if="runningJobTitle" size="small" type="primary" effect="dark">
+      <el-tag v-if="runningJobTitle && !readOnly" size="small" type="primary" effect="dark">
         ⏳ {{ runningJobTitle }} ({{ runningJobPct }}%)
       </el-tag>
 
-      <div class="modeToggle" role="group" :aria-label="stageBarLabel('modeAria')">
-        <button
-          type="button"
-          class="modeBtn"
-          :class="{ active: execMode === 'dry' }"
-          @click="changeExecMode('dry')">Offline Mode</button>
-        <button
-          type="button"
-          class="modeBtn live"
-          :class="{ active: execMode === 'live' }"
-          @click="changeExecMode('live')">Live</button>
-      </div>
+      <el-button
+        size="small"
+        type="success"
+        plain
+        :disabled="readOnly || !activeProjectId"
+        :title="readOnly ? readOnlyTip : stageBarLabel('runButtonTip')"
+        @click="openRunDialog({})">🎬 {{ stageBarLabel("runButton") }}</el-button>
 
-      <el-dropdown trigger="click" @command="handleRunCommand">
-        <el-button
-          size="small"
-          type="success"
-          plain
-          :loading="busy"
-          :disabled="!!runLock?.readOnly"
-          :title="runLock?.readOnly ? runLockTip : ''">⚡ {{ stageBarLabel("run") }} ▾</el-button>
-        <template #dropdown>
-          <el-dropdown-menu>
-            <el-dropdown-item command="01">{{ stageBarLabel("run01") }}</el-dropdown-item>
-            <el-dropdown-item command="02A">{{ stageBarLabel("run02A") }}</el-dropdown-item>
-            <el-dropdown-item v-if="pausedAt02a" command="APPROVE_02A">✅ {{ stageBarLabel("approve02A") }}</el-dropdown-item>
-            <el-dropdown-item command="02B">{{ stageBarLabel("run02B") }}</el-dropdown-item>
-            <el-dropdown-item command="03">{{ stageBarLabel("run03") }}</el-dropdown-item>
-            <el-dropdown-item command="04">{{ stageBarLabel("run04") }}</el-dropdown-item>
-            <el-dropdown-item command="05">{{ stageBarLabel("run05") }}</el-dropdown-item>
-            <el-dropdown-item divided command="ALL">{{ stageBarLabel("runAll") }}</el-dropdown-item>
-          </el-dropdown-menu>
-        </template>
-      </el-dropdown>
-
-      <el-tooltip :content="stageBarLabel('ledgerTip')" placement="bottom" :showArrow="false">
-        <span class="ledgerBadge">
-          {{ stageBarLabel("cash") }} ${{ ledger.cashUsd.toFixed(2) }} · {{ stageBarLabel("subscriptionEquivalent") }} ${{ ledger.subscriptionEquivalentUsd.toFixed(2) }} · {{ stageBarLabel("dryPreviews") }}{{ ledger.dryPreviewCount }}
-        </span>
+      <el-tooltip :content="spendTip" placement="bottom" :showArrow="false">
+        <span class="ledgerBadge">{{ spendLabel }}</span>
       </el-tooltip>
 
       <el-button size="small" text :title="stageBarLabel('relayoutTip')" :loading="busy" @click="resetCanvasLayout">⟳ {{ stageBarLabel("relayout") }}</el-button>
@@ -132,8 +112,9 @@
     </div>
   </header>
 
-  <el-dialog v-model="createVisible" title="新建 Code2Verse 剧本画布项目（支持三通道自动识别）" width="620px" appendToBody>
+  <el-dialog v-model="createVisible" title="新建 Code2Verse 项目（只登记原文和画幅）" width="620px" appendToBody>
     <div class="createForm">
+      <p class="createHint">这一步只登记原文和画幅，不生成任何东西、不花钱。建好后会打开出片对话框，由你选「一键出片」或「先出预演给我看」。</p>
       <div class="formRow">
         <span>项目标题</span>
         <el-input v-model="newForm.title" placeholder="例如：雨夜追缉第一集" />
@@ -144,8 +125,6 @@
           <el-option label="16:9 横屏电影" value="16:9" />
           <el-option label="9:16 竖屏短剧" value="9:16" />
         </el-select>
-        <span>跑完 01 后停在 02A 审卡 (`--pause-at-02a`)</span>
-        <el-switch v-model="newForm.pauseAt02a" />
       </div>
       <div class="uploadRow">
         <input ref="scriptFileRef" type="file" accept=".txt,.md,.json" class="hiddenInput" @change="loadScriptFile" />
@@ -159,11 +138,20 @@
     </div>
     <template #footer>
       <el-button @click="createVisible = false">取消</el-button>
-      <el-button type="primary" :loading="busy" @click="submitCreate">创建项目并生成画布</el-button>
+      <el-button type="primary" :loading="busy" @click="submitCreate">登记项目（免费，不生成）</el-button>
     </template>
   </el-dialog>
 
-  <el-dialog v-model="animaticVisible" title="🎬 Stage 02B / 03 分镜 Animatic 连续播放器 ($0)" width="740px" appendToBody @closed="stopAnimaticTimer">
+  <c2dRunDialog
+    v-if="runDialogMounted && activeProjectId"
+    v-model="runDialogVisible"
+    :projectId="activeProjectId"
+    :target="runDialogTarget"
+    :fromStage="runDialogFromStage"
+    :readOnly="readOnly"
+    @started="onRunStarted" />
+
+  <el-dialog v-model="animaticVisible" title="🎬 Stage 02B / 03 分镜 Animatic 连续播放器（只看，免费）" width="740px" appendToBody @closed="stopAnimaticTimer">
     <div v-if="currentAnimaticBeat" class="animaticBody">
       <div class="animaticStage">
         <video
@@ -230,7 +218,22 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onScopeDispose, reactive, ref, useTemplateRef, watch } from "vue";
 import http from "@/lib/http";
-import { getC2dExecutionMode, onC2dExecutionModeChange, setC2dExecutionMode, type C2dExecutionMode } from "@toonflow/node-shared/c2dClient";
+import {
+  C2dApiError,
+  c2dGet,
+  c2dPost,
+  emitC2dOpenRevise,
+  emitC2dRunState,
+  isC2dReadOnly,
+  setC2dPendingRevise,
+  type C2dOpenReviseDetail,
+  type C2dOpenRunDialogDetail,
+  type C2dRunInfo,
+  type C2dRunLock,
+  type C2dRunTarget,
+  type C2dSpend,
+} from "@toonflow/node-shared/c2dClient";
+import { formatSpent } from "@toonflow/node-shared/c2dCost";
 import {
   countIssues,
   formatPrimitives,
@@ -244,19 +247,16 @@ import {
 } from "@toonflow/node-shared/c2dWhitebox";
 import { useVideoSegment } from "@toonflow/node-shared/useVideoSegment";
 import { stageBarLabel } from "./c2dStageBarLabels";
+import c2dRunDialog from "./c2dRunDialog.vue";
 import { useWorkspaceStore } from "@/stores/workspace";
 import {
   ElButton,
   ElDialog,
-  ElDropdown,
-  ElDropdownItem,
-  ElDropdownMenu,
   ElInput,
   ElMessage,
   ElMessageBox,
   ElOption,
   ElSelect,
-  ElSwitch,
   ElTag,
   ElTooltip,
 } from "element-plus";
@@ -298,20 +298,23 @@ type PendingItem = {
   nodeIds: string[];
 };
 type StorylineView = { op: string; [key: string]: unknown };
+type StorylineSection = { sectionId: string; expanded: boolean; shotIds?: string[]; callIds?: string[] };
 type StorylineSummary = {
   expandAllAllowed: boolean;
   pending: { counts: Record<PendingLevel | "running", number>; items: PendingItem[] };
+  frames?: { frameId: string; expanded: boolean; sections: StorylineSection[] }[];
 };
 
-// C14: a command-line runner (c2d_run / c2d_generate / final cut) holding the project; the sidecar answers 423
-// to every write while readOnly is true. Runners the Studio started itself are held but not readOnly.
-type RunLockView = {
-  held: boolean;
-  readOnly: boolean;
-  label: string | null;
-  text: string | null;
-  ownedByStudio?: boolean;
-  holder: { entry?: string; pid?: number; host?: string; user?: string; command?: string; started_at?: string; state?: string } | null;
+// D7: running = a live run-lock holder (Studio run, command-line c2d_run / c2d_generate, a Studio job) or a queued
+// Studio job (runLock.activeJob). The sidecar answers 423 to every write then; the stage bar and every card are read-only.
+type RunLockView = C2dRunLock;
+type ProjectSummaryFields = { runLock?: RunLockView | null; run?: C2dRunInfo | null; spend?: C2dSpend | null };
+type LedgerSummary = {
+  knownUsd: number;
+  cashUsd?: number;
+  subscriptionEquivalentUsd?: number;
+  subscriptionCount: number;
+  unknownCount?: number;
 };
 
 type SyncResponse = {
@@ -320,15 +323,19 @@ type SyncResponse = {
   canvasFileName: string;
   revision: string;
   fellBackFrom?: string;
-  graph: {
-    project: { pausedAt02a: boolean; runLock?: RunLockView | null };
-    stages: StageItem[];
-    ledger: { knownUsd: number; cashUsd?: number; subscriptionEquivalentUsd?: number; subscriptionCount: number; dryPreviewCount: number };
-    storyline?: StorylineSummary;
-    beats02b?: BeatSummary[];
+  graph: GraphSummary & {
     toonflowCanvas?: { nodes?: unknown[]; edges?: unknown[] };
-    compileIssues?: CompileIssue[];
   };
+};
+
+type GraphSummary = {
+  project: ProjectSummaryFields;
+  stages: StageItem[];
+  ledger: LedgerSummary;
+  storyline?: StorylineSummary;
+  beats02b?: BeatSummary[];
+  calls04?: { callId: string; shotIds?: string[] }[];
+  compileIssues?: CompileIssue[];
 };
 
 /** A part of the project the sidecar could not read (malformed file): it is shown as missing, not as data. */
@@ -359,8 +366,10 @@ const stages = ref<StageItem[]>([
   { id: "05", label: "05 终剪", status: "pending" },
 ]);
 const activeStageId = ref("02A");
-const pausedAt02a = ref(false);
-const ledger = reactive({ knownUsd: 0, cashUsd: 0, subscriptionEquivalentUsd: 0, subscriptionCount: 0, dryPreviewCount: 0 });
+const ledger = reactive({ knownUsd: 0, cashUsd: 0, subscriptionEquivalentUsd: 0, subscriptionCount: 0, unknownCount: 0 });
+const spend = ref<C2dSpend | null>(null);
+const run = ref<C2dRunInfo | null>(null);
+const callShots = ref<Record<string, string[]>>({});
 // Older sidecars send no story line: the pending chips and collapse buttons stay hidden.
 const storyline = ref<StorylineSummary | null>(null);
 const pendingChips = computed(() => (["blocked", "decide", "stale"] as const)
@@ -378,13 +387,46 @@ const compileIssues = ref<CompileIssue[]>([]);
 const compileIssuesTip = computed(() => stageBarLabel("compileIssuesTip", {
   list: compileIssues.value.map((i) => `${i.section}${i.error ? `（${i.error}）` : ""}`).join("；"),
 }));
-const runLockTip = computed(() => {
-  const lock = runLock.value;
-  if (!lock?.readOnly) return "";
-  const command = lock.holder?.command ? `命令：${lock.holder.command}。` : "";
-  return `命令行运行器 ${lock.text || ""} 正在运行这个项目，结束前 Studio 只能看、不能改。${command}`;
+const readOnly = computed(() => isC2dReadOnly(runLock.value));
+const studioRunning = computed(() => run.value?.state === "running" && run.value.startedBy === "studio");
+// 「停止」 only works on a run the Studio started (runStop answers 403 not_studio_run otherwise).
+const canStopRun = computed(() => readOnly.value && (studioRunning.value || runLock.value?.holder?.entry === "studio:studio_run"));
+const stopping = ref(false);
+const runProgressText = computed(() => {
+  const current = run.value;
+  if (current?.state === "running") {
+    const who = current.startedBy === "studio" ? stageBarLabel("whoStudioShort") : current.startedBy === "cli" ? stageBarLabel("whoCliShort") : "";
+    return [who, current.stage_zh].filter(Boolean).join(" · ");
+  }
+  const job = runLock.value?.activeJob;
+  if (job?.title) return `${job.title}${typeof job.progress === "number" ? ` ${job.progress}%` : ""}`;
+  if (runningJobTitle.value) return `${runningJobTitle.value} ${runningJobPct.value}%`;
+  return runLock.value?.holder?.entry || runLock.value?.text || "";
 });
-const execMode = ref<C2dExecutionMode>(getC2dExecutionMode());
+const readOnlyTip = computed(() => {
+  const lock = runLock.value;
+  if (!readOnly.value) return "";
+  const current = run.value?.state === "running" ? run.value : null;
+  const jobTitle = lock?.activeJob?.title || (lock?.holder?.entry?.startsWith("studio:") ? lock.holder.entry : "");
+  const who = current?.startedBy === "studio" ? stageBarLabel("whoStudio")
+    : current?.startedBy === "cli" ? stageBarLabel("whoCli")
+      : jobTitle ? stageBarLabel("whoJob", { title: jobTitle })
+        : `${stageBarLabel("whoCli")} ${lock?.text || ""}`.trim();
+  const stage = current?.stage_zh ? `，跑到「${current.stage_zh}」` : "";
+  const command = lock?.holder?.command ? ` ${lock.holder.command}` : "";
+  const last = current?.lastEvent_zh ? ` ${current.lastEvent_zh}` : "";
+  return `${stageBarLabel("readOnlyTip", { who, stage, command })}${last}`;
+});
+const spendLabel = computed(() => formatSpent(spend.value ?? { knownUsd: ledger.cashUsd, unknownCount: ledger.unknownCount, subscriptionCount: ledger.subscriptionCount }));
+const spendTip = computed(() => stageBarLabel("spendTip", {
+  cash: (spend.value?.knownUsd ?? ledger.cashUsd).toFixed(2),
+  subs: spend.value?.subscriptionCount ?? ledger.subscriptionCount,
+}));
+
+const runDialogVisible = ref(false);
+const runDialogMounted = ref(false);
+const runDialogTarget = ref<C2dRunTarget | null>(null);
+const runDialogFromStage = ref<"upstream_01" | null>(null);
 
 const animaticVisible = ref(false);
 const animaticIdx = ref(0);
@@ -405,7 +447,6 @@ useVideoSegment(animaticVideoEl, () => (animaticMedia.value?.kind === "video" ? 
 const newForm = reactive({
   title: "",
   aspectRatio: "16:9",
-  pauseAt02a: true,
   scriptText: "",
 });
 
@@ -418,7 +459,7 @@ const activeProjectId = computed(() => {
 let eventSource: EventSource | null = null;
 let jobPollTimer: ReturnType<typeof setInterval> | null = null;
 let runLockTimer: ReturnType<typeof setInterval> | null = null;
-let stopModeListen: (() => void) | null = null;
+let runLockTicks = 0;
 
 const STAGE_LABEL_KEYS = { "01": "stage01", "02A": "stage02A", "02B": "stage02B", "03": "stage03", "04": "stage04", "05": "stage05" } as const;
 
@@ -432,15 +473,10 @@ function navigateStage(stageId: string) {
   props.focusStage?.(stageId);
 }
 
-async function changeExecMode(mode: C2dExecutionMode) {
-  const prev = execMode.value;
-  try {
-    const confirmed = await setC2dExecutionMode(mode);
-    execMode.value = confirmed;
-  } catch (err) {
-    execMode.value = prev;
-    ElMessage.error(err instanceof Error ? err.message : stageBarLabel("modeSwitchFailed"));
-  }
+/** Every card follows this (useC2dRunState): read-only greys their write buttons, previs_ready shows 开始出片. */
+function publishRunState(projectId: string) {
+  if (!projectId) return;
+  emitC2dRunState({ projectId, readOnly: readOnly.value, runLock: runLock.value, run: run.value });
 }
 
 function watchActiveJobsUntilSettled(projectId: string) {
@@ -481,12 +517,23 @@ function watchActiveJobsUntilSettled(projectId: string) {
 
 // A runner can start or stop outside the Studio: poll the cheap jobs endpoint, refresh the graph when it stops.
 function applyRunLock(next: RunLockView | null, projectId: string) {
-  const was = runLock.value;
+  const wasReadOnly = readOnly.value;
   runLock.value = next;
-  const stopped = !!was?.readOnly && !next?.readOnly;
-  const started = !was?.readOnly && !!next?.readOnly;
-  if (stopped) void refreshCurrentGraph(projectId, true);
-  else if (started) ElMessage.warning({ message: `项目${next?.label || "运行中·只读"}：${next?.text || ""}`, grouping: true });
+  const nowReadOnly = readOnly.value;
+  publishRunState(projectId);
+  if (wasReadOnly && !nowReadOnly) void refreshCurrentGraph(projectId, true);
+  else if (!wasReadOnly && nowReadOnly) ElMessage.warning({ message: `${stageBarLabel("readOnly")}：${readOnlyTip.value}`, grouping: true });
+}
+
+// While running, the run's stage and spend are read from the graph every ~15 s (the canvas itself is left alone).
+async function refreshRunSummary(projectId: string) {
+  try {
+    const graph = await c2dGet<GraphSummary>("graph", { projectId });
+    if (projectId !== activeProjectId.value) return;
+    applyProjectFields(graph, projectId);
+  } catch {
+    // keep the last known state
+  }
 }
 
 async function pollRunLock() {
@@ -495,23 +542,31 @@ async function pollRunLock() {
   try {
     const data = await http<{ runLock?: RunLockView | null }>({ method: "GET", url: "/api/c2d/jobs", params: { projectId: pid } });
     if (pid === activeProjectId.value && data.runLock !== undefined) applyRunLock(data.runLock, pid);
+    if (pid === activeProjectId.value && readOnly.value && ++runLockTicks % 3 === 0) await refreshRunSummary(pid);
   } catch {
     // the next tick retries; the stage bar keeps the last known state
   }
 }
 
-function applyGraphSummary(graph: SyncResponse["graph"]) {
+function applyProjectFields(graph: GraphSummary, projectId: string) {
   stages.value = graph.stages || stages.value;
-  pausedAt02a.value = !!graph.project?.pausedAt02a;
   runLock.value = graph.project?.runLock ?? null;
-  compileIssues.value = Array.isArray(graph.compileIssues) ? graph.compileIssues : [];
+  run.value = graph.project?.run ?? null;
+  spend.value = graph.project?.spend ?? null;
   ledger.knownUsd = graph.ledger?.knownUsd ?? 0;
   ledger.cashUsd = graph.ledger?.cashUsd ?? ledger.knownUsd;
   ledger.subscriptionEquivalentUsd = graph.ledger?.subscriptionEquivalentUsd ?? 0;
   ledger.subscriptionCount = graph.ledger?.subscriptionCount ?? 0;
-  ledger.dryPreviewCount = graph.ledger?.dryPreviewCount ?? 0;
+  ledger.unknownCount = graph.ledger?.unknownCount ?? 0;
+  publishRunState(projectId);
+}
+
+function applyGraphSummary(graph: SyncResponse["graph"], projectId: string) {
+  compileIssues.value = Array.isArray(graph.compileIssues) ? graph.compileIssues : [];
   beats02b.value = graph.beats02b || [];
   storyline.value = graph.storyline ?? null;
+  callShots.value = Object.fromEntries((graph.calls04 ?? []).map(call => [call.callId, call.shotIds ?? []]));
+  applyProjectFields(graph, projectId);
 }
 
 async function loadProjectList() {
@@ -554,7 +609,7 @@ async function syncAndApply(projectId: string, opts: { reloadCanvasFile?: boolea
     url: "/api/c2d/syncCanvas",
     data: { projectId, resetLayout: !!opts.resetLayout, fallback: true, ...(opts.view ? { view: opts.view } : {}) },
   });
-  applyGraphSummary(synced.graph);
+  applyGraphSummary(synced.graph, synced.projectId || projectId);
   if (synced.workspaceDirectory && workspaceStore.project?.directory !== synced.workspaceDirectory) {
     await workspaceStore.openProject(synced.workspaceDirectory);
   }
@@ -671,76 +726,82 @@ function connectEvents(projectId: string) {
   eventSource = es;
 }
 
-async function handleRunCommand(cmd: string) {
-  if (cmd === "APPROVE_02A") {
-    await release02aGate();
+function openRunDialog(detail: C2dOpenRunDialogDetail) {
+  if (detail.projectId && detail.projectId !== activeProjectId.value) return;
+  if (!activeProjectId.value) return;
+  runDialogTarget.value = detail.target === "continue" ? "continue" : null;
+  runDialogFromStage.value = detail.fromStage === "upstream_01" ? "upstream_01" : null;
+  runDialogMounted.value = true;
+  runDialogVisible.value = true;
+}
+
+function handleOpenRunDialogEvent(ev: Event) {
+  openRunDialog((ev as CustomEvent<C2dOpenRunDialogDetail>).detail ?? {});
+}
+
+function onRunStarted() {
+  const pid = activeProjectId.value;
+  if (!pid) return;
+  watchActiveJobsUntilSettled(pid);
+  void pollRunLock();
+  void refreshCurrentGraph(pid, true);
+}
+
+async function stopRun() {
+  const pid = activeProjectId.value;
+  if (!pid || stopping.value) return;
+  const ok = await ElMessageBox.confirm(stageBarLabel("stopConfirm"), stageBarLabel("stopTitle"), {
+    confirmButtonText: stageBarLabel("stopConfirmButton"),
+    cancelButtonText: stageBarLabel("cancel"),
+    type: "warning",
+    distinguishCancelAndClose: true,
+  }).then(() => true, () => false);
+  if (!ok) return;
+  stopping.value = true;
+  try {
+    const res = await c2dPost<{ ok?: boolean; message_zh?: string }>("runStop", { projectId: pid });
+    ElMessage.info(res?.message_zh || stageBarLabel("stopSent"));
+    await pollRunLock();
+  } catch (err) {
+    if (err instanceof C2dApiError && err.errorCode === "not_studio_run") ElMessage.warning(stageBarLabel("stopOnlyStudio"));
+    else ElMessage.error(err instanceof Error ? err.message : stageBarLabel("stopFailed"));
+  } finally {
+    stopping.value = false;
+  }
+}
+
+// The first shot of a segment: from calls04, else the first beat whose whitebox belongs to the call.
+function firstShotOfCall(callId: string) {
+  const fromCalls = callShots.value[callId]?.[0];
+  if (fromCalls) return fromCalls;
+  return beats02b.value.find(b => b.whitebox?.callId === callId)?.shotId ?? null;
+}
+
+// 「哪里不满意」 from the cut panel: reveal and focus the segment's first shot card, then hand the request to it.
+async function routeRevise(detail: C2dOpenReviseDetail) {
+  const pid = activeProjectId.value;
+  if (!pid) return;
+  const shotId = firstShotOfCall(detail.callId);
+  if (!shotId) {
+    ElMessage.warning(stageBarLabel("reviseNoShot", { call: detail.callId }));
     return;
   }
-  await triggerStage(cmd);
+  const routed: C2dOpenReviseDetail = { ...detail, projectId: pid, routedShotId: shotId };
+  setC2dPendingRevise(routed);
+  const section = (storyline.value?.frames ?? []).flatMap(f => f.sections).find(sec => sec.shotIds?.includes(shotId));
+  if (section && !section.expanded) {
+    await queueViewOp({ op: "reveal", sectionId: section.sectionId });
+    await waitForCanvas();
+  }
+  props.focusStage?.(`ids:c2d_beat_${shotId}`);
+  emitC2dOpenRevise(routed);
 }
 
-async function triggerStage(stageId: string) {
-  const pid = activeProjectId.value;
-  if (!pid) return;
-  const existingDone = stages.value.some(s => s.id === stageId && s.status === "done");
-  const modeLabel = execMode.value === "live" ? stageBarLabel("modeLive") : stageBarLabel("modeOffline");
-  if (existingDone || execMode.value === "live" || stageId === "ALL") {
-    // Stage 05 only re-exports the film from the current takes and cut points: no AI, no re-edit, no cost.
-    const exportOnly = stageId === "05";
-    const allNote = stageId === "ALL" ? stageBarLabel("allNote") : "";
-    const confirmed = await ElMessageBox.confirm(
-      exportOnly
-        ? stageBarLabel("exportConfirm")
-        : stageBarLabel(existingDone ? "rerunConfirm" : "runConfirm", { stage: stageId, mode: modeLabel, note: allNote }),
-      exportOnly ? stageBarLabel("exportTitle") : stageBarLabel("runTitle", { stage: stageId }),
-      {
-        type: execMode.value === "live" || existingDone ? "warning" : "info",
-        confirmButtonText: stageBarLabel("confirmRun"),
-        cancelButtonText: stageBarLabel("cancel"),
-      },
-    ).then(() => true, () => false);
-    if (!confirmed) return;
-  }
-
-  busy.value = true;
-  try {
-    await http({
-      method: "POST",
-      url: "/api/c2d/runStage",
-      data: {
-        projectId: pid,
-        stage: stageId,
-        executionMode: execMode.value,
-        forceOverwrite: existingDone,
-      },
-    });
-    watchActiveJobsUntilSettled(pid);
-    ElMessage.success(stageBarLabel("started", { stage: stageId, mode: modeLabel }));
-  } catch (err) {
-    ElMessage.error(err instanceof Error ? err.message : stageBarLabel("startFailed"));
-  } finally {
-    busy.value = false;
-  }
-}
-
-async function release02aGate() {
-  const pid = activeProjectId.value;
-  if (!pid) return;
-  busy.value = true;
-  try {
-    await http({
-      method: "POST",
-      url: "/api/c2d/approve02a",
-      data: { projectId: pid },
-    });
-    pausedAt02a.value = false;
-    ElMessage.success(stageBarLabel("released02a"));
-    await refreshCurrentGraph(pid, false);
-  } catch (err) {
-    ElMessage.error(err instanceof Error ? err.message : stageBarLabel("releaseFailed"));
-  } finally {
-    busy.value = false;
-  }
+function handleOpenReviseEvent(ev: Event) {
+  const detail = (ev as CustomEvent<C2dOpenReviseDetail>).detail;
+  if (!detail?.callId || detail.routedShotId) return;
+  if (detail.projectId && detail.projectId !== activeProjectId.value) return;
+  void routeRevise(detail);
 }
 
 function clearAnimaticTimer() {
@@ -856,14 +917,14 @@ async function submitCreate() {
         title: newForm.title || "新建短剧项目",
         scriptText: newForm.scriptText,
         aspectRatio: newForm.aspectRatio,
-        pauseAt02a: newForm.pauseAt02a,
       },
     });
     createVisible.value = false;
     newForm.scriptText = "";
     await loadProjectList();
     await switchProject(res.projectId);
-    ElMessage.success("新项目已创建并生成画布");
+    ElMessage.success("项目已登记（还没有生成任何东西）；请选择出片方式");
+    openRunDialog({ projectId: res.projectId });
   } catch (err) {
     ElMessage.error(err instanceof Error ? err.message : "创建失败");
   } finally {
@@ -892,16 +953,8 @@ onMounted(() => {
   window.addEventListener("c2dRefresh", handleCustomRefresh);
   window.addEventListener("c2dOpenAnimatic", handleOpenAnimaticEvent);
   window.addEventListener("c2dStorylineView", handleStorylineView);
-  stopModeListen = onC2dExecutionModeChange((mode) => {
-    execMode.value = mode;
-  });
-  void setC2dExecutionMode(execMode.value)
-    .then((confirmed) => {
-      execMode.value = confirmed;
-    })
-    .catch(() => {
-      execMode.value = "dry";
-    });
+  window.addEventListener("c2dOpenRunDialog", handleOpenRunDialogEvent);
+  window.addEventListener("c2dOpenRevise", handleOpenReviseEvent);
   void loadProjectList().catch(() => undefined);
   runLockTimer = setInterval(() => void pollRunLock(), 5000);
 });
@@ -910,7 +963,8 @@ onScopeDispose(() => {
   window.removeEventListener("c2dRefresh", handleCustomRefresh);
   window.removeEventListener("c2dOpenAnimatic", handleOpenAnimaticEvent);
   window.removeEventListener("c2dStorylineView", handleStorylineView);
-  stopModeListen?.();
+  window.removeEventListener("c2dOpenRunDialog", handleOpenRunDialogEvent);
+  window.removeEventListener("c2dOpenRevise", handleOpenReviseEvent);
   stopAnimaticTimer();
   eventSource?.close();
   if (jobPollTimer) {
@@ -1080,34 +1134,6 @@ onScopeDispose(() => {
     }
   }
 
-  .modeToggle {
-    display: inline-flex;
-    border: 1px solid var(--el-border-color);
-    border-radius: 6px;
-    overflow: hidden;
-
-    .modeBtn {
-      border: 0;
-      padding: 2px 7px;
-      font-size: 11px;
-      background: var(--el-fill-color-blank);
-      color: var(--el-text-color-secondary);
-      cursor: pointer;
-      white-space: nowrap;
-
-      &.active {
-        background: #0ea5e9;
-        color: #fff;
-        font-weight: 600;
-      }
-
-      &.live.active {
-        background: #f59e0b;
-        color: #0f172a;
-      }
-    }
-  }
-
   .ledgerBadge {
     font-size: 11px;
     padding: 2px 7px;
@@ -1122,6 +1148,13 @@ onScopeDispose(() => {
   display: flex;
   flex-direction: column;
   gap: 12px;
+
+  .createHint {
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--el-text-color-secondary);
+  }
 
   .formRow {
     display: flex;
