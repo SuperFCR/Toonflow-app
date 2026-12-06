@@ -20,6 +20,7 @@ export type WhiteboxVideo = WhiteboxMedia & {
 };
 export type WhiteboxGodview = WhiteboxMedia & { location: string };
 export type WhiteboxCameraPrimitive = { op: string; [field: string]: unknown };
+export type WhiteboxCameraSource = "auto" | "user_patch";
 export type WhiteboxCamera = {
   sourceMove: string;
   sourceMotion: string;
@@ -27,9 +28,27 @@ export type WhiteboxCamera = {
   newTerm: boolean;
   note: string;
   measuredText: string;
+  /** Missing on sidecars without hand-set camera paths. */
+  cameraSource?: WhiteboxCameraSource;
 };
 export type WhiteboxIssue = { code: string; severity: WhiteboxIssueSeverity; stage: WhiteboxIssueStage; entity: string | null; detail: string };
 export type WhiteboxAutoCorrection = { action: string; factor: number | null };
+
+export type CameraEditState = "none" | "pending" | "applied" | "stale";
+export type CameraEditReason = "not_web" | "overlay" | "level_l1_l2" | "no_stage03";
+export type CameraPatchSource = "desk" | "ai_replan_note";
+/** Hand-set camera path of one shot (Stage 03 patch file vs. the rendered whitebox). */
+export type BeatCameraEdit = {
+  supported: boolean;
+  reason: CameraEditReason | null;
+  state: CameraEditState;
+  source: CameraPatchSource | null;
+  note: string;
+  updatedAt: string | null;
+  patchSha: string | null;
+  keyframeCount: number;
+  staleReason: string | null;
+};
 
 export type BeatWhitebox = {
   renderer: WhiteboxRenderer | null;
@@ -45,6 +64,9 @@ export type BeatWhitebox = {
   camera: WhiteboxCamera | null;
   issues: WhiteboxIssue[];
   autoCorrected: WhiteboxAutoCorrection[];
+  /** The 04 call that holds this shot; missing on older sidecars. */
+  callId?: string | null;
+  cameraEdit?: BeatCameraEdit | null;
 };
 
 export type GraphWhitebox = {
@@ -90,7 +112,59 @@ export const whiteboxTerms = {
   wholeFile: { zh: "整段", en: "whole clip" },
   approx: { zh: "约", en: "about" },
   seconds: { zh: "秒", en: "s" },
+  cameraDesk: { zh: "手控运镜", en: "Hand-set camera" },
+  fixSegment: { zh: "修这一段", en: "Fix this segment" },
+  cameraEditUnavailable: { zh: "手控运镜不可用", en: "Hand-set camera unavailable" },
+  cameraSource: { zh: "机位来源", en: "Camera source" },
+  applyFree: { zh: "按新轨迹重做预演（免费，不调用大模型）", en: "Redo the previs with this path (free, no AI)" },
+  clearFree: { zh: "回到自动机位（免费，不调用大模型）", en: "Back to the automatic camera (free, no AI)" },
+  markedCallsHint: {
+    zh: "这些段已有生成视频：{calls}。重做预演后它们会标为『条件已变·待确认』，不会自动重拍，也不花钱。要重拍请用『修这一段』。",
+    en: "These segments already have videos: {calls}. After the previs is redone they are marked \"conditions changed, to confirm\"; nothing is re-shot or paid. To re-shoot, use \"Fix this segment\".",
+  },
+  draftVideoDropped: {
+    zh: "这样改后，本段白模视频不会送给视频模型（整段调用只用静帧）",
+    en: "With this path the whitebox video is not sent to the video model (the whole call uses stills only)",
+  },
+  quotaNotReset: { zh: "每段最多生成 {max} 次，人工修改不会重置次数", en: "At most {max} takes per segment; a manual fix does not reset the count" },
+  inexactImpact: { zh: "至少这些段；AI 规划完若范围变大，会停下来再问你", en: "At least these segments; if the AI re-plan widens the scope, it stops and asks again" },
+  costUnknown: { zh: "费用未知", en: "Cost unknown" },
 } satisfies Record<string, Term>;
+
+export const cameraEditStateTerms: Record<CameraEditState, Term> = {
+  none: { zh: "机位：自动", en: "Camera: automatic" },
+  pending: { zh: "机位：手控·待重做预演", en: "Camera: hand-set, previs not redone yet" },
+  applied: { zh: "机位：手控·已生效", en: "Camera: hand-set, in effect" },
+  stale: { zh: "机位：手控·已失效（02B 或场景已变）", en: "Camera: hand-set, outdated (02B or the scene changed)" },
+};
+
+export const cameraEditReasonTerms: Record<CameraEditReason, Term> = {
+  not_web: { zh: "暂不支持：本项目用 Blender 白模，手控运镜只支持网页白模", en: "Not supported: this project uses the Blender whitebox; hand-set cameras need the web whitebox" },
+  overlay: { zh: "暂不支持：项目在只读目录，不能写入", en: "Not supported: the project is in a read-only folder" },
+  level_l1_l2: { zh: "本镜为 L1/L2，白模不参与视频生成，改机位没有效果", en: "L1/L2 shot: its whitebox does not reach video generation, so a camera edit has no effect" },
+  no_stage03: { zh: "还没有 03 白模", en: "No Stage 03 whitebox yet" },
+};
+
+// not_web also covers Studio's offline preview projects, which are not Blender.
+const studioPreviewNotWeb: Term = {
+  zh: "暂不支持：本项目是 Studio 离线预览，手控运镜只支持网页白模",
+  en: "Not supported: this is a Studio offline preview; hand-set cameras need the web whitebox",
+};
+
+export const cameraStaleReasonTerms: Record<string, Term> = {
+  spec_changed: { zh: "02B 分镜已改", en: "The 02B shot changed" },
+  scene_changed: { zh: "场景或人物走位已变", en: "The scene or blocking changed" },
+  shot_missing: { zh: "镜头已不存在", en: "The shot no longer exists" },
+  level_not_rendered: { zh: "控制级已不是 L3/L4", en: "The shot is no longer L3/L4" },
+  invalid: { zh: "记录不合法", en: "Invalid record" },
+};
+
+export const cameraSourceTerms: Record<WhiteboxCameraSource | CameraPatchSource, Term> = {
+  auto: { zh: "自动", en: "Automatic" },
+  user_patch: { zh: "手控轨迹", en: "Hand-set path" },
+  desk: { zh: "预演台手调", en: "Set on the previs desk" },
+  ai_replan_note: { zh: "一句话 AI 重规划", en: "AI re-plan from a note" },
+};
 
 export const rendererTerms: Record<WhiteboxRenderer, Term> = {
   web: { zh: "网页白模", en: "Web whitebox (three.js)" },
@@ -243,6 +317,24 @@ export function severityLabel(severity: string, lang = DEFAULT_WHITEBOX_LANG) {
 /** Readable name of an issue code; unknown codes come back unchanged. */
 export function issueLabel(code: string, lang = DEFAULT_WHITEBOX_LANG) {
   return pick(issueCodeTerms, code, lang);
+}
+
+export function cameraEditStateLabel(state: string, lang = DEFAULT_WHITEBOX_LANG) {
+  return pick(cameraEditStateTerms, state, lang);
+}
+
+/** Why a shot's camera cannot be hand-set; pass the renderer so offline preview projects are not called Blender. */
+export function cameraEditReasonLabel(reason: string, renderer?: string | null, lang = DEFAULT_WHITEBOX_LANG) {
+  if (reason === "not_web" && renderer === "studio_preview") return studioPreviewNotWeb[lang];
+  return pick(cameraEditReasonTerms, reason, lang);
+}
+
+export function cameraStaleReasonLabel(reason: string, lang = DEFAULT_WHITEBOX_LANG) {
+  return pick(cameraStaleReasonTerms, reason, lang);
+}
+
+export function cameraSourceLabel(source: string, lang = DEFAULT_WHITEBOX_LANG) {
+  return pick(cameraSourceTerms, source, lang);
 }
 
 export function countIssues(issues: readonly WhiteboxIssue[] | null | undefined) {
