@@ -53,6 +53,22 @@
         </el-tooltip>
       </div>
 
+      <div v-if="wb && sceneReview && (sceneReview.pending || reviewing)" class="cameraRow nodrag nopan" @pointerdown.stop>
+        <el-tooltip :content="sceneReviewTip" placement="top" :showArrow="false" :popperStyle="{ maxWidth: '320px', lineHeight: '1.6' }">
+          <el-tag size="small" type="warning" effect="plain">{{ sceneReviewStateLabel(sceneReview.state) }} · {{ sceneReview.sceneId }}</el-tag>
+        </el-tooltip>
+        <el-button
+          v-if="sceneReview.canRequest"
+          size="small"
+          text
+          type="warning"
+          :loading="reviewing"
+          :disabled="reviewing"
+          @click.stop="requestSceneReview">
+          {{ reviewing ? wbTerm("sceneReviewRunning") : wbTerm("sceneReviewButton") }}
+        </el-button>
+      </div>
+
       <template v-if="media.kind === 'video'">
         <video ref="cardVideo" :src="media.url" controls preload="metadata" class="draftMedia nodrag nopan" @pointerdown.stop />
         <div v-if="mediaCaption" class="mediaCaption">{{ wbTerm("segment") }} · {{ mediaCaption }}</div>
@@ -213,10 +229,10 @@
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, ref, useTemplateRef, watch, watchEffect } from "vue";
+import { computed, onBeforeUnmount, reactive, ref, useTemplateRef, watch, watchEffect } from "vue";
 import { useVueFlow } from "@vue-flow/core";
 import { IconCamera } from "@tabler/icons-vue";
-import { ElButton, ElDialog, ElImage, ElInput, ElInputNumber, ElMessage, ElOption, ElSelect, ElTag, ElTooltip } from "element-plus";
+import { ElButton, ElDialog, ElImage, ElInput, ElInputNumber, ElMessage, ElMessageBox, ElOption, ElSelect, ElTag, ElTooltip } from "element-plus";
 import { nodeSkeleton, nodeTools, useNode, z, type NodeHandle } from "@toonflow/nodes-scaffold/runtime";
 import { c2dPost, emitC2dRefresh } from "@toonflow/node-shared/c2dClient";
 import {
@@ -232,12 +248,14 @@ import {
   notRenderedLabel,
   rendererLabel,
   resolveBeatMedia,
+  sceneReviewStateLabel,
   segmentCaption,
   severityLabel,
   wbTerm,
   whiteboxNotice,
   type BeatMediaFields,
 } from "@toonflow/node-shared/c2dWhitebox";
+import { activeSceneReviewJob, startSceneReview, waitC2dJob, type SceneReviewJobResult } from "@toonflow/node-shared/c2dCameraEdit";
 import { useVideoSegment } from "@toonflow/node-shared/useVideoSegment";
 import cameraDesk from "./cameraDesk.vue";
 import fixDialog from "./fixDialog.vue";
@@ -348,6 +366,74 @@ function openFix() {
   fixMounted.value = true;
   fixVisible.value = true;
 }
+
+// B13: after a hand-set camera apply the scene is 「待复审」; the gate does not review it, the user asks here (LLM).
+const sceneReview = computed(() => wb.value?.sceneReview ?? null);
+const reviewing = ref(false);
+const sceneReviewTip = computed(() => {
+  const review = sceneReview.value;
+  if (!review) return "";
+  const last = review.lastVerdict
+    ? `上次结论：${sceneReviewStateLabel(review.lastVerdict)}${review.lastReason ? `（${review.lastReason}）` : ""}`
+    : "还没有审查结论";
+  return [review.message, last].filter(Boolean).join(" ");
+});
+let reviewAbort: AbortController | null = null;
+
+async function followSceneReview(projectId: string, jobId: string) {
+  reviewAbort?.abort();
+  const abort = new AbortController();
+  reviewAbort = abort;
+  reviewing.value = true;
+  try {
+    const job = await waitC2dJob<SceneReviewJobResult>(projectId, jobId, undefined, { signal: abort.signal });
+    const result = job.result;
+    if (job.status === "succeeded" && result?.ok) ElMessage.success(result.message);
+    else ElMessage.warning(result?.message || job.error || "复查没有完成，本场仍是待复审");
+    emitC2dRefresh(projectId);
+  } catch (err) {
+    if (!abort.signal.aborted) ElMessage.error(err instanceof Error ? err.message : String(err));
+  } finally {
+    if (reviewAbort === abort) reviewing.value = false;
+  }
+}
+
+async function requestSceneReview() {
+  const review = sceneReview.value;
+  const projectId = beat.value.projectId;
+  if (!review || !projectId || reviewing.value) return;
+  try {
+    await ElMessageBox.confirm(wbTerm("sceneReviewConfirm").replace("{scene}", review.sceneId), wbTerm("sceneReviewButton"), {
+      confirmButtonText: "调用大模型复查",
+      cancelButtonText: "取消",
+      type: "warning",
+    });
+  } catch {
+    return;
+  }
+  try {
+    const { job } = await startSceneReview(projectId, review.sceneId);
+    void followSceneReview(projectId, job.jobId);
+  } catch (err) {
+    ElMessage.error(err instanceof Error ? err.message : String(err));
+  }
+}
+
+// A review started from another card of the same scene (or before a reload) shows here as 复查中 too.
+watch(
+  () => [beat.value.projectId, sceneReview.value?.sceneId, sceneReview.value?.pending] as const,
+  async ([projectId, sceneId, pending]) => {
+    if (!projectId || !sceneId || !pending || reviewing.value) return;
+    try {
+      const job = await activeSceneReviewJob(projectId, sceneId);
+      if (job) void followSceneReview(projectId, job.jobId);
+    } catch {
+      // the button stays; a click gets the sidecar's busy answer
+    }
+  },
+  { immediate: true },
+);
+onBeforeUnmount(() => reviewAbort?.abort());
 
 const issueGroups = computed(() => {
   const stages = [...new Set(["pre", "post", "review", ...wbIssues.value.map(i => i.stage)])];

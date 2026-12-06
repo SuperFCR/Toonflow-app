@@ -50,6 +50,23 @@ export type BeatCameraEdit = {
   staleReason: string | null;
 };
 
+export type SceneReviewState = "pending" | "passed" | "blocked" | "unavailable" | "none";
+/**
+ * B13: the semantic review of the beat's scene (web whitebox only). After a hand-set camera apply the scene is
+ * "pending" (待复审): the gate does not review it by itself; the user asks for it (calls the LLM).
+ */
+export type BeatSceneReview = {
+  sceneId: string;
+  state: SceneReviewState;
+  label: string | null;
+  pending: boolean;
+  pendingSince: string | null;
+  lastVerdict: "passed" | "blocked" | "unavailable" | null;
+  lastReason: string;
+  message: string;
+  canRequest: boolean;
+};
+
 export type BeatWhitebox = {
   renderer: WhiteboxRenderer | null;
   controlLevel: "L1" | "L2" | "L3" | "L4" | null;
@@ -67,6 +84,8 @@ export type BeatWhitebox = {
   /** The 04 call that holds this shot; missing on older sidecars. */
   callId?: string | null;
   cameraEdit?: BeatCameraEdit | null;
+  /** Missing on sidecars without B13. */
+  sceneReview?: BeatSceneReview | null;
 };
 
 export type GraphWhitebox = {
@@ -129,7 +148,21 @@ export const whiteboxTerms = {
   quotaNotReset: { zh: "每段最多生成 {max} 次，人工修改不会重置次数", en: "At most {max} takes per segment; a manual fix does not reset the count" },
   inexactImpact: { zh: "至少这些段；AI 规划完若范围变大，会停下来再问你", en: "At least these segments; if the AI re-plan widens the scope, it stops and asks again" },
   costUnknown: { zh: "费用未知", en: "Cost unknown" },
+  sceneReviewButton: { zh: "大模型复查本场白模（调用大模型）", en: "AI review of this scene's whitebox (calls the LLM)" },
+  sceneReviewRunning: { zh: "复查中…", en: "Reviewing…" },
+  sceneReviewConfirm: {
+    zh: "将调用大模型复查场景 {scene} 的白模（不花视频钱）。画面与上次审查相同时沿用上次结论，不调用。继续吗？",
+    en: "This asks the LLM to review the whitebox of scene {scene} (no video cost). If the images did not change since the last review, the last verdict is kept without a call. Continue?",
+  },
 } satisfies Record<string, Term>;
+
+export const sceneReviewStateTerms: Record<SceneReviewState, Term> = {
+  pending: { zh: "待复审", en: "Review pending" },
+  passed: { zh: "审查通过", en: "Review passed" },
+  blocked: { zh: "审查未通过", en: "Review failed" },
+  unavailable: { zh: "审查无结论", en: "No review verdict" },
+  none: { zh: "未审查", en: "Not reviewed" },
+};
 
 export const cameraEditStateTerms: Record<CameraEditState, Term> = {
   none: { zh: "机位：自动", en: "Camera: automatic" },
@@ -331,6 +364,10 @@ export function cameraEditReasonLabel(reason: string, renderer?: string | null, 
 
 export function cameraStaleReasonLabel(reason: string, lang = DEFAULT_WHITEBOX_LANG) {
   return pick(cameraStaleReasonTerms, reason, lang);
+}
+
+export function sceneReviewStateLabel(state: string, lang = DEFAULT_WHITEBOX_LANG) {
+  return sceneReviewStateTerms[state as SceneReviewState]?.[lang] ?? state;
 }
 
 export function cameraSourceLabel(source: string, lang = DEFAULT_WHITEBOX_LANG) {
