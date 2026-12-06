@@ -73,7 +73,7 @@
           <p v-if="u.detail" class="muted">{{ u.detail }}</p>
           <ul v-if="u.lines?.length">
             <li v-for="ln in u.lines" :key="ln.lineId">
-              <span class="mono">{{ ln.lineId }}</span><span v-if="ln.sceneId" class="muted"> {{ ln.sceneId }}</span>
+              <span class="mono">{{ ln.lineId }}</span><span v-if="ln.sceneId" class="muted sceneTag">{{ ln.sceneId }}</span>
               <span class="why">{{ ln.why }}</span> {{ ln.text }}
             </li>
           </ul>
@@ -222,6 +222,16 @@ function focusUpstream(u: Upstream) {
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+
+  // The last segment is the short review verdict; keep it readable and let the longer ones shrink.
+  .seg:last-child {
+    flex-shrink: 0;
+    max-width: 45%;
+  }
+}
+
+.sceneTag {
+  margin-left: 4px;
 }
 
 .seg {
