@@ -30,6 +30,11 @@ const TERMS = {
   animatic: { zh: "预演", en: "Animatic" },
   release02a: { zh: "放行02A", en: "Release 02A" },
   modeAria: { zh: "运行计费模式", en: "Run and billing mode" },
+  compileIssues: { zh: "⚠ {n} 处数据读不出来", en: "⚠ {n} parts could not be read" },
+  compileIssuesTip: {
+    zh: "下面这些部分的项目文件格式异常，画布按缺失显示，不是真实数据：{list}",
+    en: "These parts have malformed project files and are shown as missing, not as real data: {list}",
+  },
   run: { zh: "运行", en: "Run" },
   run01: { zh: "运行 Stage 01 剧本建档", en: "Run Stage 01 script setup" },
   run02A: { zh: "运行 Stage 02A 资产补齐", en: "Run Stage 02A assets" },

@@ -73,6 +73,11 @@
           🔒 {{ runLock.label || "运行中·只读" }} · {{ runLock.holder?.entry || "命令行" }}
         </el-tag>
       </el-tooltip>
+      <el-tooltip v-if="compileIssues.length" :content="compileIssuesTip" placement="bottom" :showArrow="false">
+        <el-tag size="small" type="danger" effect="plain" class="runLockTag">
+          {{ stageBarLabel("compileIssues", { n: compileIssues.length }) }}
+        </el-tag>
+      </el-tooltip>
       <el-tag v-if="runningJobTitle" size="small" type="primary" effect="dark">
         ⏳ {{ runningJobTitle }} ({{ runningJobPct }}%)
       </el-tag>
@@ -322,8 +327,12 @@ type SyncResponse = {
     storyline?: StorylineSummary;
     beats02b?: BeatSummary[];
     toonflowCanvas?: { nodes?: unknown[]; edges?: unknown[] };
+    compileIssues?: CompileIssue[];
   };
 };
+
+/** A part of the project the sidecar could not read (malformed file): it is shown as missing, not as data. */
+type CompileIssue = { section: string; error?: string; detail?: string };
 
 const agentVisible = defineModel<boolean>("agentVisible", { default: false });
 
@@ -365,6 +374,10 @@ const scriptFileRef = ref<HTMLInputElement>();
 const runningJobTitle = ref("");
 const runningJobPct = ref(0);
 const runLock = ref<RunLockView | null>(null);
+const compileIssues = ref<CompileIssue[]>([]);
+const compileIssuesTip = computed(() => stageBarLabel("compileIssuesTip", {
+  list: compileIssues.value.map((i) => `${i.section}${i.error ? `（${i.error}）` : ""}`).join("；"),
+}));
 const runLockTip = computed(() => {
   const lock = runLock.value;
   if (!lock?.readOnly) return "";
@@ -491,6 +504,7 @@ function applyGraphSummary(graph: SyncResponse["graph"]) {
   stages.value = graph.stages || stages.value;
   pausedAt02a.value = !!graph.project?.pausedAt02a;
   runLock.value = graph.project?.runLock ?? null;
+  compileIssues.value = Array.isArray(graph.compileIssues) ? graph.compileIssues : [];
   ledger.knownUsd = graph.ledger?.knownUsd ?? 0;
   ledger.cashUsd = graph.ledger?.cashUsd ?? ledger.knownUsd;
   ledger.subscriptionEquivalentUsd = graph.ledger?.subscriptionEquivalentUsd ?? 0;
