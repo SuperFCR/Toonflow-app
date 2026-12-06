@@ -2,9 +2,9 @@
   <nodeSkeleton v-bind="nodeProps" :previewReady="true" :topVisible="Boolean(node.selected) && !busy" topWidth="max-content">
     <template #top>
       <div class="c2dTopToolbar nodrag nopan" @pointerdown.stop @mousedown.stop @dblclick.stop>
-        <el-button size="small" type="primary" @click.stop="openEdit">📝 Studio 批注</el-button>
-        <el-button size="small" @click.stop="openAnimatic">▶ 预演连播</el-button>
-        <el-button size="small" @click.stop="highlightUpstream">🔗 血缘高亮</el-button>
+        <el-button size="small" type="primary" @click.stop="openEdit">📝 {{ beatLabel("studioNote") }}</el-button>
+        <el-button size="small" @click.stop="openAnimatic">▶ {{ beatLabel("animatic") }}</el-button>
+        <el-button size="small" @click.stop="highlightUpstream">🔗 {{ beatLabel("lineageHighlight") }}</el-button>
       </div>
     </template>
 
@@ -17,7 +17,7 @@
           L-cut +{{ beat.audioHandleSec }}s
         </el-tag>
         <el-tag v-if="beat.onerTag" size="small" type="warning">🔗 {{ beat.onerTag }}</el-tag>
-        <el-tag v-if="beat.masterAudioSync" size="small" type="danger">🎵 锁拍</el-tag>
+        <el-tag v-if="beat.masterAudioSync" size="small" type="danger">🎵 {{ beatLabel("beatLock") }}</el-tag>
       </div>
 
       <div v-if="wb" class="wbRow">
@@ -68,56 +68,56 @@
       <div v-if="media.kind !== 'none' && wbNotice" class="wbHint">{{ notRenderedLabel(wbNotice) }}</div>
 
       <div v-if="beat.cameraPerspective || beat.secondaryMotion" class="goalText">{{ beat.cameraPerspective }} · {{ beat.secondaryMotion }}</div>
-      <div v-if="beat.masterAudioBinding?.track_id" class="goalText">母带 {{ beat.masterAudioBinding.track_id }} [{{ beat.masterAudioBinding.audio_t0 }}–{{ beat.masterAudioBinding.audio_t1 }}] {{ beat.masterAudioBinding.lyric_excerpt }}</div>
+      <div v-if="beat.masterAudioBinding?.track_id" class="goalText">{{ beatLabel("masterTrack") }} {{ beat.masterAudioBinding.track_id }} [{{ beat.masterAudioBinding.audio_t0 }}–{{ beat.masterAudioBinding.audio_t1 }}] {{ beat.masterAudioBinding.lyric_excerpt }}</div>
       <div v-if="beat.transitionFromPrev?.cut_motivation" class="goalText">{{ beat.cutTransition }} · {{ beat.transitionFromPrev.cut_motivation }}</div>
-      <div class="goalText">{{ beat.goal || "分镜叙事意图" }}</div>
+      <div class="goalText">{{ beat.goal || beatLabel("goalPlaceholder") }}</div>
       <div v-if="beat.studioNote" class="noteText">📝 {{ beat.studioNote }}</div>
 
       <div class="footerRow">
         <span class="metaText">{{ beat.sceneId }} · {{ beat.durationSec }}s</span>
         <div class="footerBtns nodrag nopan" @pointerdown.stop>
-          <el-button size="small" text @click.stop="highlightUpstream">🔗 血缘</el-button>
-          <el-button size="small" type="primary" plain @click.stop="openEdit">批注</el-button>
+          <el-button size="small" text @click.stop="highlightUpstream">🔗 {{ beatLabel("lineage") }}</el-button>
+          <el-button size="small" type="primary" plain @click.stop="openEdit">{{ beatLabel("note") }}</el-button>
         </div>
       </div>
     </div>
   </nodeSkeleton>
 
-  <el-dialog v-model="editVisible" :title="`Studio 批注 · ${beat.shotId}`" width="500px" appendToBody>
+  <el-dialog v-model="editVisible" :title="`${beatLabel('studioNote')} · ${beat.shotId}`" width="500px" appendToBody>
     <div class="readOnlyHint">
       <template v-if="beat.paramsReadOnly">
-        这个项目已经跑过原生 Stage 03，运镜、景别、机位朝向、时长等参数由流水线决定，这里只读。改机位请用『手控运镜』；这里只存批注，流水线不读。
+        {{ beatLabel("readOnlyNative") }}
         <div v-if="cameraEdit && !cameraEdit.supported">{{ cameraEditReasonLabel(cameraEdit.reason ?? "", wb?.renderer) }}</div>
       </template>
       <template v-else>
-        Offline 预览项目：改参数只影响 Studio 预览，改了的分镜对应的预览调用会标成待重拍。批注不会触发重拍。
+        {{ beatLabel("offlineHint") }}
       </template>
     </div>
     <div class="formGrid">
-      <label>批注</label>
-      <el-input v-model="form.note" type="textarea" :rows="3" maxlength="500" show-word-limit placeholder="写给自己或协作者的备注" />
-      <label>景别 (shotSize)</label>
+      <label>{{ beatLabel("note") }}</label>
+      <el-input v-model="form.note" type="textarea" :rows="3" maxlength="500" show-word-limit :placeholder="beatLabel('notePlaceholder')" />
+      <label>{{ beatLabel("shotSize") }}</label>
       <el-select v-model="form.shotSize" :disabled="readOnly">
         <el-option v-for="s in ['wide', 'full', 'medium', 'ECU', 'CU', 'MCU', 'MS', 'MLS', 'WS', 'EWS', 'OTS', 'POV']" :key="s" :label="s" :value="s" />
       </el-select>
-      <label>运镜 (cameraMotion)</label>
+      <label>{{ beatLabel("cameraMove") }}</label>
       <el-input v-model="form.cameraMotion" :disabled="readOnly" />
-      <label>控制级 (L1–L4)</label>
+      <label>{{ beatLabel("controlLevel") }}</label>
       <el-select v-model="form.controlLevel" :disabled="readOnly">
         <el-option v-for="lv in ['L1', 'L2', 'L3', 'L4']" :key="lv" :label="lv" :value="lv" />
       </el-select>
-      <label>机位朝向 Yaw (°)</label>
+      <label>{{ beatLabel("cameraYaw") }}</label>
       <el-input-number v-model="form.cameraYawDeg" :min="-180" :max="180" :step="5" :disabled="readOnly" />
-      <label>时长 (秒, 含手柄需 &lt;= 15s)</label>
+      <label>{{ beatLabel("duration") }}</label>
       <el-input-number v-model="form.durationSec" :min="0.5" :max="15" :step="0.5" :disabled="readOnly" />
-      <label>L/J-cut 声轨手柄 (秒)</label>
+      <label>{{ beatLabel("audioHandle") }}</label>
       <el-input-number v-model="form.audioHandleSec" :min="0" :max="5" :step="0.2" :disabled="readOnly" />
-      <label>镜头叙事描述</label>
+      <label>{{ beatLabel("goal") }}</label>
       <el-input v-model="form.goal" type="textarea" :rows="3" :disabled="readOnly" />
     </div>
     <template #footer>
-      <el-button @click="editVisible = false">取消</el-button>
-      <el-button type="primary" :loading="busy" @click="savePatch">{{ readOnly ? "保存批注" : "保存" }}</el-button>
+      <el-button @click="editVisible = false">{{ beatLabel("cancel") }}</el-button>
+      <el-button type="primary" :loading="busy" @click="savePatch">{{ readOnly ? beatLabel("saveNote") : beatLabel("save") }}</el-button>
     </template>
   </el-dialog>
 
@@ -239,6 +239,7 @@ import {
   type BeatMediaFields,
 } from "@toonflow/node-shared/c2dWhitebox";
 import { useVideoSegment } from "@toonflow/node-shared/useVideoSegment";
+import { beatLabel } from "./beatLabels";
 import cameraDesk from "./cameraDesk.vue";
 import fixDialog from "./fixDialog.vue";
 
@@ -331,7 +332,7 @@ const cameraTip = computed(() => {
   if (!edit) return "";
   if (edit.state === "stale") return edit.staleReason ? cameraStaleReasonLabel(edit.staleReason) : "";
   if (edit.state === "none") return "";
-  const parts = [edit.source ? cameraSourceLabel(edit.source) : "", edit.keyframeCount ? `${edit.keyframeCount} 个关键帧` : "", edit.note];
+  const parts = [edit.source ? cameraSourceLabel(edit.source) : "", edit.keyframeCount ? beatLabel("keyframes", { n: edit.keyframeCount }) : "", edit.note];
   return parts.filter(Boolean).join(" · ");
 });
 const deskVisible = ref(false);
@@ -422,7 +423,7 @@ function highlightUpstream() {
   if (matchedIds.length) {
     void flow.fitView({ nodes: matchedIds, padding: 0.2, maxZoom: 0.95, duration: 260 });
   }
-  ElMessage.info(`已聚焦 ${beat.value.shotId} 关联的 ${Math.max(0, matchedIds.length - 1)} 个上游 02A 资产`);
+  ElMessage.info(beatLabel("focusedSources", { shot: beat.value.shotId ?? "", n: Math.max(0, matchedIds.length - 1) }));
 }
 
 async function savePatch() {
@@ -444,11 +445,11 @@ async function savePatch() {
     const { note, ...params } = patch as Partial<ShotParams> & { note?: string };
     localPatch.value = { ...localPatch.value, ...params, ...(note === undefined ? {} : { studioNote: note }) };
     const marked = res?.affectedCalls?.length ?? 0;
-    ElMessage.success(marked ? `分镜 ${beat.value.shotId} 已保存，${marked} 个预览调用标为待重拍` : `分镜 ${beat.value.shotId} 已保存`);
+    ElMessage.success(marked ? beatLabel("savedMarked", { shot: beat.value.shotId, n: marked }) : beatLabel("saved", { shot: beat.value.shotId }));
     editVisible.value = false;
     emitC2dRefresh(beat.value.projectId);
   } catch (err) {
-    ElMessage.error(err instanceof Error ? err.message : "保存分镜失败");
+    ElMessage.error(err instanceof Error ? err.message : beatLabel("saveFailed"));
   } finally {
     busy.value = false;
   }

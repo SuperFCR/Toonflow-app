@@ -1,3 +1,4 @@
+import { currentC2dLang } from "./c2dLang";
 import type { VideoSegment } from "./useVideoSegment";
 
 // Stage 03 whitebox fields the Code2Verse Studio sidecar adds to graph.beats02b[i].whitebox and graph.whitebox.
@@ -90,6 +91,8 @@ export type BeatMediaFields = {
 
 export type WhiteboxLang = "zh" | "en";
 export const DEFAULT_WHITEBOX_LANG: WhiteboxLang = "zh";
+// Helpers below default to the host language (c2dLang: English for an English host, else Chinese).
+const hostLang = (): WhiteboxLang => currentC2dLang();
 type Term = Record<WhiteboxLang, string>;
 
 export const whiteboxTerms = {
@@ -300,46 +303,46 @@ function pick(map: Record<string, Term>, key: string, lang: WhiteboxLang) {
   return map[key]?.[lang] ?? key;
 }
 
-export function wbTerm(key: keyof typeof whiteboxTerms, lang = DEFAULT_WHITEBOX_LANG) {
+export function wbTerm(key: keyof typeof whiteboxTerms, lang: WhiteboxLang = hostLang()) {
   return whiteboxTerms[key][lang];
 }
 
-export function rendererLabel(renderer: string, lang = DEFAULT_WHITEBOX_LANG) {
+export function rendererLabel(renderer: string, lang: WhiteboxLang = hostLang()) {
   return pick(rendererTerms, renderer, lang);
 }
 
-export function notRenderedLabel(reason: string, lang = DEFAULT_WHITEBOX_LANG) {
+export function notRenderedLabel(reason: string, lang: WhiteboxLang = hostLang()) {
   return pick(notRenderedTerms, reason, lang);
 }
 
-export function issueStageLabel(stage: string, lang = DEFAULT_WHITEBOX_LANG) {
+export function issueStageLabel(stage: string, lang: WhiteboxLang = hostLang()) {
   return pick(issueStageTerms, stage, lang);
 }
 
-export function severityLabel(severity: string, lang = DEFAULT_WHITEBOX_LANG) {
+export function severityLabel(severity: string, lang: WhiteboxLang = hostLang()) {
   return pick(issueSeverityTerms, severity, lang);
 }
 
 /** Readable name of an issue code; unknown codes come back unchanged. */
-export function issueLabel(code: string, lang = DEFAULT_WHITEBOX_LANG) {
+export function issueLabel(code: string, lang: WhiteboxLang = hostLang()) {
   return pick(issueCodeTerms, code, lang);
 }
 
-export function cameraEditStateLabel(state: string, lang = DEFAULT_WHITEBOX_LANG) {
+export function cameraEditStateLabel(state: string, lang: WhiteboxLang = hostLang()) {
   return pick(cameraEditStateTerms, state, lang);
 }
 
 /** Why a shot's camera cannot be hand-set; pass the renderer so offline preview projects are not called Blender. */
-export function cameraEditReasonLabel(reason: string, renderer?: string | null, lang = DEFAULT_WHITEBOX_LANG) {
+export function cameraEditReasonLabel(reason: string, renderer?: string | null, lang: WhiteboxLang = hostLang()) {
   if (reason === "not_web" && renderer === "studio_preview") return studioPreviewNotWeb[lang];
   return pick(cameraEditReasonTerms, reason, lang);
 }
 
-export function cameraStaleReasonLabel(reason: string, lang = DEFAULT_WHITEBOX_LANG) {
+export function cameraStaleReasonLabel(reason: string, lang: WhiteboxLang = hostLang()) {
   return pick(cameraStaleReasonTerms, reason, lang);
 }
 
-export function cameraSourceLabel(source: string, lang = DEFAULT_WHITEBOX_LANG) {
+export function cameraSourceLabel(source: string, lang: WhiteboxLang = hostLang()) {
   return pick(cameraSourceTerms, source, lang);
 }
 
@@ -383,7 +386,7 @@ function formatPrimitive(prim: WhiteboxCameraPrimitive, lang: WhiteboxLang): str
 }
 
 /** Short readable text for a list of camera primitives, e.g. "机位 A1 右前 平视 · 移动 靠近 小幅". */
-export function formatPrimitives(prims: readonly WhiteboxCameraPrimitive[] | null | undefined, lang = DEFAULT_WHITEBOX_LANG) {
+export function formatPrimitives(prims: readonly WhiteboxCameraPrimitive[] | null | undefined, lang: WhiteboxLang = hostLang()) {
   return (prims ?? []).filter(p => p && typeof p.op === "string").map(p => formatPrimitive(p, lang)).join(" · ");
 }
 
@@ -394,7 +397,7 @@ function seconds(t: number) {
 /** e.g. "C03 · 约 1.2–3.4 秒". */
 export function segmentCaption(
   video: { callId?: string | null; t0: number; t1: number; wholeFile?: boolean; approx?: boolean },
-  lang = DEFAULT_WHITEBOX_LANG,
+  lang: WhiteboxLang = hostLang(),
 ) {
   const range = video.wholeFile
     ? wbTerm("wholeFile", lang)

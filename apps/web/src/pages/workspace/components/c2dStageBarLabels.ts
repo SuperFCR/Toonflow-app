@@ -1,0 +1,86 @@
+import { c2dFormat, c2dLang, type C2dTerm } from "@toonflow/node-shared/c2dLang";
+
+// zh/en labels of the Code2Verse stage bar (English terms from Code2Verse docs/c2d2v/glossary.yaml: 01 Script,
+// 02A Assets, 02B Storyboard, 03 Blockout, 04 Video, 05 Final cut, 成片 = Final film, 场景框 = story frame).
+// Follows the host language; Chinese by default.
+const TERMS = {
+  barAria: { zh: "Code2Verse 阶段与项目控制栏", en: "Code2Verse stages and project controls" },
+  pickProject: { zh: "选择统一纳管项目", en: "Choose a project" },
+  newScript: { zh: "+ 剧本", en: "+ Script" },
+  stageTip: { zh: "点击聚焦定位到该阶段泳道（不会重跑覆盖产物）", en: "Focus this stage's lane (does not re-run or overwrite anything)" },
+  stage01: { zh: "01 剧本", en: "01 Script" },
+  stage02A: { zh: "02A 资产", en: "02A Assets" },
+  stage02B: { zh: "02B 分镜", en: "02B Storyboard" },
+  stage03: { zh: "03 空间", en: "03 Blockout" },
+  stage04: { zh: "04 视频", en: "04 Video" },
+  stage05: { zh: "05 终剪", en: "05 Final cut" },
+  pendingAria: { zh: "待处理", en: "Pending" },
+  blocked: { zh: "阻断", en: "Blocked" },
+  decide: { zh: "需要人决定", en: "Needs a decision" },
+  stale: { zh: "过期", en: "Out of date" },
+  running: { zh: "运行中", en: "Running" },
+  jumpNext: { zh: "点一次跳到下一条{label}", en: "Click to jump to the next item: {label}" },
+  noPending: { zh: "无待处理", en: "Nothing pending" },
+  collapseAll: { zh: "收起全部", en: "Collapse all" },
+  collapseAllTip: { zh: "收起全部场景框，看全片结构", en: "Collapse every story frame to see the whole film" },
+  expandAll: { zh: "展开全部", en: "Expand all" },
+  expandAllTip: { zh: "展开全部场景框", en: "Expand every story frame" },
+  expandAllTooMany: { zh: "超过 60 镜不能全部展开，请逐个展开场景", en: "Over 60 shots: expand the scenes one by one" },
+  animaticTip: { zh: "打开 Stage 02B/03 分镜 Animatic 连续播放器", en: "Open the Stage 02B/03 animatic player" },
+  animatic: { zh: "预演", en: "Animatic" },
+  release02a: { zh: "放行02A", en: "Release 02A" },
+  modeAria: { zh: "运行计费模式", en: "Run and billing mode" },
+  run: { zh: "运行", en: "Run" },
+  run01: { zh: "运行 Stage 01 剧本建档", en: "Run Stage 01 script setup" },
+  run02A: { zh: "运行 Stage 02A 资产补齐", en: "Run Stage 02A assets" },
+  approve02A: { zh: "放行 02A 门禁", en: "Release the 02A gate" },
+  run02B: { zh: "运行 Stage 02B 导演分镜", en: "Run Stage 02B storyboard" },
+  run03: { zh: "运行 Stage 03 空间与预演帧", en: "Run Stage 03 blockout" },
+  run04: { zh: "运行 Stage 04 视频 Rollout", en: "Run Stage 04 video" },
+  run05: { zh: "05 导出成片", en: "05 Export film" },
+  runAll: { zh: "运行全流程 (ALL)", en: "Run everything (ALL)" },
+  ledgerTip: { zh: "现金与订阅 API 列表等效价分列；订阅等效金额不是额外实付", en: "Cash and subscription list-price equivalent are shown apart; the subscription equivalent is not an extra payment" },
+  cash: { zh: "现金", en: "Cash" },
+  subscriptionEquivalent: { zh: "订阅等效", en: "Subscription equiv." },
+  dryPreviews: { zh: "演", en: "Dry" },
+  relayoutTip: { zh: "按故事主线重排全部卡片并全览适应", en: "Lay out every card along the story and fit the view" },
+  relayout: { zh: "重排", en: "Re-layout" },
+  assistant: { zh: "助手", en: "Assistant" },
+  modeLive: { zh: "Live 真实生成（将计费）", en: "Live generation (paid)" },
+  modeOffline: { zh: "Offline Mode（离线占位：不调用 AI，也不调用任何付费接口）", en: "Offline Mode (placeholders: no AI and no paid service is called)" },
+  allNote: { zh: "（其中第 05 步只按当前选片导出成片，不调用 AI、不计费。）", en: " (Step 05 only exports the film from the current takes: no AI, no cost.)" },
+  exportConfirm: {
+    zh: "将按当前选片和切点导出成片，并替换当前成片；不调用 AI、不重新剪辑、不花钱。导出后需要重新做质检终审。",
+    en: "Exports the film from the current takes and cut points and replaces the current film; no AI, no re-edit, no cost. Run the final quality check and review again afterwards.",
+  },
+  rerunConfirm: {
+    zh: "阶段 {stage} 已有生成产物（系统将在改写前自动备份到 .studio_backups/）。确定以【{mode}】重跑阶段 {stage}？{note}",
+    en: "Stage {stage} already has outputs (they are backed up to .studio_backups/ before anything is rewritten). Re-run stage {stage} in [{mode}]?{note}",
+  },
+  runConfirm: { zh: "即将以【{mode}】执行阶段 {stage}。是否确认继续？{note}", en: "About to run stage {stage} in [{mode}]. Continue?{note}" },
+  exportTitle: { zh: "确认导出成片", en: "Export the film" },
+  runTitle: { zh: "确认运行阶段 {stage}", en: "Run stage {stage}" },
+  confirmRun: { zh: "确认执行", en: "Run" },
+  cancel: { zh: "取消", en: "Cancel" },
+  started: { zh: "已启动阶段 {stage} ({mode})", en: "Started stage {stage} ({mode})" },
+  startFailed: { zh: "启动阶段失败", en: "Could not start the stage" },
+  released02a: { zh: "02A 已放行，现在可以运行 02B / 03 / 04 / 05", en: "02A released: 02B / 03 / 04 / 05 can run now" },
+  releaseFailed: { zh: "放行失败", en: "Could not release 02A" },
+  relaidOut: { zh: "已按故事主线重排", en: "Laid out along the story" },
+  modeSwitchFailed: { zh: "切换运行模式失败", en: "Could not switch the run mode" },
+  projectSwitchFailed: { zh: "切换项目失败", en: "Could not switch the project" },
+  frameSwitchFailed: { zh: "切换场景框失败", en: "Could not change the story frames" },
+  jobFailed: { zh: "后台任务失败", en: "Background job failed" },
+  prevShot: { zh: "上一镜", en: "Previous shot" },
+  nextShot: { zh: "下一镜", en: "Next shot" },
+  play: { zh: "连播", en: "Play" },
+  pause: { zh: "暂停", en: "Pause" },
+} satisfies Record<string, C2dTerm>;
+
+export type StageBarLabelKey = keyof typeof TERMS;
+
+/** Label in the host language, with `{name}` placeholders filled. Reactive when read during render. */
+export function stageBarLabel(key: StageBarLabelKey, values?: Record<string, string | number>): string {
+  const text = TERMS[key][c2dLang.value];
+  return values ? c2dFormat(text, values) : text;
+}

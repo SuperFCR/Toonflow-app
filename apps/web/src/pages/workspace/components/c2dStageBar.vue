@@ -1,10 +1,10 @@
 <template>
-  <header class="c2dStageBar" role="region" aria-label="Code2Verse 阶段与项目控制栏">
+  <header class="c2dStageBar" role="region" :aria-label="stageBarLabel('barAria')">
     <div class="leftCluster">
       <span class="brandBadge">C2D</span>
       <el-select
         :modelValue="activeProjectId"
-        placeholder="选择统一纳管项目"
+        :placeholder="stageBarLabel('pickProject')"
         size="small"
         filterable
         class="projectSelect"
@@ -15,7 +15,7 @@
           :label="`${item.title} [${item.sourceBadge}]`"
           :value="item.projectId" />
       </el-select>
-      <el-button size="small" type="primary" @click="createVisible = true">+ 剧本</el-button>
+      <el-button size="small" type="primary" @click="createVisible = true">{{ stageBarLabel("newScript") }}</el-button>
     </div>
 
     <div class="stagesCluster">
@@ -25,46 +25,46 @@
         type="button"
         class="stagePill"
         :class="[st.status, { active: activeStageId === st.id }]"
-        title="点击聚焦定位到该阶段泳道（不会重跑覆盖产物）"
+        :title="stageBarLabel('stageTip')"
         @click="navigateStage(st.id)">
         <span class="dot" />
         <span>{{ compactStageLabel(st.id) }}</span>
       </button>
 
       <template v-if="storyline">
-        <div class="pendingGroup" role="group" aria-label="待处理">
+        <div class="pendingGroup" role="group" :aria-label="stageBarLabel('pendingAria')">
           <button
             v-for="lv in pendingChips"
             :key="lv.level"
             type="button"
             class="pendingChip"
             :class="lv.level"
-            :title="`点一次跳到下一条${lv.label}`"
+            :title="stageBarLabel('jumpNext', { label: lv.label })"
             @click="jumpToPending(lv.level)">{{ lv.label }} {{ lv.count }} ▸</button>
-          <span v-if="storyline.pending.counts.running" class="runningText">运行中 {{ storyline.pending.counts.running }}</span>
-          <span v-if="!pendingChips.length" class="noPending">无待处理</span>
+          <span v-if="storyline.pending.counts.running" class="runningText">{{ stageBarLabel("running") }} {{ storyline.pending.counts.running }}</span>
+          <span v-if="!pendingChips.length" class="noPending">{{ stageBarLabel("noPending") }}</span>
         </div>
-        <el-button size="small" text :disabled="busy" title="收起全部场景框，看全片结构" @click="queueViewOp({ op: 'collapseAll' })">收起全部</el-button>
+        <el-button size="small" text :disabled="busy" :title="stageBarLabel('collapseAllTip')" @click="queueViewOp({ op: 'collapseAll' })">{{ stageBarLabel("collapseAll") }}</el-button>
         <el-button
           size="small"
           text
           :disabled="busy || !storyline.expandAllAllowed"
-          :title="storyline.expandAllAllowed ? '展开全部场景框' : '超过 60 镜不能全部展开，请逐个展开场景'"
-          @click="queueViewOp({ op: 'expandAll' })">展开全部</el-button>
+          :title="storyline.expandAllAllowed ? stageBarLabel('expandAllTip') : stageBarLabel('expandAllTooMany')"
+          @click="queueViewOp({ op: 'expandAll' })">{{ stageBarLabel("expandAll") }}</el-button>
       </template>
       <el-button
         v-if="beats02b.length"
         size="small"
         plain
-        title="打开 Stage 02B/03 分镜 Animatic 连续播放器"
-        @click="openAnimatic()">▶ 预演</el-button>
+        :title="stageBarLabel('animaticTip')"
+        @click="openAnimatic()">▶ {{ stageBarLabel("animatic") }}</el-button>
 
       <el-button
         v-if="pausedAt02a"
         size="small"
         type="warning"
         :loading="busy"
-        @click="release02aGate">✅ 放行02A</el-button>
+        @click="release02aGate">✅ {{ stageBarLabel("release02a") }}</el-button>
     </div>
 
     <div class="rightCluster">
@@ -72,7 +72,7 @@
         ⏳ {{ runningJobTitle }} ({{ runningJobPct }}%)
       </el-tag>
 
-      <div class="modeToggle" role="group" aria-label="运行计费模式">
+      <div class="modeToggle" role="group" :aria-label="stageBarLabel('modeAria')">
         <button
           type="button"
           class="modeBtn"
@@ -86,33 +86,33 @@
       </div>
 
       <el-dropdown trigger="click" @command="handleRunCommand">
-        <el-button size="small" type="success" plain :loading="busy">⚡ 运行 ▾</el-button>
+        <el-button size="small" type="success" plain :loading="busy">⚡ {{ stageBarLabel("run") }} ▾</el-button>
         <template #dropdown>
           <el-dropdown-menu>
-            <el-dropdown-item command="01">运行 Stage 01 剧本建档</el-dropdown-item>
-            <el-dropdown-item command="02A">运行 Stage 02A 资产补齐</el-dropdown-item>
-            <el-dropdown-item v-if="pausedAt02a" command="APPROVE_02A">✅ 放行 02A 门禁</el-dropdown-item>
-            <el-dropdown-item command="02B">运行 Stage 02B 导演分镜</el-dropdown-item>
-            <el-dropdown-item command="03">运行 Stage 03 空间与预演帧</el-dropdown-item>
-            <el-dropdown-item command="04">运行 Stage 04 视频 Rollout</el-dropdown-item>
-            <el-dropdown-item command="05">05 导出成片</el-dropdown-item>
-            <el-dropdown-item divided command="ALL">运行全流程 (ALL)</el-dropdown-item>
+            <el-dropdown-item command="01">{{ stageBarLabel("run01") }}</el-dropdown-item>
+            <el-dropdown-item command="02A">{{ stageBarLabel("run02A") }}</el-dropdown-item>
+            <el-dropdown-item v-if="pausedAt02a" command="APPROVE_02A">✅ {{ stageBarLabel("approve02A") }}</el-dropdown-item>
+            <el-dropdown-item command="02B">{{ stageBarLabel("run02B") }}</el-dropdown-item>
+            <el-dropdown-item command="03">{{ stageBarLabel("run03") }}</el-dropdown-item>
+            <el-dropdown-item command="04">{{ stageBarLabel("run04") }}</el-dropdown-item>
+            <el-dropdown-item command="05">{{ stageBarLabel("run05") }}</el-dropdown-item>
+            <el-dropdown-item divided command="ALL">{{ stageBarLabel("runAll") }}</el-dropdown-item>
           </el-dropdown-menu>
         </template>
       </el-dropdown>
 
-      <el-tooltip content="现金与订阅 API 列表等效价分列；订阅等效金额不是额外实付" placement="bottom" :showArrow="false">
+      <el-tooltip :content="stageBarLabel('ledgerTip')" placement="bottom" :showArrow="false">
         <span class="ledgerBadge">
-          现金 ${{ ledger.cashUsd.toFixed(2) }} · 订阅等效 ${{ ledger.subscriptionEquivalentUsd.toFixed(2) }} · 演{{ ledger.dryPreviewCount }}
+          {{ stageBarLabel("cash") }} ${{ ledger.cashUsd.toFixed(2) }} · {{ stageBarLabel("subscriptionEquivalent") }} ${{ ledger.subscriptionEquivalentUsd.toFixed(2) }} · {{ stageBarLabel("dryPreviews") }}{{ ledger.dryPreviewCount }}
         </span>
       </el-tooltip>
 
-      <el-button size="small" text title="按故事主线重排全部卡片并全览适应" :loading="busy" @click="resetCanvasLayout">⟳ 重排</el-button>
+      <el-button size="small" text :title="stageBarLabel('relayoutTip')" :loading="busy" @click="resetCanvasLayout">⟳ {{ stageBarLabel("relayout") }}</el-button>
       <el-button
         size="small"
         :type="agentVisible ? 'primary' : 'default'"
         plain
-        @click="agentVisible = !agentVisible">🤖 助手</el-button>
+        @click="agentVisible = !agentVisible">🤖 {{ stageBarLabel("assistant") }}</el-button>
     </div>
   </header>
 
@@ -190,9 +190,9 @@
         </div>
       </div>
       <div class="animaticControls">
-        <el-button size="small" :disabled="animaticIdx <= 0" @click="stepAnimatic(-1)">◀ 上一镜</el-button>
-        <el-button size="small" type="primary" @click="toggleAnimaticPlay">{{ animaticPlaying ? "⏸ 暂停" : "▶ 连播" }}</el-button>
-        <el-button size="small" :disabled="animaticIdx >= beats02b.length - 1" @click="stepAnimatic(1)">下一镜 ▶</el-button>
+        <el-button size="small" :disabled="animaticIdx <= 0" @click="stepAnimatic(-1)">◀ {{ stageBarLabel("prevShot") }}</el-button>
+        <el-button size="small" type="primary" @click="toggleAnimaticPlay">{{ animaticPlaying ? `⏸ ${stageBarLabel("pause")}` : `▶ ${stageBarLabel("play")}` }}</el-button>
+        <el-button size="small" :disabled="animaticIdx >= beats02b.length - 1" @click="stepAnimatic(1)">{{ stageBarLabel("nextShot") }} ▶</el-button>
         <span class="animaticGoalInline">{{ currentAnimaticBeat.goal }}</span>
       </div>
       <div class="animaticStrip">
@@ -227,6 +227,7 @@ import {
   type BeatMediaFields,
 } from "@toonflow/node-shared/c2dWhitebox";
 import { useVideoSegment } from "@toonflow/node-shared/useVideoSegment";
+import { stageBarLabel } from "./c2dStageBarLabels";
 import { useWorkspaceStore } from "@/stores/workspace";
 import {
   ElButton,
@@ -331,9 +332,8 @@ const pausedAt02a = ref(false);
 const ledger = reactive({ knownUsd: 0, cashUsd: 0, subscriptionEquivalentUsd: 0, subscriptionCount: 0, dryPreviewCount: 0 });
 // Older sidecars send no story line: the pending chips and collapse buttons stay hidden.
 const storyline = ref<StorylineSummary | null>(null);
-const PENDING_LABELS: Record<PendingLevel, string> = { blocked: "阻断", decide: "需要人决定", stale: "过期" };
 const pendingChips = computed(() => (["blocked", "decide", "stale"] as const)
-  .map(level => ({ level, label: PENDING_LABELS[level], count: storyline.value?.pending.counts[level] ?? 0 }))
+  .map(level => ({ level, label: stageBarLabel(level), count: storyline.value?.pending.counts[level] ?? 0 }))
   .filter(chip => chip.count > 0));
 const pendingCursor: Record<PendingLevel, number> = { blocked: 0, decide: 0, stale: 0 };
 const beats02b = ref<BeatSummary[]>([]);
@@ -377,16 +377,11 @@ let eventSource: EventSource | null = null;
 let jobPollTimer: ReturnType<typeof setInterval> | null = null;
 let stopModeListen: (() => void) | null = null;
 
+const STAGE_LABEL_KEYS = { "01": "stage01", "02A": "stage02A", "02B": "stage02B", "03": "stage03", "04": "stage04", "05": "stage05" } as const;
+
 function compactStageLabel(id: string) {
-  const names: Record<string, string> = {
-    "01": "01 剧本",
-    "02A": "02A 资产",
-    "02B": "02B 分镜",
-    "03": "03 空间",
-    "04": "04 视频",
-    "05": "05 终剪",
-  };
-  return names[id] || id;
+  const key = STAGE_LABEL_KEYS[id as keyof typeof STAGE_LABEL_KEYS];
+  return key ? stageBarLabel(key) : id;
 }
 
 function navigateStage(stageId: string) {
@@ -401,7 +396,7 @@ async function changeExecMode(mode: C2dExecutionMode) {
     execMode.value = confirmed;
   } catch (err) {
     execMode.value = prev;
-    ElMessage.error(err instanceof Error ? err.message : "切换运行模式失败");
+    ElMessage.error(err instanceof Error ? err.message : stageBarLabel("modeSwitchFailed"));
   }
 }
 
@@ -418,7 +413,7 @@ function watchActiveJobsUntilSettled(projectId: string) {
       const active = (data.jobs || []).find(j => j.status === "queued" || j.status === "running");
       if (active) {
         idleTicks = 0;
-        runningJobTitle.value = active.title || "运行中";
+        runningJobTitle.value = active.title || stageBarLabel("running");
         runningJobPct.value = active.progress ?? 10;
       } else {
         idleTicks++;
@@ -523,7 +518,7 @@ async function switchProject(projectId: string) {
       connectEvents(synced.projectId);
     });
   } catch (err) {
-    ElMessage.error(err instanceof Error ? err.message : "切换项目失败");
+    ElMessage.error(err instanceof Error ? err.message : stageBarLabel("projectSwitchFailed"));
   } finally {
     busy.value = false;
   }
@@ -535,7 +530,7 @@ function queueViewOp(view: StorylineView) {
   return queueSync(async () => {
     await syncAndApply(pid, { view });
   }).catch((err) => {
-    ElMessage.error(err instanceof Error ? err.message : "切换场景框失败");
+    ElMessage.error(err instanceof Error ? err.message : stageBarLabel("frameSwitchFailed"));
   });
 }
 
@@ -556,7 +551,7 @@ async function jumpToPending(level: PendingLevel) {
   }
   if (item.nodeIds.length) props.focusStage?.(`ids:${item.nodeIds.join(",")}`);
   else props.focusStage?.(item.stage);
-  ElMessage.info({ message: `${PENDING_LABELS[level]} ${index + 1}/${items.length} · ${item.stage} ${item.id} · ${item.reason}`, grouping: true });
+  ElMessage.info({ message: `${stageBarLabel(level)} ${index + 1}/${items.length} · ${item.stage} ${item.id} · ${item.reason}`, grouping: true });
 }
 
 function handleStorylineView(ev: Event) {
@@ -573,7 +568,7 @@ async function resetCanvasLayout() {
     await queueSync(() => syncAndApply(pid, { resetLayout: true }).then(() => undefined));
     await waitForCanvas();
     props.focusStage?.("ALL");
-    ElMessage.success("已按故事主线重排");
+    ElMessage.success(stageBarLabel("relaidOut"));
   } finally {
     busy.value = false;
   }
@@ -591,14 +586,14 @@ function connectEvents(projectId: string) {
         job?: { title?: string; progress?: number; status?: string; error?: string };
       };
       if (msg.type === "jobUpdate" && msg.job) {
-        runningJobTitle.value = msg.job.title || "运行中";
+        runningJobTitle.value = msg.job.title || stageBarLabel("running");
         runningJobPct.value = msg.job.progress ?? 0;
       } else if (msg.type === "jobDone") {
         runningJobTitle.value = "";
         void refreshCurrentGraph(projectId, true);
       } else if (msg.type === "jobError" && msg.job) {
         runningJobTitle.value = "";
-        ElMessage.error(msg.job.error || "后台任务失败");
+        ElMessage.error(msg.job.error || stageBarLabel("jobFailed"));
       } else if (msg.type === "graphChanged") {
         void refreshCurrentGraph(projectId, true);
       }
@@ -621,22 +616,20 @@ async function triggerStage(stageId: string) {
   const pid = activeProjectId.value;
   if (!pid) return;
   const existingDone = stages.value.some(s => s.id === stageId && s.status === "done");
-  const modeLabel = execMode.value === "live" ? "Live 真实生成（将计费）" : "Offline Mode（离线占位：不调用 AI，也不调用任何付费接口）";
+  const modeLabel = execMode.value === "live" ? stageBarLabel("modeLive") : stageBarLabel("modeOffline");
   if (existingDone || execMode.value === "live" || stageId === "ALL") {
     // Stage 05 only re-exports the film from the current takes and cut points: no AI, no re-edit, no cost.
     const exportOnly = stageId === "05";
-    const allNote = stageId === "ALL" ? "（其中第 05 步只按当前选片导出成片，不调用 AI、不计费。）" : "";
+    const allNote = stageId === "ALL" ? stageBarLabel("allNote") : "";
     const confirmed = await ElMessageBox.confirm(
       exportOnly
-        ? "将按当前选片和切点导出成片，并替换当前成片；不调用 AI、不重新剪辑、不花钱。导出后需要重新做质检终审。"
-        : existingDone
-          ? `阶段 ${stageId} 已有生成产物（系统将在改写前自动备份到 .studio_backups/）。确定以【${modeLabel}】重跑阶段 ${stageId}？${allNote}`
-          : `即将以【${modeLabel}】执行阶段 ${stageId}。是否确认继续？${allNote}`,
-      exportOnly ? "确认导出成片" : `确认运行阶段 ${stageId}`,
+        ? stageBarLabel("exportConfirm")
+        : stageBarLabel(existingDone ? "rerunConfirm" : "runConfirm", { stage: stageId, mode: modeLabel, note: allNote }),
+      exportOnly ? stageBarLabel("exportTitle") : stageBarLabel("runTitle", { stage: stageId }),
       {
         type: execMode.value === "live" || existingDone ? "warning" : "info",
-        confirmButtonText: "确认执行",
-        cancelButtonText: "取消",
+        confirmButtonText: stageBarLabel("confirmRun"),
+        cancelButtonText: stageBarLabel("cancel"),
       },
     ).then(() => true, () => false);
     if (!confirmed) return;
@@ -655,9 +648,9 @@ async function triggerStage(stageId: string) {
       },
     });
     watchActiveJobsUntilSettled(pid);
-    ElMessage.success(`已启动阶段 ${stageId} (${modeLabel})`);
+    ElMessage.success(stageBarLabel("started", { stage: stageId, mode: modeLabel }));
   } catch (err) {
-    ElMessage.error(err instanceof Error ? err.message : "启动阶段失败");
+    ElMessage.error(err instanceof Error ? err.message : stageBarLabel("startFailed"));
   } finally {
     busy.value = false;
   }
@@ -674,10 +667,10 @@ async function release02aGate() {
       data: { projectId: pid },
     });
     pausedAt02a.value = false;
-    ElMessage.success("02A 已放行，现在可以运行 02B / 03 / 04 / 05");
+    ElMessage.success(stageBarLabel("released02a"));
     await refreshCurrentGraph(pid, false);
   } catch (err) {
-    ElMessage.error(err instanceof Error ? err.message : "放行失败");
+    ElMessage.error(err instanceof Error ? err.message : stageBarLabel("releaseFailed"));
   } finally {
     busy.value = false;
   }
