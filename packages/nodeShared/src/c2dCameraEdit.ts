@@ -328,7 +328,43 @@ export function startFixRun(body: FixRunRequest) {
   });
 }
 
+// ---- B13: review of one scene on request ----
+
+export const SCENE_REVIEW_JOB_TYPE = "stage03_scene_review";
+export type SceneReviewResult = {
+  ok: boolean;
+  scene_id: string;
+  llm_calls: number | null;
+  status?: "passed" | "blocked" | "unavailable" | null;
+  reason?: string | null;
+  reused?: boolean;
+  was_pending?: boolean;
+  error_code?: string | null;
+  message: string;
+};
+export type SceneReviewJobResult = {
+  ok: boolean;
+  stage: "scene_review";
+  sceneId: string;
+  review: SceneReviewResult | null;
+  message: string;
+  errorCode: string | null;
+  llmCalls: number | null;
+};
+/** Calls the LLM (job stage03_scene_review); the body always confirms that. 409 project_busy / 423 project_running. */
+export function startSceneReview(projectId: string, sceneId: string) {
+  return c2dRequest<{ ok: boolean; job: C2dJob<SceneReviewJobResult>; message?: string }>("sceneReview", {
+    body: { projectId, sceneId, confirmLlm: true },
+  });
+}
+
 const finishedStatuses = new Set<C2dJobStatus>(["succeeded", "failed", "cancelled"]);
+
+/** The queued or running scene review job of this scene, if any (e.g. started from another card). */
+export async function activeSceneReviewJob(projectId: string, sceneId: string, signal?: AbortSignal) {
+  const { jobs } = await c2dGet<{ jobs: C2dJob<SceneReviewJobResult>[] }>("jobs", { projectId }, signal);
+  return jobs.find(job => job.jobType === SCENE_REVIEW_JOB_TYPE && job.targetId === sceneId && !finishedStatuses.has(job.status)) ?? null;
+}
 
 function sleep(ms: number, signal?: AbortSignal) {
   return new Promise<void>((resolve, reject) => {
