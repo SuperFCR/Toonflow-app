@@ -1,5 +1,8 @@
-import { c2dGet, type C2dEnvelope } from "./c2dClient";
+import { C2dApiError, c2dGet, c2dRequest } from "./c2dClient";
+import type { C2dCostClass, C2dCostRange } from "./c2dCost";
 import type { BeatCameraEdit, CameraPatchSource, WhiteboxIssueSeverity } from "./c2dWhitebox";
+
+export { C2dApiError };
 
 // Hand-set camera paths (Stage 03 patch) and the one-click fix flow, as served by the Code2Verse Studio sidecar.
 // Coordinates are metres with Y up (the previs_solved frame); times are absolute episode seconds; fov is vertical degrees.
@@ -118,7 +121,10 @@ export type DeskPreview = {
   keyframeErrors: DeskKeyframeError[];
 };
 
-export type FixMode = "previs" | "camera" | "replan" | "reshoot";
+/** swap = use another usable take (free, re-exports the film); reedit = re-cut the whole film (LLM, may re-shoot). */
+export type FixMode = "previs" | "camera" | "replan" | "reshoot" | "swap" | "reedit";
+/** 「哪里不满意」 (D7 A4). */
+export type FixCategory = "camera" | "people" | "quality" | "edit";
 export type FixRole = "edited" | "plate_sibling" | "tail_dependent" | "rereview";
 export type FixAction = "rerender_previs" | "mark_condition_changed" | "reshoot" | "rereview";
 export type FailureType = "action" | "character" | "camera" | "artifact" | "other";
@@ -142,7 +148,10 @@ export type FixBlocker = { call_id?: string; code: "quota_exhausted" | "budget_e
 export type FixImpact = {
   version: "c2d.fix_impact.v1";
   mode: FixMode;
-  shot_id: string;
+  shot_id: string | null;
+  call_id?: string | null;
+  /** free | llm | paid; fixRun needs confirmSpend unless it is "free". Older sidecars send none (treated as paid). */
+  costClass?: C2dCostClass;
   exact: boolean;
   calls: FixImpactCall[];
   invocations: string[][];
@@ -201,7 +210,7 @@ export type C2dJob<R = unknown> = {
 
 export type PrevisApplyJobResult = { ok: boolean; stage: "apply"; apply?: PrevisApplyResult | null; message?: string; errorCode?: string };
 
-export type FixStepName = "apply" | "replan" | "reject" | "recompile" | "generate" | "export";
+export type FixStepName = "apply" | "replan" | "reject" | "recompile" | "generate" | "export" | "swap" | "reedit";
 export type FixStoppedAt =
   | "needs_reconfirm"
   | "apply_failed"
@@ -226,6 +235,8 @@ export type FixRunJobResult = {
   patchFileSha?: string;
   finalVideo: string | null;
   message?: string;
+  /** The revision record of this fix (C5): compare and undo read it. */
+  revisionId?: string | null;
 };
 
 /** The recomputed impact of a needs_reconfirm stop, shaped like a fixImpact response; null if the job has none. */
@@ -241,38 +252,6 @@ export function reconfirmImpactOf(result: FixRunJobResult | null | undefined): F
 
 // ---- Requests ----
 
-/** A sidecar refusal with its envelope data kept (errorCode, impact, activeJob …). */
-export class C2dApiError extends Error {
-  readonly status: number;
-  readonly data: unknown;
-  constructor(message: string, status: number, data: unknown) {
-    super(message);
-    this.status = status;
-    this.data = data;
-  }
-  get errorCode(): string | null {
-    const code = (this.data as { errorCode?: unknown } | null)?.errorCode;
-    return typeof code === "string" ? code : null;
-  }
-}
-
-async function c2dRequest<T>(routeName: string, init: { query?: Record<string, string>; body?: unknown; signal?: AbortSignal }): Promise<T> {
-  const query = new URLSearchParams(init.query ?? {}).toString();
-  const response = await fetch(`/api/c2d/${routeName}${query ? `?${query}` : ""}`, {
-    method: init.body === undefined ? "GET" : "POST",
-    headers: init.body === undefined
-      ? { "x-toonflow-workspace": "1" }
-      : { "Content-Type": "application/json", "x-toonflow-workspace": "1" },
-    body: init.body === undefined ? undefined : JSON.stringify(init.body),
-    signal: init.signal,
-  });
-  const payload = await response.json().catch(() => null) as C2dEnvelope<T> | null;
-  if (!payload || payload.code !== 200) {
-    throw new C2dApiError(payload?.message || `请求 /api/c2d/${routeName} 失败 (HTTP ${response.status})`, payload?.code ?? response.status, payload?.data ?? null);
-  }
-  return payload.data;
-}
-
 export function getPrevisDesk(projectId: string, shotId: string, signal?: AbortSignal) {
   return c2dRequest<PrevisDeskResponse>("previsDesk", { query: { projectId, shotId }, signal });
 }
@@ -282,10 +261,14 @@ export function previewDeskPath(projectId: string, shotId: string, keyframes: De
   return c2dRequest<DeskPreview>("previsDeskPreview", { body: { projectId, shotId, keyframes, interpolation }, signal });
 }
 
+/** One of shotId / callId: reshoot, swap and reedit work with the segment alone (`callId`). */
 export type FixImpactRequest = {
   projectId: string;
-  shotId: string;
+  shotId?: string;
+  callId?: string;
   mode: FixMode;
+  takeId?: string;
+  category?: FixCategory;
   keyframes?: DeskKeyframe[];
   interpolation?: DeskInterpolation;
   clear?: boolean;
@@ -311,21 +294,117 @@ export function startPrevisApply(body: PrevisApplyRequest) {
 
 export type FixRunRequest = {
   projectId: string;
-  shotId: string;
+  shotId?: string;
+  callId?: string;
   mode: Exclude<FixMode, "previs">;
   impactToken: string;
   patchFileSha?: string;
+  takeId?: string;
+  category?: FixCategory;
+  source?: "fix_dialog" | "cut_panel";
   keyframes?: DeskKeyframe[];
   interpolation?: DeskInterpolation;
   note?: string;
   reason?: string;
   failureType?: FailureType;
+  /** Required (true) whenever the confirmed impact is not free; a free swap sends none. */
+  confirmSpend?: boolean;
 };
-/** Paid: re-shoots the confirmed segments and re-exports the film (job stage_fix). */
+/** Runs the confirmed fix (job stage_fix): swap is free, the others may call an LLM or pay for re-shoots. */
 export function startFixRun(body: FixRunRequest) {
-  return c2dRequest<{ ok: boolean; job: C2dJob<FixRunJobResult> }>("fixRun", {
-    body: { ...body, executionMode: "live", confirmSpend: true },
-  });
+  return c2dRequest<{ ok: boolean; job: C2dJob<FixRunJobResult> }>("fixRun", { body });
+}
+
+/** Whether an impact needs confirmSpend (anything but a free one; unknown counts as paid). */
+export function impactNeedsSpend(impact: Pick<FixImpact, "costClass"> | null | undefined) {
+  return impact?.costClass !== "free";
+}
+
+// ---- D7 C4: 「哪里不满意」 → fix options ----
+
+export type FixOptionAction = "swap" | "camera" | "replan" | "reshoot" | "trim" | "reedit" | "rollout_prompt" | "switch_model" | "card_redo";
+export type FixOptionNext =
+  | { type: "fixImpact"; mode: Exclude<FixMode, "previs">; takeId?: string }
+  | { type: "desk"; fixMode: "camera" | "replan" }
+  | { type: "openCutPanel"; callId: string }
+  | { type: "openRollout"; callId: string }
+  | { type: "openCard"; nodeId: string; cardId?: string };
+export type FixOption = {
+  action: FixOptionAction | string;
+  title_zh: string;
+  desc_zh?: string | null;
+  costClass: C2dCostClass;
+  cost: C2dCostRange;
+  llmSteps: string[];
+  paidSteps: string[];
+  available: boolean;
+  unavailable_zh?: string | null;
+  next: FixOptionNext;
+};
+export type FixTake = { takeId: string; videoUrl?: string | null; status_zh?: string | null };
+export type FixSegment = {
+  callId: string;
+  shotIds: string[];
+  filmRange: { t0: number; t1: number } | null;
+  takes: { used: number; max: number; left: number };
+  currentTakeId: string | null;
+  otherUsableTakes: FixTake[];
+};
+export type FixOptionsResponse = {
+  segment: FixSegment;
+  category: FixCategory;
+  category_zh: string;
+  recommended: FixOption | null;
+  more: FixOption[];
+  notes_zh: string[];
+};
+/** Read-only: the fixed list of ways to fix this kind of problem, cheapest first (C4). */
+export function getFixOptions(body: { projectId: string; callId: string; shotId?: string; category: FixCategory }, signal?: AbortSignal) {
+  return c2dRequest<FixOptionsResponse>("fixOptions", { body, signal });
+}
+
+// ---- D7 C5: revision records, compare and undo ----
+
+export type RevisionStatus = "running" | "done" | "failed" | "undone";
+export type RevisionCompareSide = {
+  kind: "film_segment" | string;
+  url: string | null;
+  t0?: number | null;
+  t1?: number | null;
+  takeId?: string | null;
+  takeVideoUrl?: string | null;
+};
+export type RevisionUndoBlock = string | { rel?: string; path_zh?: string; revisionId?: string; reason_zh?: string };
+export type RevisionRow = {
+  id: string;
+  createdAt: string;
+  category_zh: string;
+  action_zh: string;
+  callIds: string[];
+  status: RevisionStatus | string;
+  cost?: {
+    estimate?: { min_usd: number | null; max_usd: number | null; unknown_parts?: number | null } | null;
+    spentKnownUsd?: number | null;
+    spentUnknownCount?: number | null;
+  } | null;
+  undo: { possible: boolean; blockedBy: RevisionUndoBlock[]; undoneAt: string | null };
+  compare: { before: RevisionCompareSide | null; after: RevisionCompareSide | null } | null;
+};
+export function getRevisions(projectId: string, callId?: string, signal?: AbortSignal) {
+  return c2dRequest<{ revisions: RevisionRow[] }>("revisions", { query: { projectId, callId }, signal });
+}
+
+export type RevisionUndoJobResult = { ok: boolean; revisionId?: string; message?: string; finalVideo?: string | null };
+/** Free and LLM-free (job revision_undo). 409 undo_conflict carries `conflicts` and `newerRevisions`. */
+export function startRevisionUndo(projectId: string, revisionId: string) {
+  return c2dRequest<{ ok: boolean; job: C2dJob<RevisionUndoJobResult> }>("revisionUndo", { body: { projectId, revisionId } });
+}
+
+export type UndoConflict = { conflicts: { rel: string; path_zh?: string }[]; newerRevisions: (string | { id: string })[] };
+export function undoConflictOf(err: unknown): UndoConflict | null {
+  if (!(err instanceof C2dApiError) || err.errorCode !== "undo_conflict") return null;
+  const data = err.data as Partial<UndoConflict> | null;
+  return { conflicts: Array.isArray(data?.conflicts) ? data.conflicts : [], newerRevisions: Array.isArray(data?.newerRevisions) ? data.newerRevisions : [] };
 }
 
 // ---- B13: review of one scene on request ----
@@ -415,6 +494,15 @@ export const fixModeLabels: Record<FixMode, string> = {
   camera: "手调机位后重拍",
   replan: "一句话让 AI 重新规划本镜",
   reshoot: "直接重拍本段",
+  swap: "换用另一条生成版本",
+  reedit: "整片重新剪辑",
+};
+
+export const fixCategoryLabels: Record<FixCategory, string> = {
+  camera: "运镜",
+  people: "人或动作",
+  quality: "画面质量",
+  edit: "剪辑",
 };
 
 export const fixRoleLabels: Record<FixRole, string> = {
@@ -432,8 +520,8 @@ export const fixActionLabels: Record<FixAction, string> = {
 };
 
 export const failureTypeLabels: Record<FailureType, string> = {
-  action: "动作",
-  character: "人物",
+  action: "动作不对",
+  character: "人物不像",
   camera: "镜头",
   artifact: "画面瑕疵",
   other: "其他",
@@ -446,6 +534,8 @@ export const fixStepLabels: Record<FixStepName, string> = {
   recompile: "重新编译",
   generate: "重拍",
   export: "导出成片",
+  swap: "换用生成版本",
+  reedit: "重新剪辑",
 };
 
 export const fixStoppedAtLabels: Record<FixStoppedAt, string> = {

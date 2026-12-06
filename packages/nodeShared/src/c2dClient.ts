@@ -1,41 +1,54 @@
+import { computed, onScopeDispose, shallowRef, toValue, type MaybeRefOrGetter } from "vue";
+
 export type C2dEnvelope<T> = {
   code: number;
   data: T;
   message?: string;
 };
 
-export async function c2dGet<T>(routeName: string, params?: Record<string, string | undefined>, signal?: AbortSignal): Promise<T> {
-  const url = new URL(`/api/c2d/${routeName}`, window.location.origin);
-  for (const [k, v] of Object.entries(params ?? {})) {
-    if (v !== undefined && v !== "") url.searchParams.set(k, v);
+/** A sidecar refusal with its envelope data kept (errorCode, estimate, runLock, activeJob …). */
+export class C2dApiError extends Error {
+  readonly status: number;
+  readonly data: unknown;
+  constructor(message: string, status: number, data: unknown) {
+    super(message);
+    this.status = status;
+    this.data = data;
   }
-  const response = await fetch(url.pathname + url.search, {
-    method: "GET",
-    headers: { "x-toonflow-workspace": "1" },
-    signal,
+  get errorCode(): string | null {
+    const code = (this.data as { errorCode?: unknown } | null)?.errorCode;
+    return typeof code === "string" ? code : null;
+  }
+}
+
+/** GET without a body, POST with one; a non-200 envelope throws C2dApiError with the sidecar's data. */
+export async function c2dRequest<T>(routeName: string, init: { query?: Record<string, string | undefined>; body?: unknown; signal?: AbortSignal }): Promise<T> {
+  const query = new URLSearchParams();
+  for (const [k, v] of Object.entries(init.query ?? {})) {
+    if (v !== undefined && v !== "") query.set(k, v);
+  }
+  const search = query.toString();
+  const response = await fetch(`/api/c2d/${routeName}${search ? `?${search}` : ""}`, {
+    method: init.body === undefined ? "GET" : "POST",
+    headers: init.body === undefined
+      ? { "x-toonflow-workspace": "1" }
+      : { "Content-Type": "application/json", "x-toonflow-workspace": "1" },
+    body: init.body === undefined ? undefined : JSON.stringify(init.body),
+    signal: init.signal,
   });
   const payload = await response.json().catch(() => null) as C2dEnvelope<T> | null;
   if (!payload || payload.code !== 200) {
-    throw new Error(payload?.message || `请求 /api/c2d/${routeName} 失败 (HTTP ${response.status})`);
+    throw new C2dApiError(payload?.message || `请求 /api/c2d/${routeName} 失败 (HTTP ${response.status})`, payload?.code ?? response.status, payload?.data ?? null);
   }
   return payload.data;
 }
 
-export async function c2dPost<T>(routeName: string, body: Record<string, unknown>, signal?: AbortSignal): Promise<T> {
-  const response = await fetch(`/api/c2d/${routeName}`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "x-toonflow-workspace": "1",
-    },
-    body: JSON.stringify(body),
-    signal,
-  });
-  const payload = await response.json().catch(() => null) as C2dEnvelope<T> | null;
-  if (!payload || payload.code !== 200) {
-    throw new Error(payload?.message || `请求 /api/c2d/${routeName} 失败 (HTTP ${response.status})`);
-  }
-  return payload.data;
+export function c2dGet<T>(routeName: string, params?: Record<string, string | undefined>, signal?: AbortSignal): Promise<T> {
+  return c2dRequest<T>(routeName, { query: params, signal });
+}
+
+export function c2dPost<T>(routeName: string, body: Record<string, unknown>, signal?: AbortSignal): Promise<T> {
+  return c2dRequest<T>(routeName, { body, signal });
 }
 
 export function readFileAsDataUrl(file: File): Promise<string> {
@@ -60,50 +73,152 @@ export function onC2dRefresh(callback: (projectId?: string) => void) {
   return () => window.removeEventListener("c2dRefresh", listener);
 }
 
-export type C2dExecutionMode = "dry" | "live";
+// ---- D7: one rule, the project is read-only while it runs (graph.project.run / runLock) ----
 
-const C2D_MODE_STORAGE_KEY = "c2d.executionMode";
+export type C2dRunLockHolder = { entry?: string; pid?: number; host?: string; user?: string; command?: string; started_at?: string; state?: string };
+/** A queued or running Studio job of the project (the sidecar adds it to runLock). */
+export type C2dActiveJob = { jobId?: string; jobType?: string; title?: string; status?: string; progress?: number; message?: string };
+export type C2dRunLock = {
+  held: boolean;
+  readOnly: boolean;
+  label: string | null;
+  text: string | null;
+  ownedByStudio?: boolean;
+  holder: C2dRunLockHolder | null;
+  activeJob?: C2dActiveJob | null;
+};
+export type C2dRunStateName = "idle" | "running" | "previs_ready" | "done" | "stopped" | "failed";
+export type C2dRunTarget = "full" | "previs" | "continue";
+/** graph.project.run */
+export type C2dRunInfo = {
+  state: C2dRunStateName;
+  target?: C2dRunTarget | null;
+  startedBy?: "studio" | "cli" | null;
+  stage?: string | null;
+  stage_zh?: string | null;
+  lastEvent_zh?: string | null;
+  startedAt?: string | null;
+  jobId?: string | null;
+  stoppedReason_zh?: string | null;
+};
+/** graph.project.spend */
+export type C2dSpend = { knownUsd: number; unknownCount: number; subscriptionCount: number; label_zh?: string };
+export type C2dRunState = {
+  projectId: string;
+  readOnly: boolean;
+  runLock: C2dRunLock | null;
+  run: C2dRunInfo | null;
+};
 
-export function getC2dExecutionMode(): C2dExecutionMode {
-  try {
-    return window.localStorage.getItem(C2D_MODE_STORAGE_KEY) === "live" ? "live" : "dry";
-  } catch {
-    return "dry";
-  }
+export const c2dReadOnlyTip = "运行中 · 只读，停下后可以改";
+
+/** Running = a live run-lock holder (any runner) or a queued/running Studio job of the project. */
+export function isC2dReadOnly(lock: C2dRunLock | null | undefined): boolean {
+  return Boolean(lock?.readOnly || lock?.activeJob);
 }
 
-export async function setC2dExecutionMode(mode: C2dExecutionMode): Promise<C2dExecutionMode> {
-  const response = await fetch("/api/c2d/mode", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "x-toonflow-workspace": "1",
-    },
-    body: JSON.stringify({ executionMode: mode }),
-  });
-  const payload = await response.json().catch(() => null) as C2dEnvelope<{ executionMode?: C2dExecutionMode }> | null;
-  if (!response.ok || !payload || payload.code !== 200) {
-    throw new Error(payload?.message || `切换运行模式失败 (HTTP ${response.status})`);
-  }
-  const confirmed: C2dExecutionMode = payload.data?.executionMode === "live"
-    ? "live"
-    : payload.data?.executionMode === "dry"
-      ? "dry"
-      : mode;
-  try {
-    window.localStorage.setItem(C2D_MODE_STORAGE_KEY, confirmed);
-  } catch {
-    // ignore storage errors
-  }
-  window.dispatchEvent(new CustomEvent("c2dExecutionModeChange", { detail: { mode: confirmed } }));
-  return confirmed;
+// Node plugins bundle their own copy of this file, so the last state lives on window, keyed by project.
+const runStateKey = Symbol.for("c2d.runState");
+type RunStateStore = Map<string, C2dRunState>;
+
+function runStateStore(): RunStateStore {
+  const host = window as unknown as Record<symbol, RunStateStore | undefined>;
+  if (!host[runStateKey]) host[runStateKey] = new Map();
+  return host[runStateKey]!;
 }
 
-export function onC2dExecutionModeChange(callback: (mode: C2dExecutionMode) => void) {
+/** The stage bar publishes what it reads from graph.project and the jobs poll; every card follows it. */
+export function emitC2dRunState(state: C2dRunState) {
+  runStateStore().set(state.projectId, state);
+  window.dispatchEvent(new CustomEvent("c2dRunState", { detail: state }));
+}
+
+export function readC2dRunState(projectId?: string | null): C2dRunState | null {
+  return projectId ? runStateStore().get(projectId) ?? null : null;
+}
+
+export function onC2dRunState(callback: (state: C2dRunState) => void) {
   const listener = (ev: Event) => {
-    const mode = (ev as CustomEvent<{ mode?: C2dExecutionMode }>).detail?.mode;
-    if (mode === "dry" || mode === "live") callback(mode);
+    const detail = (ev as CustomEvent<C2dRunState>).detail;
+    if (detail?.projectId) callback(detail);
   };
-  window.addEventListener("c2dExecutionModeChange", listener);
-  return () => window.removeEventListener("c2dExecutionModeChange", listener);
+  window.addEventListener("c2dRunState", listener);
+  return () => window.removeEventListener("c2dRunState", listener);
+}
+
+/** Reactive run state of one project for a card: `readOnly` greys every write button. */
+export function useC2dRunState(projectId: MaybeRefOrGetter<string | null | undefined>) {
+  const latest = shallowRef<C2dRunState | null>(readC2dRunState(toValue(projectId)));
+  const stop = onC2dRunState((next) => {
+    if (next.projectId === toValue(projectId)) latest.value = next;
+  });
+  onScopeDispose(stop);
+  const state = computed(() => {
+    const pid = toValue(projectId);
+    return latest.value?.projectId === pid ? latest.value : readC2dRunState(pid);
+  });
+  return {
+    state,
+    readOnly: computed(() => Boolean(state.value?.readOnly)),
+    run: computed(() => state.value?.run ?? null),
+    runLock: computed(() => state.value?.runLock ?? null),
+  };
+}
+
+/** A sidecar refusal because the project is running (423 project_running). */
+export function isProjectRunningError(err: unknown) {
+  return err instanceof C2dApiError && (err.status === 423 || err.errorCode === "project_running");
+}
+
+// ---- D7 window events between the stage bar and the cards ----
+
+export type C2dOpenRunDialogDetail = {
+  projectId?: string;
+  /** "continue" = 开始出片 after a previs; otherwise the dialog shows both ways to run. */
+  target?: C2dRunTarget;
+  /** "upstream_01" = re-run from 01 (the script card after saving the script). */
+  fromStage?: "upstream_01";
+};
+
+export function emitC2dOpenRunDialog(detail: C2dOpenRunDialogDetail) {
+  window.dispatchEvent(new CustomEvent("c2dOpenRunDialog", { detail }));
+}
+
+/**
+ * 「哪里不满意」 for one segment. The cut panel sends `{projectId, callId}`; the stage bar moves the canvas to the
+ * segment's first shot and sends it again with `routedShotId`, and only that shot's card opens the dialog.
+ */
+export type C2dOpenReviseDetail = {
+  projectId: string;
+  callId: string;
+  source?: "cut_panel" | "fix_segment";
+  routedShotId?: string;
+};
+
+export function emitC2dOpenRevise(detail: C2dOpenReviseDetail) {
+  window.dispatchEvent(new CustomEvent("c2dOpenRevise", { detail }));
+}
+
+// A routed request also waits on window for a few seconds: the card may only mount after its section was revealed.
+const pendingReviseKey = Symbol.for("c2d.pendingRevise");
+type PendingRevise = C2dOpenReviseDetail & { at: number };
+
+export function setC2dPendingRevise(detail: C2dOpenReviseDetail) {
+  (window as unknown as Record<symbol, PendingRevise | undefined>)[pendingReviseKey] = { ...detail, at: Date.now() };
+}
+
+/** The routed revise request for this shot, taken once (so only one card opens it). */
+export function takeC2dPendingRevise(projectId: string | undefined, shotId: string | undefined, maxAgeMs = 15000): C2dOpenReviseDetail | null {
+  const host = window as unknown as Record<symbol, PendingRevise | undefined>;
+  const pending = host[pendingReviseKey];
+  if (!pending || !projectId || !shotId) return null;
+  if (pending.projectId !== projectId || pending.routedShotId !== shotId || Date.now() - pending.at > maxAgeMs) return null;
+  host[pendingReviseKey] = undefined;
+  const { at: _at, ...detail } = pending;
+  return detail;
+}
+
+/** Ask the owner of the cut panel / the rollout card (another plugin) to open it for this segment. */
+export function emitC2dOpenPeerCard(kind: "cutPanel" | "rollout", detail: { projectId: string; callId: string }) {
+  window.dispatchEvent(new CustomEvent(kind === "cutPanel" ? "c2dOpenCutPanel" : "c2dOpenRollout", { detail }));
 }

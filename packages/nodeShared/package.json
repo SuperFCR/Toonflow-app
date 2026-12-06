@@ -36,7 +36,9 @@
     "./c2dWhitebox": "./src/c2dWhitebox.ts",
     "./c2dLang": "./src/c2dLang.ts",
     "./c2dCameraEdit": "./src/c2dCameraEdit.ts",
-    "./useVideoSegment": "./src/useVideoSegment.ts"
+    "./useVideoSegment": "./src/useVideoSegment.ts",
+    "./c2dCost": "./src/c2dCost.ts",
+    "./c2dSpendConfirm": "./src/components/c2dSpendConfirm.vue"
   },
   "scripts": {
     "typecheck": "vue-tsc --noEmit"

@@ -4,6 +4,7 @@ import type { VideoSegment } from "./useVideoSegment";
 // Stage 03 whitebox fields the Code2Verse Studio sidecar adds to graph.beats02b[i].whitebox and graph.whitebox.
 // Older sidecars send neither, so every consumer must work without them.
 
+/** studio_preview only labels old projects that the removed offline mode wrote (D7); nothing new is made with it. */
 export type WhiteboxRenderer = "web" | "blender" | "studio_preview";
 export type WhiteboxNotRenderedReason = "l1_l2" | "video_suppressed" | "missing_files" | "no_stage03";
 export type WhiteboxIssueStage = "pre" | "post" | "review";
@@ -141,8 +142,8 @@ export const whiteboxTerms = {
   applyFree: { zh: "按新轨迹重做预演（免费，不调用大模型）", en: "Redo the previs with this path (free, no AI)" },
   clearFree: { zh: "回到自动机位（免费，不调用大模型）", en: "Back to the automatic camera (free, no AI)" },
   markedCallsHint: {
-    zh: "这些段已有生成视频：{calls}。重做预演后它们会标为『条件已变·待确认』，不会自动重拍，也不花钱。要重拍请用『修这一段』。",
-    en: "These segments already have videos: {calls}. After the previs is redone they are marked \"conditions changed, to confirm\"; nothing is re-shot or paid. To re-shoot, use \"Fix this segment\".",
+    zh: "这些段已有生成视频：{calls}。重做预演后它们会标为『条件已变·待人工确认』，现在不重拍，也不花钱。之后点「一键出片」会自动重拍它们（付费，先估价确认）；也可以用『修这一段』单独处理。",
+    en: "These segments already have videos: {calls}. After the previs is redone they are marked \"conditions changed, awaiting your confirmation\"; nothing is re-shot or paid now. \"Make the film\" re-shoots them later (paid, estimate first); or use \"Fix this segment\" for one of them.",
   },
   draftVideoDropped: {
     zh: "这样改后，本段白模视频不会送给视频模型（整段调用只用静帧）",
@@ -181,10 +182,10 @@ export const cameraEditReasonTerms: Record<CameraEditReason, Term> = {
   no_stage03: { zh: "还没有 03 白模", en: "No Stage 03 whitebox yet" },
 };
 
-// not_web also covers Studio's offline preview projects, which are not Blender.
+// not_web also covers old offline preview projects (written by the removed offline mode), which are not Blender.
 const studioPreviewNotWeb: Term = {
-  zh: "暂不支持：本项目是 Studio 离线预览，手控运镜只支持网页白模",
-  en: "Not supported: this is a Studio offline preview; hand-set cameras need the web whitebox",
+  zh: "暂不支持：这是旧离线预演项目（离线模式已删除），只能查看；手控运镜只支持网页白模",
+  en: "Not supported: this is an old offline preview project (offline mode was removed) and can only be viewed; hand-set cameras need the web whitebox",
 };
 
 export const cameraStaleReasonTerms: Record<string, Term> = {
@@ -205,7 +206,7 @@ export const cameraSourceTerms: Record<WhiteboxCameraSource | CameraPatchSource,
 export const rendererTerms: Record<WhiteboxRenderer, Term> = {
   web: { zh: "网页白模", en: "Web whitebox (three.js)" },
   blender: { zh: "Blender 白模", en: "Blender whitebox" },
-  studio_preview: { zh: "Studio 预览", en: "Studio preview" },
+  studio_preview: { zh: "旧离线预演项目", en: "Old offline preview project" },
 };
 
 export const notRenderedTerms: Record<WhiteboxNotRenderedReason, Term> = {
@@ -365,7 +366,7 @@ export function cameraEditStateLabel(state: string, lang: WhiteboxLang = hostLan
   return pick(cameraEditStateTerms, state, lang);
 }
 
-/** Why a shot's camera cannot be hand-set; pass the renderer so offline preview projects are not called Blender. */
+/** Why a shot's camera cannot be hand-set; pass the renderer so old offline preview projects are not called Blender. */
 export function cameraEditReasonLabel(reason: string, renderer?: string | null, lang: WhiteboxLang = hostLang()) {
   if (reason === "not_web" && renderer === "studio_preview") return studioPreviewNotWeb[lang];
   return pick(cameraEditReasonTerms, reason, lang);
