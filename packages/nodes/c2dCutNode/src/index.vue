@@ -266,32 +266,46 @@ const deskFocus = ref<{ callId: string } | null>(null);
 // 「哪里不满意」 closed the desk with unsaved in/out: the next opening keeps them instead of starting over.
 let keepDeskEdits = false;
 
+const takeOf = (c: TimelineClip) => c.selectedTakeId ?? c.videoRel ?? c.exportOffListFile ?? null;
+const movedFrom = (c: TimelineClip, base: TimelineClip) => c.inSec !== base.inSec || c.outSec !== base.outSec;
+
 // Take the clips as compiled now and keep, side by side, only the in/out points the user moved: an untouched side
-// follows the new facts (a swap or an undo can move it; 05 may extend a cut on another take).
+// follows the new facts (a swap or an undo can move it; 05 may extend a cut on another take). In/out moved on a
+// take the export no longer uses are dropped (a cut chosen on one take never carries over to another, as on the
+// server). Returns which clips kept edits and which lost them.
 function mergeDesk(clips: TimelineClip[]) {
   const mine = new Map(editableClips.value.map(c => [c.callId, c]));
+  const kept: string[] = [];
+  const dropped: string[] = [];
   editableClips.value = clips.map((c) => {
     const edited = mine.get(c.callId);
     const base = deskBase.get(c.callId);
-    if (!edited || !base) return { ...c };
-    const inMoved = edited.inSec !== base.inSec;
-    const outMoved = edited.outSec !== base.outSec;
+    if (!edited || !base || !movedFrom(edited, base)) return { ...c };
+    if (takeOf(base) !== takeOf(c)) {
+      dropped.push(c.callId);
+      return { ...c };
+    }
+    kept.push(c.callId);
     return {
       ...c,
-      inSec: inMoved ? edited.inSec : c.inSec,
-      outSec: outMoved ? edited.outSec : c.outSec,
-      // The desk raises the limit to the take's probed length; keep it while the user's out-point stays.
-      maxDurationSec: outMoved ? Math.max(edited.maxDurationSec || 0, c.maxDurationSec || 0) : c.maxDurationSec,
+      inSec: edited.inSec !== base.inSec ? edited.inSec : c.inSec,
+      outSec: edited.outSec !== base.outSec ? edited.outSec : c.outSec,
     };
   });
   deskBase = new Map(clips.map(c => [c.callId, c]));
+  return { kept, dropped };
+}
+
+function droppedNote(dropped: string[]) {
+  return `${dropped.join("、")} 换了 take，旧 take 上没保存的切点已放弃`;
 }
 
 function openTimelineDrawer(callId?: string) {
   const clips = cut.value.clips ?? [];
   if (keepDeskEdits && editableClips.value.length) {
-    mergeDesk(clips);
-    ElMessage.info("剪辑台保留了你还没保存的切点改动");
+    const { kept, dropped } = mergeDesk(clips);
+    if (dropped.length) ElMessage.warning(droppedNote(dropped) + (kept.length ? `；${kept.join("、")} 的改动保留着` : ""));
+    else if (kept.length) ElMessage.info(`剪辑台保留了你还没保存的切点改动（${kept.join("、")}）`);
   } else {
     editableClips.value = clips.map(c => ({ ...c }));
     deskBase = new Map(clips.map(c => [c.callId, c]));
@@ -303,7 +317,9 @@ function openTimelineDrawer(callId?: string) {
 
 // A swap, an undo or a finished export recompiles the graph while the desk is open.
 watch(() => cut.value.clips, (clips) => {
-  if (drawerVisible.value) mergeDesk(clips ?? []);
+  if (!drawerVisible.value) return;
+  const { dropped } = mergeDesk(clips ?? []);
+  if (dropped.length) ElMessage.warning(droppedNote(dropped));
 });
 
 // The revise dialog (「哪里不满意」 → trim) asks this card to open the desk on one segment.
@@ -330,8 +346,12 @@ async function switchClipTake(callId: string, takeId: string) {
   try {
     await c2dPost("selectTake", { projectId: cut.value.projectId, callId, takeId });
     const row = editableClips.value.find(c => c.callId === callId);
+    const base = deskBase.get(callId);
+    // In/out chosen on the old take do not carry over; the refresh brings the new take's cut and limit.
+    const reset = !!(row && base && movedFrom(row, base));
+    if (row && base) Object.assign(row, { inSec: base.inSec, outSec: base.outSec });
     if (row) row.selectedTakeId = takeId;
-    ElMessage.success(`镜头 ${callId} 已切换至 ${takeId}`);
+    ElMessage.success(`镜头 ${callId} 已切换至 ${takeId}${reset ? "；旧 take 上没保存的切点已放弃" : ""}`);
     emitC2dRefresh(cut.value.projectId);
   } catch (err) {
     ElMessage.error(opError(err, "切换 Take 失败"));
@@ -340,7 +360,7 @@ async function switchClipTake(callId: string, takeId: string) {
   }
 }
 
-// The out-point limit: the plan / requested cut / what the film used (graph), raised by the desk to the take's length.
+// The out-point limit is the graph's maxDurationSec, the same number the desk field uses.
 function validateClips(): boolean {
   for (const cl of editableClips.value) {
     const maxS = cl.maxDurationSec || 15;
@@ -420,13 +440,17 @@ async function confirmReassemble(signal?: AbortSignal): Promise<boolean> {
 // its undo cover everything changed since the last export (earlier saved trims and take swaps too), so a segment
 // is named only when it is the only one that differs from the current film.
 function reassembleBody(changed: string[] = []) {
+  const clips = cut.value.clips ?? [];
   const differs = new Set([
-    ...(cut.value.clips ?? []).filter(c => c.trimSource === "studio" || c.exportChangesTake).map(c => c.callId),
+    ...clips.filter(c => c.trimSource === "studio" || c.exportChangesTake).map(c => c.callId),
     ...changed,
   ]);
+  // No film yet, or segments the export adds to it: the export builds the film, not one segment.
+  const wholeFilm = !cut.value.hasFinalMp4 || clips.some(c => (c.videoRel || c.exportOffListFile) && !c.inFilm);
+  const one = !wholeFilm && differs.size === 1 ? [...differs][0] : null;
   return {
     projectId: cut.value.projectId,
-    revision: { category: "edit", source: "cut_panel", ...(differs.size === 1 ? { callId: [...differs][0] } : {}) },
+    revision: { category: "edit", source: "cut_panel", ...(one ? { callId: one } : {}) },
   };
 }
 

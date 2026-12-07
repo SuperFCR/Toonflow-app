@@ -341,14 +341,11 @@ function showSource() {
   setMode("source", selected.value?.inSec ?? 0);
 }
 const round2 = (v: number) => Math.round(v * 100) / 100;
-// Upper limit of the in/out fields: the graph's limit (plan, requested cut, what the film used) or, once the
-// source has loaded, the take's own length. Written back to the clip so the save check uses the same limit.
-const outMax = computed(() => Math.max(selected.value?.maxDurationSec || 15, sourceDuration.value ?? 0));
-watch([sourceDuration, selectedId], ([dur]) => {
-  if (dur && selected.value && monitorMode.value === "source" && dur > (selected.value.maxDurationSec || 0)) {
-    selected.value.maxDurationSec = round2(dur);
-  }
-});
+// Upper limit of the in/out fields: the graph's limit, the same one the save check uses (the film take's measured
+// length when known, else the plan). The browser's media length is not used: it can run past what stage 05 accepts.
+const outMax = computed(() => selected.value?.maxDurationSec || 15);
+// A swapped take loads a new source: its length is measured again (the source bar's scale only).
+watch(selectedSourceUrl, () => { sourceDuration.value = null; });
 function markIn() {
   if (!selected.value || !videoEl.value) return;
   const t = round2(videoEl.value.currentTime);
@@ -365,7 +362,14 @@ function markOut() {
     ElMessage.warning(`出点要在入点 ${fmtSec(selected.value.inSec)}s 之后；先把入点往前移`);
     return;
   }
-  selected.value.outSec = Math.min(t, outMax.value);
+  if (t > outMax.value) {
+    ElMessage.info(selected.value.sourceUsableSec != null
+      ? `这条 take 只能用到 ${fmtSec(outMax.value)}s，出点设在 ${fmtSec(outMax.value)}s`
+      : `出点暂时最多到 ${fmtSec(outMax.value)}s（计划时长）；这条 take 的实际长度要用它导出一次后才知道`);
+    selected.value.outSec = outMax.value;
+    return;
+  }
+  selected.value.outSec = t;
 }
 
 // ---- source bar ----

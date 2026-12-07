@@ -48,7 +48,11 @@ export type TimelineClip = {
   takes?: ClipTake[];
   inSec: number;
   outSec: number;
+  // Upper limit for the out-point (desk field and save check alike): the take's measured length when known,
+  // else the plan; never below the requested cut or what the film used.
   maxDurationSec?: number;
+  // How far stage 05 can use the export take (the film's measured take length); null when unknown.
+  sourceUsableSec?: number | null;
   durationSec?: number;
   trimSource?: "studio" | "current_final_cut" | "edl" | "none";
   // The trim a re-assembly passes on ([in, out]; a null side is left to 05), null when it follows the EDL.
