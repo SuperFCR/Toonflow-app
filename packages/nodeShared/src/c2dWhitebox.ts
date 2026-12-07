@@ -38,7 +38,7 @@ export type WhiteboxIssue = { code: string; severity: WhiteboxIssueSeverity; sta
 export type WhiteboxAutoCorrection = { action: string; factor: number | null };
 
 export type CameraEditState = "none" | "pending" | "applied" | "stale";
-export type CameraEditReason = "not_web" | "overlay" | "level_l1_l2" | "no_stage03";
+export type CameraEditReason = "not_web" | "overlay" | "level_l1_l2" | "no_stage03" | "v4_previs";
 export type CameraPatchSource = "desk" | "ai_replan_note";
 /** Hand-set camera path of one shot (Stage 03 patch file vs. the rendered whitebox). */
 export type BeatCameraEdit = {
@@ -181,6 +181,7 @@ export const cameraEditReasonTerms: Record<CameraEditReason, Term> = {
   overlay: { zh: "暂不支持：这是只读存档，不能直接改", en: "Not supported: this is a read-only archive" },
   level_l1_l2: { zh: "这一镜只用文字控制，白模不影响视频，改机位没有效果", en: "This shot is controlled by text only; its blockout does not reach the video, so a camera edit has no effect" },
   no_stage03: { zh: "还没有 03 白模", en: "No blockout yet" },
+  v4_previs: { zh: "暂不支持：这个作品的白模是新版预演做的，3D 预演台还不能改机位", en: "Not supported yet: this work's blockout was made by the new previs, which the 3D camera desk cannot edit yet" },
 };
 
 // not_web also covers old offline preview projects (written by the removed offline mode), which are not Blender.

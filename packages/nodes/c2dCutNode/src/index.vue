@@ -471,12 +471,15 @@ async function saveTimelineOnly(): Promise<string[] | null> {
   }
   busy.value = true;
   try {
-    const res = await c2dPost<{ changedClips?: string[] }>("editTimeline", {
+    const res = await c2dPost<{ changedClips?: string[]; notice?: string }>("editTimeline", {
       projectId: cut.value.projectId,
       clips,
     });
     const changed = res?.changedClips ?? [];
-    ElMessage.success(changed.length ? `已保存 ${changed.length} 个改动过的切点` : "切点没有改动；未改动的片段继续跟随剪辑决策表");
+    const saved = changed.length ? `已保存 ${changed.length} 个改动过的切点` : "切点没有改动；未改动的片段继续跟随剪辑决策表";
+    // Stage 05 still adjusts a saved window at export (e.g. moves the in past a reviewed bad head): say so.
+    if (res?.notice) ElMessage.warning({ message: `${saved}。${res.notice}`, duration: 8000 });
+    else ElMessage.success(saved);
     emitC2dRefresh(cut.value.projectId);
     return changed;
   } catch (err) {
