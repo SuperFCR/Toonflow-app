@@ -272,11 +272,13 @@ const movedFrom = (c: TimelineClip, base: TimelineClip) => c.inSec !== base.inSe
 // Take the clips as compiled now and keep, side by side, only the in/out points the user moved: an untouched side
 // follows the new facts (a swap or an undo can move it; 05 may extend a cut on another take). In/out moved on a
 // take the export no longer uses are dropped (a cut chosen on one take never carries over to another, as on the
-// server). Returns which clips kept edits and which lost them.
+// server). A moved out-point on a clip that is now outLocked (its take turned out shorter than the plan) is dropped
+// too: it could neither be saved nor moved back. Returns which clips kept edits and which lost them.
 function mergeDesk(clips: TimelineClip[]) {
   const mine = new Map(editableClips.value.map(c => [c.callId, c]));
   const kept: string[] = [];
   const dropped: string[] = [];
+  const outDropped: string[] = [];
   editableClips.value = clips.map((c) => {
     const edited = mine.get(c.callId);
     const base = deskBase.get(c.callId);
@@ -285,27 +287,32 @@ function mergeDesk(clips: TimelineClip[]) {
       dropped.push(c.callId);
       return { ...c };
     }
+    const inMoved = edited.inSec !== base.inSec;
+    const outMoved = edited.outSec !== base.outSec;
+    const keepOut = outMoved && !c.outLocked;
+    if (outMoved && !keepOut) outDropped.push(c.callId);
+    if (!inMoved && !keepOut) return { ...c };
     kept.push(c.callId);
-    return {
-      ...c,
-      inSec: edited.inSec !== base.inSec ? edited.inSec : c.inSec,
-      outSec: edited.outSec !== base.outSec ? edited.outSec : c.outSec,
-    };
+    return { ...c, inSec: inMoved ? edited.inSec : c.inSec, outSec: keepOut ? edited.outSec : c.outSec };
   });
   deskBase = new Map(clips.map(c => [c.callId, c]));
-  return { kept, dropped };
+  return { kept, dropped, outDropped };
 }
 
-function droppedNote(dropped: string[]) {
-  return `${dropped.join("、")} 换了 take，旧 take 上没保存的切点已放弃`;
+function droppedNote(dropped: string[], outDropped: string[] = []) {
+  return [
+    dropped.length ? `${dropped.join("、")} 换了 take，旧 take 上没保存的切点已放弃` : "",
+    outDropped.length ? `${outDropped.join("、")} 的 take 比计划短，出点跟随 05，没保存的出点改动已放弃` : "",
+  ].filter(Boolean).join("；");
 }
 
 function openTimelineDrawer(callId?: string) {
   const clips = cut.value.clips ?? [];
   if (keepDeskEdits && editableClips.value.length) {
-    const { kept, dropped } = mergeDesk(clips);
-    if (dropped.length) ElMessage.warning(droppedNote(dropped) + (kept.length ? `；${kept.join("、")} 的改动保留着` : ""));
-    else if (kept.length) ElMessage.info(`剪辑台保留了你还没保存的切点改动（${kept.join("、")}）`);
+    const { kept, dropped, outDropped } = mergeDesk(clips);
+    if (dropped.length || outDropped.length) {
+      ElMessage.warning(droppedNote(dropped, outDropped) + (kept.length ? `；${kept.join("、")} 的改动保留着` : ""));
+    } else if (kept.length) ElMessage.info(`剪辑台保留了你还没保存的切点改动（${kept.join("、")}）`);
   } else {
     editableClips.value = clips.map(c => ({ ...c }));
     deskBase = new Map(clips.map(c => [c.callId, c]));
@@ -318,8 +325,8 @@ function openTimelineDrawer(callId?: string) {
 // A swap, an undo or a finished export recompiles the graph while the desk is open.
 watch(() => cut.value.clips, (clips) => {
   if (!drawerVisible.value) return;
-  const { dropped } = mergeDesk(clips ?? []);
-  if (dropped.length) ElMessage.warning(droppedNote(dropped));
+  const { dropped, outDropped } = mergeDesk(clips ?? []);
+  if (dropped.length || outDropped.length) ElMessage.warning(droppedNote(dropped, outDropped));
 });
 
 // The revise dialog (「哪里不满意」 → trim) asks this card to open the desk on one segment.
@@ -378,7 +385,7 @@ function validateClips(): boolean {
     if (outMoved && cl.outSec > maxS + 1e-6) {
       ElMessage.warning(cl.sourceUsableSec != null
         ? `镜头 ${cl.callId} 出点最多到 ${maxS}s（这条 take 在成片里能用的长度）`
-        : `镜头 ${cl.callId} 出点暂时最多到 ${maxS}s（计划时长；这条 take 的实际长度要用它导出一次后才知道）`);
+        : `镜头 ${cl.callId} 出点暂时最多到 ${maxS}s（计划时长）：这条 take 的实际长度还不知道（没用它导出过，或声音来自另一个文件）`);
       return false;
     }
   }

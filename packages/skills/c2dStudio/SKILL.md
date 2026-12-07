@@ -14,4 +14,4 @@ description: Code2Verse 全链路 Agentic Video 画布协作技能（Stage 01 �
    - 修改 L-cut / J-cut 声轨手柄时必须满足 `durationSec + audioHandleSec <= 15.0`。
 4. **Stage 04 & 05 选片与终剪**：
    - 优先对比已有 Takes 并用 `$0` 的 `c2dSelectTake` 选片；需要新采样再调 `c2dRollout`；
-   - 修改入出点用 `c2dEditTimeline`，只能改入出点：Studio 没有混音、增益、静音或字幕开关，音轨按剪辑决策表处理。改动的出点不能超过切点里的 `maxDurationSec`（这条 take 在成片里能用的长度；换成还没用来导出过的 take 时先按计划时长，换 take 后先用 `c2dGetContext` 重新看），超过会被拒绝；没改动的出点不受影响。`outLocked` 为 true 的片段（take 比计划短）不能改出点，只能改入点。设置 `reassemble: true` 会按当前选片和切点导出成片并替换 `renders/final.mp4`（同时另存 `renders/final_vN.mp4`），导出后需要重新做终审。
+   - 修改入出点用 `c2dEditTimeline`，只能改入出点：Studio 没有混音、增益、静音或字幕开关，音轨按剪辑决策表处理。改动的出点不能超过切点里的 `maxDurationSec`，超过会被拒绝；没改动的出点不受影响。`sourceUsableSec` 有值时它就是这条 take 在成片里能用的长度；为空时（还没用它导出过，或声音来自另一个文件）实际长度未知，先按计划时长。换 take 后先用 `c2dGetContext` 重新看。`outLocked` 为 true 的片段（take 比计划短）不能改出点，出点跟随 05，只能改入点。设置 `reassemble: true` 会按当前选片和切点导出成片并替换 `renders/final.mp4`（同时另存 `renders/final_vN.mp4`），导出后需要重新做终审。

@@ -354,7 +354,9 @@ function markIn() {
   if (!selected.value || !videoEl.value) return;
   const t = round2(videoEl.value.currentTime);
   if (t >= selected.value.outSec) {
-    ElMessage.warning(`入点要在出点 ${fmtSec(selected.value.outSec)}s 之前；先把出点往后移`);
+    ElMessage.warning(selected.value.outLocked
+      ? `入点要在出点 ${fmtSec(selected.value.outSec)}s 之前（这条 take 比计划短，出点跟随 05，不能后移）`
+      : `入点要在出点 ${fmtSec(selected.value.outSec)}s 之前；先把出点往后移`);
     return;
   }
   selected.value.inSec = t;
@@ -375,7 +377,7 @@ function markOut() {
   if (t > lim) {
     ElMessage.info(selected.value.sourceUsableSec != null
       ? `这条 take 在成片里最多能用到 ${fmtSec(lim)}s，出点设在 ${fmtSec(lim)}s`
-      : `出点暂时最多到 ${fmtSec(lim)}s（计划时长）；这条 take 的实际长度要用它导出一次后才知道`);
+      : `出点暂时最多到 ${fmtSec(lim)}s（计划时长）：这条 take 的实际长度还不知道（没用它导出过，或声音来自另一个文件）`);
     selected.value.outSec = lim;
     return;
   }
