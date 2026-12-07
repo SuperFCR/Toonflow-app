@@ -103,7 +103,6 @@ export function buildDeskTracks(cut: FinalCutData, opened: TimelineClip[], edite
       f.exportChangesTake ? "newTake" : "",
       f.filmTakeUnresolved ? "missingTake" : "",
       f.flaggedForRegen ? "regen" : "",
-      cl.muted ? "muted" : "",
     ].filter(Boolean);
     const state = hasFilm && !f.inFilm ? "不在当前成片里" : p.planned ? "计划位置" : `成片 ${fmtSec(p.start)}–${fmtSec(p.end)}s`;
     items.push({
@@ -161,7 +160,7 @@ export function buildDeskTracks(cut: FinalCutData, opened: TimelineClip[], edite
     const moved = [a.headBadge && `声音比画面早 ${fmtSec(a.head)}s 进（J-cut）`, a.tailBadge && `声音拖到下一段画面里 ${fmtSec(a.tail)}s（${hasFilm ? "L-cut" : "02B 计划的 L-cut"}）`].filter(Boolean);
     items.push({
       id: `a1:${cl.callId}`, type: "range", group: "a1", start: ms(a.start), end: ms(a.end),
-      className: ["deskItem", "a1", p.planned ? "planned" : "", cl.muted ? "muted" : ""].filter(Boolean).join(" "),
+      className: ["deskItem", "a1", p.planned ? "planned" : ""].filter(Boolean).join(" "),
       callId: cl.callId, label: `${num(cl)} 声音`,
       title: `${cl.callId} 的声音 ${fmtSec(a.start)}–${fmtSec(a.end)}s${moved.length ? ` · ${moved.join(" · ")}` : ""}`,
       headSec: a.head || undefined, tailSec: a.tail || undefined,

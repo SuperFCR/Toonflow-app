@@ -203,6 +203,8 @@ type RolloutData = {
   filmTakeId?: string | null;
   filmOffListFile?: string | null;
   exportChangesFilm?: boolean;
+  // The current film's report cannot be read: which take an export would use is unknown.
+  exportUnknown?: boolean;
   dirtyReason?: string | null;
   upstreamBeatNodeIds?: string[];
   upstreamCardIds?: string[];
@@ -257,6 +259,10 @@ const exportNotes = computed<string[]>(() => {
   const d = callData.value;
   if (!("exportTakeId" in d) || localSelectedTake.value) return [];
   const notes: string[] = [];
+  if (d.exportUnknown) {
+    notes.push("成片报告读不出来，不知道导出会用哪一条；导出先停用，见 05 剪辑卡");
+    return notes;
+  }
   if (d.exportOffListFile) {
     notes.push(`导出用的是不在 take 列表里的片段 ${d.exportOffListFile}（例如手工合并的片段）`);
   }

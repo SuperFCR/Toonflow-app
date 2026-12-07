@@ -892,10 +892,6 @@ onBeforeUnmount(() => {
     box-shadow: inset 0 3px #ef4444;
   }
 
-  :deep(.item.muted) {
-    opacity: 0.45;
-  }
-
   :deep(.item:hover) {
     filter: brightness(1.15);
   }

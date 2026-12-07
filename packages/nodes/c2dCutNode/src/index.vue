@@ -3,7 +3,7 @@
     <template #top>
       <div class="c2dTopToolbar nodrag nopan" @pointerdown.stop @mousedown.stop @dblclick.stop>
         <el-button size="small" type="primary" @click.stop="openTimelineDrawer()">🎞️ 多轨剪辑台</el-button>
-        <el-button size="small" type="success" :loading="busy" :disabled="readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click.stop="triggerReassemble()">📤 导出成片</el-button>
+        <el-button size="small" type="success" :loading="busy" :disabled="Boolean(writeBlock)" :title="writeBlock" @click.stop="triggerReassemble()">📤 导出成片</el-button>
       </div>
     </template>
 
@@ -15,6 +15,7 @@
         <el-tag v-if="cut.qc?.lufs != null" size="small" type="success">{{ cut.qc.lufs }} LUFS</el-tag>
         <el-tag v-if="cut.qc?.avDeltaSec != null" size="small" type="info">ΔAV {{ cut.qc.avDeltaSec }}s</el-tag>
       </div>
+      <div v-if="cut.baselineUnknown" class="baselineBanner" role="alert" :title="cut.baselineError || ''">{{ cut.baselineUnknownReason }}</div>
       <div v-if="cut.qc?.checks?.length" class="qcChecks">
         <span v-for="ck in cut.qc.checks" :key="ck.key" :class="ck.status" :title="checkTitle(ck)">{{ ck.label }} {{ checkStatusText(ck) }}</span>
       </div>
@@ -93,7 +94,7 @@
 
       <div class="actionBar nodrag nopan" @pointerdown.stop>
         <el-button size="small" type="primary" plain @click.stop="openTimelineDrawer()">🎞️ 剪辑台</el-button>
-        <el-button size="small" type="success" :loading="busy" :disabled="readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click.stop="triggerReassemble()">导出成片</el-button>
+        <el-button size="small" type="success" :loading="busy" :disabled="Boolean(writeBlock)" :title="writeBlock" @click.stop="triggerReassemble()">导出成片</el-button>
       </div>
     </div>
   </nodeSkeleton>
@@ -101,6 +102,7 @@
   <el-dialog v-model="drawerVisible" title="Stage 05 剪辑台 · 调整切点后导出成片" width="min(1320px, 96vw)" top="3vh" appendToBody destroyOnClose>
     <div class="timelineWorkbench">
       <div v-if="readOnly" class="readOnlyBar">{{ c2dReadOnlyTip }}：现在只能看，不能改切点、换 take 或导出</div>
+      <div v-else-if="cut.baselineUnknown" class="readOnlyBar" :title="cut.baselineError || ''">{{ cut.baselineUnknownReason }}</div>
       <CutDesk :cut="cut" :clips="editableClips" :busy="busy" :readOnly="readOnly" :focus="deskFocus"
         @switchTake="switchClipTake" @locate="highlightClip" @revise="openRevise" />
 
@@ -115,8 +117,8 @@
     </div>
     <template #footer>
       <el-button @click="drawerVisible = false">关闭</el-button>
-      <el-button :loading="busy" :disabled="readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click="saveTimelineOnly">仅保存切点</el-button>
-      <el-button type="primary" :loading="busy" :disabled="readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click="saveAndReassemble">🎬 保存切点并导出成片</el-button>
+      <el-button :loading="busy" :disabled="Boolean(writeBlock)" :title="writeBlock" @click="saveTimelineOnly">仅保存切点</el-button>
+      <el-button type="primary" :loading="busy" :disabled="Boolean(writeBlock)" :title="writeBlock" @click="saveAndReassemble">🎬 保存切点并导出成片</el-button>
     </template>
   </el-dialog>
 </template>
@@ -250,6 +252,9 @@ const drawerVisible = ref(false);
 const busy = ref(false);
 // D7: read-only while the project runs (the sidecar answers 423 project_running to every write).
 const { readOnly } = useC2dRunState(() => cut.value.projectId);
+// Why saving trims / exporting is off right now ("" = allowed): the run lock, or an unreadable film report.
+const writeBlock = computed(() => readOnly.value ? c2dReadOnlyTip
+  : cut.value.baselineUnknown ? (cut.value.baselineUnknownReason || "成片报告读不出来，先修好再保存或导出") : "");
 function opError(err: unknown, fallback: string) {
   return isProjectRunningError(err) ? c2dReadOnlyTip : err instanceof Error ? err.message : fallback;
 }
@@ -338,7 +343,7 @@ function changedClips() {
 }
 
 async function saveTimelineOnly(): Promise<string[] | null> {
-  if (!cut.value.projectId || readOnly.value) return null;
+  if (!cut.value.projectId || writeBlock.value) return null;
   if (!validateClips()) return null;
   busy.value = true;
   try {
@@ -392,7 +397,7 @@ function reassembleBody(changed: string[] = []) {
 }
 
 async function triggerReassemble(skipConfirm = false, changed: string[] = []) {
-  if (!cut.value.projectId || readOnly.value) return false;
+  if (!cut.value.projectId || writeBlock.value) return false;
   if (!skipConfirm && !(await confirmReassemble())) return false;
   busy.value = true;
   try {
@@ -409,7 +414,7 @@ async function triggerReassemble(skipConfirm = false, changed: string[] = []) {
 }
 
 async function saveAndReassemble() {
-  if (readOnly.value || !(await confirmReassemble())) return;
+  if (writeBlock.value || !(await confirmReassemble())) return;
   const changed = await saveTimelineOnly();
   if (!changed) return;
   if (await triggerReassemble(true, changed)) drawerVisible.value = false;
@@ -421,7 +426,7 @@ nodeTools.register({
   parameters: z.strictObject({}),
   async execute(_args, { signal } = {}) {
     if (!cut.value.projectId) throw new Error("缺少 projectId");
-    if (readOnly.value) throw new Error(c2dReadOnlyTip);
+    if (writeBlock.value) throw new Error(writeBlock.value);
     if (!(await confirmReassemble(signal))) return { reassembled: false, reason: "用户取消了导出或请求已超时" };
     const res = await c2dPost("reassemble", reassembleBody());
     emitC2dRefresh(cut.value.projectId);
@@ -455,6 +460,15 @@ nodeTools.register({
   display: flex;
   flex-direction: column;
   gap: 7px;
+
+  .baselineBanner {
+    padding: 4px 7px;
+    border-radius: 5px;
+    font-size: 11px;
+    line-height: 1.45;
+    background: var(--el-color-danger-light-9);
+    color: var(--el-color-danger);
+  }
 
   .qcBar {
     display: flex;

@@ -68,7 +68,6 @@ export type TimelineClip = {
   appliedTransition?: AppliedTransition | null;
   // 02B's planned audio handle: a plan, not what the film did.
   audioHandleSec: number;
-  muted: boolean;
   videoRel?: string | null;
   // Playable URL of the take the export uses (also set for a film take outside the take list).
   videoUrl?: string | null;
@@ -90,6 +89,10 @@ export type QcIssue = string | Record<string, unknown>;
 export type FinalCutData = {
   projectId?: string;
   assemblyMode?: "native" | "dry_preview";
+  // The current film's report cannot be read: save and export are refused (the sidecar says the same).
+  baselineUnknown?: boolean;
+  baselineUnknownReason?: string | null;
+  baselineError?: string | null;
   finalMp4Url?: string | null;
   cleanMp4Url?: string | null;
   postAudioCues?: Record<string, unknown>[];
@@ -104,11 +107,6 @@ export type FinalCutData = {
   versions?: FinalVersion[];
   clips?: TimelineClip[];
   tracks?: {
-    dialogueGainDb?: number;
-    roomToneGainDb?: number;
-    masterAudioGainDb?: number;
-    roomToneMuted?: boolean;
-    masterAudioMuted?: boolean;
     subtitlesEnabled?: boolean | null;
     subtitlesSource?: string;
     roomToneUrl?: string | null;
