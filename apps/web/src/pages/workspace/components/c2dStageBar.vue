@@ -61,11 +61,24 @@
 
     <div class="rightCluster">
       <template v-if="readOnly">
-        <el-tooltip :content="readOnlyTip" placement="bottom" :showArrow="false">
-          <el-tag size="small" type="warning" effect="dark" class="runLockTag">
-            🔒 {{ stageBarLabel("readOnly") }}<template v-if="runProgressText"> · {{ runProgressText }}</template>
-          </el-tag>
-        </el-tooltip>
+        <!-- A narrow hover card, not a screen-wide tooltip: what runs and for how long, the rule, an old failure in
+             grey; the run's command only behind a copy button (never shown inline). -->
+        <el-popover
+          trigger="hover"
+          placement="bottom"
+          :width="360"
+          :showArrow="false"
+          @show="nowMs = Date.now()">
+          <template #reference>
+            <el-tag size="small" type="warning" effect="dark" class="runLockTag">🔒 {{ runTagText }}</el-tag>
+          </template>
+          <div class="runPopover">
+            <p class="runNow">{{ runNowLine }}</p>
+            <p class="runRule">{{ stageBarLabel("runRule") }}</p>
+            <p v-if="runLastError" class="runError">{{ runLastError }}</p>
+            <el-button v-if="runCommand" size="small" type="primary" text class="copyCommand" @click="copyRunCommand">{{ stageBarLabel("copyRunCommand") }}</el-button>
+          </div>
+        </el-popover>
         <el-button v-if="canStopRun" size="small" type="danger" plain :loading="stopping" @click="stopRun">{{ stageBarLabel("stop") }}</el-button>
       </template>
       <template v-else-if="run?.state === 'previs_ready'">
@@ -272,6 +285,7 @@ import {
 } from "./c2dStageBarLabels";
 import c2dRunDialog from "./c2dRunDialog.vue";
 import { useWorkspaceStore } from "@/stores/workspace";
+import { writeClipboardText } from "@/lib/clipboard";
 import {
   ElButton,
   ElDialog,
@@ -279,6 +293,7 @@ import {
   ElMessage,
   ElMessageBox,
   ElOption,
+  ElPopover,
   ElSelect,
   ElTag,
   ElTooltip,
@@ -331,6 +346,11 @@ type StorylineSummary = {
 // D7: running = a live run-lock holder (Studio run, command-line c2d_run / c2d_generate, a Studio job) or a queued
 // Studio job (runLock.activeJob). The sidecar answers 423 to every write then; the stage bar and every card are read-only.
 type RunLockView = C2dRunLock;
+// graph.project.run plus what newer sidecars add: `command` (only while a command-line run holds the project; for
+// the copy button, never shown) and `lastError_zh` (the latest failure nothing has passed since, in plain words).
+type RunInfo = C2dRunInfo & { command?: string | null; lastError_zh?: string | null };
+// Who holds the project: a run from the command line, a run started in the Studio, or a Studio job (重抽, 返修 …).
+type RunKind = "cli" | "studio" | "job";
 // D7 E3: fake data the deleted Offline Mode wrote (graph.project.offlineData); cleanup is free and undoable.
 type OfflineDataView = {
   found?: boolean;
@@ -341,7 +361,7 @@ type OfflineDataView = {
 };
 type ProjectSummaryFields = {
   runLock?: RunLockView | null;
-  run?: C2dRunInfo | null;
+  run?: RunInfo | null;
   spend?: C2dSpend | null;
   offlineData?: OfflineDataView | null;
 };
@@ -368,6 +388,8 @@ type GraphSummary = {
   project: ProjectSummaryFields;
   stages: StageItem[];
   ledger: LedgerSummary;
+  /** The revision of what the canvas draws (newer sidecars): unchanged when only the run, spend or ledger moved. */
+  contentRevision?: string;
   storyline?: StorylineSummary;
   beats02b?: BeatSummary[];
   calls04?: { callId: string; shotIds?: string[] }[];
@@ -381,6 +403,8 @@ const agentVisible = defineModel<boolean>("agentVisible", { default: false });
 
 const props = defineProps<{
   activateCanvas?: (fileName: string) => Promise<void>;
+  /** The canvas file open right now (the workspace's canvas host); "" while none is. */
+  activeCanvasId?: () => string;
   applyExternalCanvas?: (payload?: { nodes?: unknown[]; edges?: unknown[]; resetPositions?: boolean }) => void;
   focusStage?: (stageId: string) => void;
 }>();
@@ -404,7 +428,7 @@ const stages = ref<StageItem[]>([
 const activeStageId = ref("02A");
 const ledger = reactive({ knownUsd: 0, cashUsd: 0, subscriptionEquivalentUsd: 0, subscriptionCount: 0, unknownCount: 0 });
 const spend = ref<C2dSpend | null>(null);
-const run = ref<C2dRunInfo | null>(null);
+const run = ref<RunInfo | null>(null);
 const callShots = ref<Record<string, string[]>>({});
 // Segment ids in film order (graph.calls04): 「第 N 段」 in toasts and in the 出片 dialog.
 const callOrder = ref<string[]>([]);
@@ -446,37 +470,116 @@ const canStopRun = computed(() => {
   return lock?.activeJob?.jobType === "studio_run" || studioRunning.value;
 });
 const stopping = ref(false);
-const runProgressText = computed(() => {
-  const current = run.value;
-  if (current?.state === "running") {
-    const who = current.startedBy === "studio" ? stageBarLabel("whoStudioShort") : current.startedBy === "cli" ? stageBarLabel("whoCliShort") : "";
-    return [who, current.stage_zh].filter(Boolean).join(" · ");
-  }
+// The holder's entry name, command, pid and user@host (runLock.holder) are never shown; only who, stage and time.
+const runningNow = computed(() => (run.value?.state === "running" ? run.value : null));
+const runKind = computed<RunKind>(() => {
+  const lock = runLock.value;
+  // A Studio job or write (重抽一张卡 …) holds the lock as entry "studio:<jobType>": not a run of the pipeline,
+  // although the run view says startedBy "studio" for it too. Nor is a queued Studio job other than 出片.
+  if (lock?.holder?.entry?.startsWith("studio:")) return "job";
+  if (!lock?.held && lock?.activeJob) return lock.activeJob.jobType === "studio_run" ? "studio" : "job";
+  const current = runningNow.value;
+  if (current?.startedBy === "cli") return "cli";
+  if (current?.startedBy === "studio") return "studio";
+  return lock?.ownedByStudio || lock?.startedBy === "studio" ? "studio" : "cli";
+});
+const runStage = computed(() => {
+  const stage = runningNow.value?.stage_zh;
+  return runKind.value !== "job" && hasChinese(stage) ? stage! : "";
+});
+// The sidecar's source of a Studio job (「Studio 里的改卡片任务」); an older sidecar's text with an entry or job name
+// in it (「命令行 c2d_run」, 「Studio 后台任务：stage_fix」) is not shown.
+function plainSource(lock: RunLockView | null) {
+  const text = lock?.source_zh ?? "";
+  return hasChinese(text) && !/[A-Za-z_]{2,}/.test(text.replace(/Studio/g, "")) ? text : "";
+}
+// A Studio job's own name: its title, else the sidecar's plain source.
+const runJobName = computed(() => {
+  const lock = runLock.value;
+  if (lock?.activeJob?.title) return lock.activeJob.title;
+  if (runningJobTitle.value) return runningJobTitle.value;
+  return runKind.value === "job" ? plainSource(lock) : "";
+});
+// 「🔒 命令行运行中 · 02A 资产」 / 「🔒 Studio 运行中 · 04 视频」 / 「🔒 重拍第 3 段 40%」.
+const runTagText = computed(() => {
+  const kind = runKind.value;
+  const who = stageBarLabel(kind === "cli" ? "runTagCli" : "runTagStudio");
+  if (kind === "cli" || runStage.value) return [who, runStage.value].filter(Boolean).join(" · ");
   const job = runLock.value?.activeJob;
   if (job?.title) return `${job.title}${typeof job.progress === "number" ? ` ${job.progress}%` : ""}`;
   if (runningJobTitle.value) return `${runningJobTitle.value} ${runningJobPct.value}%`;
-  // The holder's entry name and lock text (runner name, pid, user@host) are not for people.
-  const lock = runLock.value;
-  if (!lock?.held) return "";
-  return stageBarLabel(lock.ownedByStudio || lock.startedBy === "studio" ? "whoStudioShort" : "whoCliShort");
+  return who;
 });
+// Hover card line 1: 「正在跑：02A 资产 · 已跑 12 分钟」 (minutes; hours from 60 minutes on).
+const nowMs = ref(Date.now());
+function elapsedText(iso: string | null | undefined) {
+  const start = iso ? Date.parse(iso) : Number.NaN;
+  if (!Number.isFinite(start)) return "";
+  const minutes = Math.max(0, Math.floor((nowMs.value - start) / 60000));
+  if (minutes < 1) return stageBarLabel("runElapsedUnderMinute");
+  if (minutes < 60) return stageBarLabel("runElapsedMinutes", { n: minutes });
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return m ? stageBarLabel("runElapsedHours", { h, m }) : stageBarLabel("runElapsedHoursOnly", { h });
+}
+const runNowLine = computed(() => {
+  const subject = runStage.value || (runKind.value === "cli" ? "" : runJobName.value);
+  const elapsed = elapsedText(runningNow.value?.startedAt || runLock.value?.holder?.started_at);
+  return [subject ? stageBarLabel("runNow", { stage: subject }) : stageBarLabel("runNowUnknown"), elapsed].filter(Boolean).join(" · ");
+});
+const runLastError = computed(() => (hasChinese(run.value?.lastError_zh) ? run.value!.lastError_zh! : ""));
+const runCommand = computed(() => {
+  const cmd = runningNow.value?.startedBy === "cli" ? runningNow.value.command : null;
+  return typeof cmd === "string" ? cmd.trim() : "";
+});
+// Title of the buttons greyed while running (one sentence; the hover card has the rest).
 const readOnlyTip = computed(() => {
-  const lock = runLock.value;
   if (!readOnly.value) return "";
-  const current = run.value?.state === "running" ? run.value : null;
-  // A Studio job holds the lock as entry "studio:<jobType>"; only its title (if any) is shown.
-  const studioJob = Boolean(lock?.activeJob || lock?.holder?.entry?.startsWith("studio:"));
-  const who = current?.startedBy === "studio" ? stageBarLabel("whoStudio")
-    : current?.startedBy === "cli" ? stageBarLabel("whoCli")
-      : lock?.activeJob?.title ? stageBarLabel("whoJob", { title: lock.activeJob.title })
-        : studioJob ? stageBarLabel("whoJobUntitled")
-          : lock?.ownedByStudio || lock?.startedBy === "studio" ? stageBarLabel("whoStudio")
-            : stageBarLabel("whoCli");
-  const stage = current?.stage_zh ? stageBarLabel("readOnlyStage", { stage: current.stage_zh }) : "";
-  // A raw event kind (「master_final_cut」) is not shown; only a Chinese description is.
-  const last = hasChinese(current?.lastEvent_zh) ? ` ${current?.lastEvent_zh}` : "";
-  return `${stageBarLabel("readOnlyTip", { who, stage })}${last}`;
+  const kind = runKind.value;
+  const title = runLock.value?.activeJob?.title;
+  const who = kind === "cli" ? stageBarLabel("whoCli")
+    : kind === "studio" ? stageBarLabel("whoStudio")
+      : title ? stageBarLabel("whoJob", { title }) : stageBarLabel("whoJobUntitled");
+  const stage = runStage.value ? stageBarLabel("readOnlyStage", { stage: runStage.value }) : "";
+  return stageBarLabel("readOnlyTip", { who, stage });
 });
+// The one-line notice when the project turns read-only.
+function runStartedMessage() {
+  const kind = runKind.value;
+  if (kind === "cli") return stageBarLabel("runStartedCli");
+  if (kind === "studio") return stageBarLabel("runStartedStudio");
+  const lock = runLock.value;
+  const what = lock?.activeJob?.title ? stageBarLabel("whoJob", { title: lock.activeJob.title })
+    : plainSource(lock) || stageBarLabel("whoJobUntitled");
+  return stageBarLabel("runStartedJob", { what });
+}
+
+// Plain-http pages and older browsers have no navigator.clipboard: copy through a selected, hidden text area.
+function copyBySelection(text: string) {
+  const area = document.createElement("textarea");
+  area.value = text;
+  area.setAttribute("readonly", "");
+  area.style.position = "fixed";
+  area.style.top = "0";
+  area.style.opacity = "0";
+  document.body.appendChild(area);
+  area.select();
+  try {
+    return document.execCommand("copy");
+  } catch {
+    return false;
+  } finally {
+    area.remove();
+  }
+}
+
+async function copyRunCommand() {
+  const text = runCommand.value;
+  if (!text) return;
+  const copied = await writeClipboardText(text).then(() => true, () => copyBySelection(text));
+  if (copied) ElMessage.success(stageBarLabel("copied"));
+  else ElMessage.warning(stageBarLabel("copyFailed"));
+}
 const spendLabel = computed(() => formatSpent(spend.value ?? { knownUsd: ledger.cashUsd, unknownCount: ledger.unknownCount, subscriptionCount: ledger.subscriptionCount }));
 const spendTip = computed(() => stageBarLabel("spendTip", {
   cash: (spend.value?.knownUsd ?? ledger.cashUsd).toFixed(2),
@@ -588,13 +691,20 @@ function watchActiveJobsUntilSettled(projectId: string) {
 }
 
 // A runner can start or stop outside the Studio: poll the cheap jobs endpoint, refresh the graph when it stops.
+// The lock state on screen belongs to this project; a change seen for the same project is a run starting or ending
+// (after switching to a project that is already running, nothing "started").
+let lockShownFor = "";
+
 function applyRunLock(next: RunLockView | null, projectId: string) {
+  const known = lockShownFor === projectId;
   const wasReadOnly = readOnly.value;
   runLock.value = next;
+  lockShownFor = projectId;
   const nowReadOnly = readOnly.value;
   publishRunState(projectId);
+  if (!known) return;
   if (wasReadOnly && !nowReadOnly) void refreshCurrentGraph(projectId, true);
-  else if (!wasReadOnly && nowReadOnly) ElMessage.warning({ message: `${stageBarLabel("readOnly")}：${readOnlyTip.value}`, grouping: true });
+  else if (!wasReadOnly && nowReadOnly) ElMessage.warning({ message: runStartedMessage(), grouping: true });
 }
 
 // While running, the run's stage and spend are read from the graph every ~15 s (the canvas itself is left alone).
@@ -621,8 +731,11 @@ async function pollRunLock() {
 }
 
 function applyProjectFields(graph: GraphSummary, projectId: string) {
+  const known = lockShownFor === projectId;
+  const wasReadOnly = readOnly.value;
   stages.value = graph.stages || stages.value;
   runLock.value = graph.project?.runLock ?? null;
+  lockShownFor = projectId;
   run.value = graph.project?.run ?? null;
   spend.value = graph.project?.spend ?? null;
   ledger.knownUsd = graph.ledger?.knownUsd ?? 0;
@@ -631,6 +744,8 @@ function applyProjectFields(graph: GraphSummary, projectId: string) {
   ledger.subscriptionCount = graph.ledger?.subscriptionCount ?? 0;
   ledger.unknownCount = graph.ledger?.unknownCount ?? 0;
   publishRunState(projectId);
+  // A run that started between two lock polls can first show up in a live canvas refresh.
+  if (known && !wasReadOnly && readOnly.value) ElMessage.warning({ message: runStartedMessage(), grouping: true });
 }
 
 function applyGraphSummary(graph: SyncResponse["graph"], projectId: string) {
@@ -676,24 +791,48 @@ function queueSync(task: () => Promise<void>, plain = false): Promise<void> {
   return run;
 }
 
+// The C2D canvas file (each sync answers its name). A refresh never switches away from, or puts C2D cards into,
+// another canvas file the user opened.
+let c2dCanvasFile = "c2dCanvas.json";
+const canvasKey = (id: string) => id.replaceAll("\\", "/").toLowerCase();
+function onOtherCanvas() {
+  const id = props.activeCanvasId?.() ?? "";
+  return Boolean(id) && canvasKey(id) !== canvasKey(c2dCanvasFile);
+}
+
 // The sidecar places every story-line card, so each sync resets positions (user nodes are left alone).
-async function syncAndApply(projectId: string, opts: { reloadCanvasFile?: boolean; resetLayout?: boolean; view?: StorylineView } = {}) {
+// `external` (an automatic refresh): a drag that began while the sync was on its way keeps its place, and another
+// canvas file the user switched to meanwhile stays open; the answer is then `deferred` and the caller tries again
+// once the user is idle on the C2D canvas.
+async function syncAndApply(
+  projectId: string,
+  opts: { reloadCanvasFile?: boolean; resetLayout?: boolean; view?: StorylineView; external?: boolean } = {},
+): Promise<SyncResponse & { deferred?: boolean }> {
+  const startedAt = Date.now();
   const synced = await http<SyncResponse>({
     method: "POST",
     url: "/api/c2d/syncCanvas",
     data: { projectId, resetLayout: !!opts.resetLayout, fallback: true, ...(opts.view ? { view: opts.view } : {}) },
   });
-  applyGraphSummary(synced.graph, synced.projectId || projectId);
+  const pid = synced.projectId || projectId;
+  applyGraphSummary(synced.graph, pid);
+  if (synced.canvasFileName) c2dCanvasFile = synced.canvasFileName;
   if (synced.workspaceDirectory && workspaceStore.project?.directory !== synced.workspaceDirectory) {
     await workspaceStore.openProject(synced.workspaceDirectory);
   }
+  if (opts.external && (lastUserInputAt > startedAt || onOtherCanvas())) return { ...synced, deferred: true };
   if (opts.reloadCanvasFile && props.activateCanvas) {
-    await props.activateCanvas(synced.canvasFileName).catch(() => undefined);
+    // A refused switch (a file operation is going on) must not drop the C2D cards into the canvas that is open.
+    const opened = await props.activateCanvas(synced.canvasFileName).then(() => true, () => false);
+    if (!opened) return synced;
   }
+  if (onOtherCanvas()) return synced;
   props.applyExternalCanvas?.({
     ...(synced.graph.toonflowCanvas ?? {}),
     resetPositions: true,
   });
+  if (synced.revision) lastAppliedRevision = { projectId: pid, revision: synced.revision };
+  lastAppliedContent = synced.graph.contentRevision ? { projectId: pid, revision: synced.graph.contentRevision } : null;
   return synced;
 }
 
@@ -703,6 +842,73 @@ function refreshCurrentGraph(projectId: string, reloadCanvasFile = true) {
     if (projectId !== activeProjectId.value) return;
     await syncAndApply(projectId, { reloadCanvasFile });
   }, true);
+}
+
+// A run outside the Studio (a terminal, a script) changes the project's files; the sidecar's project watcher then
+// sends graphChanged {reason: "externalChange", revision, contentRevision, summary} at most every ~5 s. The canvas
+// follows it while read-only too, but never under the user's hand: a sync puts the script / 02A / 05 cards back where
+// the saved canvas file has them, and a drag is only saved ~0.5 s after it stops, so the refresh waits until nobody
+// has pressed a pointer button or a key for 3 s (and a drag that starts during the sync is not undone). One pending
+// refresh covers a burst of events; a revision the canvas already shows (e.g. right after a Studio job's own
+// refresh) is skipped, and when only the run, spend or ledger moved (same contentRevision) only the stage bar
+// follows, from the event's summary, without a sync.
+const EXTERNAL_IDLE_MS = 3000;
+// Pressing (a drag, a click, typing) counts as busy; a mouse just moving over the canvas does not.
+const USER_INPUT_EVENTS = ["pointerdown", "pointermove", "keydown"] as const;
+type AppliedRevision = { projectId: string; revision: string } | null;
+type ExternalChange = { projectId: string; revision: string | null; contentRevision: string | null; summary: GraphSummary | null };
+let lastAppliedRevision: AppliedRevision = null;
+let lastAppliedContent: AppliedRevision = null;
+let lastUserInputAt = 0;
+let externalRefreshTimer: ReturnType<typeof setTimeout> | null = null;
+// The newest announced change; the pending timer refreshes for it.
+let pendingExternal: ExternalChange | null = null;
+
+function isShown(applied: AppliedRevision, projectId: string, revision: string | null) {
+  return Boolean(revision && applied?.projectId === projectId && applied.revision === revision);
+}
+
+function noteUserInput(ev: Event) {
+  if (ev.type === "pointermove" && !(ev as PointerEvent).buttons) return;
+  lastUserInputAt = Date.now();
+}
+
+function clearExternalRefresh() {
+  pendingExternal = null;
+  if (externalRefreshTimer) {
+    clearTimeout(externalRefreshTimer);
+    externalRefreshTimer = null;
+  }
+}
+
+function runExternalRefresh() {
+  // A hidden tab, or another canvas file the user opened, catches up once the C2D canvas is in view again (one
+  // refresh for everything that happened meanwhile).
+  const wait = document.visibilityState === "hidden" || onOtherCanvas() ? 2000 : lastUserInputAt + EXTERNAL_IDLE_MS - Date.now();
+  if (wait > 0) {
+    externalRefreshTimer = setTimeout(runExternalRefresh, wait);
+    return;
+  }
+  externalRefreshTimer = null;
+  const want = pendingExternal;
+  pendingExternal = null;
+  if (!want) return;
+  queueSync(async () => {
+    // Checked when the refresh runs, not when it was scheduled: a sync in flight may have shown this revision.
+    if (want.projectId !== activeProjectId.value || isShown(lastAppliedRevision, want.projectId, want.revision)) return;
+    if (want.summary && isShown(lastAppliedContent, want.projectId, want.contentRevision)) {
+      applyProjectFields(want.summary, want.projectId);
+      if (want.revision) lastAppliedRevision = { projectId: want.projectId, revision: want.revision };
+      return;
+    }
+    const synced = await syncAndApply(want.projectId, { reloadCanvasFile: true, external: true });
+    if (synced.deferred && !pendingExternal) scheduleExternalRefresh(want);
+  }).catch(() => undefined);
+}
+
+function scheduleExternalRefresh(change: ExternalChange) {
+  pendingExternal = change;
+  if (!externalRefreshTimer) externalRefreshTimer = setTimeout(runExternalRefresh, 0);
 }
 
 async function switchProject(projectId: string) {
@@ -771,18 +977,51 @@ async function resetCanvasLayout() {
   }
 }
 
-function connectEvents(projectId: string) {
+// The browser reconnects a dropped stream by itself, but not one the server refused (502 while the sidecar
+// restarts): that one is opened again after a pause.
+const EVENTS_RETRY_MS = 5000;
+let eventsRetryTimer: ReturnType<typeof setTimeout> | null = null;
+
+function clearEventsRetry() {
+  if (eventsRetryTimer) {
+    clearTimeout(eventsRetryTimer);
+    eventsRetryTimer = null;
+  }
+}
+
+function connectEvents(projectId: string, reconnect = false) {
   eventSource?.close();
   eventSource = null;
+  clearEventsRetry();
+  if (!reconnect) clearExternalRefresh();
   if (!projectId) return;
   const es = new EventSource(`/api/c2d/events?projectId=${encodeURIComponent(projectId)}`);
+  // Every `ready` after the first (an automatic or a manual reconnect) catches up: changes during the gap were
+  // not announced, and the sidecar's watcher took a silent first look again.
+  let connectedBefore = reconnect;
+  es.onerror = () => {
+    if (es.readyState !== EventSource.CLOSED || eventSource !== es) return;
+    clearEventsRetry();
+    eventsRetryTimer = setTimeout(() => {
+      eventsRetryTimer = null;
+      if (eventSource === es) connectEvents(projectId, true);
+    }, EVENTS_RETRY_MS);
+  };
   es.onmessage = (ev) => {
     try {
       const msg = JSON.parse(ev.data) as {
         type?: string;
+        projectId?: string | null;
+        reason?: string;
+        revision?: string | null;
+        contentRevision?: string | null;
+        summary?: GraphSummary | null;
         job?: { title?: string; progress?: number; status?: string; error?: string; message?: string };
       };
-      if (msg.type === "jobUpdate" && msg.job) {
+      if (msg.type === "ready") {
+        if (connectedBefore) scheduleExternalRefresh({ projectId, revision: null, contentRevision: null, summary: null });
+        connectedBefore = true;
+      } else if (msg.type === "jobUpdate" && msg.job) {
         runningJobTitle.value = msg.job.title || stageBarLabel("running");
         runningJobPct.value = msg.job.progress ?? 0;
       } else if (msg.type === "jobDone") {
@@ -797,7 +1036,20 @@ function connectEvents(projectId: string) {
           ElMessage.error(errorMessage(stageBarLabel("jobFailed"), msg.job.error));
         }
       } else if (msg.type === "graphChanged") {
-        void refreshCurrentGraph(projectId, true);
+        if (msg.reason === "externalChange") {
+          scheduleExternalRefresh({
+            projectId,
+            revision: msg.revision ?? null,
+            contentRevision: msg.contentRevision ?? null,
+            summary: msg.summary ?? null,
+          });
+        } else {
+          void refreshCurrentGraph(projectId, true);
+        }
+      } else if (msg.type === "projectsChanged" && msg.projectId === projectId) {
+        // A run of this project started, ended or moved on (sent while a home page is open): check the lock now
+        // instead of on the next 5 s tick.
+        void pollRunLock();
       }
     } catch {
       // ignore heartbeat parse
@@ -1062,7 +1314,11 @@ onMounted(() => {
   window.addEventListener("c2dOpenRevise", handleOpenReviseEvent);
   // A failed load used to leave the picker silently empty; say that the work could not be read.
   void loadProjectList().catch(err => ElMessage.error(errorMessage(stageBarLabel("projectListFailed"), err)));
-  runLockTimer = setInterval(() => void pollRunLock(), 5000);
+  runLockTimer = setInterval(() => {
+    nowMs.value = Date.now();
+    void pollRunLock();
+  }, 5000);
+  for (const type of USER_INPUT_EVENTS) window.addEventListener(type, noteUserInput, { capture: true, passive: true });
 });
 
 onScopeDispose(() => {
@@ -1071,8 +1327,12 @@ onScopeDispose(() => {
   window.removeEventListener("c2dStorylineView", handleStorylineView);
   window.removeEventListener("c2dOpenRunDialog", handleOpenRunDialogEvent);
   window.removeEventListener("c2dOpenRevise", handleOpenReviseEvent);
+  for (const type of USER_INPUT_EVENTS) window.removeEventListener(type, noteUserInput, { capture: true });
+  clearExternalRefresh();
+  clearEventsRetry();
   stopAnimaticTimer();
   eventSource?.close();
+  eventSource = null;
   if (jobPollTimer) {
     clearInterval(jobPollTimer);
     jobPollTimer = null;
@@ -1237,6 +1497,41 @@ onScopeDispose(() => {
     background: var(--el-fill-color-light);
     color: var(--el-text-color-regular);
     white-space: nowrap;
+  }
+}
+
+// The running tag's hover card (teleported to body; scoped styles still reach it).
+.runPopover {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: 12px;
+  line-height: 1.55;
+  white-space: normal;
+  word-break: break-word;
+
+  p {
+    margin: 0;
+  }
+
+  .runNow {
+    font-weight: 600;
+    color: var(--el-text-color-primary);
+  }
+
+  .runRule {
+    color: var(--el-text-color-regular);
+  }
+
+  .runError {
+    font-size: 11px;
+    color: var(--el-text-color-secondary);
+  }
+
+  .copyCommand {
+    padding: 0;
+    height: auto;
   }
 }
 

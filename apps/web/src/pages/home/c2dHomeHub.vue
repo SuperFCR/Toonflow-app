@@ -53,6 +53,14 @@
           🎬 已出成片
         </button>
         <button
+          v-if="runningGroupCount > 0"
+          type="button"
+          class="filterPill runningPill"
+          :class="{ active: filterTab === 'running' }"
+          @click="filterTab = 'running'">
+          运行中 ({{ runningGroupCount }})
+        </button>
+        <button
           v-if="ephemeralCount > 0"
           type="button"
           class="filterPill"
@@ -72,6 +80,14 @@
         @click="openC2dProject(group.rep.projectId)">
         <div class="cardTop">
           <strong class="cardTitle" :title="group.rep.projectId">{{ group.rep.title }}</strong>
+        </div>
+        <div v-if="runningRunOf(group)" class="runChipRow">
+          <!-- The running run may be another run of this work than the one the card opens: the chip opens it. -->
+          <button
+            type="button"
+            class="runChip"
+            :title="runningRunOf(group) === group.rep ? undefined : '正在运行的是这部作品的另一次制作，点这里打开它'"
+            @click.stop="openC2dProject(runningRunOf(group)!.projectId)">{{ runLabel(runningRunOf(group)!) }}</button>
         </div>
         <div class="cardStatus" :class="{ finalReady: group.rep.hasFinalMp4 }">{{ statusText(group.rep) }}</div>
         <div class="cardMeta">
@@ -94,6 +110,7 @@
               :class="{ current: run.projectId === group.rep.projectId }"
               :title="run.projectId"
               @click.stop="openC2dProject(run.projectId)">
+              <span v-if="isRunning(run)" class="runChip small">{{ runLabel(run) }}</span>
               {{ activityText(run.lastActivityAt) || "时间未知" }} · {{ statusText(run) }}<template v-if="run.title !== group.rep.title"> · {{ run.title }}</template>
             </button>
           </div>
@@ -105,12 +122,22 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import { ElButton, ElInput, ElMessage, ElTooltip } from "element-plus";
 import { formatSpent } from "@toonflow/node-shared/c2dCost";
 import http from "@/lib/http";
 import { useWorkspaceStore } from "@/stores/workspace";
+
+/** Sidecar run state of a project (projects[].runState, also in the projectsChanged event). */
+type ProjectRunState = {
+  running: boolean;
+  startedBy?: "cli" | "studio" | null;
+  /** 「命令行运行中 · 02A 资产」 / 「Studio 运行中 · 04 视频」; null while idle. */
+  label_zh?: string | null;
+  stage_zh?: string | null;
+  startedAt?: string | null;
+};
 
 type C2dProjectItem = {
   projectId: string;
@@ -133,6 +160,8 @@ type C2dProjectItem = {
   unknownCount?: number;
   /** D7: same shape as graph.project.spend; older sidecars send only the totals above. */
   spend?: { knownUsd: number; unknownCount: number; subscriptionCount: number } | null;
+  /** A run (terminal, script or Studio) holds the project now; older sidecars leave it out. */
+  runState?: ProjectRunState | null;
 };
 
 const router = useRouter();
@@ -140,7 +169,7 @@ const workspaceStore = useWorkspaceStore();
 const projects = ref<C2dProjectItem[]>([]);
 const openingId = ref("");
 const searchQuery = ref("");
-const filterTab = ref<"all" | "final">("all");
+const filterTab = ref<"all" | "final" | "running">("all");
 const samples = ref<Array<{ id: string; available?: boolean }>>([]);
 const expanded = ref(new Set<string>());
 const showEphemeral = ref(false);
@@ -174,8 +203,27 @@ function groupByWork(list: C2dProjectItem[]): WorkGroup[] {
   return [...map.values()];
 }
 
-const workGroups = computed(() => groupByWork(filteredProjects.value));
-const allGroupCount = computed(() => groupByWork(baseProjects.value).length);
+const isRunning = (p: C2dProjectItem) => Boolean(p.runState?.running);
+/** The run of the work that is running now (the card's own run first), else null. */
+const runningRunOf = (group: WorkGroup) => (isRunning(group.rep) ? group.rep : group.runs.find(isRunning) ?? null);
+/** The sidecar's 「命令行运行中 · 02A 资产」; 「运行中」 when it sent no readable label. */
+function runLabel(p: C2dProjectItem) {
+  const label = p.runState?.label_zh;
+  return typeof label === "string" && /\p{Script=Han}/u.test(label) ? label : "运行中";
+}
+
+// 「运行中」 keeps a whole work card when any of its runs is running.
+const workGroups = computed(() => {
+  const groups = groupByWork(filteredProjects.value);
+  return filterTab.value === "running" ? groups.filter(g => g.runs.some(isRunning)) : groups;
+});
+const baseGroups = computed(() => groupByWork(baseProjects.value));
+const allGroupCount = computed(() => baseGroups.value.length);
+const runningGroupCount = computed(() => baseGroups.value.filter(g => g.runs.some(isRunning)).length);
+// The pill hides when nothing runs any more; do not leave its (now empty) filter on.
+watch(runningGroupCount, (n) => {
+  if (!n && filterTab.value === "running") filterTab.value = "all";
+});
 const sampleAvailable = computed(() => samples.value.some(s => s.available));
 
 function toggleGroup(key: string) {
@@ -186,7 +234,8 @@ function toggleGroup(key: string) {
 }
 
 function statusText(p: C2dProjectItem) {
-  const failed = p.status === "failed" ? " · 上次运行失败" : "";
+  // A run going on now says so in its own chip; the last run's failure is old news then.
+  const failed = p.status === "failed" && !isRunning(p) ? " · 上次运行失败" : "";
   if (p.hasFinalMp4) return "已出成片" + failed;
   if (p.callsTotal > 0 && p.callsReady > 0) return `视频已拍 ${p.callsReady}/${p.callsTotal} 段` + failed;
   if (p.shotsCount > 0) return "分镜已出，还没拍视频" + failed;
@@ -200,11 +249,16 @@ function activityText(ts?: number | null) {
   return `${d.getMonth() + 1}月${d.getDate()}日 ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
+// The list reloads on events and on returning to the tab; an older answer never replaces a newer one.
+let loadSeq = 0;
+
 async function loadProjects() {
+  const seq = ++loadSeq;
   const res = await http<{ projects: C2dProjectItem[]; samples?: Array<{ id: string; available?: boolean }> }>({
     method: "GET",
     url: "/api/c2d/projects",
   });
+  if (seq !== loadSeq) return;
   projects.value = res.projects || [];
   samples.value = res.samples || [];
   loaded.value = true;
@@ -263,8 +317,95 @@ async function openC2dProject(projectId: string) {
   }
 }
 
-onMounted(() => {
+// Live list: a run started from a terminal or a script, or ended, shows up without a manual refresh. The sidecar sends
+// projectsChanged (a project's run state changed, or one was added or removed) and projectCreated to a stream without
+// projectId; the list reloads 1 s after the last of them. Coming back to the tab reloads too (at most every 10 s).
+let homeEvents: EventSource | null = null;
+let reloadTimer: ReturnType<typeof setTimeout> | null = null;
+let lastReturnReload = 0;
+// The browser reconnects a dropped stream by itself, but not one the server refused (502 while the sidecar
+// restarts): that one is opened again after 5 s.
+let eventsRetryTimer: ReturnType<typeof setTimeout> | null = null;
+
+function clearEventsRetry() {
+  if (eventsRetryTimer) clearTimeout(eventsRetryTimer);
+  eventsRetryTimer = null;
+}
+
+function scheduleReload() {
+  if (reloadTimer) clearTimeout(reloadTimer);
+  reloadTimer = setTimeout(() => {
+    reloadTimer = null;
+    void loadProjects().catch(() => undefined);
+  }, 1000);
+}
+
+// The chip follows the event at once; the reload that follows brings the rest of the card.
+function patchRunState(projectId: string, runState: ProjectRunState | null) {
+  const i = projects.value.findIndex(p => p.projectId === projectId);
+  if (i < 0) return;
+  const next = [...projects.value];
+  next[i] = { ...next[i]!, runState };
+  projects.value = next;
+}
+
+function connectHomeEvents(reconnect = false) {
+  homeEvents?.close();
+  clearEventsRetry();
+  // After a reconnect of our own the first `ready` catches up too.
+  let connectedBefore = reconnect;
+  const es = new EventSource("/api/c2d/events");
+  es.onerror = () => {
+    if (es.readyState !== EventSource.CLOSED || homeEvents !== es) return;
+    clearEventsRetry();
+    eventsRetryTimer = setTimeout(() => {
+      eventsRetryTimer = null;
+      if (homeEvents === es) connectHomeEvents(true);
+    }, 5000);
+  };
+  es.onmessage = (ev) => {
+    let msg: { type?: string; projectId?: string | null; reason?: string; runState?: ProjectRunState | null };
+    try {
+      msg = JSON.parse(ev.data);
+    } catch {
+      return;
+    }
+    if (msg.type === "ready") {
+      // The browser reconnects a dropped stream by itself; what changed during the gap was not announced.
+      if (connectedBefore) scheduleReload();
+      connectedBefore = true;
+    } else if (msg.type === "projectsChanged" || msg.type === "projectCreated") {
+      if (msg.type === "projectsChanged" && msg.reason === "runState" && msg.projectId) patchRunState(msg.projectId, msg.runState ?? null);
+      scheduleReload();
+    }
+  };
+  homeEvents = es;
+}
+
+function reloadOnReturn() {
+  if (document.visibilityState === "hidden") return;
+  const now = Date.now();
+  if (now - lastReturnReload < 10000) return;
+  lastReturnReload = now;
   void loadProjects().catch(() => undefined);
+}
+
+onMounted(() => {
+  lastReturnReload = Date.now();
+  void loadProjects().catch(() => undefined);
+  connectHomeEvents();
+  window.addEventListener("focus", reloadOnReturn);
+  document.addEventListener("visibilitychange", reloadOnReturn);
+});
+
+onUnmounted(() => {
+  homeEvents?.close();
+  homeEvents = null;
+  clearEventsRetry();
+  if (reloadTimer) clearTimeout(reloadTimer);
+  reloadTimer = null;
+  window.removeEventListener("focus", reloadOnReturn);
+  document.removeEventListener("visibilitychange", reloadOnReturn);
 });
 </script>
 
@@ -349,7 +490,45 @@ onMounted(() => {
           color: var(--el-color-primary);
           font-weight: 600;
         }
+
+        &.runningPill {
+          border-color: var(--el-color-warning);
+          color: var(--el-color-warning-dark-2);
+
+          &.active {
+            background: color-mix(in srgb, var(--el-color-warning) 14%, transparent);
+          }
+        }
       }
+    }
+  }
+
+  // Orange 「命令行运行中 · 02A 资产」 chip: on the work card and on its run rows.
+  .runChipRow {
+    display: flex;
+    min-width: 0;
+  }
+
+  .runChip {
+    display: inline-block;
+    max-width: 100%;
+    padding: 1px 7px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--el-color-warning);
+    color: #fff;
+    font-size: 11px;
+    line-height: 1.6;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    vertical-align: middle;
+    cursor: pointer;
+
+    &.small {
+      margin-right: 4px;
+      padding: 0 5px;
+      font-size: 10px;
     }
   }
 

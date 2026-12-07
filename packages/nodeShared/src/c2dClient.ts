@@ -125,6 +125,10 @@ export type C2dRunInfo = {
   stage?: string | null;
   stage_zh?: string | null;
   lastEvent_zh?: string | null;
+  /** The latest failed stage or check nothing has passed since, in plain words; null when there is none. */
+  lastError_zh?: string | null;
+  /** Only while a command-line run holds the project: its command, for a copy button (never shown as text). */
+  command?: string | null;
   startedAt?: string | null;
   jobId?: string | null;
   stoppedReason_zh?: string | null;

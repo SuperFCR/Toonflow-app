@@ -28,6 +28,8 @@
         <span v-if="card.beforeLine" class="miniPill beforeLine">出场前造型</span>
       </div>
 
+      <div v-if="generating" class="noticeBar progressBar" role="status">⏳ {{ GENERATING_TEXT }}</div>
+
       <div v-if="card.parentUpdatedNotice" class="noticeBar">
         ⚠️ {{ card.parentUpdatedNotice.message || "来源图已更新；这张卡已锁定或用的是你上传的图，没有跟着重画" }}
       </div>
@@ -314,7 +316,25 @@ const { readOnly } = useC2dRunState(() => card.value.projectId);
 const spendConfirm = useTemplateRef<InstanceType<typeof c2dSpendConfirm>>("spendConfirm");
 
 type PaidOp = "generate_one" | "reroll_one";
-type CardOpResult = { card?: VisualCardData; circuitBroken?: boolean; error?: string; translatedPromptOverride?: string };
+type CardOpResult = {
+  card?: VisualCardData;
+  /** The new version, now the one in use (e.g. "v2"); also in card.activeVersionId. */
+  activeVersionId?: string;
+  circuitBroken?: boolean;
+  error?: string;
+  translatedPromptOverride?: string;
+};
+
+// A real image generation takes minutes: say so on the card and in the confirm window while it runs.
+const GENERATING_TEXT = "正在出图，一般 1 到 3 分钟，可以先去看别的卡";
+const generating = ref(false);
+
+/** 「第 2 版」 of the version the answer made, or "" when it has no readable version (no raw ids). */
+function madeVersionLabel(res: CardOpResult) {
+  const id = res.activeVersionId || res.card?.activeVersionId || "";
+  const label = id ? cardVersionLabel(id) : "";
+  return label && label !== id ? label : "";
+}
 
 function opError(err: unknown, fallback: string) {
   return isProjectRunningError(err) ? c2dReadOnlyTip : c2dErrorText(err, fallback);
@@ -337,7 +357,15 @@ async function confirmPaidCardOp(op: PaidOp, body: Record<string, unknown>, sign
       "用到这张卡的段会标为「条件已变·待人工确认」；之后点「一键出片」会自动重拍它们（付费，先估价确认）。",
     ],
     signal,
-    exec: estimateToken => c2dPost<CardOpResult>("cardOp", { projectId, cardId, op, ...body, confirmSpend: true, estimateToken }),
+    progressText: GENERATING_TEXT,
+    exec: async (estimateToken) => {
+      generating.value = true;
+      try {
+        return await c2dPost<CardOpResult>("cardOp", { projectId, cardId, op, ...body, confirmSpend: true, estimateToken });
+      } finally {
+        generating.value = false;
+      }
+    },
   });
   return outcome.ok ? outcome.result : null;
 }
@@ -352,14 +380,15 @@ async function runCardOp(op: PaidOp, extraPrompt?: string, clearPromptOverride =
     });
     if (!res) return false;
     if (res.card) localCardOverride.value = { ...card.value, ...res.card };
-    const version = res.card?.activeVersionId ? cardVersionLabel(res.card.activeVersionId) : "新的版本";
     if (res.circuitBroken) {
       const why = [res.error, res.card?.lastError].find(hasChinese) || "可以改提示词再试，或上传参考图";
       ElMessage.warning(`这张卡连续生成失败，已停止自动重试：${why}`);
-    } else if (res.translatedPromptOverride) {
-      ElMessage.success(`「${cardName.value}」已更新到${version}（你的修改说明已自动翻成英文）`);
     } else {
-      ElMessage.success(`「${cardName.value}」已更新到${version}`);
+      // 「已生成第 2 版并设为当前版本，旧版本在「卡片版本」里可以免费换回」 (a first image has no old version).
+      const version = madeVersionLabel(res) || "新版本";
+      const keep = op === "reroll_one" ? "，旧版本在「卡片版本」里可以免费换回" : "";
+      const translated = res.translatedPromptOverride ? "（你的修改说明已自动翻成英文）" : "";
+      ElMessage.success({ message: `「${cardName.value}」已生成${version}并设为当前版本${keep}${translated}`, duration: 5000 });
     }
     emitC2dRefresh(card.value.projectId);
     return true;
@@ -573,6 +602,11 @@ nodeTools.register({
     font-size: 11px;
     background: var(--el-color-warning-light-9);
     color: var(--el-color-warning-dark-2);
+
+    &.progressBar {
+      background: var(--el-color-primary-light-9);
+      color: var(--el-color-primary-dark-2);
+    }
   }
 
   .mediaViewport {

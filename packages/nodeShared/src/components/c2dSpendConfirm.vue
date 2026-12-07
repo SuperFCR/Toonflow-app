@@ -54,16 +54,20 @@
         <div class="costRow"><strong class="costText">{{ fallbackLabel }}</strong></div>
         <div v-if="loadError" class="mutedText">（费用没估出来{{ hasChinese(loadError) ? `：${loadError}` : "" }}）</div>
       </template>
+      <div v-if="busy && progressText" class="progressText" role="status">
+        ⏳ {{ progressText }}<span class="mutedText">（已等 {{ waitedText }}）</span>
+      </div>
     </div>
     <template #footer>
-      <el-button :disabled="busy" @click="cancel">取消</el-button>
+      <el-button v-if="busy && progressText" @click="hideWhileBusy">先关掉，后台继续</el-button>
+      <el-button v-else :disabled="busy" @click="cancel">取消</el-button>
       <el-button type="primary" :loading="busy" :disabled="!canConfirm" @click="confirm">{{ confirmText }}</el-button>
     </template>
   </el-dialog>
 </template>
 
 <script setup lang="ts">
-import { computed, ref, shallowRef } from "vue";
+import { computed, onScopeDispose, ref, shallowRef } from "vue";
 import { ElButton, ElDialog, ElTag } from "element-plus";
 import {
   costClassLabel,
@@ -97,6 +101,11 @@ export type SpendConfirmOptions<T> = {
   /** Shown when no estimate can be had (LLM-only actions, e.g. 「调用大模型，费用未知」); then confirming is allowed. */
   fallbackLabel?: string;
   lines?: string[];
+  /**
+   * Shown while `exec` runs (e.g. 「正在出图，一般 1 到 3 分钟，可以先去看别的卡」), with the time waited so far. With it
+   * the window may be closed while waiting: the request goes on and its answer still comes back to the caller.
+   */
+  progressText?: string;
   exec: (estimateToken: string | null) => Promise<T>;
   signal?: AbortSignal;
 };
@@ -113,7 +122,32 @@ const loadError = ref("");
 const notice = ref("");
 const busy = ref(false);
 const detailOpen = ref(false);
+const progressText = ref("");
+const waitedSec = ref(0);
+let waitTimer: ReturnType<typeof setInterval> | null = null;
 let settle: ((value: "confirm" | "cancel") => void) | null = null;
+// Each run owns the window; an older request that ends late leaves a newer run's window alone.
+let runSeq = 0;
+
+const waitedText = computed(() => (waitedSec.value < 60
+  ? `${waitedSec.value} 秒`
+  : `${Math.floor(waitedSec.value / 60)} 分 ${waitedSec.value % 60} 秒`));
+
+function startWaitClock() {
+  stopWaitClock();
+  waitedSec.value = 0;
+  const started = Date.now();
+  waitTimer = setInterval(() => {
+    waitedSec.value = Math.floor((Date.now() - started) / 1000);
+  }, 1000);
+}
+
+function stopWaitClock() {
+  if (waitTimer) clearInterval(waitTimer);
+  waitTimer = null;
+}
+
+onScopeDispose(stopWaitClock);
 
 const estimate = computed<C2dEstimate | null>(() => estimateRes.value?.estimate ?? null);
 const parts = computed(() => (estimate.value?.stages ?? []).filter(stage => stage.will_run).flatMap(stage => stage.parts ?? []));
@@ -171,9 +205,14 @@ function cancel() {
   finish("cancel");
 }
 
-// While the action is being submitted the dialog stays: its answer (or a changed estimate) comes back here.
+// While the action is being submitted the dialog stays: its answer (or a changed estimate) comes back here. With a
+// progress text it may be closed meanwhile (hideWhileBusy); a changed estimate opens it again.
 function beforeClose(done: () => void) {
-  if (!busy.value) done();
+  if (!busy.value || progressText.value) done();
+}
+
+function hideWhileBusy() {
+  visible.value = false;
 }
 
 function onClosed() {
@@ -195,10 +234,13 @@ async function loadEstimate(request: C2dEstimateRequest, signal?: AbortSignal) {
 
 async function run<T>(options: SpendConfirmOptions<T>): Promise<SpendConfirmOutcome<T>> {
   finish("cancel");
+  const seq = ++runSeq;
+  stopWaitClock();
   title.value = options.title;
   actionLabel.value = options.actionLabel;
   lines.value = options.lines ?? [];
   fallbackLabel.value = options.fallbackLabel ?? "";
+  progressText.value = options.progressText ?? "";
   notice.value = "";
   detailOpen.value = false;
   busy.value = false;
@@ -214,20 +256,25 @@ async function run<T>(options: SpendConfirmOptions<T>): Promise<SpendConfirmOutc
       const choice = await waitChoice();
       if (choice !== "confirm") return { ok: false };
       busy.value = true;
+      startWaitClock();
       try {
         const result = await options.exec(estimateRes.value?.estimateToken ?? null);
-        visible.value = false;
+        if (seq === runSeq) visible.value = false;
         return { ok: true, result };
       } catch (err) {
         const fresh = estimateChangedOf(err);
-        if (!fresh) {
-          visible.value = false;
+        if (!fresh || seq !== runSeq) {
+          if (seq === runSeq) visible.value = false;
           throw err;
         }
         estimateRes.value = fresh;
         notice.value = "估价刚变了，下面是重新估的金额，请再确认一次（还没有开始，也没有花钱）。";
+        visible.value = true;
       } finally {
-        busy.value = false;
+        if (seq === runSeq) {
+          busy.value = false;
+          stopWaitClock();
+        }
       }
     }
   } finally {
@@ -321,6 +368,14 @@ defineExpose({ run });
 
   .warnText {
     color: var(--el-color-warning-dark-2);
+  }
+
+  .progressText {
+    padding: 6px 8px;
+    border-radius: 6px;
+    background: var(--el-color-primary-light-9);
+    color: var(--el-text-color-primary);
+    line-height: 1.5;
   }
 
   .dangerText {

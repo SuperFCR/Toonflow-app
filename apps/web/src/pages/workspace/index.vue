@@ -33,6 +33,7 @@
       v-if="activePanel === 'canvas'"
       v-model:agentVisible="agentVisible"
       :activateCanvas="activateC2dCanvas"
+      :activeCanvasId="activeC2dCanvasId"
       :applyExternalCanvas="applyC2dExternalCanvas"
       :focusStage="focusC2dStage" />
     <div class="workspaceTools">
@@ -137,6 +138,10 @@ provide("modelLoginGuide", computed(() => !multiTenantEnabled.value && !toonflow
 const canvasPanelRef = ref<InstanceType<typeof canvasPanel>>();
 async function activateC2dCanvas(fileName: string) {
   await canvasPanelRef.value?.activateCanvas(fileName);
+}
+// Read when asked (not a prop value): right after activateCanvas resolves, the stage bar sees the new canvas.
+function activeC2dCanvasId() {
+  return canvasPanelRef.value?.canvasId ?? "";
 }
 function applyC2dExternalCanvas(payload?: { nodes?: unknown[]; edges?: unknown[]; resetPositions?: boolean }) {
   canvasPanelRef.value?.applyExternalCanvas(payload);

@@ -44,6 +44,8 @@
         <el-tag v-if="card.activeVersionId" size="small" type="info" :title="card.activeVersionId">{{ cardVersionLabel(card.activeVersionId) }}</el-tag>
       </div>
 
+      <div v-if="generating" class="progressBar" role="status">⏳ {{ GENERATING_TEXT }}</div>
+
       <audio
         v-if="card.mediaUrl"
         ref="audioEl"
@@ -259,6 +261,22 @@ const { readOnly } = useC2dRunState(() => card.value.projectId);
 const spendConfirm = useTemplateRef<InstanceType<typeof c2dSpendConfirm>>("spendConfirm");
 
 type PaidOp = "generate_one" | "reroll_one";
+type AudioOpResult = {
+  card?: AudioCardData;
+  /** The new version, now the one in use (e.g. "v2"); also in card.activeVersionId. */
+  activeVersionId?: string;
+};
+
+// A real generation takes a while: say so on the card and in the confirm window while it runs.
+const GENERATING_TEXT = "正在生成声音…";
+const generating = ref(false);
+
+/** 「第 2 版」 of the version the answer made, or "" when it has no readable version (no raw ids). */
+function madeVersionLabel(res: AudioOpResult) {
+  const id = res.activeVersionId || res.card?.activeVersionId || "";
+  const label = id ? cardVersionLabel(id) : "";
+  return label && label !== id ? label : "";
+}
 
 function opError(err: unknown, fallback: string) {
   return isProjectRunningError(err) ? c2dReadOnlyTip : c2dErrorText(err, fallback);
@@ -291,7 +309,15 @@ async function confirmPaidAudioOp(op: PaidOp, body: Record<string, unknown>, sig
       "用到这张卡的段会标为「条件已变·待人工确认」；之后点「一键出片」会自动重拍它们（付费，先估价确认）。",
     ],
     signal,
-    exec: estimateToken => c2dPost<{ card?: AudioCardData }>("cardOp", { projectId, cardId, op, ...body, confirmSpend: true, estimateToken }),
+    progressText: GENERATING_TEXT,
+    exec: async (estimateToken) => {
+      generating.value = true;
+      try {
+        return await c2dPost<AudioOpResult>("cardOp", { projectId, cardId, op, ...body, confirmSpend: true, estimateToken });
+      } finally {
+        generating.value = false;
+      }
+    },
   });
   return outcome.ok ? outcome.result : null;
 }
@@ -306,7 +332,9 @@ async function runAudioOp(op: PaidOp, extraPrompt?: string, clearPromptOverride 
     });
     if (!res) return false;
     if (res.card) localCard.value = { ...card.value, ...res.card };
-    ElMessage.success(`「${cardName.value}」已更新到${res.card?.activeVersionId ? cardVersionLabel(res.card.activeVersionId) : "新的版本"}`);
+    // 「已生成第 2 版并设为当前版本，旧版本在「卡片版本」里可以免费换回」 (a first take has no old version).
+    const keep = op === "reroll_one" ? "，旧版本在「卡片版本」里可以免费换回" : "";
+    ElMessage.success({ message: `「${cardName.value}」已生成${madeVersionLabel(res) || "新版本"}并设为当前版本${keep}`, duration: 5000 });
     emitC2dRefresh(card.value.projectId);
     return true;
   } catch (err) {
@@ -492,6 +520,14 @@ nodeTools.register({
   .audioPlayer {
     width: 100%;
     height: 36px;
+  }
+
+  .progressBar {
+    padding: 4px 7px;
+    border-radius: 5px;
+    font-size: 11px;
+    background: var(--el-color-primary-light-9);
+    color: var(--el-color-primary-dark-2);
   }
 
   .emptyAudio {
