@@ -198,9 +198,7 @@ const editTimelineSchema = z.object({
     inSec: z.number(),
     outSec: z.number(),
   })).optional(),
-  tracks: z.object({
-    subtitlesEnabled: z.boolean().optional(),
-  }).optional(),
+  // D7: no Studio mixer or subtitle switch (the sidecar refuses `tracks`); only in/out points are saved.
   reassemble: z.boolean().optional().describe("为 true 时保存后按当前选片和切点导出成片（免费，纯程序出片，会替换当前成片）"),
 });
 
@@ -404,10 +402,10 @@ const plugin: ToolPlugin = {
           const req = editTimelineSchema.parse(params);
           const projectId = resolvePid(req.projectId);
           let editRes: unknown = null;
-          if (req.clips || req.tracks) {
+          if (req.clips?.length) {
             editRes = await callSidecar(cfg.sidecarOrigin, "editTimeline", {
               method: "POST",
-              body: { projectId, clips: req.clips, tracks: req.tracks },
+              body: { projectId, clips: req.clips },
               signal,
             });
           }
