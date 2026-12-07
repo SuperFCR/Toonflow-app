@@ -56,21 +56,20 @@
               :placeholder="selected.exportOffListFile ? `成片在用列表外的片段 ${selected.exportOffListFile}` : '请选择'"
               size="small"
               style="flex: 1"
-              :disabled="busy"
+              :disabled="busy || readOnly"
               @change="(tid: string) => emit('switchTake', selected!.callId, tid)">
               <el-option v-for="t in selected.takes" :key="t.takeId" :label="t.label" :value="t.takeId" />
             </el-select>
           </div>
           <div class="trimRow">
             <span>入点(s)</span>
-            <el-input-number v-model="selected.inSec" size="small" :min="0" :max="14" :step="0.2" />
+            <el-input-number v-model="selected.inSec" size="small" :min="0" :max="14" :step="0.2" :disabled="readOnly" />
             <span>出点(s)</span>
-            <el-input-number v-model="selected.outSec" size="small" :min="0.4" :max="selected.maxDurationSec || 15" :step="0.2" />
-            <el-switch v-if="cut.assemblyMode !== 'native'" v-model="selected.muted" activeText="静音" />
+            <el-input-number v-model="selected.outSec" size="small" :min="0.4" :max="selected.maxDurationSec || 15" :step="0.2" :disabled="readOnly" />
           </div>
           <div v-if="monitorMode === 'source' && monitorSrc" class="trimRow">
-            <el-button size="small" @click="markIn">用当前画面做入点</el-button>
-            <el-button size="small" @click="markOut">用当前画面做出点</el-button>
+            <el-button size="small" :disabled="readOnly" @click="markIn">用当前画面做入点</el-button>
+            <el-button size="small" :disabled="readOnly" @click="markOut">用当前画面做出点</el-button>
           </div>
           <small v-if="selected.rationale" class="filmNote">剪辑表 [{{ selected.edlTrimInSec }}–{{ selected.edlTrimOutSec }}s] · {{ selected.transitionIn?.type }} · {{ selected.audioPolicy }}：{{ selected.rationale }}</small>
           <div v-if="clipIssues.length" class="clipIssues" role="alert">
@@ -79,6 +78,7 @@
           <div class="insActions">
             <el-button v-if="filmUrl && selectedPlace && !selectedPlace.planned" size="small" type="primary" plain @click="playInFilm">在成片里播放这段</el-button>
             <el-button v-if="selectedSourceUrl" size="small" plain @click="showSource">看这段原片</el-button>
+            <el-button size="small" type="warning" plain title="说说这段哪里不满意：换版本、改切点、重写提示词或重拍，先看费用再决定" @click="emit('revise', selected.callId)">哪里不满意</el-button>
             <el-button size="small" text @click="emit('locate', openedSel)">🔗 反查 Rollout / 分镜 / 资产 / 剧本</el-button>
           </div>
         </template>
@@ -163,8 +163,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref } from "vue";
-import { ElButton, ElButtonGroup, ElInputNumber, ElOption, ElRadioButton, ElRadioGroup, ElSelect, ElSwitch, ElTag } from "element-plus";
+import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
+import { ElButton, ElButtonGroup, ElInputNumber, ElOption, ElRadioButton, ElRadioGroup, ElSelect, ElTag } from "element-plus";
 import { Timeline, type TimelineGroup, type TimelineMarker } from "./vendor/vue-timeline-chart/vue-timeline-chart.js";
 import "./vendor/vue-timeline-chart/style.css";
 import {
@@ -173,8 +173,9 @@ import {
 } from "./cutModel";
 import { buildDeskTracks, type DeskItem, type TrackKey } from "./deskTracks";
 
-const props = defineProps<{ cut: FinalCutData; clips: TimelineClip[]; busy?: boolean }>();
-const emit = defineEmits<{ switchTake: [callId: string, takeId: string]; locate: [clip: TimelineClip] }>();
+// `focus`: select this clip (a new object each time another card asks); `readOnly`: the project is running.
+const props = defineProps<{ cut: FinalCutData; clips: TimelineClip[]; busy?: boolean; readOnly?: boolean; focus?: { callId: string } | null }>();
+const emit = defineEmits<{ switchTake: [callId: string, takeId: string]; locate: [clip: TimelineClip]; revise: [callId: string] }>();
 
 const openedClips = computed(() => props.cut.clips ?? []);
 const desk = computed(() => buildDeskTracks(props.cut, openedClips.value, props.clips));
@@ -488,7 +489,31 @@ function followPlayhead() {
 }
 
 // Without a film the monitor shows sources: start on the first clip.
-if (!filmUrl.value && props.clips[0]) selectClip(props.clips[0].callId);
+if (!filmUrl.value && props.clips[0] && !props.focus) selectClip(props.clips[0].callId);
+// Another card (the revise dialog) asks for one segment: select it, show it in the film when it is there,
+// and scroll the timeline to it (once the chart exists: on opening, the desk mounts after this runs).
+let revealCallId: string | null = null;
+function revealClip() {
+  const p = revealCallId ? desk.value.places.get(revealCallId) : null;
+  if (!p || !chart.value) return;
+  revealCallId = null;
+  const { start, end } = viewport.value;
+  const s = p.start * 1000;
+  const e = p.end * 1000;
+  if (s < start || e > end) {
+    const span = Math.max(end - start, e - s + 2000);
+    chart.value.setViewport(s - span * 0.15, s + span * 0.85);
+  }
+}
+watch(() => props.focus, (focus) => {
+  if (!focus || !props.clips.some(c => c.callId === focus.callId)) return;
+  selectClip(focus.callId);
+  const p = desk.value.places.get(focus.callId);
+  if (filmUrl.value && p && !p.planned) setMode("film", p.start);
+  revealCallId = focus.callId;
+  void nextTick(revealClip);
+}, { immediate: true });
+watch(chart, revealClip);
 
 onBeforeUnmount(() => {
   cancelAnimationFrame(raf);
