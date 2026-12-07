@@ -439,7 +439,7 @@ async function confirmRollout(req: RolloutRequest, signal?: AbortSignal) {
   const params: Record<string, unknown> = { callId, ...req };
   let estimate: C2dEstimateResponse = await getC2dEstimate({ projectId, kind: "rollout", params }, signal);
   if (estimate.estimate.blockers?.some(b => b.code === "whole_film_switch_unconfirmed")) {
-    if (!(await confirmWholeFilmSwitch(estimate.estimate.notes_zh ?? []))) {
+    if (!(await confirmWholeFilmSwitch(estimate.estimate.notes_zh ?? [])) || signal?.aborted) {
       ElMessage.info("已取消，没有重拍，全片底座/模型保持不变");
       return null;
     }
@@ -544,7 +544,9 @@ nodeTools.register({
     promptOverride: z.string().optional(),
     takeId: z.string().optional(),
   }),
-  async execute(args) {
+  // The confirm dialog belongs to this tool call: when the call times out or is aborted it closes, so a late click
+  // can no longer start a paid re-shoot the assistant was told did not happen.
+  async execute(args, { signal } = {}) {
     if (!callData.value.projectId || !callData.value.callId) throw new Error("缺少镜头上下文");
     if (readOnly.value) throw new Error(c2dReadOnlyTip);
     if (args.action === "selectTake") {
@@ -558,7 +560,7 @@ nodeTools.register({
       emitC2dRefresh(callData.value.projectId);
       return res;
     }
-    const res = await confirmRollout(args.promptOverride !== undefined ? { promptOverride: args.promptOverride } : {});
+    const res = await confirmRollout(args.promptOverride !== undefined ? { promptOverride: args.promptOverride } : {}, signal);
     if (!res) return { ok: false, message: "用户没有确认费用，没有重拍" };
     emitC2dRefresh(callData.value.projectId);
     return res;
