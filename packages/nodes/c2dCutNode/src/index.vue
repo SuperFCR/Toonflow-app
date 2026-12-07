@@ -311,7 +311,14 @@ function openTimelineDrawer(callId?: string) {
   if (keepDeskEdits && editableClips.value.length) {
     const { kept, dropped, outDropped } = mergeDesk(clips);
     if (dropped.length || outDropped.length) {
-      ElMessage.warning(droppedNote(dropped, outDropped) + (kept.length ? `；${kept.join("、")} 的改动保留着` : ""));
+      // A clip whose moved out was dropped can still keep its moved in-point: say which part survived.
+      const inOnly = kept.filter(id => outDropped.includes(id));
+      const whole = kept.filter(id => !outDropped.includes(id));
+      ElMessage.warning([
+        droppedNote(dropped, outDropped),
+        inOnly.length ? `${inOnly.join("、")} 的入点改动保留着` : "",
+        whole.length ? `${whole.join("、")} 的改动保留着` : "",
+      ].filter(Boolean).join("；"));
     } else if (kept.length) ElMessage.info(`剪辑台保留了你还没保存的切点改动（${kept.join("、")}）`);
   } else {
     editableClips.value = clips.map(c => ({ ...c }));
