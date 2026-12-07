@@ -272,19 +272,25 @@ const movedFrom = (c: TimelineClip, base: TimelineClip) => c.inSec !== base.inSe
 // Take the clips as compiled now and keep, side by side, only the in/out points the user moved: an untouched side
 // follows the new facts (a swap or an undo can move it; 05 may extend a cut on another take). In/out moved on a
 // take the export no longer uses are dropped (a cut chosen on one take never carries over to another, as on the
-// server). A moved out-point on a clip that is now outLocked (its take turned out shorter than the plan) is dropped
-// too: it could neither be saved nor moved back. Returns which clips kept edits and which lost them.
+// server). A moved out-point on a clip that is now outLocked (its take is short of the plan and its real length is
+// unknown) is dropped too, and so are all edits on a clip now bound to the song master (masterLocked): they could
+// neither be saved nor moved back. Returns which clips kept edits and which lost them.
 function mergeDesk(clips: TimelineClip[]) {
   const mine = new Map(editableClips.value.map(c => [c.callId, c]));
   const kept: string[] = [];
   const dropped: string[] = [];
   const outDropped: string[] = [];
+  const masterDropped: string[] = [];
   editableClips.value = clips.map((c) => {
     const edited = mine.get(c.callId);
     const base = deskBase.get(c.callId);
     if (!edited || !base || !movedFrom(edited, base)) return { ...c };
     if (takeOf(base) !== takeOf(c)) {
       dropped.push(c.callId);
+      return { ...c };
+    }
+    if (c.masterLocked) {
+      masterDropped.push(c.callId);
       return { ...c };
     }
     const inMoved = edited.inSec !== base.inSec;
@@ -296,26 +302,27 @@ function mergeDesk(clips: TimelineClip[]) {
     return { ...c, inSec: inMoved ? edited.inSec : c.inSec, outSec: keepOut ? edited.outSec : c.outSec };
   });
   deskBase = new Map(clips.map(c => [c.callId, c]));
-  return { kept, dropped, outDropped };
+  return { kept, dropped, outDropped, masterDropped };
 }
 
-function droppedNote(dropped: string[], outDropped: string[] = []) {
+function droppedNote(dropped: string[], outDropped: string[] = [], masterDropped: string[] = []) {
   return [
     dropped.length ? `${dropped.join("、")} 换了 take，旧 take 上没保存的切点已放弃` : "",
-    outDropped.length ? `${outDropped.join("、")} 的 take 比计划短，出点跟随 05，没保存的出点改动已放弃` : "",
+    outDropped.length ? `${outDropped.join("、")} 的 take 比计划短、实际长度未知，出点跟随 05，没保存的出点改动已放弃` : "",
+    masterDropped.length ? `${masterDropped.join("、")} 现在跟母带对齐，Stage 05 不接受改切点，没保存的切点改动已放弃` : "",
   ].filter(Boolean).join("；");
 }
 
 function openTimelineDrawer(callId?: string) {
   const clips = cut.value.clips ?? [];
   if (keepDeskEdits && editableClips.value.length) {
-    const { kept, dropped, outDropped } = mergeDesk(clips);
-    if (dropped.length || outDropped.length) {
+    const { kept, dropped, outDropped, masterDropped } = mergeDesk(clips);
+    if (dropped.length || outDropped.length || masterDropped.length) {
       // A clip whose moved out was dropped can still keep its moved in-point: say which part survived.
       const inOnly = kept.filter(id => outDropped.includes(id));
       const whole = kept.filter(id => !outDropped.includes(id));
       ElMessage.warning([
-        droppedNote(dropped, outDropped),
+        droppedNote(dropped, outDropped, masterDropped),
         inOnly.length ? `${inOnly.join("、")} 的入点改动保留着` : "",
         whole.length ? `${whole.join("、")} 的改动保留着` : "",
       ].filter(Boolean).join("；"));
@@ -332,8 +339,10 @@ function openTimelineDrawer(callId?: string) {
 // A swap, an undo or a finished export recompiles the graph while the desk is open.
 watch(() => cut.value.clips, (clips) => {
   if (!drawerVisible.value) return;
-  const { dropped, outDropped } = mergeDesk(clips ?? []);
-  if (dropped.length || outDropped.length) ElMessage.warning(droppedNote(dropped, outDropped));
+  const { dropped, outDropped, masterDropped } = mergeDesk(clips ?? []);
+  if (dropped.length || outDropped.length || masterDropped.length) {
+    ElMessage.warning(droppedNote(dropped, outDropped, masterDropped));
+  }
 });
 
 // The revise dialog (「哪里不满意」 → trim) asks this card to open the desk on one segment.
@@ -383,9 +392,14 @@ function validateClips(): boolean {
       ElMessage.warning(`镜头 ${cl.callId} 入出点须满足 0 <= 入点 < 出点`);
       return false;
     }
+    const inMoved = shown.get(cl.callId)?.inSec !== cl.inSec;
     const outMoved = shown.get(cl.callId)?.outSec !== cl.outSec;
+    if ((inMoved || outMoved) && cl.masterLocked) {
+      ElMessage.warning(`镜头 ${cl.callId} 这一镜跟母带对齐，Stage 05 不接受改切点`);
+      return false;
+    }
     if (outMoved && cl.outLocked) {
-      ElMessage.warning(`镜头 ${cl.callId} 这条 take 比计划短，Stage 05 不接受手动出点；出点跟随 05，可以只改入点`);
+      ElMessage.warning(`镜头 ${cl.callId} 这条 take 比计划短，旧成片报告里没有它的实际长度，手动出点可能超过它；出点跟随 05，可以只改入点`);
       return false;
     }
     const maxS = cl.maxDurationSec || 15;

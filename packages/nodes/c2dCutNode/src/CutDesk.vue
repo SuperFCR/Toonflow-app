@@ -64,14 +64,15 @@
           </div>
           <div class="trimRow">
             <span>入点(s)</span>
-            <el-input-number v-model="selected.inSec" size="small" :min="0" :max="outMax" :step="0.2" :disabled="readOnly" />
+            <el-input-number v-model="selected.inSec" size="small" :min="0" :max="outMax" :step="0.2" :disabled="readOnly || !!selected.masterLocked" />
             <span>出点(s)</span>
-            <el-input-number v-model="selected.outSec" size="small" :min="0.4" :max="outMax" :step="0.2" :disabled="readOnly || !!selected.outLocked" />
+            <el-input-number v-model="selected.outSec" size="small" :min="0.4" :max="outMax" :step="0.2" :disabled="readOnly || !!selected.outLocked || !!selected.masterLocked" />
           </div>
-          <small v-if="selected.outLocked" class="filmNote">{{ OUT_LOCKED_TEXT }}</small>
+          <small v-if="selected.masterLocked" class="filmNote">{{ MASTER_LOCKED_TEXT }}</small>
+          <small v-else-if="selected.outLocked" class="filmNote">{{ OUT_LOCKED_TEXT }}</small>
           <div v-if="monitorMode === 'source' && monitorSrc" class="trimRow">
-            <el-button size="small" :disabled="readOnly" @click="markIn">用当前画面做入点</el-button>
-            <el-button size="small" :disabled="readOnly || !!selected.outLocked" @click="markOut">用当前画面做出点</el-button>
+            <el-button size="small" :disabled="readOnly || !!selected.masterLocked" @click="markIn">用当前画面做入点</el-button>
+            <el-button size="small" :disabled="readOnly || !!selected.outLocked || !!selected.masterLocked" @click="markOut">用当前画面做出点</el-button>
           </div>
           <small v-if="selected.rationale" class="filmNote">剪辑表 [{{ selected.edlTrimInSec }}–{{ selected.edlTrimOutSec }}s] · {{ selected.transitionIn?.type }} · {{ selected.audioPolicy }}：{{ selected.rationale }}</small>
           <div v-if="clipIssues.length" class="clipIssues" role="alert">
@@ -352,18 +353,30 @@ const outMax = computed(() => Math.max(outLimit.value, openedSel.value?.outSec ?
 watch(selectedSourceUrl, () => { sourceDuration.value = null; });
 function markIn() {
   if (!selected.value || !videoEl.value) return;
+  if (selected.value.masterLocked) {
+    ElMessage.warning(MASTER_LOCKED_TEXT);
+    return;
+  }
   const t = round2(videoEl.value.currentTime);
   if (t >= selected.value.outSec) {
     ElMessage.warning(selected.value.outLocked
-      ? `入点要在出点 ${fmtSec(selected.value.outSec)}s 之前（这条 take 比计划短，出点跟随 05，不能后移）`
+      ? `入点要在出点 ${fmtSec(selected.value.outSec)}s 之前（这条 take 比计划短、实际长度未知，出点跟随 05，不能后移）`
       : `入点要在出点 ${fmtSec(selected.value.outSec)}s 之前；先把出点往后移`);
     return;
   }
   selected.value.inSec = t;
 }
-const OUT_LOCKED_TEXT = "这条 take 比计划短，Stage 05 不接受手动出点：出点跟随 05，可以改入点";
+// The take is short of the plan and the old film report does not say how long it really is: an explicit out could
+// lie past its end, so only the in-point moves.
+const OUT_LOCKED_TEXT = "这条 take 比计划短，旧成片报告里没有它的实际长度：出点跟随 05，可以改入点";
+// Stage 05 drops saved cuts of calls bound to the song master.
+const MASTER_LOCKED_TEXT = "这一镜跟母带对齐，Stage 05 不接受改切点";
 function markOut() {
   if (!selected.value || !videoEl.value) return;
+  if (selected.value.masterLocked) {
+    ElMessage.warning(MASTER_LOCKED_TEXT);
+    return;
+  }
   if (selected.value.outLocked) {
     ElMessage.warning(OUT_LOCKED_TEXT);
     return;
