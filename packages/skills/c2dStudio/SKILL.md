@@ -14,4 +14,4 @@ description: Code2Verse 全链路 Agentic Video 画布协作技能（Stage 01 �
    - 修改 L-cut / J-cut 声轨手柄时必须满足 `durationSec + audioHandleSec <= 15.0`。
 4. **Stage 04 & 05 选片与终剪**：
    - 优先对比已有 Takes 并用 `$0` 的 `c2dSelectTake` 选片；需要新采样再调 `c2dRollout`；
-   - 修改入出点用 `c2dEditTimeline`。环境声和母带电平只能在离线模式的项目里调；含真实视频的项目，音轨按剪辑决策表处理，传音轨参数会整次报错，同一次提交的切点也不会保存。设置 `reassemble: true` 会按当前选片和切点导出成片并替换 `renders/final.mp4`（同时另存 `renders/final_vN.mp4`），导出后需要重新做终审。
+   - 修改入出点用 `c2dEditTimeline`，只能改入出点：Studio 没有混音、增益、静音或字幕开关，音轨按剪辑决策表处理。出点不能超过这条 take 能用的长度（切点里的 `maxDurationSec`），超过会被拒绝。设置 `reassemble: true` 会按当前选片和切点导出成片并替换 `renders/final.mp4`（同时另存 `renders/final_vN.mp4`），导出后需要重新做终审。

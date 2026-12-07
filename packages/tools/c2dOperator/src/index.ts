@@ -399,7 +399,12 @@ const plugin: ToolPlugin = {
         parameters: z.toJSONSchema(editTimelineSchema, { io: "input", target: "draft-07" }),
         executionMode: "sequential",
         async execute(id, params, signal) {
+          // D7: no mixer / subtitle switch. Say so instead of silently dropping a stray `tracks`.
+          if (params && typeof params === "object" && "tracks" in params) {
+            throw new Error("Studio 没有混音、增益、静音或字幕开关，c2dEditTimeline 只能改入出点（clips）；音轨按剪辑决策表处理");
+          }
           const req = editTimelineSchema.parse(params);
+          if (!req.clips?.length && !req.reassemble) throw new Error("没有要改的切点：请传 clips，或 reassemble: true 导出成片");
           const projectId = resolvePid(req.projectId);
           let editRes: unknown = null;
           if (req.clips?.length) {
