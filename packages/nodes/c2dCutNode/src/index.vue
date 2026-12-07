@@ -360,12 +360,20 @@ async function switchClipTake(callId: string, takeId: string) {
   }
 }
 
-// The out-point limit is the graph's maxDurationSec, the same number the desk field uses.
+// A moved out-point is held to the graph's maxDurationSec, the same limit the save checks; an untouched one stays
+// (it may sit above the limit when the EDL asks more than a short take has).
 function validateClips(): boolean {
+  const shown = new Map((cut.value.clips ?? []).map(c => [c.callId, c]));
   for (const cl of editableClips.value) {
+    if (!Number.isFinite(cl.inSec) || !Number.isFinite(cl.outSec) || cl.inSec < 0 || cl.outSec <= cl.inSec) {
+      ElMessage.warning(`镜头 ${cl.callId} 入出点须满足 0 <= 入点 < 出点`);
+      return false;
+    }
     const maxS = cl.maxDurationSec || 15;
-    if (!Number.isFinite(cl.inSec) || !Number.isFinite(cl.outSec) || cl.inSec < 0 || cl.outSec <= cl.inSec || cl.outSec > maxS + 0.01) {
-      ElMessage.warning(`镜头 ${cl.callId} 入出点须满足 0 <= 入点 < 出点 <= ${maxS}s`);
+    if (shown.get(cl.callId)?.outSec !== cl.outSec && cl.outSec > maxS + 1e-6) {
+      ElMessage.warning(cl.sourceUsableSec != null
+        ? `镜头 ${cl.callId} 出点最多到 ${maxS}s（这条 take 在成片里能用的长度）`
+        : `镜头 ${cl.callId} 出点暂时最多到 ${maxS}s（计划时长；这条 take 的实际长度要用它导出一次后才知道）`);
       return false;
     }
   }

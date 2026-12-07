@@ -341,9 +341,12 @@ function showSource() {
   setMode("source", selected.value?.inSec ?? 0);
 }
 const round2 = (v: number) => Math.round(v * 100) / 100;
-// Upper limit of the in/out fields: the graph's limit, the same one the save check uses (the film take's measured
-// length when known, else the plan). The browser's media length is not used: it can run past what stage 05 accepts.
-const outMax = computed(() => selected.value?.maxDurationSec || 15);
+// The limit for a moved out-point: the graph's maxDurationSec, the number the save checks (the take's known usable
+// length, else the plan). The browser's media length is not used: it can run past what stage 05 accepts.
+const outLimit = computed(() => selected.value?.maxDurationSec || 15);
+// The fields never go below the value already there: an untouched out may sit above the limit (the EDL asks more
+// than a short take has) and Element Plus would otherwise clamp it into a change.
+const outMax = computed(() => Math.max(outLimit.value, openedSel.value?.outSec ?? 0, selected.value?.outSec ?? 0));
 // A swapped take loads a new source: its length is measured again (the source bar's scale only).
 watch(selectedSourceUrl, () => { sourceDuration.value = null; });
 function markIn() {
@@ -362,11 +365,12 @@ function markOut() {
     ElMessage.warning(`出点要在入点 ${fmtSec(selected.value.inSec)}s 之后；先把入点往前移`);
     return;
   }
-  if (t > outMax.value) {
+  const lim = outLimit.value;
+  if (t > lim) {
     ElMessage.info(selected.value.sourceUsableSec != null
-      ? `这条 take 只能用到 ${fmtSec(outMax.value)}s，出点设在 ${fmtSec(outMax.value)}s`
-      : `出点暂时最多到 ${fmtSec(outMax.value)}s（计划时长）；这条 take 的实际长度要用它导出一次后才知道`);
-    selected.value.outSec = outMax.value;
+      ? `这条 take 在成片里最多能用到 ${fmtSec(lim)}s，出点设在 ${fmtSec(lim)}s`
+      : `出点暂时最多到 ${fmtSec(lim)}s（计划时长）；这条 take 的实际长度要用它导出一次后才知道`);
+    selected.value.outSec = lim;
     return;
   }
   selected.value.outSec = t;
