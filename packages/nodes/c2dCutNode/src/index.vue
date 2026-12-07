@@ -2,7 +2,7 @@
   <nodeSkeleton v-bind="nodeProps" :previewReady="true" :topVisible="Boolean(node.selected) && !busy" topWidth="max-content">
     <template #top>
       <div class="c2dTopToolbar nodrag nopan" @pointerdown.stop @mousedown.stop @dblclick.stop>
-        <el-button size="small" type="primary" @click.stop="openTimelineDrawer()">🎞️ 多轨剪辑台</el-button>
+        <el-button size="small" type="primary" @click.stop="openTimelineDrawer()">🎞️ 剪辑台</el-button>
         <el-button size="small" type="success" :loading="busy" :disabled="Boolean(writeBlock)" :title="writeBlock" @click.stop="triggerReassemble()">📤 导出成片</el-button>
       </div>
     </template>
@@ -10,14 +10,17 @@
     <div class="c2dCutCard">
       <div class="qcBar">
         <el-tag size="small" :type="qcTagType" effect="dark">{{ qcTagText }}</el-tag>
-        <el-tag v-if="cut.filmDurationSec != null" size="small" type="info" :title="lengthTitle">成片 {{ fmtSec(cut.filmDurationSec) }}s</el-tag>
-        <el-tag v-else size="small" type="info" title="按切点累加，没算 05 的自动取窗和帧对齐">按切点累加 {{ cut.totalTimelineSec ?? 0 }}s</el-tag>
-        <el-tag v-if="cut.qc?.lufs != null" size="small" type="success">{{ cut.qc.lufs }} LUFS</el-tag>
-        <el-tag v-if="cut.qc?.avDeltaSec != null" size="small" type="info">ΔAV {{ cut.qc.avDeltaSec }}s</el-tag>
+        <el-tag v-if="cut.filmDurationSec != null" size="small" type="info" :title="lengthTitle">成片 {{ fmtSec(cut.filmDurationSec) }} 秒</el-tag>
+        <el-tag v-else size="small" type="info" title="按切点累加，没算自动对齐和声音交叠的微调">按切点累加 {{ cut.totalTimelineSec ?? 0 }} 秒</el-tag>
+        <el-tag v-if="cut.qc?.lufs != null" size="small" :type="loudnessClipped ? 'warning' : 'success'" :title="loudnessTitle">{{ loudnessClipped ? "声音太响，有削波" : "响度正常" }}</el-tag>
+        <el-tag v-if="cut.qc?.avDeltaSec != null" size="small" :type="avSynced ? 'info' : 'warning'" :title="`画面和声音的长度差 ${cut.qc.avDeltaSec} 秒`">{{ avSynced ? "音画同步 ✓" : "音画长度对不上" }}</el-tag>
       </div>
-      <div v-if="cut.baselineUnknown" class="baselineBanner" role="alert" :title="cut.baselineError || ''">{{ cut.baselineUnknownReason }}</div>
+      <div v-if="cut.baselineUnknown" class="baselineBanner" role="alert">
+        {{ BASELINE_UNKNOWN_TEXT }}
+        <details v-if="cut.baselineError" class="nodrag nopan"><summary>技术详情</summary>{{ cut.baselineError }}</details>
+      </div>
       <div v-if="cut.qc?.checks?.length" class="qcChecks">
-        <span v-for="ck in cut.qc.checks" :key="ck.key" :class="ck.status" :title="checkTitle(ck)">{{ ck.label }} {{ checkStatusText(ck) }}</span>
+        <span v-for="ck in cut.qc.checks" :key="ck.key" :class="ck.status" :title="checkTitle(ck)">{{ checkLabel(ck) }} {{ checkStatusText(ck) }}</span>
       </div>
 
       <div v-if="cut.qc?.issues?.length" class="qcIssues" role="alert">
@@ -28,19 +31,25 @@
           :class="{ clamped: !qcExpanded }"
           :title="qcExpanded ? '点击收起' : '点击展开全文'"
           @click.stop="qcExpanded = !qcExpanded">
-          <el-button v-if="issueClip(issue)" size="small" link type="primary" @click.stop="highlightClip(issueClip(issue)!)">定位 {{ issueClip(issue)!.callId }}</el-button>
-          {{ issueText(issue) }}
+          <el-button v-if="issueClip(issue)" size="small" link type="primary" :title="issueClip(issue)!.callId" @click.stop="highlightClip(issueClip(issue)!)">定位{{ clipNameOf(issueClip(issue)!.callId) }}</el-button>
+          <span :title="issueRaw(issue)">{{ issueText(issue) }}</span>
         </div>
       </div>
-      <details v-if="cut.qc?.reworkRecommendations?.length" class="nodrag nopan"><summary>返修建议</summary><pre>{{ JSON.stringify(cut.qc.reworkRecommendations, null, 2) }}</pre></details>
+      <details v-if="cut.qc?.reworkRecommendations?.length" class="nodrag nopan">
+        <summary>返修建议</summary>
+        <div v-for="(rec, idx) in cut.qc.reworkRecommendations" :key="`rw-${idx}`" :title="reworkTitle(rec)">{{ reworkText(rec, cut.clips ?? []) }}</div>
+      </details>
       <a v-if="cut.qc?.contactSheetUrl" :href="cut.qc.contactSheetUrl" target="_blank" rel="noopener">查看终审接触表</a>
       <div v-if="cut.qc?.audioCheckUrl" class="qcAudio">
         <span>终审时听的成片音频</span>
         <audio :src="cut.qc.audioCheckUrl" controls preload="none" />
       </div>
       <div v-if="cut.pendingPostAudioCues?.length" role="alert">待补配乐 {{ cut.pendingPostAudioCues.length }} 项</div>
-      <details v-if="cut.postAudioCues?.length" class="nodrag nopan"><summary>后期配乐切轴</summary><pre>{{ JSON.stringify(cut.postAudioCues, null, 2) }}</pre></details>
-      <el-button v-if="cut.cleanMp4Url" size="small" class="nodrag nopan" @click="previewClean = !previewClean">{{ previewClean ? "切回成片" : "干声对照" }}</el-button>
+      <details v-if="cut.postAudioCues?.length" class="nodrag nopan">
+        <summary>后期配乐时间点</summary>
+        <div v-for="(cue, idx) in cut.postAudioCues" :key="`cue-${idx}`" :title="postAudioCueTitle(cue)">{{ postAudioCueText(cue, idx) }}</div>
+      </details>
+      <el-button v-if="cut.cleanMp4Url" size="small" class="nodrag nopan" @click="previewClean = !previewClean">{{ previewClean ? "切回成片" : "对照：没加后期配乐的版本" }}</el-button>
       <video
         v-if="previewMp4Url"
         :src="previewMp4Url"
@@ -49,12 +58,12 @@
         class="finalVideo nodrag nopan"
         @pointerdown.stop />
       <div v-else class="emptyFinal">
-        已选片段 {{ cut.readyClipsCount ?? 0 }} / {{ cut.totalClipsCount ?? 0 }}（{{ selectedOfflineCount ? `其中旧的离线占位 ${selectedOfflineCount} 段，` : "" }}未过审 {{ selectedUnreviewedCount }} 段）· 打开剪辑台可微调切点，再导出成片
+        已选片段 {{ cut.readyClipsCount ?? 0 }} / {{ cut.totalClipsCount ?? 0 }}（{{ selectedOfflineCount ? `其中旧版示意内容 ${selectedOfflineCount} 段，` : "" }}未过审 {{ selectedUnreviewedCount }} 段）· 打开剪辑台可微调切点，再导出成片
       </div>
 
-      <div class="multiTrackMini" aria-label="Stage 05 多轨工程时间轴缩略">
+      <div class="multiTrackMini" aria-label="成片时间轴缩略">
         <div class="trackRowMini">
-          <span class="trackTag">V1</span>
+          <span class="trackTag">画面</span>
           <div class="trackLane">
             <div
               v-for="cl in (cut.clips ?? [])"
@@ -70,14 +79,14 @@
           </div>
         </div>
         <div class="trackRowMini">
-          <span class="trackTag a2">A2</span>
-          <div class="trackBar a2">{{ cut.tracks?.roomToneUrl ? "Room Tone 连续底噪" : "无底噪轨" }}</div>
-          <span class="trackTag s1">S1</span>
+          <span class="trackTag a2">环境声</span>
+          <div class="trackBar a2">{{ cut.tracks?.roomToneUrl ? "连续的环境底噪" : "没有环境底噪" }}</div>
+          <span class="trackTag s1">字幕</span>
           <div class="trackBar s1">{{ subtitleStatusText }}</div>
         </div>
         <div v-if="cut.tracks?.masterTrackUrl || cut.tracks?.masterTrackTitle" class="trackRowMini">
-          <span class="trackTag a3">A3</span>
-          <div class="trackBar a3">🎵 {{ cut.tracks?.masterTrackTitle || "歌唱母带锁拍" }}</div>
+          <span class="trackTag a3">歌曲</span>
+          <div class="trackBar a3">🎵 {{ cut.tracks?.masterTrackTitle || "歌曲母带（画面跟着歌曲节拍）" }}</div>
         </div>
       </div>
 
@@ -87,8 +96,9 @@
           :key="ver.name"
           size="small"
           :type="isVerSelected(ver) ? 'primary' : 'default'"
+          :title="ver.sizeMb != null ? `文件大小 ${ver.sizeMb} MB` : ''"
           @click.stop="selectedVerUrl = ver.mediaUrl || null">
-          {{ ver.label || ver.name }} ({{ ver.sizeMb }}MB)
+          {{ versionLabel(ver) }}
         </el-button>
       </div>
 
@@ -99,17 +109,20 @@
     </div>
   </nodeSkeleton>
 
-  <el-dialog v-model="drawerVisible" title="Stage 05 剪辑台 · 调整切点后导出成片" width="min(1320px, 96vw)" top="3vh" appendToBody destroyOnClose>
+  <el-dialog v-model="drawerVisible" title="剪辑台 · 调整切点后导出成片" width="min(1320px, 96vw)" top="3vh" appendToBody destroyOnClose>
     <div class="timelineWorkbench">
-      <div v-if="readOnly" class="readOnlyBar">{{ c2dReadOnlyTip }}：现在只能看，不能改切点、换 take 或导出</div>
-      <div v-else-if="cut.baselineUnknown" class="readOnlyBar" :title="cut.baselineError || ''">{{ cut.baselineUnknownReason }}</div>
+      <div v-if="readOnly" class="readOnlyBar">{{ c2dReadOnlyTip }}：现在只能看，不能改切点、换生成版本或导出</div>
+      <div v-else-if="cut.baselineUnknown" class="readOnlyBar">
+        {{ BASELINE_UNKNOWN_TEXT }}
+        <details v-if="cut.baselineError"><summary>技术详情</summary>{{ cut.baselineError }}</details>
+      </div>
       <CutDesk :cut="cut" :clips="editableClips" :busy="busy" :readOnly="readOnly" :focus="deskFocus"
         @switchTake="switchClipTake" @locate="highlightClip" @revise="openRevise" />
 
       <div class="audioTracksGrid">
         <div class="audioBusCard">
-          <strong>音轨按剪辑决策表</strong>
-          <small>导出时沿用剪辑决策表的母带锁拍、音频手柄与字幕策略，Studio 不改增益或静音；切点在上方调整。导出后需要重新终审。</small>
+          <strong>声音和字幕按剪辑决策表</strong>
+          <small>导出时声音（跟歌曲节拍对齐、声音延后切或提前进）和字幕都按剪辑决策表处理，这里不调音量、不静音，只改切点（在上方调整）。导出后需要重新终审。</small>
           <audio v-if="cut.tracks?.roomToneUrl" :src="cut.tracks.roomToneUrl" controls preload="none" class="busAudio" />
           <div v-for="track in cut.tracks?.masterTracks || []" :key="track.trackId"><span>{{ track.title }}</span><audio v-if="track.mediaUrl" :src="track.mediaUrl" controls preload="none" class="busAudio" /></div>
         </div>
@@ -130,9 +143,11 @@ import { IconScissors } from "@tabler/icons-vue";
 import { ElButton, ElDialog, ElMessage, ElMessageBox, ElTag } from "element-plus";
 import { nodeSkeleton, nodeTools, useNode, z, type NodeHandle } from "@toonflow/nodes-scaffold/runtime";
 import { c2dPost, c2dReadOnlyTip, emitC2dOpenRevise, emitC2dRefresh, isProjectRunningError, useC2dRunState } from "@toonflow/node-shared/c2dClient";
+import { takeLabel } from "@toonflow/node-shared/c2dLabels";
 import CutDesk from "./CutDesk.vue";
 import {
-  checkStatusText, checkTitle, fmtSec, issueClip as issueClipIn, issueText as issueTextIn, transitionText,
+  checkLabel, checkStatusText, checkTitle, clipName, fmtSec, issueClip as issueClipIn, issueRaw, issueText as issueTextIn,
+  postAudioCueText, postAudioCueTitle, qcPendingText, reworkText, reworkTitle, transitionText, versionLabel,
   type FinalCutData, type FinalVersion, type QcIssue, type TimelineClip,
 } from "./cutModel";
 
@@ -140,12 +155,12 @@ defineOptions({
   inheritAttrs: false,
   icon: IconScissors,
   handles: [
-    { id: "takesIn", type: "target", dataType: "*", label: "Stage 04 选定片段输入" },
-    { id: "cutOut", type: "source", dataType: "*", label: "终剪成片输出" },
+    { id: "takesIn", type: "target", dataType: "*", label: "来自视频卡" },
+    { id: "cutOut", type: "source", dataType: "*", label: "成片" },
   ] satisfies NodeHandle[],
 });
 
-const { node, nodeProps, outputs } = useNode({ label: "05 剪辑导出" });
+const { node, nodeProps, outputs } = useNode({ label: "剪辑卡" });
 const cut = computed<FinalCutData>(() => ((node.data as { c2d?: FinalCutData }).c2d ?? {}));
 const selectedVerUrl = ref<string | null>(null);
 const previewClean = ref(false);
@@ -155,9 +170,23 @@ const flow = useVueFlow();
 // Card rows: a QC issue that names a call gets a "定位 <call>" button.
 const issueClip = (issue: QcIssue) => issueClipIn(issue, cut.value.clips ?? []);
 const issueText = (issue: QcIssue) => issueTextIn(issue, cut.value.clips ?? []);
+// 「第 N 段」 in film order; the raw call id only goes into tooltips.
+const clipNameOf = (callId: string | null | undefined) => clipName(callId, cut.value.clips ?? []);
 const lengthTitle = computed(() => {
   const req = cut.value.totalTimelineSec;
-  return `05 记录的成片时长。按切点累加是 ${req ?? "?"}s（没算 05 的自动取窗和帧对齐）`;
+  return `成片报告里记录的时长。按切点累加是 ${req ?? "?"} 秒（没算自动对齐和声音交叠的微调）`;
+});
+// What the card says when the current film's report cannot be read (the sidecar refuses save and export then).
+const BASELINE_UNKNOWN_TEXT = "成片报告读不出来，不知道下次导出会沿用哪一条生成版本和哪些切点；为了不盖掉成片用过的切点，暂时不能保存切点或导出成片。请重新出一次成片";
+// Same limit as the film's technical check (画面和声音的长度差超过 0.1 秒算对不上).
+const avSynced = computed(() => Math.abs(cut.value.qc?.avDeltaSec ?? 0) <= 0.1);
+const loudnessClipped = computed(() => {
+  const coded = (list: unknown[] | undefined) => (list ?? []).some(i => typeof i === "string" && i.startsWith("true_peak_clipping"));
+  return coded(cut.value.qc?.issues) || (cut.value.qc?.checks ?? []).some(ck => coded(ck.issues));
+});
+const loudnessTitle = computed(() => {
+  const peak = (cut.value.qc?.checks ?? []).find(ck => ck.truePeakDbfs != null)?.truePeakDbfs;
+  return [`整体响度 ${cut.value.qc?.lufs} LUFS`, peak != null ? `真峰值 ${peak} dBFS` : ""].filter(Boolean).join(" · ");
 });
 // L/J marks: what the film did when there is a film, else 02B's plan.
 const clipIndex = computed(() => new Map((cut.value.clips ?? []).map((c, i) => [c.callId, i])));
@@ -176,12 +205,12 @@ function tickLength(cl: TimelineClip) {
 }
 function tickTitle(cl: TimelineClip) {
   if (cl.inFilm) {
-    const pos = cl.filmStartSec != null ? ` · 成片 ${fmtSec(cl.filmStartSec)}–${fmtSec(cl.filmEndSec)}s` : "";
+    const pos = cl.filmStartSec != null ? ` · 成片 ${fmtSec(cl.filmStartSec)}–${fmtSec(cl.filmEndSec)} 秒` : "";
     const join = cl.appliedTransition?.mode === "opening" ? "片头" : `接上一段：${transitionText(cl) || "?"}`;
-    return `${cl.callId}${pos} · ${join}`;
+    return `${clipNameOf(cl.callId)}${pos} · ${join}`;
   }
   const prev = neighbour(cl, -1);
-  return `${cl.callId} (${cl.durationSec ?? 4}s${prev?.audioHandleSec ? ` · 计划从 ${prev.callId} L-cut +${prev.audioHandleSec}s 接进来` : ""})`;
+  return `${clipNameOf(cl.callId)}（${cl.durationSec ?? 4} 秒${prev?.audioHandleSec ? ` · 计划从${clipNameOf(prev.callId)}接进来，声音延后 ${prev.audioHandleSec} 秒切` : ""}）`;
 }
 function highlightClip(clip: TimelineClip) {
   const wanted = new Set(["c2d_script_01", `c2d_${clip.upstreamRolloutNodeId || `rollout_${clip.callId}`}`,
@@ -193,7 +222,7 @@ function highlightClip(clip: TimelineClip) {
   }
   if (matched.length) void flow.fitView({ nodes: matched, padding: 0.18, maxZoom: 0.92, duration: 260 });
   const missing = [...wanted].filter(id => !matched.includes(id)).length;
-  ElMessage.info(`已追溯 ${clip.callId}${missing ? `；${missing} 个关联节点在其他页或场景，请切换顶栏分页查看` : ""}`);
+  ElMessage.info(`已在画布上标出${clipNameOf(clip.callId)}相关的 ${matched.length} 张卡${missing ? `；还有 ${missing} 张在别的页或场景，请切换顶栏分页查看` : ""}`);
 }
 watch(() => cut.value.finalMp4Url, () => {
   selectedVerUrl.value = null;
@@ -225,7 +254,7 @@ const selectedUnreviewedCount = computed(() => (cut.value.clips ?? []).filter(c 
 // The subtitle track only reports what the film actually has; there is no switch (none was ever wired,
 // and burning subtitles is decided by the final-cut settings, not by Studio).
 const subtitleStatusText = computed(() => {
-  if (cut.value.assemblyMode !== "native" || cut.value.qc?.previewOnly) return "旧的离线预览片，没有字幕";
+  if (cut.value.assemblyMode !== "native" || cut.value.qc?.previewOnly) return "旧版示意成片，没有字幕";
   if (!cut.value.hasFinalMp4) return "尚未导出";
   const on = cut.value.tracks?.subtitlesEnabled;
   return on === true ? "成片有字幕" : on === false ? "成片无字幕" : "字幕状态未知";
@@ -237,10 +266,11 @@ const qcTagType = computed(() => {
   return cut.value.qc?.ok === false ? "danger" : cut.value.qc?.ok === true ? "success" : "warning";
 });
 const qcTagText = computed(() => {
-  if (cut.value.qc?.status === "not_applicable") return cut.value.qc.label || "旧的离线预览 · 没有质检";
-  if (cut.value.qc?.ok === false) return "⚠ QC 未通过";
-  if (cut.value.qc?.ok === true) return "✓ QC 通过";
-  return cut.value.hasFinalMp4 ? "成片待质检" : "⏳ 尚未导出";
+  if (cut.value.qc?.status === "not_applicable") return "旧版示意成片 · 没有质检";
+  if (cut.value.qc?.ok === false) return "⚠ 质检未通过";
+  if (cut.value.qc?.ok === true) return "✓ 质检通过";
+  // No verdict: one line that never says 「待质检」 next to a check that passed.
+  return cut.value.hasFinalMp4 ? qcPendingText(cut.value.qc?.checks) : "⏳ 尚未导出";
 });
 
 function isVerSelected(ver: FinalVersion) {
@@ -254,7 +284,7 @@ const busy = ref(false);
 const { readOnly } = useC2dRunState(() => cut.value.projectId);
 // Why saving trims / exporting is off right now ("" = allowed): the run lock, or an unreadable film report.
 const writeBlock = computed(() => readOnly.value ? c2dReadOnlyTip
-  : cut.value.baselineUnknown ? (cut.value.baselineUnknownReason || "成片报告读不出来，先修好再保存或导出") : "");
+  : cut.value.baselineUnknown ? BASELINE_UNKNOWN_TEXT : "");
 function opError(err: unknown, fallback: string) {
   return isProjectRunningError(err) ? c2dReadOnlyTip : err instanceof Error ? err.message : fallback;
 }
@@ -305,11 +335,13 @@ function mergeDesk(clips: TimelineClip[]) {
   return { kept, dropped, outDropped, masterDropped };
 }
 
+const clipNames = (ids: string[]) => ids.map(id => clipNameOf(id)).join("、");
+
 function droppedNote(dropped: string[], outDropped: string[] = [], masterDropped: string[] = []) {
   return [
-    dropped.length ? `${dropped.join("、")} 换了 take，旧 take 上没保存的切点已放弃` : "",
-    outDropped.length ? `${outDropped.join("、")} 的 take 比计划短、实际长度未知，出点跟随 05，没保存的出点改动已放弃` : "",
-    masterDropped.length ? `${masterDropped.join("、")} 现在跟母带对齐，Stage 05 不接受改切点，没保存的切点改动已放弃` : "",
+    dropped.length ? `${clipNames(dropped)}换了生成版本，之前那一条上没保存的切点已放弃` : "",
+    outDropped.length ? `${clipNames(outDropped)}用的那一条比计划短、实际长度未知，出点由自动剪辑决定，没保存的出点改动已放弃` : "",
+    masterDropped.length ? `${clipNames(masterDropped)}现在跟歌曲对齐，不能改切点，没保存的切点改动已放弃` : "",
   ].filter(Boolean).join("；");
 }
 
@@ -323,10 +355,10 @@ function openTimelineDrawer(callId?: string) {
       const whole = kept.filter(id => !outDropped.includes(id));
       ElMessage.warning([
         droppedNote(dropped, outDropped, masterDropped),
-        inOnly.length ? `${inOnly.join("、")} 的入点改动保留着` : "",
-        whole.length ? `${whole.join("、")} 的改动保留着` : "",
+        inOnly.length ? `${clipNames(inOnly)}的入点改动保留着` : "",
+        whole.length ? `${clipNames(whole)}的改动保留着` : "",
       ].filter(Boolean).join("；"));
-    } else if (kept.length) ElMessage.info(`剪辑台保留了你还没保存的切点改动（${kept.join("、")}）`);
+    } else if (kept.length) ElMessage.info(`剪辑台保留了你还没保存的切点改动（${clipNames(kept)}）`);
   } else {
     editableClips.value = clips.map(c => ({ ...c }));
     deskBase = new Map(clips.map(c => [c.callId, c]));
@@ -374,10 +406,12 @@ async function switchClipTake(callId: string, takeId: string) {
     const reset = !!(row && base && movedFrom(row, base));
     if (row && base) Object.assign(row, { inSec: base.inSec, outSec: base.outSec });
     if (row) row.selectedTakeId = takeId;
-    ElMessage.success(`镜头 ${callId} 已切换至 ${takeId}${reset ? "；旧 take 上没保存的切点已放弃" : ""}`);
+    const take = row?.takes?.find(t => t.takeId === takeId);
+    const takeName = (take ? takeLabel(take.label) || takeLabel(take.takeId) : takeLabel(takeId)) || "另一条";
+    ElMessage.success(`${clipNameOf(callId)}已换成${takeName}${reset ? "；之前那一条上没保存的切点已放弃" : ""}`);
     emitC2dRefresh(cut.value.projectId);
   } catch (err) {
-    ElMessage.error(opError(err, "切换 Take 失败"));
+    ElMessage.error(opError(err, "换生成版本失败"));
   } finally {
     busy.value = false;
   }
@@ -389,24 +423,24 @@ function validateClips(): boolean {
   const shown = new Map((cut.value.clips ?? []).map(c => [c.callId, c]));
   for (const cl of editableClips.value) {
     if (!Number.isFinite(cl.inSec) || !Number.isFinite(cl.outSec) || cl.inSec < 0 || cl.outSec <= cl.inSec) {
-      ElMessage.warning(`镜头 ${cl.callId} 入出点须满足 0 <= 入点 < 出点`);
+      ElMessage.warning(`${clipNameOf(cl.callId)}：入点要早于出点，而且不能小于 0`);
       return false;
     }
     const inMoved = shown.get(cl.callId)?.inSec !== cl.inSec;
     const outMoved = shown.get(cl.callId)?.outSec !== cl.outSec;
     if ((inMoved || outMoved) && cl.masterLocked) {
-      ElMessage.warning(`镜头 ${cl.callId} 这一镜跟母带对齐，Stage 05 不接受改切点`);
+      ElMessage.warning(`${clipNameOf(cl.callId)}跟歌曲对齐，不能改切点`);
       return false;
     }
     if (outMoved && cl.outLocked) {
-      ElMessage.warning(`镜头 ${cl.callId} 这条 take 比计划短，旧成片报告里没有它的实际长度，手动出点可能超过它；出点跟随 05，可以只改入点`);
+      ElMessage.warning(`${clipNameOf(cl.callId)}用的这一条比计划短，旧成片报告里没有它的实际长度，手动出点可能超过它；出点由自动剪辑决定，可以只改入点`);
       return false;
     }
     const maxS = cl.maxDurationSec || 15;
     if (outMoved && cl.outSec > maxS + 1e-6) {
       ElMessage.warning(cl.sourceUsableSec != null
-        ? `镜头 ${cl.callId} 出点最多到 ${maxS}s（这条 take 在成片里能用的长度）`
-        : `镜头 ${cl.callId} 出点暂时最多到 ${maxS}s（计划时长）：这条 take 的实际长度还不知道（没用它导出过，或声音来自另一个文件）`);
+        ? `${clipNameOf(cl.callId)}的出点最多到 ${maxS} 秒（这一条在成片里能用的长度）`
+        : `${clipNameOf(cl.callId)}的出点暂时最多到 ${maxS} 秒（计划时长）：这一条的实际长度还不知道（没用它导出过，或声音来自另一个文件）`);
       return false;
     }
   }
@@ -446,7 +480,7 @@ async function saveTimelineOnly(): Promise<string[] | null> {
     emitC2dRefresh(cut.value.projectId);
     return changed;
   } catch (err) {
-    ElMessage.error(opError(err, "保存时间轴失败"));
+    ElMessage.error(opError(err, "保存切点失败"));
     return null;
   } finally {
     busy.value = false;
@@ -458,7 +492,7 @@ async function saveTimelineOnly(): Promise<string[] | null> {
 // dialog closes and a late click can no longer start a re-assembly.
 async function confirmReassemble(signal?: AbortSignal): Promise<boolean> {
   if (signal?.aborted) return false;
-  const message = "将按当前成片用到的 take 和切点重新导出，并替换当前成片；只叠加你在成片之后改过的选片和切点。不调用 AI、不重新剪辑；配乐只复用已绑定的音频，不生成新配乐，也不消耗额度。导出后需要重新终审；这次导出记在修改记录里，可以撤销。";
+  const message = "将按当前成片用到的生成版本和切点重新导出，并替换当前成片；只叠加你在成片之后改过的选片和切点。不调用大模型、不重新剪辑；配乐只复用已绑定的音频，不生成新配乐，也不消耗额度。导出后需要重新终审；这次导出会记进「返修记录」，可以免费退回。";
   let onAbort = () => {};
   const aborted = new Promise<false>(resolve => {
     onAbort = () => { ElMessageBox.close(); resolve(false); };
@@ -511,7 +545,7 @@ async function triggerReassemble(skipConfirm = false, changed: string[] = [], af
     emitC2dRefresh(cut.value.projectId);
     return true;
   } catch (err) {
-    ElMessage.error(opError(err, "触发终剪失败"));
+    ElMessage.error(opError(err, "导出成片失败"));
     return false;
   } finally {
     busy.value = false;
@@ -666,7 +700,7 @@ nodeTools.register({
       font-size: 10px;
 
       .trackTag {
-        width: 22px;
+        width: 34px;
         text-align: center;
         border-radius: 3px;
         background: rgba(56, 189, 248, 0.22);

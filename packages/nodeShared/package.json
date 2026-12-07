@@ -35,6 +35,7 @@
     "./c2dProvenance": "./src/components/c2dProvenance.vue",
     "./c2dWhitebox": "./src/c2dWhitebox.ts",
     "./c2dLang": "./src/c2dLang.ts",
+    "./c2dLabels": "./src/c2dLabels.ts",
     "./c2dCameraEdit": "./src/c2dCameraEdit.ts",
     "./useVideoSegment": "./src/useVideoSegment.ts",
     "./c2dCost": "./src/c2dCost.ts",

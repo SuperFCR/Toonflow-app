@@ -5,7 +5,7 @@
     <header class="frameHeader" :style="{ height: `${headerH}px` }">
       <span class="badge">{{ info.badge }}</span>
       <div class="titles">
-        <strong class="title" :title="titleText">{{ titleText }}</strong>
+        <strong class="title" :title="titleTip">{{ titleText }}</strong>
         <span class="subtitle">{{ subtitleText }}</span>
       </div>
       <div class="chips">
@@ -25,7 +25,7 @@
         :key="sec.sectionId"
         class="sectionHeader"
         :style="{ top: `${sec.y}px`, height: `${sectionH}px` }">
-        <span class="sectionLabel">{{ sectionText(sec) }}</span>
+        <span class="sectionLabel" :title="sec.span || undefined">{{ sectionText(sec) }}</span>
         <span v-for="chip in pendingChips(sec.pending)" :key="chip.level" class="chip" :class="chip.level">{{ chip.text }}</span>
         <span v-if="sec.pinned" class="pinned" :title="L.pinnedTip">{{ L.pinned }}</span>
         <button
@@ -45,6 +45,7 @@
 import { computed } from "vue";
 import { Handle, Position, useNode } from "@vue-flow/core";
 import { c2dFormat, c2dLang, type C2dLang, type C2dTerm } from "@toonflow/node-shared/c2dLang";
+import { sceneLabel } from "@toonflow/node-shared/c2dLabels";
 
 type Pending = { blocked?: number; decide?: number; stale?: number; running?: number };
 /** Film range of a frame or section (sidecar storyline.span_times). */
@@ -85,20 +86,21 @@ defineOptions({ inheritAttrs: false });
 
 // zh/en labels (English terms from Code2Verse docs/c2d2v/glossary.yaml: 生成段 = Segment, 成片 = Final film).
 const TERMS = {
-  blocked: { zh: "阻断", en: "Blocked" },
-  decide: { zh: "需要人决定", en: "Needs a decision" },
-  stale: { zh: "过期", en: "Out of date" },
+  blocked: { zh: "卡住了", en: "Blocked" },
+  decide: { zh: "等你决定", en: "Needs a decision" },
+  stale: { zh: "需要更新", en: "Out of date" },
   running: { zh: "运行中", en: "Running" },
   noPending: { zh: "无待处理", en: "Nothing pending" },
   collapse: { zh: "收起", en: "Collapse" },
   expand: { zh: "展开", en: "Expand" },
   collapseSection: { zh: "收起本节", en: "Collapse section" },
   expandSection: { zh: "展开本节", en: "Expand section" },
-  pinned: { zh: "有手连线", en: "Hand-linked" },
-  pinnedTip: { zh: "本节有手连线，保持展开", en: "This section has hand-drawn links and stays open" },
-  pinnedNoCollapse: { zh: "本节有手连线，暂不能收起", en: "This section has hand-drawn links and can't collapse yet" },
-  // English labels built from the structured fields; Chinese ones come ready-made from the sidecar.
+  pinned: { zh: "有手动连线", en: "Hand-linked" },
+  pinnedTip: { zh: "本节有手动连线，保持展开", en: "This section has hand-drawn links and stays open" },
+  pinnedNoCollapse: { zh: "本节有手动连线，暂时不能收起", en: "This section has hand-drawn links and can't collapse yet" },
+  // Labels built from the structured fields (newer sidecars); older sidecars only send ready-made Chinese text.
   crosscut: { zh: "交叉剪辑", en: "Cross-cut" },
+  scenes: { zh: "第 {list} 场", en: "Scenes {list}" },
   sceneMissing: { zh: "场景缺失", en: "Scene missing" },
   orphans: { zh: "没有对应镜头的生成段", en: "Segments without shots" },
   shots: { zh: "{n} 镜", en: "{n} shots" },
@@ -108,8 +110,10 @@ const TERMS = {
   film: { zh: "成片", en: "Final film" },
   plan: { zh: "计划", en: "Plan" },
   about: { zh: "约", en: "about" },
-  seconds: { zh: "秒", en: "s" },
-  notInFilm: { zh: "（{n} 段不在成片里）", en: " ({n} segments not in the film)" },
+  seconds: { zh: "{n} 秒", en: "{n} s" },
+  notInFilm: { zh: "{n} 段不在成片里", en: "{n} segments not in the film" },
+  extras: { zh: "（{list}）", en: " ({list})" },
+  listSep: { zh: "，", en: ", " },
 } satisfies Record<string, C2dTerm>;
 type TermKey = keyof typeof TERMS;
 
@@ -118,17 +122,24 @@ const LEVELS = ["blocked", "decide", "stale", "running"] as const;
 const { node } = useNode();
 const info = computed<FrameInfo>(() => ((node.data as { c2d?: FrameInfo }).c2d ?? {}));
 const L = computed(() => labels(c2dLang.value));
-// English needs the structured fields (newer sidecars); without them the sidecar's Chinese text shows.
-const composeEn = computed(() => c2dLang.value === "en" && !!info.value.counts);
+// Labels are built from the structured fields (newer sidecars), so no scene id or shot id is printed; without them
+// the sidecar's ready-made Chinese text shows.
+const composed = computed(() => !!info.value.counts);
 const titleText = computed(() => {
   const i = info.value;
-  if (!composeEn.value || !i.titleKind || i.titleKind === "scene") return i.title ?? "";
-  if (i.titleKind === "crosscut") return `${L.value.crosscut} · ${(i.sceneIds ?? []).join(" / ")}`;
+  if (!composed.value || !i.titleKind) return i.title ?? "";
+  if (i.titleKind === "scene") return sceneTitle(i);
+  if (i.titleKind === "crosscut") return `${L.value.crosscut} · ${scenesText(i.sceneIds ?? [])}`;
   return i.titleKind === "missing" ? L.value.sceneMissing : L.value.orphans;
+});
+// The sidecar's own title (scene ids, original scene name) stays in the tooltip for support.
+const titleTip = computed(() => {
+  const raw = info.value.title ?? "";
+  return raw && raw !== titleText.value ? `${titleText.value}（${raw}）` : titleText.value;
 });
 const subtitleText = computed(() => {
   const i = info.value;
-  if (!composeEn.value || !i.counts) return i.subtitle ?? "";
+  if (!composed.value || !i.counts) return i.subtitle ?? "";
   const { shots, calls, sections } = i.counts;
   return [shots ? c2dFormat(L.value.shots, { n: shots }) : "", calls ? c2dFormat(L.value.segments, { n: calls }) : "",
     i.multiSection ? c2dFormat(L.value.sections, { n: sections }) : "", i.film ? filmLabel(i.film) : ""]
@@ -143,27 +154,50 @@ function labels(lang: C2dLang) {
   return Object.fromEntries(Object.entries(TERMS).map(([key, term]) => [key, term[lang]])) as Record<TermKey, string>;
 }
 
-/** 00:06.0 (minutes:seconds.tenths); 1:02:03.4 from an hour on (sidecar storyline.timecode). */
-function timecode(sec: number) {
-  const tenths = Math.round(Math.max(0, sec) * 10);
-  const hours = Math.floor(tenths / 36000);
-  const minutes = Math.floor((tenths % 36000) / 600);
-  const rest = tenths % 600;
-  const text = `${String(minutes).padStart(2, "0")}:${String(Math.floor(rest / 10)).padStart(2, "0")}.${rest % 10}`;
-  return hours ? `${hours}:${text}` : text;
+const SCENE_ID = /^(?:L\d+)?(?:scene|sc|s)_?(\d+)$/i;
+
+/** 「第 1 场」, plus the scene name when the sidecar title carries a Chinese one (sceneLabel drops English names). */
+function sceneTitle(i: FrameInfo) {
+  const id = i.sceneIds?.[0] ?? "";
+  const raw = i.title ?? "";
+  if (!id) return raw;
+  if (raw === id || !raw) return sceneLabel(id, null, c2dLang.value);
+  const prefix = `${id} · `;
+  return raw.startsWith(prefix) ? sceneLabel(id, raw.slice(prefix.length), c2dLang.value) : raw;
+}
+
+/** 「第 4 / 5 / 6 场」 for a cross-cut; ids of another shape are named one by one. */
+function scenesText(ids: string[]) {
+  const nums = ids.map(id => SCENE_ID.exec(id.trim())?.[1]);
+  if (nums.length && nums.every(Boolean)) return c2dFormat(L.value.scenes, { list: nums.map(Number).join(" / ") });
+  return ids.map(id => sceneLabel(id, null, c2dLang.value)).join(" / ");
+}
+
+/** 0:06 (minutes:seconds); 1:02:03 from an hour on. */
+function clock(sec: number) {
+  const total = Math.round(Math.max(0, sec));
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const rest = String(total % 60).padStart(2, "0");
+  return hours ? `${hours}:${String(minutes).padStart(2, "0")}:${rest}` : `${minutes}:${rest}`;
+}
+
+function filmRange(film: FilmSpan) {
+  return `${film.approx ? `${L.value.about} ` : ""}${clock(film.startSec)}–${clock(film.endSec)}`;
 }
 
 function filmLabel(film: FilmSpan) {
-  const about = film.approx ? `${L.value.about} ` : "";
   const head = film.source === "planned" ? L.value.plan : L.value.film;
-  const missing = film.missingCalls && film.source !== "planned" ? c2dFormat(L.value.notInFilm, { n: film.missingCalls }) : "";
-  return `${head} ${about}${timecode(film.startSec)}–${timecode(film.endSec)} · ${about}${film.durationSec.toFixed(1)} ${L.value.seconds}${missing}`;
+  const dur = film.durationSec < 10 ? Number(film.durationSec.toFixed(1)) : Math.round(film.durationSec);
+  const extras = [c2dFormat(L.value.seconds, { n: dur })];
+  if (film.missingCalls && film.source !== "planned") extras.push(c2dFormat(L.value.notInFilm, { n: film.missingCalls }));
+  return `${head} ${filmRange(film)}${c2dFormat(L.value.extras, { list: extras.join(L.value.listSep) })}`;
 }
 
+// The section's shot span (B01_S01–B01_S10) is not shown; it stays in the label's tooltip.
 function sectionText(sec: Section) {
-  if (!composeEn.value || sec.shotCount === undefined) return sec.label;
-  const time = sec.film ? `${sec.film.approx ? `${L.value.about} ` : ""}${timecode(sec.film.startSec)}–${timecode(sec.film.endSec)}` : "";
-  return [c2dFormat(L.value.section, { n: sec.index }), sec.span ?? "", c2dFormat(L.value.shots, { n: sec.shotCount }), time]
+  if (!composed.value || sec.shotCount === undefined) return sec.label;
+  return [c2dFormat(L.value.section, { n: sec.index }), c2dFormat(L.value.shots, { n: sec.shotCount }), sec.film ? filmRange(sec.film) : ""]
     .filter(Boolean).join(" · ");
 }
 

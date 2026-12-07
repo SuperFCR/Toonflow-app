@@ -71,8 +71,8 @@ const pageScroll = ref<ScrollbarInstance>();
 const backgroundScrollTop = ref(0);
 const activeSection = ref("home");
 const homeSections = [
-  { id: "home", label: "项目看板", icon: IconHome },
-  { id: "projects", label: "本地目录", icon: IconFolder },
+  { id: "home", label: "作品", icon: IconHome },
+  { id: "projects", label: "最近打开", icon: IconFolder },
 ];
 const mobileConnect = defineAsyncComponent(() => import("@/components/mobileConnect.vue"));
 const router = useRouter();

@@ -2,7 +2,7 @@
   <el-dialog
     :modelValue="modelValue"
     class="c2dCameraDeskDialog"
-    :title="`${wbTerm('cameraDesk')} · ${shotId}${mode === 'fix' ? '（返修）' : ''}`"
+    :title="`${wbTerm('cameraDesk')} · ${shotLabel(shotId)}${mode === 'fix' ? '（返修）' : ''}`"
     fullscreen
     appendToBody
     destroyOnClose
@@ -18,17 +18,17 @@
       <div v-else-if="!desk" class="deskMessage">正在读取本镜白模…</div>
       <template v-else>
         <div class="bannerRow">
-          <el-tag size="small" type="info">{{ desk.controlLevel }}</el-tag>
-          <el-tag v-if="desk.callId" size="small" type="info">{{ desk.callId }}</el-tag>
+          <el-tag size="small" type="info" :title="desk.controlLevel">{{ enumLabel("controlLevel", desk.controlLevel) }}</el-tag>
+          <el-tag v-if="desk.callId" size="small" type="info" :title="desk.callId">{{ callLabel(desk.callId) }}</el-tag>
           <el-tag size="small" :type="stateTagType">{{ cameraEditStateLabel(editState) }}</el-tag>
           <el-tag v-if="record" size="small" effect="plain">{{ cameraSourceLabel(record.source) }}</el-tag>
           <span v-if="notice" class="noticeText">{{ notice }}</span>
-          <span v-if="sceneDrift" class="warnText">预演台画面代码比正式渲染旧，画面可能略有出入</span>
+          <span v-if="sceneDrift" class="warnText">这里的画面和正式白模可能略有出入</span>
         </div>
         <div v-if="editState === 'stale'" class="staleBanner">
           <span>{{ cameraEditStateLabel("stale") }}<template v-if="staleReason">：{{ cameraStaleReasonLabel(staleReason) }}</template></span>
           <el-button size="small" :disabled="busy" @click="startFromAuto">以当前自动机位重新开始</el-button>
-          <el-button v-if="mode !== 'fix'" size="small" type="danger" plain :disabled="busy || readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click="runApply('clear')">删除这条手控（免费，不调用大模型）</el-button>
+          <el-button v-if="mode !== 'fix'" size="small" type="danger" plain :disabled="busy || readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click="runApply('clear')">删除这条{{ wbTerm("cameraDesk") }}（免费，不调用大模型）</el-button>
         </div>
 
         <div ref="stage" class="deskStage">
@@ -89,7 +89,7 @@
             <div v-if="!shownIssues.length" class="mutedText">{{ wbTerm("noIssues") }}</div>
             <div v-for="(issue, i) in shownIssues" :key="`iss${i}`" class="issueLine">
               <el-tag size="small" :type="issue.severity === 'error' ? 'danger' : 'warning'">{{ severityLabel(issue.severity) }}</el-tag>
-              {{ issueLabel(issue.code) }}<span v-if="issue.entity" class="mutedText"> · {{ issue.entity }}</span>
+              <span :title="[issue.code, issue.entity].filter(Boolean).join(' · ')">{{ issueName(issue.code) }}</span>
             </div>
           </div>
         </div>
@@ -144,7 +144,7 @@
           <template v-else>
             <el-button :disabled="busy || readOnly || !hasRecord" :title="readOnly ? c2dReadOnlyTip : ''" @click="runApply('clear')">{{ wbTerm("clearFree") }}</el-button>
             <el-button type="primary" :loading="busy" :disabled="!canApply || readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click="runApply('save')">{{ wbTerm("applyFree") }}</el-button>
-            <el-tooltip v-if="previsReady" content="接着预演跑 03 编译、04 拍视频、05 剪辑；先估价，确认按钮上写着金额" placement="top" :showArrow="false">
+            <el-tooltip v-if="previsReady" content="接着预演继续：写视频提示词、04 拍视频、05 终剪；先估价，确认按钮上写着金额" placement="top" :showArrow="false">
               <el-button type="success" :disabled="busy" @click="startFilm">🎬 开始出片</el-button>
             </el-tooltip>
           </template>
@@ -170,6 +170,7 @@ import {
   wbTerm,
   type CameraEditState,
 } from "@toonflow/node-shared/c2dWhitebox";
+import { callLabel, enumLabel, shotLabel } from "@toonflow/node-shared/c2dLabels";
 import {
   C2dApiError,
   getFixImpact,
@@ -327,6 +328,12 @@ function formatSeconds(value: number) {
   return Math.max(0, value).toFixed(2);
 }
 
+// Geometry issue names only; the raw code and entity stay in the tooltip.
+function issueName(code: string) {
+  const label = issueLabel(code);
+  return label !== code ? label : "其他几何问题";
+}
+
 function formatKeyframeError(err: DeskKeyframeError) {
   if (typeof err === "string") return err;
   const where = typeof err.index === "number" ? `第 ${err.index + 1} 个关键帧` : "关键帧";
@@ -368,7 +375,7 @@ async function loadDesk() {
       notice.value = "已恢复未应用的草稿";
     } else if (draft) {
       clearDeskDraft(props.projectId, props.shotId);
-      if (draft.basePatchSha !== (rec?.sha256 ?? null)) notice.value = "本机草稿基于已被替换的手控记录，已丢弃";
+      if (draft.basePatchSha !== (rec?.sha256 ?? null)) notice.value = "本机草稿对应的机位已被别处改过，草稿已丢弃";
     }
     live.value = null;
     preview.value = null;
@@ -381,7 +388,7 @@ async function loadDesk() {
     }
     invalidate();
   } catch (err) {
-    loadError.value = err instanceof Error ? err.message : "读取预演台数据失败";
+    loadError.value = err instanceof Error ? err.message : `读取${wbTerm("cameraDesk")}数据失败`;
   }
 }
 
@@ -1024,10 +1031,10 @@ onBeforeUnmount(() => {
 
 async function beforeClose(done: () => void) {
   const reasons: string[] = [];
-  if (busy.value) reasons.push("重做预演还在后台进行，关掉窗口不会停止它，结果可在作业列表查看。");
+  if (busy.value) reasons.push("重做预演还在后台进行，关掉窗口不会停止它，进度会显示在顶部阶段栏右侧。");
   if (dirty.value || unsavedPose.value) reasons.push("有未应用的草稿：关键帧留在本机浏览器里，下次打开本镜会提示恢复（未按 K 记下的机位会丢失）。");
   if (reasons.length) {
-    const ok = await ElMessageBox.confirm(reasons.join("\n"), "关闭预演台", {
+    const ok = await ElMessageBox.confirm(reasons.join("\n"), `关闭${wbTerm("cameraDesk")}`, {
       confirmButtonText: "关闭",
       cancelButtonText: "继续编辑",
       type: "warning",
@@ -1068,7 +1075,7 @@ function handBack() {
 let waitAbort: AbortController | null = null;
 
 function confirmMarked(callIds: string[]) {
-  return ElMessageBox.confirm(wbTerm("markedCallsHint").replace("{calls}", callIds.join("、")), "这些段会标为『条件已变·待人工确认』", {
+  return ElMessageBox.confirm(wbTerm("markedCallsHint").replace("{calls}", callIds.map(id => callLabel(id)).join("、")), "这些段会标为『条件已变·待人工确认』", {
     confirmButtonText: "继续重做预演（免费）",
     cancelButtonText: "取消",
     type: "warning",
@@ -1119,8 +1126,9 @@ async function runApply(action: "save" | "clear") {
       const result = done.result;
       const code = result?.apply?.error_code ?? result?.errorCode ?? null;
       if (!result?.ok && code !== "render_failed") throw new Error(result?.message || previsApplyErrorLabel(code));
-      const calls = result?.apply?.affected_calls ?? [];
-      const llmText = `调用大模型 ${result?.apply?.llm_calls ?? 0} 次`;
+      const calls = (result?.apply?.affected_calls ?? []).map(id => callLabel(id));
+      const llmCalls = result?.apply?.llm_calls ?? 0;
+      const llmText = llmCalls > 0 ? `调用大模型 ${llmCalls} 次` : "免费";
       if (!result?.ok) ElMessage.warning(result?.message || previsApplyErrorLabel(code));
       else if (action === "save") ElMessage.success(`预演已按新轨迹重做${calls.length ? `，重录 ${calls.join("、")}` : ""}（${llmText}）`);
       else ElMessage.success(`已回到自动机位${calls.length ? `，重录 ${calls.join("、")}` : ""}（${llmText}）`);
@@ -1131,7 +1139,7 @@ async function runApply(action: "save" | "clear") {
       return;
     }
   } catch (err) {
-    if (waitAbort?.signal.aborted) ElMessage.info("重做预演仍在后台进行，可稍后在作业列表查看结果");
+    if (waitAbort?.signal.aborted) ElMessage.info("重做预演仍在后台进行，进度会显示在顶部阶段栏右侧");
     else ElMessage.error(err instanceof Error ? err.message : "重做预演失败");
   } finally {
     busy.value = false;

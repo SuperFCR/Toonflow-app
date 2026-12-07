@@ -42,7 +42,7 @@ async function callSidecar(
   });
   const payload = await response.json().catch(() => null) as { code?: number; data?: unknown; message?: string } | null;
   if (!payload || payload.code !== 200) {
-    throw new SidecarError(payload?.message || `Code2Verse Sidecar ${route} 调用失败 (HTTP ${response.status})`, payload?.code ?? response.status, payload?.data ?? null);
+    throw new SidecarError(payload?.message || `Studio 后端没有正常响应，请稍后重试（HTTP ${response.status}）`, payload?.code ?? response.status, payload?.data ?? null);
   }
   return payload.data;
 }
@@ -83,6 +83,37 @@ function costText(estimate: Estimate) {
   return unknown ? `${range}，另有 ${unknown} 项费用未知` : range;
 }
 
+// Readable names for the confirm questions (mirrors nodeShared c2dLabels callLabel / enumLabel, which this Node
+// tool cannot import): a segment is never named by its call id, a video model never by its raw key.
+function segmentName(callId: string) {
+  const id = callId.trim();
+  const shots = /^C_(B\d+_S\d+(?:__B\d+_S\d+)*)$/i.exec(id);
+  if (shots) {
+    const parts = shots[1].split("__").map(s => /^B(\d+)_S(\d+)$/i.exec(s)!).map(m => ({ beat: Number(m[1]), shot: Number(m[2]) }));
+    if (parts.every(p => p.beat === parts[0].beat)) {
+      const nums = parts.map(p => p.shot);
+      const run = nums.length > 1 && nums.every((n, i) => i === 0 || n === nums[i - 1] + 1);
+      return `第 ${parts[0].beat} 节拍第 ${run ? `${nums[0]}–${nums[nums.length - 1]}` : nums.join("、")} 镜`;
+    }
+    return parts.map(p => `第 ${p.beat} 节拍第 ${p.shot} 镜`).join("、");
+  }
+  const numbered = /^(?:C_?(?:[A-Z]+_?)?|SEG_?)(\d+)([a-z]?)$/i.exec(id);
+  return numbered ? `第 ${Number(numbered[1])}${numbered[2].toLowerCase()} 段` : "这一段";
+}
+
+const VIDEO_MODEL_NAMES: [RegExp, string][] = [
+  [/^(?:minimax_)?h3_highspeed/, "MiniMax H3 快速版"],
+  [/^(?:minimax_)?h3(?:$|_)/, "MiniMax H3"],
+  [/^(?:minimax|hailuo)/, "MiniMax"],
+  [/^seedance/, "豆包 Seedance"],
+  [/^(?:gflow_)?veo/, "Google Veo"],
+  [/^(?:gflow|omni)/, "Google Flow"],
+];
+function videoModelName(model: string) {
+  const key = model.trim().toLowerCase().replace(/[\s-]+/g, "_");
+  return VIDEO_MODEL_NAMES.find(([re]) => re.test(key))?.[1] ?? "其他视频服务";
+}
+
 function estimateChangedOf(err: unknown): EstimateResponse | null {
   if (!(err instanceof SidecarError) || err.errorCode !== "estimate_changed") return null;
   const data = err.data as Partial<EstimateResponse> | null;
@@ -117,7 +148,7 @@ async function confirmPaid<T>(options: {
   for (let attempt = 0; attempt < 2; attempt++) {
     const estimate = current.estimate;
     if (estimate.blockers?.length) {
-      const why = estimate.blockers.map(b => `${b.call_id ? `${b.call_id}：` : ""}${b.message_zh || b.code}`).join("；");
+      const why = estimate.blockers.map(b => `${b.call_id ? `${segmentName(b.call_id)}：` : ""}${b.message_zh || "原因没有记录，请联系技术支持"}`).join("；");
       return { ok: false, reason: "blocked", estimate, message: `不能开始：${why}` };
     }
     const amount = costText(estimate);
@@ -286,9 +317,9 @@ const plugin: ToolPlugin = {
             title: `确认${title}`,
             action: title,
             lines: [
-              `项目 ${projectId}：${title}${req.fromStage ? "（从 01 剧本开始重跑）" : ""}。`,
+              `${title}${req.fromStage ? "（从「01 剧本」开始重新生成）" : ""}。`,
               req.target === "previs"
-                ? "依次跑 01、02A（生成图片和声音，付费媒体）、02B、03 白模，出完白模就停，不拍视频。"
+                ? "依次做 01 剧本、02A 资产（生成图片和声音，付费媒体）、02B 分镜、03 白模，出完白模就停，不拍视频。"
                 : "本次花费上限：确认时的已知最高估价，超过就自动停下；算不出的部分无法封顶。运行期间项目只读。",
             ],
             exec: estimateToken => callSidecar(cfg.sidecarOrigin, "runStart", {
@@ -322,11 +353,11 @@ const plugin: ToolPlugin = {
               toolCallId: id,
               projectId,
               request: { kind: "cardOp", params: { cardId: req.cardId, op: req.op } },
-              title: `确认${action}（${req.cardId}）`,
+              title: `确认${action}`,
               action,
               lines: [
-                `卡片 ${req.cardId}：${action}${req.promptPatch ? `，修改说明：${req.promptPatch}` : ""}。新版本设为当前生效版本，旧版本留在历史里可以免费切回。`,
-                "引用这张卡的镜头会标为「条件已变」，之后一键出片会自动重拍它们（付费，另行估价确认）。",
+                `${action}${req.promptPatch ? `，修改说明：${req.promptPatch}` : ""}。新的卡片版本会设为正在用的版本；旧版本留在「卡片版本」里，可以免费换回。`,
+                "用到这张卡的段会标为「条件已变·待人工确认」，之后一键出片会自动重拍它们（付费，另行估价确认）。",
               ],
               exec: estimateToken => callSidecar(cfg.sidecarOrigin, "cardOp", {
                 method: "POST",
@@ -360,9 +391,9 @@ const plugin: ToolPlugin = {
             toolCallId: id,
             projectId,
             request: { kind: "rollout", params: fields },
-            title: `确认再拍一条（${req.callId}）`,
+            title: `确认再拍一条（${segmentName(req.callId)}）`,
             action: "再拍一条",
-            lines: [`生成段 ${req.callId}：再拍 1 条生成版本${req.model ? `（模型 ${req.model}）` : ""}${req.promptOverride ? "，使用改过的提示词" : ""}。每段最多 2 条。`],
+            lines: [`${segmentName(req.callId)}：再拍 1 条生成版本${req.model ? `（视频模型：${videoModelName(req.model)}）` : ""}${req.promptOverride ? "，使用改过的提示词" : ""}。每段最多拍 2 条。`],
             exec: estimateToken => callSidecar(cfg.sidecarOrigin, "rollout", {
               method: "POST",
               body: { ...fields, projectId, confirmSpend: true, estimateToken },
@@ -420,8 +451,8 @@ const plugin: ToolPlugin = {
             if (question) {
               const confirmOption = "确认导出成片（免费）";
               const answer = await question.ask(id, {
-                title: "确认导出 Stage 05 成片（会替换当前成片）",
-                question: `将按最新切点对项目 ${projectId} 导出成片：免费，不调用 AI，会替换当前成片。`,
+                title: "确认导出成片（会替换当前成片）",
+                question: "按最新的切点导出成片：免费，不调用 AI，会替换当前成片。",
                 options: [confirmOption, "取消"],
               }, signal);
               if (answer.skipped || answer.answer !== confirmOption) return wrapToolOutput({ editRes, reassembleCancelled: true });

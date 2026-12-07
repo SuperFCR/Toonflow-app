@@ -11,7 +11,7 @@
                 <h3>多阶段剧本 · 视听资产 · 分镜剪辑协同</h3>
               </div>
             </div>
-            <p class="welcomeDescription">点选画布节点或直接描述修改意图，我会调用 c2d 工具读取血缘与账本并协同调整对应 Stage。</p>
+            <p class="welcomeDescription">选中画布上的卡片，或直接说你想改什么。我会先看进度和花费，再帮你改。</p>
             <div class="welcomeSuggestions">
               <el-button v-for="item in welcomeSuggestions" :key="item.label" class="welcomeSuggestion" text bg :disabled="locked" :aria-label="`填入提示：${item.label}`" @click="emit('fillPrompt', item.prompt)">
                 <component :is="item.icon" :size="19" aria-hidden="true" />
@@ -229,10 +229,10 @@ watch([() => props.active, messageList], async ([active, element]) => {
   messageListInitialized = true;
 }, { immediate: true, flush: "post" });
 const welcomeSuggestions = [
-  { label: "全景体检与账单概览", description: "读取 01–05 阶段进度与 ledger 花费", icon: IconVector, prompt: "请调用 c2dGetContext 读取当前项目的全阶段进度、待办卡点与 ledger 账单。" },
-  { label: "优化选中画布节点", description: "分析当前选定资产卡或分镜并提出修改建议", icon: IconPhoto, prompt: "请检查当前画布选中的节点，给出 Stage 02A 视觉提示词或锁定策略建议。" },
-  { label: "审阅 02B 分镜与 L-cut", description: "检查景别、运镜和声轨重叠手柄，给出批注建议", icon: IconMovie, prompt: "请审阅 Stage 02B 分镜的景别节奏与 L-cut 音频手柄配置，指出可优化镜头。" },
-  { label: "排查 04 Rollout 与 05 终剪", description: "检查脏镜头重抽与 A2/A3 混音参数", icon: IconScissors, prompt: "请排查 Stage 04 待重抽或缺失视频的镜头，并检查 Stage 05 多轨增益设置。" },
+  { label: "看看项目进度和花费", description: "01–05 各阶段进度、待处理的地方和已花费用", icon: IconVector, prompt: "请调用 c2dGetContext 读取当前项目的全阶段进度、待办卡点与 ledger 账单。" },
+  { label: "帮我改选中的卡片", description: "看看选中的资产卡或分镜卡，给出修改建议", icon: IconPhoto, prompt: "请检查当前画布选中的节点，给出 Stage 02A 视觉提示词或锁定策略建议。" },
+  { label: "检查分镜节奏", description: "景别、运镜、声音衔接，给出批注建议", icon: IconMovie, prompt: "请审阅 Stage 02B 分镜的景别节奏与 L-cut 音频手柄配置，指出可优化镜头。" },
+  { label: "检查视频和成片", description: "找出要重拍或还没拍的段", icon: IconScissors, prompt: "请排查 Stage 04 待重抽或缺失视频的镜头，并检查 Stage 05 多轨增益设置。" },
 ];
 </script>
 

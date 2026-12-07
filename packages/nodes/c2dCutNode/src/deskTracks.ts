@@ -1,6 +1,6 @@
 // Turns the cut desk data into timeline tracks (seconds here; the chart gets milliseconds).
 // Display only: nothing here changes what an export uses.
-import { fmtSec, isMasterLocked, type FinalCutData, type TimelineClip } from "./cutModel";
+import { clipName, fmtSec, isMasterLocked, type FinalCutData, type TimelineClip } from "./cutModel";
 
 export type TrackKey = "req" | "v1" | "a1" | "a3";
 
@@ -71,8 +71,8 @@ export function buildDeskTracks(cut: FinalCutData, opened: TimelineClip[], edite
 
   const items: DeskItem[] = [];
   const ms = (s: number) => Math.round(s * 1000);
-  const order = new Map(edited.map((c, i) => [c.callId, i]));
-  const num = (cl: TimelineClip) => `#${(order.get(cl.callId) ?? 0) + 1}`;
+  // 「第 N 段」 in the desk's (film) order; the raw call id stays out of the labels.
+  const name = (cl: TimelineClip) => clipName(cl.callId, edited);
 
   // Requested cut (being edited), drawn from where the clip starts so its length compares with the picture.
   if (hasFilm) {
@@ -85,9 +85,9 @@ export function buildDeskTracks(cut: FinalCutData, opened: TimelineClip[], edite
       items.push({
         id: `req:${cl.callId}`, type: "range", group: "req", start: ms(p.start), end: ms(p.start + len(cl)),
         className: `deskItem req${differs ? " differs" : ""}`, callId: cl.callId,
-        label: `${fmtSec(cl.inSec)}–${fmtSec(cl.outSec)}s`,
-        title: `${cl.callId} 要求的切点 ${fmtSec(cl.inSec)}–${fmtSec(cl.outSec)}s（${fmtSec(len(cl))}s）`
-          + (differs ? `；成片实际 ${fmtSec(f.appliedInSec)}–${fmtSec(f.appliedOutSec)}s` : ""),
+        label: `${fmtSec(cl.inSec)}–${fmtSec(cl.outSec)} 秒`,
+        title: `${name(cl)}要求的切点 ${fmtSec(cl.inSec)}–${fmtSec(cl.outSec)} 秒（共 ${fmtSec(len(cl))} 秒）`
+          + (differs ? `；成片实际 ${fmtSec(f.appliedInSec)}–${fmtSec(f.appliedOutSec)} 秒` : ""),
       });
     }
   }
@@ -104,15 +104,15 @@ export function buildDeskTracks(cut: FinalCutData, opened: TimelineClip[], edite
       f.filmTakeUnresolved ? "missingTake" : "",
       f.flaggedForRegen ? "regen" : "",
     ].filter(Boolean);
-    const state = hasFilm && !f.inFilm ? "不在当前成片里" : p.planned ? "计划位置" : `成片 ${fmtSec(p.start)}–${fmtSec(p.end)}s`;
+    const state = hasFilm && !f.inFilm ? "不在当前成片里" : p.planned ? "计划位置" : `成片 ${fmtSec(p.start)}–${fmtSec(p.end)} 秒`;
     items.push({
       id: `v1:${cl.callId}`, type: "range", group: "v1", start: ms(p.start), end: ms(p.end),
       className: ["deskItem", "v1", ...flags].join(" "), callId: cl.callId,
-      label: `${num(cl)} ${cl.callId}`,
-      title: `${num(cl)} ${cl.callId} · ${state}`
-        + (f.exportChangesTake ? " · 下次导出换 take" : "")
-        + (f.filmTakeUnresolved ? " · 成片用的 take 文件不在本项目里" : "")
-        + (f.flaggedForRegen ? " · 建议重生成" : ""),
+      label: name(cl),
+      title: `${name(cl)} · ${state}`
+        + (f.exportChangesTake ? " · 下次导出换成另一条" : "")
+        + (f.filmTakeUnresolved ? " · 成片用的那一条在这台电脑上找不到" : "")
+        + (f.flaggedForRegen ? " · 建议重拍" : ""),
       badge: f.appliedTransition?.mode === "dissolve" ? "叠化" : undefined,
     });
   }
@@ -133,14 +133,14 @@ export function buildDeskTracks(cut: FinalCutData, opened: TimelineClip[], edite
         const a = audio.get(cl.callId)!;
         a.start -= ov;
         a.head = ov;
-        a.headBadge = `J +${fmtSec(ov)}s`;
+        a.headBadge = `提前 ${fmtSec(ov)} 秒`;
       } else if (tr.mode === "l_cut") {
         const fromId = tr.fromCallId || filmOrder[i - 1]?.callId;
         const a = fromId ? audio.get(fromId) : undefined;
         if (a && !places.get(fromId!)!.planned) {
           a.end += ov;
           a.tail = ov;
-          a.tailBadge = `L +${fmtSec(ov)}s`;
+          a.tailBadge = `延后 ${fmtSec(ov)} 秒`;
         }
       }
     });
@@ -150,19 +150,19 @@ export function buildDeskTracks(cut: FinalCutData, opened: TimelineClip[], edite
         const a = audio.get(cl.callId)!;
         a.end += cl.audioHandleSec;
         a.tail = cl.audioHandleSec;
-        a.tailBadge = `计划 L +${fmtSec(cl.audioHandleSec)}s`;
+        a.tailBadge = `计划延后 ${fmtSec(cl.audioHandleSec)} 秒`;
       }
     });
   }
   for (const cl of edited) {
     const a = audio.get(cl.callId)!;
     const p = places.get(cl.callId)!;
-    const moved = [a.headBadge && `声音比画面早 ${fmtSec(a.head)}s 进（J-cut）`, a.tailBadge && `声音拖到下一段画面里 ${fmtSec(a.tail)}s（${hasFilm ? "L-cut" : "02B 计划的 L-cut"}）`].filter(Boolean);
+    const moved = [a.headBadge && `声音比画面早 ${fmtSec(a.head)} 秒进（声音提前进）`, a.tailBadge && `声音拖到下一段画面里 ${fmtSec(a.tail)} 秒（${hasFilm ? "声音延后切" : "分镜计划的声音延后"}）`].filter(Boolean);
     items.push({
       id: `a1:${cl.callId}`, type: "range", group: "a1", start: ms(a.start), end: ms(a.end),
       className: ["deskItem", "a1", p.planned ? "planned" : ""].filter(Boolean).join(" "),
-      callId: cl.callId, label: `${num(cl)} 声音`,
-      title: `${cl.callId} 的声音 ${fmtSec(a.start)}–${fmtSec(a.end)}s${moved.length ? ` · ${moved.join(" · ")}` : ""}`,
+      callId: cl.callId, label: `${name(cl)}的声音`,
+      title: `${name(cl)}的声音 ${fmtSec(a.start)}–${fmtSec(a.end)} 秒${moved.length ? ` · ${moved.join(" · ")}` : ""}`,
       headSec: a.head || undefined, tailSec: a.tail || undefined,
       headBadge: a.headBadge || undefined, tailBadge: a.tailBadge || undefined,
     });
@@ -174,8 +174,8 @@ export function buildDeskTracks(cut: FinalCutData, opened: TimelineClip[], edite
     const p = places.get(cl.callId)!;
     items.push({
       id: `a3:${cl.callId}`, type: "range", group: "a3", start: ms(p.start), end: ms(p.end),
-      className: "deskItem a3", callId: cl.callId, label: "跟母带对齐",
-      title: `${cl.callId} 跟歌曲母带锁定，改切点导出时不会生效`,
+      className: "deskItem a3", callId: cl.callId, label: "跟歌曲对齐",
+      title: `${name(cl)}跟歌曲对齐，改切点导出时不会生效`,
     });
   }
 

@@ -1,6 +1,6 @@
 ---
 name: c2dStudio
-description: Code2Verse 全链路 Agentic Video 画布协作技能（Stage 01 剧本 -> 02A 卡片工作台 -> 02B/03 分镜空间 -> 04 Rollout -> 05 多轨剪辑）。当用户询问项目状态或要求修改剧本、重抽/回退/锁定资产卡、微调分镜、重采样视频或剪辑成片时使用。
+description: Code2Verse Studio 短片画布助手（01 剧本 → 02A 资产 → 02B 分镜 → 03 白模 → 04 视频 → 05 终剪）。当用户询问作品进度和花费，或要求改剧本、重抽/换回/锁定资产卡、给某一段重拍视频、换用生成版本、调整切点或导出成片时使用。
 ---
 
 # Code2Verse Studio 画布导演规范

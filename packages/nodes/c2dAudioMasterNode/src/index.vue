@@ -16,9 +16,9 @@
           size="small"
           :disabled="readOnly"
           :title="readOnly ? c2dReadOnlyTip : ''"
-          @click.stop="openTweakDialog">✏️ 改词</el-button>
+          @click.stop="openTweakDialog">✏️ 改提示词</el-button>
         <el-button size="small" :loading="busy" :disabled="readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click.stop="fileInputRef?.click()">📤 上传音频（免费）</el-button>
-        <el-button size="small" @click.stop="openHistory">🕘 {{ card.versionCount ?? 0 }}</el-button>
+        <el-button size="small" title="卡片版本（切换免费）" @click.stop="openHistory">🕘 {{ card.versionCount ?? 0 }}</el-button>
         <el-button size="small" :type="card.locked ? 'success' : 'default'" :disabled="readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click.stop="toggleLock">
           {{ card.locked ? "🔓 解锁（免费）" : "🔒 锁定（免费）" }}
         </el-button>
@@ -27,17 +27,21 @@
 
     <div class="c2dAudioCard">
       <div class="tagBar">
-        <el-tag v-if="card.category === 'master_track'" size="small" type="danger" effect="dark">🎵 Phase-0 母带</el-tag>
-        <el-tag v-else-if="card.category === 'room_tone'" size="small" type="info">🔁 Room Tone</el-tag>
-        <el-tag v-else-if="card.category === 'bgm'" size="small" type="info">🎼 BGM</el-tag>
+        <el-tag v-if="card.category === 'master_track'" size="small" type="danger" effect="dark">🎵 {{ enumLabel("cardCategory", "master_track") }}</el-tag>
+        <el-tag v-else-if="card.category === 'room_tone'" size="small" type="info">🔁 {{ enumLabel("cardCategory", "room_tone") }}</el-tag>
+        <el-tag v-else-if="card.category === 'bgm'" size="small" type="info">🎼 {{ enumLabel("cardCategory", "bgm") }}</el-tag>
         <el-tag v-else size="small" type="primary">🎙️ 角色声线</el-tag>
-        <el-tag v-if="card.voiceOnly" size="small" type="warning" effect="dark">📞 voice_only</el-tag>
-        <el-tag v-if="card.singingVoiceConsistencyAlert && card.category === 'voice'" size="small" type="warning">
-          🎵 一致性提醒
+        <el-tag v-if="card.voiceOnly" size="small" type="warning" effect="dark">📞 {{ enumLabel("audioMode", "voice_only") }}</el-tag>
+        <el-tag
+          v-if="card.singingVoiceConsistencyAlert && card.category === 'voice'"
+          size="small"
+          type="warning"
+          title="这个角色在歌曲母带里也唱歌；重抽声线时注意和歌声保持一致">
+          🎵 也要唱歌：注意声线一致
         </el-tag>
-        <el-tag v-if="card.executionMode === 'dry_preview'" size="small" type="info" title="旧离线预演项目留下的占位音频，不是真实生成">旧离线占位</el-tag>
+        <el-tag v-if="card.executionMode === 'dry_preview'" size="small" type="info" :title="enumLabel('executionMode', 'dry_preview')">旧版示意</el-tag>
         <el-tag v-if="card.locked" size="small" type="success">🔒</el-tag>
-        <el-tag v-if="card.activeVersionId" size="small" type="info">{{ card.activeVersionId }}</el-tag>
+        <el-tag v-if="card.activeVersionId" size="small" type="info" :title="card.activeVersionId">{{ cardVersionLabel(card.activeVersionId) }}</el-tag>
       </div>
 
       <audio
@@ -49,7 +53,7 @@
         class="audioPlayer nodrag nopan"
         @pointerdown.stop />
       <div v-else class="emptyAudio">
-        <span>{{ card.status === 'disabled' ? '保留关闭，不参与生成' : card.status === 'deferred' ? '等待镜后回写' : '待生成或上传音频样本 (.wav / .mp3)' }}</span>
+        <span>{{ card.status === 'disabled' ? '暂不使用，不参与生成' : card.status === 'deferred' ? '等视频拍完后再取' : '待生成，或上传音频样本（.wav / .mp3）' }}</span>
         <el-button
           v-if="card.status !== 'disabled' && card.status !== 'deferred'"
           size="small"
@@ -66,10 +70,10 @@
       </div>
 
       <div class="summaryLine">{{ card.summary || card.subtitle }}</div>
-      <c2dProvenance :provenance="card.provenance" :basePrompt="card.basePrompt" :title="card.title || card.cardId" />
+      <c2dProvenance :provenance="card.provenance" :basePrompt="card.basePrompt" :title="cardName" />
 
       <div v-if="card.lyricCues?.length" class="cuesBox nowheel">
-        <div class="cuesHeader">歌词/器乐切轴窗口（点击跳转试听）</div>
+        <div class="cuesHeader">歌词和器乐的时间点（点一下试听）</div>
         <div
           v-for="(cue, idx) in card.lyricCues"
           :key="idx"
@@ -86,39 +90,39 @@
     </div>
   </nodeSkeleton>
 
-  <el-dialog v-model="historyVisible" :title="`音频版本历史（切换免费） · ${card.title || card.cardId}`" width="520px" appendToBody>
+  <el-dialog v-model="historyVisible" :title="`卡片版本（切换免费） · ${cardName}`" width="520px" appendToBody>
     <div class="audioHistList">
       <div v-for="ver in historyVersions" :key="ver.versionId" class="audioHistRow">
-        <span><strong>{{ ver.versionId }}</strong> ({{ ver.sourceType }})</span>
+        <span :title="[ver.versionId, ver.sourceType].filter(Boolean).join(' · ')"><strong>{{ cardVersionLabel(ver.versionId) }}</strong><template v-if="ver.sourceType"> · {{ enumLabel("cardSource", ver.sourceType) }}</template></span>
         <audio v-if="ver.mediaUrl" :src="ver.mediaUrl" controls preload="none" class="miniAudio" />
         <el-button size="small" type="primary" :disabled="ver.active || readOnly" :title="readOnly ? c2dReadOnlyTip : ''" :loading="busy" @click="revertVersion(ver.versionId)">
-          {{ ver.active ? "当前生效" : "切回（免费）" }}
+          {{ ver.active ? "正在用" : "换回（免费）" }}
         </el-button>
       </div>
     </div>
   </el-dialog>
 
-  <el-dialog v-model="tweakVisible" :title="`微调声线提示词并重抽 · ${card.title || card.cardId}`" width="540px" appendToBody>
+  <el-dialog v-model="tweakVisible" :title="`改声线提示词并重抽 · ${cardName}`" width="540px" appendToBody>
     <div class="audioTweakBody">
       <div class="modeBar">
-        <span class="engineMeta">{{ card.provider || "audio" }} · {{ card.model || "default" }}</span>
+        <span class="engineMeta" :title="modelKeys">生成模型：{{ modelName }}</span>
         <span class="costHint">重抽是付费媒体，先估价再确认</span>
       </div>
-      <div class="sectionLabel">{{ card.basePromptLabel || "底层英文声纹指令" }}</div>
-      <div class="basePromptBox">{{ card.basePrompt || card.promptText || "（由 Stage 01 声纹档案自动组装）" }}</div>
+      <div class="sectionLabel">{{ card.basePromptLabel || "生成用的英文声线描述（原文）" }}</div>
+      <div class="basePromptBox">{{ card.basePrompt || card.promptText || "（还没有记录；会按 01 剧本里的角色声线设定自动写）" }}</div>
       <details v-if="card.provenance?.prompt?.source === 'voice_meta' && card.provenance.prompt.text" class="sentPrompt">
-        <summary>当时实际发给声线模型的 prompt</summary>
+        <summary>当时实际发给声线模型的提示词</summary>
         <div class="basePromptBox">{{ card.provenance.prompt.text }}</div>
       </details>
-      <div class="liveNote">重抽交给 02A 流水线重新生成声线，并带上下面的微调。</div>
+      <div class="liveNote">重抽时会重新生成声线，并加上你下面写的修改说明。</div>
       <div v-if="card.promptOverride" class="activeOverrideNote">
-        <strong>当前已生效英文微调：</strong>{{ card.promptOverride }}
+        <strong>目前在用的修改说明（英文）：</strong>{{ stripPromptTag(card.promptOverride) }}
       </div>
       <el-input
         v-model="promptPatch"
         type="textarea"
         :rows="3"
-        placeholder="输入音色/语速/情绪修改说明（支持中文或英文；自动转为英文声线描述）" />
+        placeholder="写声线、语速、情绪要怎么改（中文或英文都行；会自动翻成英文的声线描述）" />
     </div>
     <template #footer>
       <el-button @click="tweakVisible = false">取消</el-button>
@@ -126,9 +130,9 @@
         v-if="card.promptOverride || card.promptNote || promptPatch.trim()"
         :loading="busy"
         :disabled="readOnly"
-        @click="confirmTweakReroll(true)">清空微调并重抽（付费）</el-button>
+        @click="confirmTweakReroll(true)">清空修改说明并重抽（付费）</el-button>
       <el-button type="primary" :loading="busy" :disabled="readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click="confirmTweakReroll(false)">
-        按微调重抽（付费，先估价）
+        按修改说明重抽（付费，先估价）
       </el-button>
     </template>
   </el-dialog>
@@ -142,6 +146,7 @@ import { IconMusic } from "@tabler/icons-vue";
 import { ElButton, ElDialog, ElInput, ElMessage, ElTag } from "element-plus";
 import { nodeSkeleton, nodeTools, useNode, z, type NodeHandle } from "@toonflow/nodes-scaffold/runtime";
 import {
+  c2dErrorText,
   c2dGet,
   c2dPost,
   c2dReadOnlyTip,
@@ -152,6 +157,7 @@ import {
 } from "@toonflow/node-shared/c2dClient";
 import c2dSpendConfirm from "@toonflow/node-shared/c2dSpendConfirm";
 import c2dProvenance, { type C2dProvenance } from "@toonflow/node-shared/c2dProvenance";
+import { cardVersionLabel, enumLabel, hasEnumLabel } from "@toonflow/node-shared/c2dLabels";
 
 type LyricCue = {
   lineId?: string;
@@ -199,17 +205,29 @@ defineOptions({
   inheritAttrs: false,
   icon: IconMusic,
   handles: [
-    { id: "scriptIn", type: "target", dataType: "*", label: "剧本输入" },
-    { id: "assetOut", type: "source", dataType: "*", label: "声轨血缘输出" },
+    { id: "scriptIn", type: "target", dataType: "*", label: "来自剧本" },
+    { id: "assetOut", type: "source", dataType: "*", label: "交给用到它的卡" },
   ] satisfies NodeHandle[],
 });
 
-const { node, nodeProps, outputs } = useNode({ label: "02A 音频母带卡" });
+const { node, nodeProps, outputs } = useNode({ label: "02A 声音卡" });
 const localCard = ref<AudioCardData | null>(null);
 watch(() => (node.data as { c2d?: AudioCardData }).c2d, () => {
   localCard.value = null;
 });
 const card = computed<AudioCardData>(() => localCard.value ?? ((node.data as { c2d?: AudioCardData }).c2d ?? {}));
+// The card's name in dialogs and toasts; the card id is never shown.
+const cardName = computed(() => card.value.title || (card.value.category ? enumLabel("cardCategory", card.value.category) : "这张卡"));
+// Model display name (raw provider / model keys stay in the title).
+const modelKeys = computed(() => [card.value.provider, card.value.model].filter(Boolean).join(" / "));
+// "user_ref" only says the current audio was uploaded; it is not the model a re-roll uses.
+const modelName = computed(() => {
+  const keys = [card.value.model, card.value.provider].filter((v): v is string => Boolean(v) && v !== "user_ref");
+  const known = keys.find(v => hasEnumLabel("mediaModel", v));
+  return known || keys.length ? enumLabel("mediaModel", known ?? keys[0]) : "默认模型";
+});
+/** The override as written, without the pipeline's mode tag (EDIT_SELF: / REPLACE_T2I: / REPLACE:). */
+const stripPromptTag = (text?: string) => String(text || "").replace(/^\s*(?:EDIT_SELF|REPLACE_T2I|REPLACE)\s*:\s*/i, "");
 
 watchEffect(() => {
   const st = typeof node.style === "object" && node.style ? (node.style as Record<string, unknown>) : {};
@@ -243,7 +261,7 @@ const spendConfirm = useTemplateRef<InstanceType<typeof c2dSpendConfirm>>("spend
 type PaidOp = "generate_one" | "reroll_one";
 
 function opError(err: unknown, fallback: string) {
-  return isProjectRunningError(err) ? c2dReadOnlyTip : err instanceof Error ? err.message : fallback;
+  return isProjectRunningError(err) ? c2dReadOnlyTip : c2dErrorText(err, fallback);
 }
 
 function formatSec(val?: number | null) {
@@ -260,17 +278,17 @@ function seekToCue(t0?: number | null) {
 async function confirmPaidAudioOp(op: PaidOp, body: Record<string, unknown>, signal?: AbortSignal) {
   const projectId = card.value.projectId;
   const cardId = card.value.cardId;
-  if (!projectId || !cardId) throw new Error("缺少音频卡上下文");
+  if (!projectId || !cardId) throw new Error("找不到这张卡的信息，请刷新后再试");
   if (readOnly.value) throw new Error(c2dReadOnlyTip);
   if (!spendConfirm.value) throw new Error("确认窗口没有就绪，没有开始生成");
   const label = op === "generate_one" ? "生成试听" : card.value.category === "voice" ? "重抽声线" : "重抽这条音频";
   const outcome = await spendConfirm.value.run({
-    title: `${label} · ${card.value.title || cardId}`,
+    title: `${label} · ${cardName.value}`,
     actionLabel: label,
     request: { projectId, kind: "cardOp", params: { cardId, op } },
     lines: [
-      `${card.value.provider || "audio"} · ${card.value.model || "default"}：生成新版本并设为当前生效版本，旧版本留在历史里，可以免费切回。`,
-      "引用这张卡的镜头会标为「条件已变」；之后点「一键出片」会自动重拍它们（付费，先估价确认）。",
+      `生成模型：${modelName.value}。会生成新的卡片版本，并设为正在用的版本；旧版本留在「卡片版本」里，可以免费换回。`,
+      "用到这张卡的段会标为「条件已变·待人工确认」；之后点「一键出片」会自动重拍它们（付费，先估价确认）。",
     ],
     signal,
     exec: estimateToken => c2dPost<{ card?: AudioCardData }>("cardOp", { projectId, cardId, op, ...body, confirmSpend: true, estimateToken }),
@@ -288,7 +306,7 @@ async function runAudioOp(op: PaidOp, extraPrompt?: string, clearPromptOverride 
     });
     if (!res) return false;
     if (res.card) localCard.value = { ...card.value, ...res.card };
-    ElMessage.success(`音频卡已更新 (${res.card?.activeVersionId || "新版"})`);
+    ElMessage.success(`「${cardName.value}」已更新到${res.card?.activeVersionId ? cardVersionLabel(res.card.activeVersionId) : "新的版本"}`);
     emitC2dRefresh(card.value.projectId);
     return true;
   } catch (err) {
@@ -335,7 +353,7 @@ async function onUploadAudio(ev: Event) {
       uploadFilename: file.name,
     });
     if (res.card) localCard.value = { ...card.value, ...res.card };
-    ElMessage.success("音频上传覆盖成功并已锁定");
+    ElMessage.success("已用你上传的音频替换并锁定");
     emitC2dRefresh(card.value.projectId);
   } catch (err) {
     ElMessage.error(opError(err, "上传失败"));
@@ -357,7 +375,7 @@ async function toggleLock() {
     if (res.card) localCardOverride(res.card);
     emitC2dRefresh(card.value.projectId);
   } catch (err) {
-    ElMessage.error(opError(err, "锁定操作失败"));
+    ElMessage.error(opError(err, card.value.locked ? "解锁失败" : "锁定失败"));
   } finally {
     busy.value = false;
   }
@@ -388,11 +406,11 @@ async function revertVersion(versionId: string) {
       versionId,
     });
     if (res.card) localCardOverride(res.card);
-    ElMessage.success(`已切回 ${versionId}（免费）`);
+    ElMessage.success(`已换回${cardVersionLabel(versionId)}（免费）`);
     await openHistory();
     emitC2dRefresh(card.value.projectId);
   } catch (err) {
-    ElMessage.error(opError(err, "版本回退失败"));
+    ElMessage.error(opError(err, "换回这一版失败"));
   } finally {
     busy.value = false;
   }
@@ -413,7 +431,7 @@ nodeTools.register({
   async execute(args, { signal }) {
     const projectId = card.value.projectId;
     const cardId = card.value.cardId;
-    if (!projectId || !cardId) throw new Error("缺少音频卡上下文");
+    if (!projectId || !cardId) throw new Error("找不到这张卡的信息，请刷新后再试");
     if (readOnly.value) throw new Error(c2dReadOnlyTip);
     if (args.op === "generate_one" || args.op === "reroll_one") {
       const res = await confirmPaidAudioOp(args.op, {

@@ -8,7 +8,7 @@
       <span class="toolHeader" :data-status="tool.status">
         <icon-tool :size="14" />
         <span v-if="tool.name === 'manageAutomation'" class="toolName">自动化任务</span>
-        <span v-else class="toolName">{{ tool.name === "installMarketPlugin" ? "安装插件" : renderer ? "操作工具" : tool.name || "工具调用" }}</span>
+        <span v-else class="toolName" :title="c2dToolNames[tool.name] ? tool.name : undefined">{{ tool.name === "installMarketPlugin" ? "安装插件" : c2dToolNames[tool.name] || (renderer ? "操作工具" : tool.name || "工具调用") }}</span>
         <span class="toolState">{{ tool.name === 'subAgent' && tool.status === 'success' ? '调用已返回' : toolStatusLabels[tool.status] }}</span>
       </span>
     </template>
@@ -73,6 +73,15 @@ onErrorCaptured(error => {
 });
 const collapsed = defineModel<boolean>("collapsed", { default: true });
 const toolStatusLabels = { running: "调用中…", success: "已完成", error: "调用失败", interrupted: "已中断" };
+// Code2Verse Studio tools (packages/tools/c2dOperator) by what they do; the function name stays in the title.
+const c2dToolNames: Partial<Record<string, string>> = {
+  c2dGetContext: "查看项目进度和花费",
+  c2dRunStart: "开始出片",
+  c2dCardOp: "资产卡操作",
+  c2dRollout: "重拍一段",
+  c2dSelectTake: "换用生成版本",
+  c2dEditTimeline: "调整切点",
+};
 const toolCodeOptions = { maxHeight: 240, lineNumbers: false };
 const args = computed(() => formatToolData(tool.args));
 const result = computed(() => formatToolData(tool.result));

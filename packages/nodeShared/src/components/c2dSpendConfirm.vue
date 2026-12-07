@@ -11,8 +11,14 @@
     <div class="spendBody" @pointerdown.stop @mousedown.stop @wheel.stop>
       <p v-for="(line, i) in lines" :key="`l${i}`" class="lead">{{ line }}</p>
       <div v-if="notice" class="warnText">{{ notice }}</div>
-      <div v-if="loading" class="mutedText">正在估价（只读，不调用大模型，不花钱）…</div>
-      <div v-else-if="loadError && !fallbackLabel" class="dangerText">估价失败，不能开始：{{ loadError }}</div>
+      <div v-if="loading" class="mutedText">正在估算费用（不花钱）…</div>
+      <template v-else-if="loadError && !fallbackLabel">
+        <div class="dangerText">费用暂时估不出来，先不能开始{{ hasChinese(loadError) ? `：${loadError}` : "，请稍后再试。" }}</div>
+        <details v-if="!hasChinese(loadError)" class="techDetail">
+          <summary>技术详情</summary>
+          <div class="mutedText">{{ loadError }}</div>
+        </details>
+      </template>
       <template v-else-if="estimate">
         <div class="costRow">
           <el-tag size="small" :type="classTagType" effect="plain">{{ costClassLabel(estimate.costClass) }}</el-tag>
@@ -24,9 +30,9 @@
           <table v-if="estimate.stages?.length" class="stageTable">
             <tbody>
               <tr v-for="stage in estimate.stages" :key="stage.stage" :class="{ idle: !stage.will_run }">
-                <td>{{ stage.stage }} {{ stage.title_zh }}</td>
-                <td>{{ stage.reason_zh || (stage.will_run ? "要跑" : "已是最新") }}</td>
-                <td class="num">{{ formatStageCost(stage) }}</td>
+                <td :title="stage.stage">{{ stageCode(stage.stage) }} {{ stage.title_zh }}</td>
+                <td>{{ stage.reason_zh || (stage.will_run ? "要做" : "已是最新") }}</td>
+                <td class="num">{{ stage.will_run ? formatStageCost(stage) : "不用重做" }}</td>
               </tr>
             </tbody>
           </table>
@@ -40,13 +46,13 @@
         <ul v-if="estimate.notes_zh?.length" class="noteList">
           <li v-for="(line, i) in estimate.notes_zh" :key="`n${i}`">{{ line }}</li>
         </ul>
-        <div v-for="(blocker, i) in estimate.blockers ?? []" :key="`b${i}`" class="dangerText">
-          不能开始{{ blocker.call_id ? `（${blocker.call_id}）` : "" }}：{{ blocker.message_zh || blocker.code }}
+        <div v-for="(blocker, i) in estimate.blockers ?? []" :key="`b${i}`" class="dangerText" :title="[blocker.call_id, blocker.code].filter(Boolean).join(' · ')">
+          不能开始{{ blocker.call_id ? `（${callLabel(blocker.call_id)}）` : "" }}：{{ blockerText(blocker) }}
         </div>
       </template>
       <template v-else-if="fallbackLabel">
         <div class="costRow"><strong class="costText">{{ fallbackLabel }}</strong></div>
-        <div v-if="loadError" class="mutedText">（没有拿到估价：{{ loadError }}）</div>
+        <div v-if="loadError" class="mutedText">（费用没估出来{{ hasChinese(loadError) ? `：${loadError}` : "" }}）</div>
       </template>
     </div>
     <template #footer>
@@ -71,7 +77,9 @@ import {
   type C2dEstimatePart,
   type C2dEstimateRequest,
   type C2dEstimateResponse,
+  type C2dBlocker,
 } from "../c2dCost";
+import { callLabel, hasChinese } from "../c2dLabels";
 
 // D7 A3: the one confirm for anything that may cost money or call an LLM. The estimate comes first; the confirm
 // button carries the amount; there is no "don't ask again". Use through the exposed `run`:
@@ -119,6 +127,23 @@ const confirmText = computed(() => {
   const amount = estimate.value ? formatCost(estimate.value.total, { short: true }) : fallbackLabel.value || "费用未知";
   return `确认${actionLabel.value}（${amount}）`;
 });
+
+// 04C (writing the video prompts and opening frames) is a step of 04 视频, not a stage of its own.
+const stageCode = (stage: string) => (stage === "04C" ? "04" : stage);
+
+// Reasons for blockers that come without a Chinese message; the code itself stays in the row's title.
+const BLOCKER_TEXT: Record<string, string> = {
+  quota_exhausted: "这一段的生成次数已经用完",
+  budget_exceeded: "会超出项目预算",
+  busy: "项目上还有任务在跑，请等它结束",
+  project_busy: "项目上还有任务在跑，请等它结束",
+  project_running: "项目正在运行，停下后才能开始",
+  run_state_mismatch: "项目状态刚变了，请关掉这个窗口重新打开",
+};
+
+function blockerText(blocker: C2dBlocker) {
+  return blocker.message_zh || BLOCKER_TEXT[blocker.code] || "原因没有记录，请联系技术支持";
+}
 
 function partCost(part: C2dEstimatePart) {
   if (part.unknown) return part.subscription ? formatCost({ min_usd: null, max_usd: null, subscription: part.subscription }) : "未知";
@@ -284,6 +309,12 @@ defineExpose({ run });
   }
 
   .mutedText {
+    color: var(--el-text-color-secondary);
+    font-size: 12px;
+  }
+
+  .techDetail summary {
+    cursor: pointer;
     color: var(--el-text-color-secondary);
     font-size: 12px;
   }

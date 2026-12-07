@@ -1,7 +1,6 @@
 <template>
   <header class="c2dStageBar" role="region" :aria-label="stageBarLabel('barAria')">
     <div class="leftCluster">
-      <span class="brandBadge">C2D</span>
       <el-select
         :modelValue="activeProjectId"
         :placeholder="stageBarLabel('pickProject')"
@@ -28,7 +27,7 @@
         :title="stageBarLabel('stageTip')"
         @click="navigateStage(st.id)">
         <span class="dot" />
-        <span>{{ compactStageLabel(st.id) }}</span>
+        <span>{{ stageName(st.id) }}</span>
       </button>
 
       <template v-if="storyline">
@@ -126,11 +125,11 @@
     </div>
   </header>
 
-  <el-dialog v-model="createVisible" title="新建 Code2Verse 项目（只登记原文和画幅）" width="620px" appendToBody>
+  <el-dialog v-model="createVisible" title="新建作品" width="620px" appendToBody>
     <div class="createForm">
-      <p class="createHint">这一步只登记原文和画幅，不生成任何东西、不花钱。建好后会打开出片对话框，由你选「一键出片」或「先出预演给我看」。</p>
+      <p class="createHint">这一步只保存原文和画幅，不生成任何东西、不花钱。建好后会打开出片对话框，由你选「一键出片」或「先出预演给我看」。</p>
       <div class="formRow">
-        <span>项目标题</span>
+        <span>作品名称</span>
         <el-input v-model="newForm.title" placeholder="例如：雨夜追缉第一集" :maxlength="120" showWordLimit />
       </div>
       <div class="formRow">
@@ -148,11 +147,11 @@
         v-model="newForm.scriptText"
         type="textarea"
         :rows="10"
-        placeholder="直接粘贴一句话创意 (Ch1) / 小说章节 (Ch2) / 成品剧本 (Ch3，原台词 100% 逐字守恒，自动过滤 时间/地点/人物 抬头)" />
+        placeholder="可以粘贴一句话创意、小说章节或完整剧本。完整剧本的台词会一字不改；「时间／地点／人物」这类场景标题行会自动去掉。" />
     </div>
     <template #footer>
       <el-button @click="createVisible = false">取消</el-button>
-      <el-button type="primary" :loading="busy" @click="submitCreate">登记项目（免费，不生成）</el-button>
+      <el-button type="primary" :loading="busy" @click="submitCreate">创建（免费，不会生成任何东西）</el-button>
     </template>
   </el-dialog>
 
@@ -163,9 +162,10 @@
     :target="runDialogTarget"
     :fromStage="runDialogFromStage"
     :readOnly="readOnly"
+    :callOrder="callOrder"
     @started="onRunStarted" />
 
-  <el-dialog v-model="animaticVisible" title="🎬 Stage 02B / 03 分镜 Animatic 连续播放器（只看，免费）" width="740px" appendToBody @closed="stopAnimaticTimer">
+  <el-dialog v-model="animaticVisible" :title="stageBarLabel('animaticTitle')" width="740px" appendToBody @closed="stopAnimaticTimer">
     <div v-if="currentAnimaticBeat" class="animaticBody">
       <div class="animaticStage">
         <video
@@ -179,27 +179,26 @@
         <img
           v-else-if="animaticMedia?.kind === 'image'"
           :src="animaticMedia.url"
-          :alt="currentAnimaticBeat.shotId"
+          :alt="animaticShotLabel(currentAnimaticBeat)"
           class="animaticImg" />
         <img v-else-if="animaticPlateUrl" :src="animaticPlateUrl" :alt="wbTerm('plate')" class="animaticImg plate" />
         <div v-else class="animaticSlate">
           <div class="slateTop">
-            <span class="badge">{{ currentAnimaticBeat.shotId }}</span>
-            <span class="badge">{{ currentAnimaticBeat.sceneId }}</span>
-            <span class="badge">{{ currentAnimaticBeat.shotSize }} · {{ currentAnimaticBeat.cameraMotion }}</span>
-            <span class="badge">{{ currentAnimaticBeat.controlLevel }}</span>
-            <span v-if="currentAnimaticBeat.cameraYawDeg" class="badge">Yaw {{ currentAnimaticBeat.cameraYawDeg }}°</span>
+            <span class="badge" :title="currentAnimaticBeat.shotId">{{ animaticShotLabel(currentAnimaticBeat) }}</span>
+            <span v-if="animaticFraming(currentAnimaticBeat)" class="badge" :title="[currentAnimaticBeat.shotSize, currentAnimaticBeat.cameraMotion].filter(Boolean).join(' · ')">{{ animaticFraming(currentAnimaticBeat) }}</span>
           </div>
           <p class="slateGoal">{{ currentAnimaticBeat.goal }}</p>
         </div>
         <div class="animaticHud">
           <div class="hudRow">
-            <span>#{{ animaticIdx + 1 }}/{{ beats02b.length }} · {{ currentAnimaticBeat.shotId }}</span>
-            <span>{{ currentAnimaticBeat.shotSize }} · {{ currentAnimaticBeat.cameraMotion }} · {{ currentAnimaticBeat.durationSec }}s</span>
-            <span v-if="currentAnimaticBeat.audioHandleSec > 0" class="lcutChip">L-cut +{{ currentAnimaticBeat.audioHandleSec }}s</span>
+            <span :title="currentAnimaticBeat.shotId">{{ animaticShotLabel(currentAnimaticBeat) }} · {{ stageBarLabel("animaticPosition", { i: animaticIdx + 1, n: beats02b.length }) }}</span>
+            <span>{{ [animaticFraming(currentAnimaticBeat), stageBarLabel("seconds", { n: currentAnimaticBeat.durationSec })].filter(Boolean).join(" · ") }}</span>
+            <span
+              v-if="currentAnimaticBeat.audioHandleSec > 0"
+              class="lcutChip"
+              :title="stageBarLabel('audioTrailTip', { n: currentAnimaticBeat.audioHandleSec })">{{ stageBarLabel("audioTrail", { n: currentAnimaticBeat.audioHandleSec }) }}</span>
           </div>
           <div v-if="animaticWb" class="hudRow">
-            <span v-if="animaticWb.renderer">{{ rendererLabel(animaticWb.renderer) }}</span>
             <span v-if="animaticPrimitives" class="hudPrims" :title="animaticPrimitives">{{ animaticPrimitives }}</span>
             <span v-if="animaticIssues.error" class="hudError">{{ severityLabel("error") }} {{ animaticIssues.error }}</span>
             <span v-if="animaticIssues.warn" class="hudWarn">{{ severityLabel("warn") }} {{ animaticIssues.warn }}</span>
@@ -220,9 +219,10 @@
           type="button"
           class="stripChip"
           :class="{ current: idx === animaticIdx }"
+          :title="b.shotId"
           @click="selectAnimaticIdx(idx)">
-          <span>{{ b.shotId }}</span>
-          <small>{{ b.durationSec }}s</small>
+          <span>{{ animaticShotLabel(b) }}</span>
+          <small>{{ stageBarLabel("seconds", { n: b.durationSec }) }}</small>
         </button>
       </div>
     </div>
@@ -252,7 +252,6 @@ import {
   countIssues,
   formatPrimitives,
   notRenderedLabel,
-  rendererLabel,
   resolveBeatMedia,
   severityLabel,
   wbTerm,
@@ -260,7 +259,17 @@ import {
   type BeatMediaFields,
 } from "@toonflow/node-shared/c2dWhitebox";
 import { useVideoSegment } from "@toonflow/node-shared/useVideoSegment";
-import { stageBarLabel } from "./c2dStageBarLabels";
+import {
+  callLabel,
+  cameraMoveLabel,
+  compileSectionLabel,
+  errorMessage,
+  hasChinese,
+  shotLabel,
+  shotSizeLabel,
+  stageBarLabel,
+  stageName,
+} from "./c2dStageBarLabels";
 import c2dRunDialog from "./c2dRunDialog.vue";
 import { useWorkspaceStore } from "@/stores/workspace";
 import {
@@ -397,6 +406,8 @@ const ledger = reactive({ knownUsd: 0, cashUsd: 0, subscriptionEquivalentUsd: 0,
 const spend = ref<C2dSpend | null>(null);
 const run = ref<C2dRunInfo | null>(null);
 const callShots = ref<Record<string, string[]>>({});
+// Segment ids in film order (graph.calls04): 「第 N 段」 in toasts and in the 出片 dialog.
+const callOrder = ref<string[]>([]);
 // Older sidecars send no story line: the pending chips and collapse buttons stay hidden.
 const storyline = ref<StorylineSummary | null>(null);
 const pendingChips = computed(() => (["blocked", "decide", "stale"] as const)
@@ -419,8 +430,10 @@ const offlineTip = computed(() => {
   const items = (det.items ?? []).map(i => `${i.label_zh} ${i.count}`).join("；");
   return [det.banner_zh || stageBarLabel("offlineFound"), items, det.cleanup?.desc_zh].filter(Boolean).join("。");
 });
+// Section keys and exception names stay out of the text (they are in graph.compileIssues for support).
 const compileIssuesTip = computed(() => stageBarLabel("compileIssuesTip", {
-  list: compileIssues.value.map((i) => `${i.section}${i.error ? `（${i.error}）` : ""}`).join("；"),
+  n: compileIssues.value.length,
+  list: [...new Set(compileIssues.value.map(i => compileSectionLabel(i.section)))].join("、"),
 }));
 const readOnly = computed(() => isC2dReadOnly(runLock.value));
 const studioRunning = computed(() => run.value?.state === "running" && run.value.startedBy === "studio");
@@ -442,21 +455,27 @@ const runProgressText = computed(() => {
   const job = runLock.value?.activeJob;
   if (job?.title) return `${job.title}${typeof job.progress === "number" ? ` ${job.progress}%` : ""}`;
   if (runningJobTitle.value) return `${runningJobTitle.value} ${runningJobPct.value}%`;
-  return runLock.value?.holder?.entry || runLock.value?.text || "";
+  // The holder's entry name and lock text (runner name, pid, user@host) are not for people.
+  const lock = runLock.value;
+  if (!lock?.held) return "";
+  return stageBarLabel(lock.ownedByStudio || lock.startedBy === "studio" ? "whoStudioShort" : "whoCliShort");
 });
 const readOnlyTip = computed(() => {
   const lock = runLock.value;
   if (!readOnly.value) return "";
   const current = run.value?.state === "running" ? run.value : null;
-  const jobTitle = lock?.activeJob?.title || (lock?.holder?.entry?.startsWith("studio:") ? lock.holder.entry : "");
+  // A Studio job holds the lock as entry "studio:<jobType>"; only its title (if any) is shown.
+  const studioJob = Boolean(lock?.activeJob || lock?.holder?.entry?.startsWith("studio:"));
   const who = current?.startedBy === "studio" ? stageBarLabel("whoStudio")
     : current?.startedBy === "cli" ? stageBarLabel("whoCli")
-      : jobTitle ? stageBarLabel("whoJob", { title: jobTitle })
-        : `${stageBarLabel("whoCli")} ${lock?.text || ""}`.trim();
-  const stage = current?.stage_zh ? `，跑到「${current.stage_zh}」` : "";
-  const command = lock?.holder?.command ? ` ${lock.holder.command}` : "";
-  const last = current?.lastEvent_zh ? ` ${current.lastEvent_zh}` : "";
-  return `${stageBarLabel("readOnlyTip", { who, stage, command })}${last}`;
+      : lock?.activeJob?.title ? stageBarLabel("whoJob", { title: lock.activeJob.title })
+        : studioJob ? stageBarLabel("whoJobUntitled")
+          : lock?.ownedByStudio || lock?.startedBy === "studio" ? stageBarLabel("whoStudio")
+            : stageBarLabel("whoCli");
+  const stage = current?.stage_zh ? stageBarLabel("readOnlyStage", { stage: current.stage_zh }) : "";
+  // A raw event kind (「master_final_cut」) is not shown; only a Chinese description is.
+  const last = hasChinese(current?.lastEvent_zh) ? ` ${current?.lastEvent_zh}` : "";
+  return `${stageBarLabel("readOnlyTip", { who, stage })}${last}`;
 });
 const spendLabel = computed(() => formatSpent(spend.value ?? { knownUsd: ledger.cashUsd, unknownCount: ledger.unknownCount, subscriptionCount: ledger.subscriptionCount }));
 const spendTip = computed(() => stageBarLabel("spendTip", {
@@ -502,11 +521,23 @@ let jobPollTimer: ReturnType<typeof setInterval> | null = null;
 let runLockTimer: ReturnType<typeof setInterval> | null = null;
 let runLockTicks = 0;
 
-const STAGE_LABEL_KEYS = { "01": "stage01", "02A": "stage02A", "02B": "stage02B", "03": "stage03", "04": "stage04", "05": "stage05" } as const;
+/** 「第 4 场第 3 镜」 from the shots in film order; the raw shot id stays in a title attribute. */
+function animaticShotLabel(beat: BeatSummary) {
+  return shotLabel(beat.shotId, beats02b.value);
+}
 
-function compactStageLabel(id: string) {
-  const key = STAGE_LABEL_KEYS[id as keyof typeof STAGE_LABEL_KEYS];
-  return key ? stageBarLabel(key) : id;
+/** 「远景 · 后退跟拍」 (no dangling separator when a value is missing). */
+function animaticFraming(beat: BeatSummary) {
+  return [shotSizeLabel(beat.shotSize), cameraMoveLabel(beat.cameraMotion)].filter(Boolean).join(" · ");
+}
+
+/** What a pending item is about, in words: 「第 3 场第 1 镜」 / 「第 7 段」 / 「成片」 / 「02B 分镜」. */
+function pendingSubject(item: PendingItem) {
+  if (item.unit === "shot") return shotLabel(item.id, beats02b.value);
+  if (item.unit === "call") return callLabel(item.id, callOrder.value);
+  if (item.unit === "film") return stageBarLabel("pendingFilm");
+  if (item.unit === "stage") return stageName(item.id || item.stage);
+  return "";
 }
 
 function navigateStage(stageId: string) {
@@ -608,6 +639,7 @@ function applyGraphSummary(graph: SyncResponse["graph"], projectId: string) {
   beats02b.value = graph.beats02b || [];
   storyline.value = graph.storyline ?? null;
   callShots.value = Object.fromEntries((graph.calls04 ?? []).map(call => [call.callId, call.shotIds ?? []]));
+  callOrder.value = (graph.calls04 ?? []).map(call => call.callId);
   applyProjectFields(graph, projectId);
 }
 
@@ -682,7 +714,7 @@ async function switchProject(projectId: string) {
       connectEvents(synced.projectId);
     });
   } catch (err) {
-    ElMessage.error(err instanceof Error ? err.message : stageBarLabel("projectSwitchFailed"));
+    ElMessage.error(errorMessage(stageBarLabel("projectSwitchFailed"), err));
   } finally {
     busy.value = false;
   }
@@ -694,7 +726,7 @@ function queueViewOp(view: StorylineView) {
   return queueSync(async () => {
     await syncAndApply(pid, { view });
   }).catch((err) => {
-    ElMessage.error(err instanceof Error ? err.message : stageBarLabel("frameSwitchFailed"));
+    ElMessage.error(errorMessage(stageBarLabel("frameSwitchFailed"), err));
   });
 }
 
@@ -715,7 +747,8 @@ async function jumpToPending(level: PendingLevel) {
   }
   if (item.nodeIds.length) props.focusStage?.(`ids:${item.nodeIds.join(",")}`);
   else props.focusStage?.(item.stage);
-  ElMessage.info({ message: `${stageBarLabel(level)} ${index + 1}/${items.length} · ${item.stage} ${item.id} · ${item.reason}`, grouping: true });
+  const what = [pendingSubject(item), item.reason].filter(Boolean).join(" · ");
+  ElMessage.info({ message: stageBarLabel("pendingToast", { label: stageBarLabel(level), i: index + 1, n: items.length, what }), grouping: true });
 }
 
 function handleStorylineView(ev: Event) {
@@ -747,7 +780,7 @@ function connectEvents(projectId: string) {
     try {
       const msg = JSON.parse(ev.data) as {
         type?: string;
-        job?: { title?: string; progress?: number; status?: string; error?: string };
+        job?: { title?: string; progress?: number; status?: string; error?: string; message?: string };
       };
       if (msg.type === "jobUpdate" && msg.job) {
         runningJobTitle.value = msg.job.title || stageBarLabel("running");
@@ -757,7 +790,12 @@ function connectEvents(projectId: string) {
         void refreshCurrentGraph(projectId, true);
       } else if (msg.type === "jobError" && msg.job) {
         runningJobTitle.value = "";
-        ElMessage.error(msg.job.error || stageBarLabel("jobFailed"));
+        // A stop the user asked for is not a failure: the sidecar sends it as jobError with status "cancelled".
+        if (msg.job.status === "cancelled") {
+          ElMessage.info(hasChinese(msg.job.message) ? msg.job.message! : stageBarLabel("jobCancelled"));
+        } else {
+          ElMessage.error(errorMessage(stageBarLabel("jobFailed"), msg.job.error));
+        }
       } else if (msg.type === "graphChanged") {
         void refreshCurrentGraph(projectId, true);
       }
@@ -805,8 +843,8 @@ async function stopRun() {
     ElMessage.info(res?.message_zh || stageBarLabel("stopSent"));
     await pollRunLock();
   } catch (err) {
-    if (err instanceof C2dApiError && err.errorCode === "not_studio_run") ElMessage.warning(err.message || stageBarLabel("stopOnlyStudio"));
-    else ElMessage.error(err instanceof Error ? err.message : stageBarLabel("stopFailed"));
+    if (err instanceof C2dApiError && err.errorCode === "not_studio_run") ElMessage.warning(stageBarLabel("stopOnlyStudio"));
+    else ElMessage.error(errorMessage(stageBarLabel("stopFailed"), err));
   } finally {
     stopping.value = false;
   }
@@ -831,7 +869,7 @@ async function cleanOfflineData() {
     watchActiveJobsUntilSettled(pid);
     await pollRunLock();
   } catch (err) {
-    ElMessage.error(err instanceof Error ? err.message : stageBarLabel("offlineCleanupFailed"));
+    ElMessage.error(errorMessage(stageBarLabel("offlineCleanupFailed"), err));
   } finally {
     cleaningOffline.value = false;
   }
@@ -850,7 +888,7 @@ async function routeRevise(detail: C2dOpenReviseDetail) {
   if (!pid) return;
   const shotId = firstShotOfCall(detail.callId);
   if (!shotId) {
-    ElMessage.warning(stageBarLabel("reviseNoShot", { call: detail.callId }));
+    ElMessage.warning(stageBarLabel("reviseNoShot", { call: callLabel(detail.callId, callOrder.value) }));
     return;
   }
   const routed: C2dOpenReviseDetail = { ...detail, projectId: pid, routedShotId: shotId };
@@ -990,10 +1028,10 @@ async function submitCreate() {
     newForm.scriptText = "";
     await loadProjectList();
     await switchProject(res.projectId);
-    ElMessage.success("项目已登记（还没有生成任何东西）；请选择出片方式");
+    ElMessage.success("作品已创建（还没有生成任何东西），请选择出片方式");
     openRunDialog({ projectId: res.projectId });
   } catch (err) {
-    ElMessage.error(err instanceof Error ? err.message : "创建失败");
+    ElMessage.error(errorMessage("创建失败", err));
   } finally {
     busy.value = false;
   }
@@ -1022,7 +1060,8 @@ onMounted(() => {
   window.addEventListener("c2dStorylineView", handleStorylineView);
   window.addEventListener("c2dOpenRunDialog", handleOpenRunDialogEvent);
   window.addEventListener("c2dOpenRevise", handleOpenReviseEvent);
-  void loadProjectList().catch(() => undefined);
+  // A failed load used to leave the picker silently empty; say that the work could not be read.
+  void loadProjectList().catch(err => ElMessage.error(errorMessage(stageBarLabel("projectListFailed"), err)));
   runLockTimer = setInterval(() => void pollRunLock(), 5000);
 });
 
@@ -1080,16 +1119,6 @@ onScopeDispose(() => {
     gap: 6px;
     flex-wrap: nowrap;
     flex-shrink: 0;
-  }
-
-  .brandBadge {
-    font-size: 11px;
-    font-weight: 700;
-    padding: 2px 7px;
-    border-radius: 6px;
-    background: linear-gradient(135deg, #0ea5e9, #6366f1);
-    color: #fff;
-    letter-spacing: 0.4px;
   }
 
   .projectSelect {

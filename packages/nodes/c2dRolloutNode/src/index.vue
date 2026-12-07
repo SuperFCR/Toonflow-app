@@ -2,36 +2,36 @@
   <nodeSkeleton v-bind="nodeProps" :previewReady="true" :topVisible="Boolean(node.selected) && !busy" topWidth="max-content">
     <template #top>
       <div class="c2dTopToolbar nodrag nopan" @pointerdown.stop @mousedown.stop @dblclick.stop>
-        <el-button size="small" type="primary" :loading="busy" :disabled="readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click.stop="openRolloutDialog">+ 重拍一条</el-button>
+        <el-button size="small" type="primary" :loading="busy" :disabled="readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click.stop="openRolloutDialog">+ {{ shootVerb }}一条</el-button>
         <el-button size="small" :disabled="(callData.takes?.length ?? 0) < 1" @click.stop="compareVisible = true">
           并排对比
         </el-button>
-        <el-button size="small" @click.stop="highlightLineage">🔗 血缘高亮</el-button>
+        <el-button size="small" @click.stop="highlightLineage">🔗 高亮来源</el-button>
       </div>
     </template>
 
     <div class="c2dRolloutCard">
       <div class="topTags">
-        <el-tag size="small" type="danger" effect="dark">{{ callData.callId }}</el-tag>
-        <el-tag size="small" type="info">{{ callData.controlLevel || "L2" }} · {{ callData.durationSec }}s</el-tag>
+        <el-tag size="small" type="danger" effect="dark" :title="callData.callId">{{ segmentName }}</el-tag>
+        <el-tag size="small" type="info" :title="`${enumLabel('controlLevel', callData.controlLevel || 'L2')}（${callData.controlLevel || 'L2'}）`">{{ callData.durationSec }} 秒</el-tag>
         <el-tag size="small" :type="(callData.takesCount ?? 0) > 0 ? 'success' : 'warning'">
-          {{ callData.takesCount ?? 0 }} Takes
+          已拍 {{ callData.takesCount ?? 0 }} 条
         </el-tag>
       </div>
 
       <div class="topTags">
-        <el-tag size="small">{{ callData.videoProvider || "未知底座" }} · {{ callData.videoModel || callData.model }}</el-tag>
-        <el-tag v-if="callData.openingMode" size="small" type="info">{{ callData.openingMode }}{{ callData.openingMode === "direct_refs" ? " · 0 首帧图" : "" }}</el-tag>
-        <el-tag v-if="callData.promptStatus === 'uncompiled_preview'" size="small" type="warning">意图预览 · 待编译</el-tag>
+        <el-tag size="small" :title="[callData.videoProvider, callData.videoModel || callData.model].filter(Boolean).join(' / ')">视频模型：{{ currentModelLabel }}</el-tag>
+        <el-tag v-if="callData.openingMode" size="small" type="info" :title="callData.openingMode">{{ enumLabel("openingMode", callData.openingMode) }}</el-tag>
+        <el-tag v-if="callData.promptStatus === 'uncompiled_preview'" size="small" type="warning">提示词还没写（目前只有分镜意图）</el-tag>
       </div>
       <details v-if="callData.referenceDetails?.length" class="nodrag nopan">
-        <summary>参考素材 {{ callData.referenceDetails.length }}</summary>
-        <div v-for="(reference, idx) in callData.referenceDetails" :key="idx">{{ reference.label || reference.role }} · {{ reference.subject }} · {{ reference.path }}</div>
+        <summary>参考图 {{ callData.referenceDetails.length }} 张</summary>
+        <div v-for="(reference, idx) in callData.referenceDetails" :key="idx" :title="[reference.subject, reference.path].filter(Boolean).join(' · ')">{{ referenceText(reference, idx) }}</div>
       </details>
-      <details v-if="callData.promptV2Gates" class="nodrag nopan">
-        <summary>Prompt 质检{{ gatesPromptNote ? " · 不是当前这一版" : "" }}</summary>
+      <details v-if="promptCheck" class="nodrag nopan">
+        <summary>{{ promptCheck.summary }}{{ gatesPromptNote ? " · 不是当前这一版" : "" }}</summary>
         <div v-if="gatesPromptNote" class="takeNote">{{ gatesPromptNote }}</div>
-        <pre>{{ JSON.stringify(callData.promptV2Gates, null, 2) }}</pre>
+        <div v-for="(line, idx) in promptCheck.lines" :key="`pc-${idx}`" :title="line.title">{{ line.text }}</div>
       </details>
       <div v-if="callData.dirtyReason" class="dirtyBanner">
         {{ callData.dirtyReason }}
@@ -44,7 +44,7 @@
         preload="metadata"
         class="videoFrame nodrag nopan"
         @pointerdown.stop />
-      <div v-else class="emptyVideo">还没有视频 · 点下方「重拍一条」生成（付费，先估价）</div>
+      <div v-else class="emptyVideo">还没有视频 · 点下方「{{ shootVerb }}一条」生成（付费，先估价）</div>
 
       <div v-if="callData.takes?.length" class="takePills nodrag nopan" @pointerdown.stop>
         <el-button
@@ -63,38 +63,38 @@
       </div>
 
       <div class="opsRow nodrag nopan" @pointerdown.stop>
-        <el-button size="small" type="primary" plain :loading="busy" :disabled="readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click.stop="openRolloutDialog">+ 重拍一条</el-button>
+        <el-button size="small" type="primary" plain :loading="busy" :disabled="readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click.stop="openRolloutDialog">+ {{ shootVerb }}一条</el-button>
         <el-button v-if="previewTakeId && previewTakeId !== committedTakeId" size="small" type="primary" :loading="busy" :disabled="readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click.stop="chooseTake(previewTakeId)">设为导出用版本</el-button>
-        <el-button size="small" text @click.stop="highlightLineage">🔗 血缘</el-button>
+        <el-button size="small" text @click.stop="highlightLineage">🔗 看来源</el-button>
       </div>
     </div>
   </nodeSkeleton>
 
-  <el-dialog v-model="rolloutVisible" :title="`04 重拍这一段 · ${callData.callId}`" width="680px" appendToBody>
+  <el-dialog v-model="rolloutVisible" :title="`${shootVerb}这一段 · ${segmentName}`" width="680px" appendToBody>
     <div class="rolloutForm">
       <div class="formRow">
-        <el-select v-model="providerDraft" aria-label="视频底座" @change="onProviderChange">
-          <el-option label="MiniMax-H3" value="minimax_h3" />
+        <el-select v-model="providerDraft" aria-label="视频服务" @change="onProviderChange">
+          <el-option label="MiniMax H3" value="minimax_h3" />
           <el-option label="Seedance 2.0" value="seedance" />
         </el-select>
-        <el-input v-model="modelDraft" aria-label="视频模型" placeholder="模型 ID" />
+        <el-input v-model="modelDraft" aria-label="视频模型" placeholder="模型名称" />
       </div>
-      <p>每次重拍 1 条，会调用视频接口并产生费用或消耗额度。每段能拍的条数有上限（默认 2 条），拍满后只能换用已有版本或改剪辑。点「估价并重拍」会先估价，确认按钮上写着金额，确认后才开始。</p>
-      <p v-if="switchesWholeFilm" role="alert">注意：视频底座和模型是全片设置，不是这一段的设置。在这里换底座或模型会让全片改用新的底座/模型：其它段已有的生成版本会失效、需要重新付费生成，全片提示词也会重新编译（换底座时由大模型重写）。只想重拍这一段，请保持原底座和模型。</p>
+      <p>每次{{ shootVerb }} 1 条，会调用视频接口并产生费用或消耗额度。每段能拍的条数有上限（默认 2 条），拍满后只能换用已有的生成版本或改剪辑。点「估价并{{ shootVerb }}」会先估价，确认按钮上写着金额，确认后才开始。</p>
+      <p v-if="switchesWholeFilm" role="alert">注意：视频服务和模型是全片设置，不是这一段的设置。在这里换视频服务或模型会让全片改用新的服务和模型：其它段已有的生成版本会失效、需要重新付费生成，全片的视频提示词也会重写（换视频服务时由大模型重写）。只想重拍这一段，请保持原来的视频服务和模型。</p>
       <div class="formRow">
-        <span>当前模型 {{ callData.videoModel || callData.model || "MiniMax-H3" }}</span>
+        <span :title="callData.videoModel || callData.model || ''">当前模型：{{ currentModelLabel }}</span>
         <div class="rowRight">
           <el-button size="small" :type="promptMode === 'slots' ? 'primary' : 'default'" @click="promptMode = 'slots'">
-            6 槽结构化
+            分项编辑
           </el-button>
           <el-button size="small" :type="promptMode === 'raw' ? 'primary' : 'default'" @click="switchToRaw">
-            全文预览编辑
+            整段编辑
           </el-button>
         </div>
       </div>
 
-      <p class="dialogNote">下面是这一段当前的提示词，不一定是已有 take 当时发出的那一版；每条 take 实际发出的 prompt 在「并排对比」里看。</p>
-      <p v-if="promptMode === 'slots'" class="dialogNote">这里按旧的 6 槽格式拆开显示，和现在实际的提示词结构不完全对应；改了任何一槽，都会按这 6 槽的顺序重新拼成全文，原文的段落顺序可能会变。</p>
+      <p class="dialogNote">下面是这一段当前的提示词，不一定是已拍的生成版本当时发出的那一版；每条实际发出的提示词在「并排对比」里看。</p>
+      <p v-if="promptMode === 'slots'" class="dialogNote">这里按旧的 6 项格式分项显示，和现在实际的提示词结构不完全对应；改了任何一项，都会按这 6 项的顺序重新拼成全文，原文的段落顺序可能会变。</p>
       <div v-if="promptMode === 'slots'" class="slotsGrid">
         <div v-for="meta in slotDefs" :key="meta.key" class="slotCard">
           <label>{{ meta.label }}</label>
@@ -103,31 +103,31 @@
       </div>
 
       <div v-else class="slotEditor">
-        <label>完整 Prompt 文本</label>
+        <label>完整提示词</label>
         <el-input v-model="rolloutPrompt" type="textarea" :rows="9" />
       </div>
     </div>
     <template #footer>
       <el-button @click="rolloutVisible = false">取消</el-button>
-      <el-button type="primary" :loading="busy" :disabled="readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click="submitRollout">估价并重拍</el-button>
+      <el-button type="primary" :loading="busy" :disabled="readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click="submitRollout">估价并{{ shootVerb }}</el-button>
     </template>
   </el-dialog>
 
-  <el-dialog v-model="compareVisible" :title="`多 Take 并排对比选片 · ${callData.callId}`" width="840px" appendToBody>
+  <el-dialog v-model="compareVisible" :title="`并排对比生成版本 · ${segmentName}`" width="840px" appendToBody>
     <div class="compareGrid">
       <div v-for="tk in callData.takes" :key="tk.takeId" class="compareCell" :class="{ selectedCell: tk.takeId === committedTakeId }">
         <video v-if="tk.videoUrl" :src="tk.videoUrl" controls preload="metadata" class="compareVid" />
         <div class="compareFooter">
           <div>
-            <strong>{{ tk.label }}</strong>
-            <small> · {{ tk.model || callData.videoModel }}{{ tk.executionMode === "dry_preview" ? " · 旧的离线占位" : "" }}</small>
-            <div>{{ takeStatusLabel(tk) }} · 用时 {{ tk.elapsedSec ?? "未知" }} 秒</div>
+            <strong :title="tk.takeId">{{ takeName(tk) }}</strong>
+            <small :title="tk.model || callData.videoModel || ''"> · {{ enumLabel("videoProvider", tk.model || callData.videoModel) }}{{ tk.executionMode === "dry_preview" ? ` · ${enumLabel("executionMode", "dry_preview")}` : "" }}</small>
+            <div>{{ takeStatusLabel(tk) }} · 用时 {{ tk.elapsedSec != null ? `${tk.elapsedSec} 秒` : "未知" }}</div>
             <div v-if="tk.independentReview" :title="tk.independentReview.reason || ''">{{ independentReviewText(tk) }}</div>
             <details v-if="tk.sentPrompt" class="sentPrompt">
               <summary>{{ sentPromptTitle(tk) }}</summary>
               <pre>{{ tk.sentPrompt }}</pre>
             </details>
-            <div v-else>当时发出的 prompt：未记录</div>
+            <div v-else>当时发出的提示词：未记录</div>
             <div v-if="tk.error" role="alert">{{ tk.error }}</div>
           </div>
           <el-button size="small" type="primary" :disabled="tk.takeId === committedTakeId || readOnly" :title="readOnly ? c2dReadOnlyTip : ''" :loading="busy" @click="chooseTake(tk.takeId)">
@@ -149,6 +149,7 @@ import { nodeSkeleton, nodeTools, useNode, z, type NodeHandle } from "@toonflow/
 import { c2dPost, c2dReadOnlyTip, emitC2dRefresh, isProjectRunningError, useC2dRunState } from "@toonflow/node-shared/c2dClient";
 import { getC2dEstimate, type C2dEstimateResponse } from "@toonflow/node-shared/c2dCost";
 import c2dSpendConfirm from "@toonflow/node-shared/c2dSpendConfirm";
+import { callLabel, enumLabel, hasChinese, sceneLabel, shotLabel, takeLabel as c2dTakeLabel } from "@toonflow/node-shared/c2dLabels";
 
 type TakeItem = {
   takeId: string;
@@ -211,24 +212,24 @@ type RolloutData = {
 };
 
 const slotDefs: { key: PromptSlotKey; label: string }[] = [
-  { key: "style", label: "STYLE 视觉胶片基调" },
-  { key: "sceneLight", label: "SCENE & LIGHT 场景光影" },
-  { key: "castProps", label: "CAST & PROPS 角色道具" },
-  { key: "blocking", label: "BLOCKING 空间站位" },
-  { key: "shotAction", label: "SHOT & ACTION 运镜动作" },
-  { key: "audioAvoid", label: "AUDIO & AVOID 音轨禁令" },
+  { key: "style", label: "画风与质感" },
+  { key: "sceneLight", label: "场景与光线" },
+  { key: "castProps", label: "人物与道具" },
+  { key: "blocking", label: "走位" },
+  { key: "shotAction", label: "镜头与动作" },
+  { key: "audioAvoid", label: "声音与禁止事项" },
 ];
 
 defineOptions({
   inheritAttrs: false,
   icon: IconMovie,
   handles: [
-    { id: "beatIn", type: "target", dataType: "*", label: "02B/03 分镜输入" },
-    { id: "takeOut", type: "source", dataType: "*", label: "05 终剪输出" },
+    { id: "beatIn", type: "target", dataType: "*", label: "来自分镜卡" },
+    { id: "takeOut", type: "source", dataType: "*", label: "交给剪辑卡" },
   ] satisfies NodeHandle[],
 });
 
-const { id: currentNodeId, node, nodeProps, outputs } = useNode({ label: "04 视频 Rollout" });
+const { id: currentNodeId, node, nodeProps, outputs } = useNode({ label: "视频卡" });
 const flow = useVueFlow();
 // Clicking a take on the card only previews it; the take used for export changes only through
 // "设为导出用版本" (it never touches the current film until the user exports again).
@@ -247,6 +248,63 @@ const exportTakeId = computed(() => ("exportTakeId" in callData.value
 const committedTakeId = computed(() => localSelectedTake.value ?? exportTakeId.value);
 const activeTakeId = computed(() => previewTakeId.value ?? committedTakeId.value);
 const activeTake = computed(() => callData.value.takes?.find(t => t.takeId === activeTakeId.value) ?? null);
+// 「拍」 before the first take, 「重拍」 after (glossary: 补拍 / 重拍).
+const shootVerb = computed(() => ((callData.value.takes?.length ?? 0) > 0 || (callData.value.takesCount ?? 0) > 0 ? "重拍" : "拍"));
+// The segment by its shots (「第 1 节拍第 1 镜」); never the raw call id, which stays in the tooltip.
+const segmentName = computed(() => {
+  const id = callData.value.callId;
+  const label = callLabel(id);
+  if (label && label !== id) return label;
+  const shots = (callData.value.shotIds ?? []).map(shot => shotLabel(shot)).filter(Boolean);
+  return shots.length ? shots.join("、") : "这一段";
+});
+// The recorded model names the service; the provider key alone can be a default (not what made the video).
+const currentModelLabel = computed(() => enumLabel("videoProvider", callData.value.videoModel || callData.value.model));
+
+const REF_ROLE_LABELS: Record<string, string> = {
+  character: "角色",
+  scene: "场景",
+  scene_angle: "场景另一角度",
+  prop: "道具",
+  style: "画风参考",
+  shot_anchor: "镜头参考帧",
+  start_frame_anchor: "开端图",
+  continuity_frame: "上一段最后一帧",
+  draft_video: "白模视频",
+};
+// 「参考图 1 · 场景 · 第 1 场」: no file path and no English role (both stay in the tooltip).
+function referenceText(reference: { label?: string; role?: string; subject?: string }, idx: number) {
+  const m = /^reference\s+(image|video)\s+(\d+)$/i.exec(reference.label?.trim() ?? "");
+  const head = m
+    ? `${m[1].toLowerCase() === "video" ? "参考视频" : "参考图"} ${m[2]}`
+    : hasChinese(reference.label) ? String(reference.label) : `参考图 ${idx + 1}`;
+  const role = REF_ROLE_LABELS[reference.role ?? ""] ?? "参考素材";
+  const scene = reference.role?.startsWith("scene") ? sceneLabel(reference.subject) : "";
+  return [head, role, scene && scene !== reference.subject ? scene : ""].filter(Boolean).join(" · ");
+}
+
+type PromptGateFinding = { gate?: string; result?: string; detail?: string };
+const GATE_RESULT_LABELS: Record<string, string> = { fail: "没通过", failed: "没通过", warn: "提醒", warning: "提醒" };
+// The prompt checks in one line (「提示词检查：通过」 / 「有 1 条提醒」); hidden when there is no result. The check codes
+// and the English details stay in the tooltip.
+const promptCheck = computed(() => {
+  const gates = callData.value.promptV2Gates as { gate_summary?: Record<string, unknown>; gate_findings?: PromptGateFinding[] } | undefined;
+  const results = gates?.gate_summary && typeof gates.gate_summary === "object"
+    ? Object.values(gates.gate_summary).map(v => String(v).toLowerCase())
+    : [];
+  if (!results.length) return null;
+  const failed = results.filter(v => GATE_RESULT_LABELS[v] === "没通过").length;
+  const warned = results.filter(v => GATE_RESULT_LABELS[v] === "提醒").length;
+  const summary = failed ? `提示词检查：有 ${failed} 项没通过` : warned ? `提示词检查：有 ${warned} 条提醒` : "提示词检查：通过";
+  const lines = (Array.isArray(gates?.gate_findings) ? gates!.gate_findings : []).map((f, i) => {
+    const kind = GATE_RESULT_LABELS[String(f.result || "").toLowerCase()] || "说明";
+    return {
+      text: `第 ${i + 1} 条${kind}${hasChinese(f.detail) ? `：${f.detail}` : ""}`,
+      title: [f.gate, f.result, f.detail].filter(Boolean).join(" · "),
+    };
+  });
+  return { summary, lines };
+});
 
 const PICK_SOURCE_LABELS: Record<string, string> = {
   studio_selection: "Studio 手选",
@@ -254,27 +312,32 @@ const PICK_SOURCE_LABELS: Record<string, string> = {
   sampling_state: "采样记录",
   inferred_latest: "没有记录，按时间推测",
 };
-const takeLabel = (takeId?: string | null) => callData.value.takes?.find(t => t.takeId === takeId)?.label ?? takeId ?? "";
+// 「第 N 条」 from the take's own label (Take #N) or its id (take_N).
+const takeName = (tk: TakeItem) => c2dTakeLabel(tk.label) || c2dTakeLabel(tk.takeId);
+const takeLabel = (takeId?: string | null) => {
+  const tk = callData.value.takes?.find(t => t.takeId === takeId);
+  return tk ? takeName(tk) : c2dTakeLabel(takeId);
+};
 const exportNotes = computed<string[]>(() => {
   const d = callData.value;
   if (!("exportTakeId" in d) || localSelectedTake.value) return [];
   const notes: string[] = [];
   if (d.exportUnknown) {
-    notes.push("成片报告读不出来，不知道导出会用哪一条；导出先停用，见 05 剪辑卡");
+    notes.push("成片报告读不出来，不知道导出会用哪一条；导出先停用，见剪辑卡");
     return notes;
   }
   if (d.exportOffListFile) {
-    notes.push(`导出用的是不在 take 列表里的片段 ${d.exportOffListFile}（例如手工合并的片段）`);
+    notes.push("导出用的片段不在生成版本列表里（例如手工合并的片段）");
   }
   if (d.exportChangesFilm) {
-    notes.push(`当前成片用的是 ${d.filmTakeId ? takeLabel(d.filmTakeId) : d.filmOffListFile || "另一条"}，下次导出会换成 ${takeLabel(d.exportTakeId)}`);
+    notes.push(`当前成片用的是${d.filmTakeId ? takeLabel(d.filmTakeId) : d.filmOffListFile ? "列表外的片段" : "另一条"}，下次导出会换成${takeLabel(d.exportTakeId) || "另一条"}`);
   }
   const pick = d.takes?.find(t => t.selected);
   if (d.exportTakeSource === "current_final_cut" && (d.exportTakeId || d.exportOffListFile)) {
     if (pick && pick.takeId !== d.exportTakeId) {
-      notes.push(`04 自己选的是 ${pick.label}（${PICK_SOURCE_LABELS[pick.selectedSource || ""] || "来源未记录"}），导出沿用当前成片`);
+      notes.push(`04 视频自己选的是${takeName(pick)}（${PICK_SOURCE_LABELS[pick.selectedSource || ""] || "来源未记录"}），导出沿用当前成片`);
     } else if (!pick) {
-      notes.push("04 没有选定版本，导出沿用当前成片");
+      notes.push("04 视频没有选定生成版本，导出沿用当前成片");
     }
   }
   return notes;
@@ -284,7 +347,7 @@ const REVIEW_LABELS: Record<string, string> = { rejected: "被拒", unavailable:
 function independentReviewText(tk: TakeItem): string {
   const r = tk.independentReview;
   if (!r) return "";
-  const parts = [`独立审片（${tk.label}）：${REVIEW_LABELS[r.status || ""] || r.status || "结论未记录"}`];
+  const parts = [`独立审片（${takeName(tk)}）：${REVIEW_LABELS[r.status || ""] || "结论未记录"}`];
   if (r.dispositionLabel) parts.push(r.dispositionLabel);
   if (r.evidenceFrames) parts.push(`看了 ${r.evidenceFrames} 帧`);
   return parts.join(" · ");
@@ -297,8 +360,8 @@ const SENT_SOURCE_LABELS: Record<string, string> = {
 };
 function sentPromptTitle(tk: TakeItem): string {
   const n = tk.sentPrompt?.length ?? 0;
-  if (tk.executionMode === "dry_preview") return `离线占位记下的文字（${n} 字符，没有发给视频模型）`;
-  return `当时发出的 prompt（${n} 字符 · 来自${SENT_SOURCE_LABELS[tk.sentPromptSource || ""] || "未知记录"}）`;
+  if (tk.executionMode === "dry_preview") return `旧版示意内容记下的文字（${n} 字，没有发给视频模型）`;
+  return `当时发出的提示词（${n} 字 · 来自${SENT_SOURCE_LABELS[tk.sentPromptSource || ""] || "未知记录"}）`;
 }
 // The QC record measures one version of the prompt; say so when it is not the current one.
 const gatesPromptNote = computed(() => {
@@ -306,7 +369,7 @@ const gatesPromptNote = computed(() => {
   const chars = metrics?.chars;
   const current = callData.value.promptText?.length ?? 0;
   if (typeof chars !== "number" || !current || chars === current) return "";
-  return `下面的质检是对 ${chars} 字符的那一版提示词做的，当前提示词是 ${current} 字符，不是同一版`;
+  return `这个检查是对 ${chars} 字的那一版提示词做的，当前提示词是 ${current} 字，不是同一版`;
 });
 
 function previewTake(takeId: string) {
@@ -315,7 +378,7 @@ function previewTake(takeId: string) {
 
 // Status comes from where the take came from and what review said, never from a single "accepted" flag.
 function takeStatusLabel(tk: TakeItem): string {
-  if (tk.executionMode === "dry_preview") return "离线占位·未审查";
+  if (tk.executionMode === "dry_preview") return "旧版示意内容·未审查";
   const st = String(tk.reviewStatus || "").toLowerCase();
   if (st === "passed") return "已过审";
   if (st === "rejected" || st === "failed") return tk.takeId === committedTakeId.value ? "被拒·仍在导出用" : "被拒";
@@ -326,7 +389,7 @@ function takeStatusLabel(tk: TakeItem): string {
 function takePillText(tk: TakeItem): string {
   const status = takeStatusLabel(tk);
   const exportMark = tk.takeId === committedTakeId.value && !status.includes("导出用") ? " · 导出用" : "";
-  return `${tk.label} · ${status}${exportMark}`;
+  return `${takeName(tk)} · ${status}${exportMark}`;
 }
 const activeVideoUrl = computed(() => {
   const hit = callData.value.takes?.find(t => t.takeId === activeTakeId.value);
@@ -408,10 +471,10 @@ function switchToRaw() {
 
 // Ask before a re-shoot switches the whole film's provider/model; closing or Esc counts as cancel.
 async function confirmWholeFilmSwitch(notes: string[]): Promise<boolean> {
-  const detail = notes.find(line => line.includes("全片")) ?? "换模型或底座对全片生效：其余各段已有的版本作废，之后一键出片会按新模型重拍。";
+  const detail = notes.find(line => line.includes("全片")) ?? "换视频模型或服务对全片生效：其余各段已有的生成版本作废，之后一键出片会按新模型重拍。";
   return ElMessageBox.confirm(
     `${detail} 确认后才会估这一段重拍的价钱，估价确认后才开始。`,
-    "这会切换全片的视频底座/模型",
+    "这会切换全片的视频服务和模型",
     {
       confirmButtonText: "确认切换全片",
       cancelButtonText: "取消",
@@ -440,17 +503,17 @@ async function confirmRollout(req: RolloutRequest, signal?: AbortSignal) {
   let estimate: C2dEstimateResponse = await getC2dEstimate({ projectId, kind: "rollout", params }, signal);
   if (estimate.estimate.blockers?.some(b => b.code === "whole_film_switch_unconfirmed")) {
     if (!(await confirmWholeFilmSwitch(estimate.estimate.notes_zh ?? [])) || signal?.aborted) {
-      ElMessage.info("已取消，没有重拍，全片底座/模型保持不变");
+      ElMessage.info("已取消，没有重拍，全片的视频服务和模型保持不变");
       return null;
     }
     params.confirmWholeFilmSwitch = true;
     estimate = await getC2dEstimate({ projectId, kind: "rollout", params }, signal);
   }
   const outcome = await spendConfirm.value.run({
-    title: `重拍 ${callId}`,
-    actionLabel: "重拍这一段",
+    title: `${shootVerb.value}${segmentName.value}`,
+    actionLabel: `${shootVerb.value}这一段`,
     estimate,
-    lines: [`${callId} 重拍 1 条：生成后出现在这张卡的版本里，要点「设为导出用版本」再导出才会进成片。`],
+    lines: [`${segmentName.value}${shootVerb.value} 1 条：生成后出现在这张卡的生成版本里，要点「设为导出用版本」再导出才会进成片。`],
     signal,
     exec: estimateToken => c2dPost("rollout", { projectId, ...params, confirmSpend: true, estimateToken }, signal),
   });
@@ -478,7 +541,7 @@ async function submitRollout() {
   try {
     const res = await confirmRollout(rolloutRequest());
     if (!res) return;
-    ElMessage.success(`已提交：${callData.value.callId} 重拍 1 条`);
+    ElMessage.success(`已提交：${segmentName.value}${shootVerb.value} 1 条`);
     rolloutVisible.value = false;
     emitC2dRefresh(callData.value.projectId);
   } catch (err) {
@@ -499,7 +562,7 @@ async function chooseTake(takeId: string) {
     });
     localSelectedTake.value = takeId;
     previewTakeId.value = null;
-    ElMessage.success(`已把 ${takeId} 记为导出用版本；需要点「导出成片」才会替换成片`);
+    ElMessage.success(`已把${takeLabel(takeId)}记为导出用版本；需要点「导出成片」才会替换成片`);
     emitC2dRefresh(callData.value.projectId);
   } catch (err) {
     ElMessage.error(opError(err, "选片失败"));
@@ -533,7 +596,7 @@ function highlightLineage() {
     void flow.fitView({ nodes: matchedIds, padding: 0.18, maxZoom: 0.92, duration: 260 });
   }
   const missing = [...targetIds].filter(id => !matchedIds.includes(id)).length;
-  ElMessage.info(`已聚焦 ${callData.value.callId} 的 ${matchedIds.length} 个关联节点${missing ? `；${missing} 个节点在其他页或场景，请切换顶栏分页查看` : ""}`);
+  ElMessage.info(`已在画布上标出${segmentName.value}相关的 ${matchedIds.length} 张卡${missing ? `；还有 ${missing} 张在别的页或场景，请切换顶栏分页查看` : ""}`);
 }
 
 nodeTools.register({

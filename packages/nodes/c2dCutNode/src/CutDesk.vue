@@ -23,49 +23,49 @@
       <div class="inspector">
         <template v-if="selected && openedSel">
           <div class="insHead">
-            <strong>#{{ selectedIndex + 1 }} {{ selected.callId }}</strong>
+            <strong :title="selected.callId">{{ clipName(selected.callId, clips) }}</strong>
             <span class="clipMarks">
               <el-tag v-if="openedSel.appliedTransition" size="small" :type="['l_cut', 'j_cut'].includes(openedSel.appliedTransition.mode || '') ? 'success' : 'info'"
-                :title="transitionTitle(openedSel)">{{ transitionTagText(openedSel) }}</el-tag>
+                :title="transitionTitle(openedSel, openedClips)">{{ transitionTagText(openedSel) }}</el-tag>
               <el-tag v-if="openedSel.audioHandleSec > 0" size="small" type="info" effect="plain"
-                :title="planHandleTitle(openedSel, openedClips)">02B 计划·出点声音手柄 +{{ openedSel.audioHandleSec }}s</el-tag>
+                :title="planHandleTitle(openedSel, openedClips)">分镜计划：出点声音延后 {{ openedSel.audioHandleSec }} 秒</el-tag>
             </span>
           </div>
           <div class="insTags">
-            <el-tag v-if="openedSel.flaggedForRegen" size="small" type="danger">建议重生成</el-tag>
+            <el-tag v-if="openedSel.flaggedForRegen" size="small" type="danger">建议重拍</el-tag>
             <el-tag v-if="desk.hasFilm && !openedSel.inFilm" size="small" type="info">不在当前成片里</el-tag>
-            <el-tag v-if="!openedSel.videoRel && !openedSel.exportOffListFile" size="small" type="warning">还没有可用的 take</el-tag>
+            <el-tag v-if="!openedSel.videoRel && !openedSel.exportOffListFile" size="small" type="warning">还没有可用的生成版本</el-tag>
           </div>
           <small v-if="overlapNote(openedSel)" class="filmNote">{{ overlapNote(openedSel) }}</small>
           <small v-for="line in filmLines(openedSel, cut.edlFile)" :key="line" class="filmNote">{{ line }}</small>
-          <small v-if="!openedSel.inFilm" class="filmNote">{{ trimSourceText(openedSel, cut.edlFile) }} {{ fmtSec(openedSel.inSec) }}–{{ fmtSec(openedSel.outSec) }}s</small>
+          <small v-if="!openedSel.inFilm" class="filmNote">{{ trimSourceText(openedSel, cut.edlFile) }} {{ fmtSec(openedSel.inSec) }}–{{ fmtSec(openedSel.outSec) }} 秒</small>
 
           <div class="sourceBox">
-            <div class="sourceBar" title="这条 take 的全长；点一下在上面看原片的这个位置" @click="onSourceBarClick">
+            <div class="sourceBar" title="这一条生成版本的全长；点一下在上面看原片的这个位置" @click="onSourceBarClick">
               <div v-if="openedSel.filmTakeKept && openedSel.appliedInSec != null && openedSel.appliedOutSec != null" class="win applied"
                 :style="winStyle(openedSel.appliedInSec, openedSel.appliedOutSec)">成片实际</div>
               <div class="win requested" :class="{ differs: requestDiffers }" :style="winStyle(selected.inSec, selected.outSec)">要求</div>
               <div v-if="sourceTime != null" class="srcHead" :style="{ left: `${pct(sourceTime)}%` }" />
             </div>
-            <div class="sourceScale"><span>原片 0s</span><span>{{ fmtSec(sourceMax) }}s</span></div>
+            <div class="sourceScale"><span>原片 0 秒</span><span>{{ fmtSec(sourceMax) }} 秒</span></div>
           </div>
 
           <div v-if="selected.takes?.length" class="takePickRow">
-            <span>选用 Take</span>
+            <span>选用生成版本</span>
             <el-select
               :modelValue="selected.selectedTakeId || undefined"
-              :placeholder="selected.exportOffListFile ? `成片在用列表外的片段 ${selected.exportOffListFile}` : '请选择'"
+              :placeholder="selected.exportOffListFile ? '成片在用列表外的片段（例如手工合并的片段）' : '请选择'"
               size="small"
               style="flex: 1"
               :disabled="busy || readOnly"
               @change="(tid: string) => emit('switchTake', selected!.callId, tid)">
-              <el-option v-for="t in selected.takes" :key="t.takeId" :label="t.label" :value="t.takeId" />
+              <el-option v-for="t in selected.takes" :key="t.takeId" :label="takeLabel(t.label) || takeLabel(t.takeId)" :value="t.takeId" />
             </el-select>
           </div>
           <div class="trimRow">
-            <span>入点(s)</span>
+            <span>入点（秒）</span>
             <el-input-number v-model="selected.inSec" size="small" :min="0" :max="outMax" :step="0.2" :disabled="readOnly || !!selected.masterLocked" />
-            <span>出点(s)</span>
+            <span>出点（秒）</span>
             <el-input-number v-model="selected.outSec" size="small" :min="0.4" :max="outMax" :step="0.2" :disabled="readOnly || !!selected.outLocked || !!selected.masterLocked" />
           </div>
           <small v-if="selected.masterLocked" class="filmNote">{{ MASTER_LOCKED_TEXT }}</small>
@@ -74,23 +74,25 @@
             <el-button size="small" :disabled="readOnly || !!selected.masterLocked" @click="markIn">用当前画面做入点</el-button>
             <el-button size="small" :disabled="readOnly || !!selected.outLocked || !!selected.masterLocked" @click="markOut">用当前画面做出点</el-button>
           </div>
-          <small v-if="selected.edlWindowReset" class="filmNote">剪辑表是为另一条 take 剪的：先按 [{{ selected.edlTrimInSec }}–{{ selected.edlTrimOutSec }}s] 显示，05 会按这条 take 重新定切点</small>
-          <small v-else-if="selected.rationale" class="filmNote">剪辑表 [{{ selected.edlTrimInSec }}–{{ selected.edlTrimOutSec }}s] · {{ selected.transitionIn?.type }} · {{ selected.audioPolicy }}：{{ selected.rationale }}</small>
+          <small v-if="selected.edlWindowReset" class="filmNote">剪辑决策表是为另一条生成版本剪的：先按 {{ selected.edlTrimInSec }}–{{ selected.edlTrimOutSec }} 秒显示，导出时会按这一条重新定切点</small>
+          <small v-else-if="selected.rationale" class="filmNote" :title="[selected.transitionIn?.type, selected.audioPolicy, selected.rationale].filter(Boolean).join(' · ')">
+            剪辑决策表：{{ selected.edlTrimInSec }}–{{ selected.edlTrimOutSec }} 秒{{ selected.transitionIn?.type ? ` · ${enumLabel("transition", selected.transitionIn.type)}` : "" }}{{ selected.audioPolicy ? ` · ${enumLabel("audioPolicy", selected.audioPolicy)}` : "" }}{{ hasChinese(selected.rationale) ? `：${selected.rationale}` : "" }}
+          </small>
           <div v-if="clipIssues.length" class="clipIssues" role="alert">
-            <small v-for="(issue, idx) in clipIssues" :key="idx">{{ issueText(issue, openedClips) }}</small>
+            <small v-for="(issue, idx) in clipIssues" :key="idx" :title="issueRaw(issue)">{{ issueText(issue, openedClips) }}</small>
           </div>
           <div class="insActions">
             <el-button v-if="filmUrl && selectedPlace && !selectedPlace.planned" size="small" type="primary" plain @click="playInFilm">在成片里播放这段</el-button>
             <el-button v-if="selectedSourceUrl" size="small" plain @click="showSource">看这段原片</el-button>
-            <el-button size="small" type="warning" plain title="说说这段哪里不满意：换版本、改切点、重写提示词或重拍，先看费用再决定" @click="emit('revise', selected.callId)">哪里不满意</el-button>
-            <el-button size="small" text @click="emit('locate', openedSel)">🔗 反查 Rollout / 分镜 / 资产 / 剧本</el-button>
+            <el-button size="small" type="warning" plain title="说说这段哪里不满意：换生成版本、改切点、重写提示词或重拍，先看费用再决定" @click="emit('revise', selected.callId)">哪里不满意</el-button>
+            <el-button size="small" text @click="emit('locate', openedSel)">🔗 查看来源（视频 / 分镜 / 资产 / 剧本）</el-button>
           </div>
         </template>
         <template v-else>
-          <div class="insHead"><strong>{{ desk.hasFilm ? `成片 ${fmtSec(cut.filmDurationSec)}s` : noPlacesText }}</strong></div>
-          <small class="filmNote">按要求的切点累加 {{ fmtSec(requestedTotal) }}s{{ desk.hasFilm ? "（成片还算了 05 的自动取窗、L/J 重叠和帧对齐）" : "" }}</small>
+          <div class="insHead"><strong>{{ desk.hasFilm ? `成片 ${fmtSec(cut.filmDurationSec)} 秒` : noPlacesText }}</strong></div>
+          <small class="filmNote">按要求的切点累加 {{ fmtSec(requestedTotal) }} 秒{{ desk.hasFilm ? "（成片时长还包括自动对齐和声音交叠的微调）" : "" }}</small>
           <small v-if="edlNote" class="edlNote">{{ edlNote }}</small>
-          <small class="filmNote">在时间轴上点一个片段，这里显示它的切点、take 和成片里的实际情况，也在这里改入出点；点空白处或拖标尺移动播放头。</small>
+          <small class="filmNote">在时间轴上点一个片段，这里显示它的切点、生成版本和成片里的实际情况，也在这里改入出点；点空白处或拖标尺移动播放头。</small>
         </template>
       </div>
     </div>
@@ -157,11 +159,11 @@
     <div class="legend">
       <span><i class="sw v1" />画面</span>
       <span><i class="sw a1" />声音</span>
-      <span><i class="sw spill" />声音压在相邻画面下（L-cut 拖尾 / J-cut 提前进）</span>
+      <span><i class="sw spill" />声音压在相邻画面下（声音延后切 / 声音提前进）</span>
       <span v-if="desk.hasFilm"><i class="sw req" />要求的切点（从该段起点画，便于比长度）</span>
       <span v-if="desk.hasFilm"><i class="sw req differs" />要求和成片实际不同</span>
       <span><i class="sw planned" />{{ desk.hasFilm ? "不在当前成片里（按计划排在片尾）" : `计划位置（${noPlacesText}）` }}</span>
-      <span><i class="sw newTake" />下次导出换 take</span>
+      <span><i class="sw newTake" />下次导出换成另一条</span>
     </div>
   </div>
 </template>
@@ -172,9 +174,10 @@ import { ElButton, ElButtonGroup, ElInputNumber, ElMessage, ElOption, ElRadioBut
 import { Timeline, type TimelineGroup, type TimelineMarker } from "./vendor/vue-timeline-chart/vue-timeline-chart.js";
 import "./vendor/vue-timeline-chart/style.css";
 import {
-  edlNoteFor, filmLines, fmtSec, issueText, overlapNote, planHandleTitle, transitionTagText, transitionTitle, trimSourceText,
+  clipName, edlNoteFor, filmLines, fmtSec, issueRaw, issueText, overlapNote, planHandleTitle, transitionTagText, transitionTitle, trimSourceText,
   type FinalCutData, type QcIssue, type TimelineClip,
 } from "./cutModel";
+import { enumLabel, hasChinese, takeLabel } from "@toonflow/node-shared/c2dLabels";
 import { buildDeskTracks, type DeskItem, type TrackKey } from "./deskTracks";
 
 // `focus`: select this clip (a new object each time another card asks); `readOnly`: the project is running.
@@ -221,19 +224,20 @@ let autoPlay = false;
 const monitorEmptyText = computed(() => {
   if (monitorMode.value === "film") return "还没有成片";
   if (!selected.value) return "点时间轴上的片段，在这里看它的原片";
-  return "这段还没有可播放的 take";
+  return "这段还没有可播放的生成版本";
 });
 // Why the timeline is in plan order: no film yet, or a film whose report has no per-clip positions
 // (offline previews never have them).
 const noPlacesText = computed(() => {
   if (!filmUrl.value) return "还没有成片";
-  if (props.cut.qc?.previewOnly || props.cut.assemblyMode === "dry_preview") return "离线预览片，报告里没有各段位置";
+  if (props.cut.qc?.previewOnly || props.cut.assemblyMode === "dry_preview") return "旧版示意成片，没有各段位置";
   return "成片报告里没有各段位置";
 });
 const monitorTagText = computed(() => {
   if (monitorMode.value === "film") return desk.value.hasFilm ? "成片" : "成片（时间轴是计划位置，可能对不上）";
-  const take = openedSel.value?.takes?.find(t => t.takeId === openedSel.value?.selectedTakeId)?.label;
-  return `原片 · ${selectedId.value}${take ? ` · ${take}` : ""}`;
+  const pick = openedSel.value?.takes?.find(t => t.takeId === openedSel.value?.selectedTakeId);
+  const take = pick ? takeLabel(pick.label) || takeLabel(pick.takeId) : "";
+  return `原片 · ${clipName(selectedId.value, props.clips)}${take ? ` · ${take}` : ""}`;
 });
 
 // Desk timeline seconds under the playhead.
@@ -361,17 +365,17 @@ function markIn() {
   const t = round2(videoEl.value.currentTime);
   if (t >= selected.value.outSec) {
     ElMessage.warning(selected.value.outLocked
-      ? `入点要在出点 ${fmtSec(selected.value.outSec)}s 之前（这条 take 比计划短、实际长度未知，出点跟随 05，不能后移）`
-      : `入点要在出点 ${fmtSec(selected.value.outSec)}s 之前；先把出点往后移`);
+      ? `入点要在出点 ${fmtSec(selected.value.outSec)} 秒之前（这一条比计划短、实际长度未知，出点由自动剪辑决定，不能后移）`
+      : `入点要在出点 ${fmtSec(selected.value.outSec)} 秒之前；先把出点往后移`);
     return;
   }
   selected.value.inSec = t;
 }
 // The take is short of the plan and the old film report does not say how long it really is: an explicit out could
 // lie past its end, so only the in-point moves.
-const OUT_LOCKED_TEXT = "这条 take 比计划短，旧成片报告里没有它的实际长度：出点跟随 05，可以改入点";
+const OUT_LOCKED_TEXT = "这一条比计划短，旧成片报告里没有它的实际长度：出点由自动剪辑决定，可以改入点";
 // Stage 05 drops saved cuts of calls bound to the song master.
-const MASTER_LOCKED_TEXT = "这一镜跟母带对齐，Stage 05 不接受改切点";
+const MASTER_LOCKED_TEXT = "这一段跟歌曲对齐，不能改切点";
 function markOut() {
   if (!selected.value || !videoEl.value) return;
   if (selected.value.masterLocked) {
@@ -384,14 +388,14 @@ function markOut() {
   }
   const t = round2(videoEl.value.currentTime);
   if (t <= selected.value.inSec) {
-    ElMessage.warning(`出点要在入点 ${fmtSec(selected.value.inSec)}s 之后；先把入点往前移`);
+    ElMessage.warning(`出点要在入点 ${fmtSec(selected.value.inSec)} 秒之后；先把入点往前移`);
     return;
   }
   const lim = outLimit.value;
   if (t > lim) {
     ElMessage.info(selected.value.sourceUsableSec != null
-      ? `这条 take 在成片里最多能用到 ${fmtSec(lim)}s，出点设在 ${fmtSec(lim)}s`
-      : `出点暂时最多到 ${fmtSec(lim)}s（计划时长）：这条 take 的实际长度还不知道（没用它导出过，或声音来自另一个文件）`);
+      ? `这一条在成片里最多能用到 ${fmtSec(lim)} 秒，出点设在 ${fmtSec(lim)} 秒`
+      : `出点暂时最多到 ${fmtSec(lim)} 秒（计划时长）：这一条的实际长度还不知道（没用它导出过，或声音来自另一个文件）`);
     selected.value.outSec = lim;
     return;
   }
@@ -423,16 +427,16 @@ const viewport = ref({ start: -250, end: initialEnd });
 const a1Lanes = ref(1);
 const scrubbing = ref(false);
 
-const TRACK_LABELS: Record<TrackKey, string> = { req: "要求的切点", v1: "V1 画面", a1: "A1 声音", a3: "A3 歌曲母带" };
+const TRACK_LABELS: Record<TrackKey, string> = { req: "要求的切点", v1: "画面", a1: "声音", a3: "歌曲母带" };
 function trackLabel(k: TrackKey) {
-  return k === "v1" && !desk.value.hasFilm ? "V1 画面（计划）" : TRACK_LABELS[k];
+  return k === "v1" && !desk.value.hasFilm ? "画面（计划）" : TRACK_LABELS[k];
 }
 function trackTitle(k: TrackKey) {
   if (k === "req") return "下次导出要求的切点，从每段在成片里的起点画，方便和画面长度对比；橙色表示和成片实际不同";
   if (k === "v1") return desk.value.hasFilm ? "成片里每段画面的位置（来自成片报告）" : `${noPlacesText.value}：按要求的切点依次排开`;
-  if (k === "a1") return desk.value.hasFilm ? "每段的声音；L-cut 时上一段的声音拖进下一段画面，J-cut 时下一段的声音提前进" : "每段的声音；斜纹是 02B 计划的 L-cut 声音手柄";
+  if (k === "a1") return desk.value.hasFilm ? "每段的声音；声音延后切时上一段的声音拖进下一段画面，声音提前进时下一段的声音提前进来" : "每段的声音；斜纹是分镜计划的声音延后";
   const t = props.cut.tracks?.masterTracks?.map(m => m.title).filter(Boolean).join("、");
-  return `跟歌曲母带锁定的片段${t ? `（${t}）` : ""}；没有片段锁定时这一轨是空的`;
+  return `跟歌曲对齐的片段${t ? `（${t}）` : ""}；没有片段跟歌曲对齐时这一轨是空的`;
 }
 // Fixed heights so the header column lines up with the chart rows (see the CSS variables below).
 const ROW = { req: 18, v1: 30, a1: 22, a3: 18 } as const;

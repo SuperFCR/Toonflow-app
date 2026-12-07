@@ -487,7 +487,7 @@ export async function waitC2dJob<R = unknown>(
         onProgress?.(job);
         if (finishedStatuses.has(job.status)) return job;
       } else if (++misses >= 5) {
-        throw new Error(`找不到作业 ${jobId}，侧车可能已重启；请到作业列表查看`);
+        throw new Error("找不到这个任务，Studio 后端可能刚重启过；进度会显示在顶部阶段栏右侧");
       }
     } catch (err) {
       if (signal?.aborted || ++misses >= 5) throw err;
@@ -500,7 +500,7 @@ export async function waitC2dJob<R = unknown>(
 
 export const fixModeLabels: Record<FixMode, string> = {
   previs: "只重做预演",
-  camera: "手调机位后重拍",
+  camera: "手控运镜后重拍",
   replan: "一句话让 AI 重新规划本镜",
   reshoot: "直接重拍本段",
   swap: "换用另一条生成版本",
@@ -516,14 +516,14 @@ export const fixCategoryLabels: Record<FixCategory, string> = {
 
 export const fixRoleLabels: Record<FixRole, string> = {
   edited: "本镜所在段",
-  plate_sibling: "同机位组的底图跟着变",
-  tail_dependent: "开端图接上一段的尾帧",
+  plate_sibling: "同机位的空场底图跟着变",
+  tail_dependent: "开端图接上一段的最后一帧",
   rereview: "下一段要重新审片（衔接）",
 };
 
 export const fixActionLabels: Record<FixAction, string> = {
   rerender_previs: "只重录白模（免费）",
-  mark_condition_changed: "标为『条件已变·待确认』（不重拍、不花钱）",
+  mark_condition_changed: "标为『条件已变·待人工确认』（不重拍、不花钱）",
   reshoot: "重拍（付费）",
   rereview: "重新审片（调用大模型，不花视频钱）",
 };
@@ -539,8 +539,8 @@ export const failureTypeLabels: Record<FailureType, string> = {
 export const fixStepLabels: Record<FixStepName, string> = {
   apply: "重做预演",
   replan: "AI 重新规划",
-  reject: "记下不满意",
-  recompile: "重新编译",
+  reject: "记下你的不满意",
+  recompile: "重写视频提示词",
   generate: "重拍",
   export: "导出成片",
   swap: "换用生成版本",
@@ -551,23 +551,23 @@ export const fixStoppedAtLabels: Record<FixStoppedAt, string> = {
   needs_reconfirm: "影响范围变大了，需要你再确认一次",
   apply_failed: "重做预演失败",
   replan_failed: "AI 重新规划失败，没有改动任何文件",
-  reject_failed: "记录人工否决失败，未重拍",
-  recompile_failed: "重新编译失败",
+  reject_failed: "没能记下你的不满意，没有重拍",
+  recompile_failed: "重写视频提示词失败",
   generation_failed: "重拍失败",
   export_failed: "导出成片失败",
 };
 
 export const previsApplyErrorLabels: Record<string, string> = {
   invalid_record: "关键帧不合法，没有写入任何文件",
-  level_not_rendered: "本镜为 L1/L2，白模不参与视频生成，改机位没有效果",
-  needs_replan: "03 的输入已变，要先完整重跑 03（可能调用大模型），这里不会替你跑",
-  not_web: "本项目不是网页白模，手控运镜暂不支持",
+  level_not_rendered: "这一镜只用文字控制，白模不影响视频，改机位没有效果",
+  needs_replan: "03 白模的输入变了，要先把 03 白模完整重做一遍（可能调用大模型），这里不会替你做",
+  not_web: "这个作品的白模是旧方式做的，不能手控运镜",
   no_world: "还没有 03 白模",
   side_effect_other_shots: "这样改会连带改动其他镜头的几何检查结果，已拒绝",
-  stage03_busy: "03 正被别的任务占用，请稍后再试",
-  render_busy: "录制浏览器正被占用，请稍后再试",
+  stage03_busy: "03 白模正被别的任务占用，请稍后再试",
+  render_busy: "白模录制正忙，请稍后再试",
   busy: "项目正忙，请稍后再试",
-  patch_changed: "手控补丁刚被别处改过，请重新打开预演台",
+  patch_changed: "这一镜的运镜刚在别处改过，请关掉手控运镜再重新打开",
   render_failed: "方案已保存，白模录制失败，可重试",
   impact_changed: "影响范围刚变了，请再确认一次",
   project_busy: "项目上还有任务在跑，请等它结束",

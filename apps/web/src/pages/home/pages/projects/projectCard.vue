@@ -1,6 +1,6 @@
 <template>
   <el-card class="projectCard" shadow="never" :bodyStyle="{ padding: '0', height: '100%' }">
-    <button class="projectEntry" type="button" :disabled="disabled" :title="project.directory" :aria-label="`${translate(actionLabel)} ${project.name}`" @click="emit('select')">
+    <button class="projectEntry" type="button" :disabled="disabled" :aria-label="`${translate(actionLabel)} ${project.name}`" @click="emit('select')">
       <projectCover :directory="project.directory" />
       <span class="projectInfo">
         <span class="projectName" :title="project.name">{{ project.name }}</span>

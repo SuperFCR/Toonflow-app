@@ -21,6 +21,28 @@ export class C2dApiError extends Error {
   }
 }
 
+// Plain wording for sidecar refusals whose message starts with a machine code ("model_lock_conflict: …").
+const C2D_ERROR_TEXT: Record<string, string> = {
+  model_lock_conflict: "这一集已经固定用一个出图模型，单张卡不能换模型",
+  card_not_generatable: "这张卡现在不能生成",
+  assets_busy: "素材正在生成，等它结束再改",
+};
+
+/**
+ * The text to show for a failed Studio request: a machine-code prefix ("card_not_generatable: …") is replaced by
+ * plain wording, and an English-only message (a raw exception) gives way to `fallback`. Display only.
+ */
+export function c2dErrorText(err: unknown, fallback: string): string {
+  if (!(err instanceof Error)) return fallback;
+  const message = err.message.trim();
+  const prefixed = /^([a-z][a-z0-9_]*):\s*([\s\S]*)$/.exec(message);
+  const code = [err instanceof C2dApiError ? err.errorCode : null, prefixed?.[1]].find(c => c && C2D_ERROR_TEXT[c]);
+  if (code) return C2D_ERROR_TEXT[code];
+  if (/翻译服务暂不可用/.test(message)) return "修改说明要先翻成英文，但翻译服务暂时不可用；请直接用英文写";
+  const text = prefixed ? prefixed[2] : message;
+  return /\p{Script=Han}/u.test(text) ? text : fallback;
+}
+
 /** GET without a body, POST with one; a non-200 envelope throws C2dApiError with the sidecar's data. */
 export async function c2dRequest<T>(routeName: string, init: { query?: Record<string, string | undefined>; body?: unknown; signal?: AbortSignal }): Promise<T> {
   const query = new URLSearchParams();
@@ -38,7 +60,8 @@ export async function c2dRequest<T>(routeName: string, init: { query?: Record<st
   });
   const payload = await response.json().catch(() => null) as C2dEnvelope<T> | null;
   if (!payload || payload.code !== 200) {
-    throw new C2dApiError(payload?.message || `请求 /api/c2d/${routeName} 失败 (HTTP ${response.status})`, payload?.code ?? response.status, payload?.data ?? null);
+    // The message is shown to the user, so it names no route; the HTTP status stays on the error (`status`).
+    throw new C2dApiError(payload?.message || `Studio 后端没有正常响应，请稍后重试（HTTP ${response.status}）`, payload?.code ?? response.status, payload?.data ?? null);
   }
   return payload.data;
 }
@@ -55,7 +78,7 @@ export function readFileAsDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result || ""));
-    reader.onerror = () => reject(new Error("读取本地上传文件失败"));
+    reader.onerror = () => reject(new Error("读不了这个文件，请换一个文件再试"));
     reader.readAsDataURL(file);
   });
 }

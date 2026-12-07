@@ -1,4 +1,5 @@
 import { currentC2dLang } from "./c2dLang";
+import { callLabel, type C2dOrder } from "./c2dLabels";
 import type { VideoSegment } from "./useVideoSegment";
 
 // Stage 03 whitebox fields the Code2Verse Studio sidecar adds to graph.beats02b[i].whitebox and graph.whitebox.
@@ -116,22 +117,22 @@ const hostLang = (): WhiteboxLang => currentC2dLang();
 type Term = Record<WhiteboxLang, string>;
 
 export const whiteboxTerms = {
-  whitebox: { zh: "白模", en: "Whitebox" },
-  details: { zh: "白模详情", en: "Whitebox details" },
+  whitebox: { zh: "白模", en: "Blockout" },
+  details: { zh: "白模详情", en: "Blockout details" },
   segment: { zh: "本镜片段", en: "This shot's segment" },
-  still: { zh: "开场静帧", en: "Opening still" },
-  stillEnd: { zh: "收尾静帧", en: "End still" },
-  plate: { zh: "空场", en: "Empty plate" },
+  still: { zh: "开场静帧", en: "Blockout still (start)" },
+  stillEnd: { zh: "收尾静帧", en: "Blockout still (end)" },
+  plate: { zh: "空场底图", en: "Background plate" },
   godview: { zh: "俯视图", en: "Top view" },
-  cameraText: { zh: "运镜原文", en: "Camera text (02B)" },
-  cameraPrimitives: { zh: "运镜原语", en: "Camera primitives" },
-  newTerm: { zh: "新运镜词", en: "New camera word" },
+  cameraText: { zh: "分镜里写的运镜", en: "Camera move in the storyboard" },
+  cameraPrimitives: { zh: "运镜拆解", en: "Camera steps" },
+  newTerm: { zh: "自定义运镜", en: "Custom camera move" },
   measured: { zh: "实测运镜", en: "Measured camera" },
   note: { zh: "换算说明", en: "Translation note" },
   issues: { zh: "几何问题", en: "Geometry issues" },
   autoCorrected: { zh: "已自动修正", en: "Auto-corrected" },
   noIssues: { zh: "没有几何问题", en: "No geometry issues" },
-  moreIssues: { zh: "共 {n} 条，详见白模详情", en: "{n} in total, see Whitebox details" },
+  moreIssues: { zh: "共 {n} 条，详见白模详情", en: "{n} in total, see Blockout details" },
   wholeFile: { zh: "整段", en: "whole clip" },
   approx: { zh: "约", en: "about" },
   seconds: { zh: "秒", en: "s" },
@@ -146,17 +147,17 @@ export const whiteboxTerms = {
     en: "These segments already have videos: {calls}. After the previs is redone they are marked \"conditions changed, awaiting your confirmation\"; nothing is re-shot or paid now. \"Make the film\" re-shoots them later (paid, estimate first); or use \"Fix this segment\" for one of them.",
   },
   draftVideoDropped: {
-    zh: "这样改后，本段白模视频不会送给视频模型（整段调用只用静帧）",
-    en: "With this path the whitebox video is not sent to the video model (the whole call uses stills only)",
+    zh: "这样改后，这一段的白模视频不会交给视频模型（整段只用静帧）",
+    en: "With this path the blockout video is not sent to the video model (the whole segment uses stills only)",
   },
-  quotaNotReset: { zh: "每段最多生成 {max} 次，人工修改不会重置次数", en: "At most {max} takes per segment; a manual fix does not reset the count" },
+  quotaNotReset: { zh: "每段最多拍 {max} 条，人工修改不会重置已拍的条数", en: "At most {max} takes per segment; a manual fix does not reset the count" },
   inexactImpact: { zh: "至少这些段；AI 规划完若范围变大，会停下来再问你", en: "At least these segments; if the AI re-plan widens the scope, it stops and asks again" },
   costUnknown: { zh: "费用未知", en: "Cost unknown" },
-  sceneReviewButton: { zh: "大模型复查本场白模（调用大模型）", en: "AI review of this scene's whitebox (calls the LLM)" },
+  sceneReviewButton: { zh: "大模型复查本场白模（调用大模型）", en: "AI review of this scene's blockout (calls the LLM)" },
   sceneReviewRunning: { zh: "复查中…", en: "Reviewing…" },
   sceneReviewConfirm: {
-    zh: "将调用大模型复查场景 {scene} 的白模（不花视频钱）。画面与上次审查相同时沿用上次结论，不调用。继续吗？",
-    en: "This asks the LLM to review the whitebox of scene {scene} (no video cost). If the images did not change since the last review, the last verdict is kept without a call. Continue?",
+    zh: "将调用大模型复查这一场（{scene}）的白模（不花视频钱）。画面与上次审查相同时沿用上次结论，不调用。继续吗？",
+    en: "This asks the LLM to review the blockout of this scene ({scene}) (no video cost). If the images did not change since the last review, the last verdict is kept without a call. Continue?",
   },
 } satisfies Record<string, Term>;
 
@@ -172,48 +173,48 @@ export const cameraEditStateTerms: Record<CameraEditState, Term> = {
   none: { zh: "机位：自动", en: "Camera: automatic" },
   pending: { zh: "机位：手控·待重做预演", en: "Camera: hand-set, previs not redone yet" },
   applied: { zh: "机位：手控·已生效", en: "Camera: hand-set, in effect" },
-  stale: { zh: "机位：手控·已失效（02B 或场景已变）", en: "Camera: hand-set, outdated (02B or the scene changed)" },
+  stale: { zh: "机位：手控·已失效（分镜或场景改了）", en: "Camera: hand-set, outdated (the storyboard or the scene changed)" },
 };
 
 export const cameraEditReasonTerms: Record<CameraEditReason, Term> = {
-  not_web: { zh: "暂不支持：本项目用 Blender 白模，手控运镜只支持网页白模", en: "Not supported: this project uses the Blender whitebox; hand-set cameras need the web whitebox" },
-  overlay: { zh: "暂不支持：项目在只读目录，不能写入", en: "Not supported: the project is in a read-only folder" },
-  level_l1_l2: { zh: "本镜为 L1/L2，白模不参与视频生成，改机位没有效果", en: "L1/L2 shot: its whitebox does not reach video generation, so a camera edit has no effect" },
-  no_stage03: { zh: "还没有 03 白模", en: "No Stage 03 whitebox yet" },
+  not_web: { zh: "暂不支持：这个作品的白模是旧方式做的，不能手控运镜", en: "Not supported: this work's blockout was made the older way, so the camera can't be hand-set" },
+  overlay: { zh: "暂不支持：这是只读存档，不能直接改", en: "Not supported: this is a read-only archive" },
+  level_l1_l2: { zh: "这一镜只用文字控制，白模不影响视频，改机位没有效果", en: "This shot is controlled by text only; its blockout does not reach the video, so a camera edit has no effect" },
+  no_stage03: { zh: "还没有 03 白模", en: "No blockout yet" },
 };
 
 // not_web also covers old offline preview projects (written by the removed offline mode), which are not Blender.
 const studioPreviewNotWeb: Term = {
-  zh: "暂不支持：这是旧离线预演项目（离线模式已删除），只能查看；手控运镜只支持网页白模",
-  en: "Not supported: this is an old offline preview project (offline mode was removed) and can only be viewed; hand-set cameras need the web whitebox",
+  zh: "暂不支持：这是旧版示意内容（不是真实生成），只能查看，不能手控运镜",
+  en: "Not supported: this is old sample content (not really generated); it can only be viewed and the camera can't be hand-set",
 };
 
 export const cameraStaleReasonTerms: Record<string, Term> = {
   spec_changed: { zh: "02B 分镜已改", en: "The 02B shot changed" },
   scene_changed: { zh: "场景或人物走位已变", en: "The scene or blocking changed" },
   shot_missing: { zh: "镜头已不存在", en: "The shot no longer exists" },
-  level_not_rendered: { zh: "控制级已不是 L3/L4", en: "The shot is no longer L3/L4" },
+  level_not_rendered: { zh: "这一镜已改成只用文字控制，白模不再影响视频", en: "The shot is now controlled by text only; its blockout no longer reaches the video" },
   invalid: { zh: "记录不合法", en: "Invalid record" },
 };
 
 export const cameraSourceTerms: Record<WhiteboxCameraSource | CameraPatchSource, Term> = {
   auto: { zh: "自动", en: "Automatic" },
-  user_patch: { zh: "手控轨迹", en: "Hand-set path" },
-  desk: { zh: "预演台手调", en: "Set on the previs desk" },
+  user_patch: { zh: "手控运镜", en: "Hand-set camera" },
+  desk: { zh: "3D 预演台", en: "3D previs stage" },
   ai_replan_note: { zh: "一句话 AI 重规划", en: "AI re-plan from a note" },
 };
 
 export const rendererTerms: Record<WhiteboxRenderer, Term> = {
-  web: { zh: "网页白模", en: "Web whitebox (three.js)" },
-  blender: { zh: "Blender 白模", en: "Blender whitebox" },
-  studio_preview: { zh: "旧离线预演项目", en: "Old offline preview project" },
+  web: { zh: "新版白模", en: "Current blockout" },
+  blender: { zh: "旧版白模", en: "Older blockout" },
+  studio_preview: { zh: "旧版示意内容（不是真实生成）", en: "Old sample content (not really generated)" },
 };
 
 export const notRenderedTerms: Record<WhiteboxNotRenderedReason, Term> = {
-  l1_l2: { zh: "L1/L2 镜头不渲染白模", en: "L1/L2 shots have no whitebox" },
-  video_suppressed: { zh: "几何问题，白模视频已停用", en: "Whitebox video disabled (geometry issue)" },
-  missing_files: { zh: "白模文件缺失", en: "Whitebox files missing" },
-  no_stage03: { zh: "还没有 Stage 03 白模", en: "No Stage 03 whitebox yet" },
+  l1_l2: { zh: "这一镜只用文字控制，没有白模", en: "Controlled by text only: no blockout" },
+  video_suppressed: { zh: "几何问题，白模视频已停用", en: "Blockout video disabled (geometry issue)" },
+  missing_files: { zh: "白模文件缺失", en: "Blockout files missing" },
+  no_stage03: { zh: "还没有 03 白模", en: "No blockout yet" },
 };
 
 export const issueStageTerms: Record<WhiteboxIssueStage, Term> = {
@@ -323,7 +324,7 @@ export const issueCodeTerms: Record<string, Term> = {
   crane_amplitude: { zh: "升降幅度偏差", en: "Crane height change off" },
   orbit_amplitude: { zh: "环绕幅度偏差", en: "Orbit amount off" },
   camera_pitch: { zh: "俯仰偏差", en: "Camera tilt off" },
-  frustum_unresolved: { zh: "视锥未解决", en: "Camera view not worked out" },
+  frustum_unresolved: { zh: "机位视野没算出来", en: "Camera view not worked out" },
   draft_actor_collision: { zh: "人物相撞", en: "People bump into each other" },
   // Blender geometry checks (stage03_previs/spatial_agent.py rule names); 生成段 = Segment (glossary).
   geo_tiny_static_subject: { zh: "主体太小又几乎不动", en: "Subject tiny and nearly still" },
@@ -432,15 +433,19 @@ function seconds(t: number) {
   return String(Number(t.toFixed(2)));
 }
 
-/** e.g. "C03 · 约 1.2–3.4 秒". */
+/**
+ * e.g. "第 3 段 · 约 1.2–3.4 秒". The segment is named with callLabel (pass `callOrder`, the call ids in film order,
+ * for 「第 N 段」); the raw call id is never shown.
+ */
 export function segmentCaption(
-  video: { callId?: string | null; t0: number; t1: number; wholeFile?: boolean; approx?: boolean },
+  video: { callId?: string | null; t0: number; t1: number; wholeFile?: boolean; approx?: boolean; callOrder?: C2dOrder },
   lang: WhiteboxLang = hostLang(),
 ) {
   const range = video.wholeFile
     ? wbTerm("wholeFile", lang)
     : `${video.approx ? `${wbTerm("approx", lang)} ` : ""}${seconds(video.t0)}–${seconds(video.t1)} ${wbTerm("seconds", lang)}`;
-  return video.callId ? `${video.callId} · ${range}` : range;
+  const name = callLabel(video.callId, video.callOrder, lang);
+  return name ? `${name} · ${range}` : range;
 }
 
 export type BeatMedia =

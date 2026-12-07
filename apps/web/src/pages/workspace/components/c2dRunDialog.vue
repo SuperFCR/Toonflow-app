@@ -7,16 +7,20 @@
     :closeOnClickModal="false"
     @update:modelValue="(value: boolean) => emit('update:modelValue', value)">
     <div class="runDialog">
-      <p v-if="fromStage === 'upstream_01'" class="noticeText">剧本已保存。这次从 01 剧本开始重跑，后面的阶段按新剧本重新跑；已经花掉的钱不会退。</p>
-      <p v-if="readOnly" class="dangerText">项目正在运行（只读），停下后才能开始新的运行。</p>
+      <p v-if="fromStage === 'upstream_01'" class="noticeText">剧本已保存。这次从「01 剧本」开始重新生成，后面的阶段按新剧本重做；已经花掉的钱不会退。</p>
+      <p v-if="readOnly" class="dangerText">作品正在运行（只读），停下后才能开始新的运行。</p>
       <div class="cardGrid" :class="{ single: cards.length === 1 }">
         <section v-for="card in cards" :key="card.target" class="runCard">
           <h4>{{ card.title }}</h4>
           <p v-for="(line, i) in card.lines" :key="`d${i}`" class="descText">{{ line }}</p>
 
-          <div v-if="card.loading" class="mutedText">正在估价（只读，不调用大模型，不花钱）…</div>
+          <div v-if="card.loading" class="mutedText">正在估算费用（不花钱）…</div>
           <template v-else-if="card.error">
-            <div class="dangerText">估价失败，不能开始：{{ card.error }}</div>
+            <div class="dangerText">费用暂时估不出来，先不能开始。请稍后点「重新估价」。</div>
+            <details class="techDetails">
+              <summary>技术详情</summary>
+              <span>{{ card.error }}</span>
+            </details>
             <el-button size="small" text type="primary" @click="loadCard(card)">重新估价</el-button>
           </template>
           <template v-else-if="card.estimate">
@@ -30,8 +34,8 @@
               <table class="stageTable">
                 <tbody>
                   <tr v-for="stage in card.estimate.estimate.stages ?? []" :key="stage.stage" :class="{ idle: !stage.will_run }">
-                    <td>{{ stage.stage }} {{ stage.title_zh }}</td>
-                    <td>{{ stage.reason_zh || (stage.will_run ? "要跑" : "已是最新，跳过") }}</td>
+                    <td :title="stage.stage">{{ stageRowLabel(stage.stage, stage.title_zh) }}</td>
+                    <td>{{ stage.reason_zh || (stage.will_run ? "要做" : "已是最新") }}</td>
                     <td class="num">{{ formatStageCost(stage) }}</td>
                   </tr>
                 </tbody>
@@ -42,8 +46,12 @@
             <ul v-if="card.estimate.estimate.notes_zh?.length" class="noteList">
               <li v-for="(line, i) in card.estimate.estimate.notes_zh" :key="`n${i}`">{{ line }}</li>
             </ul>
-            <div v-for="(blocker, i) in card.estimate.estimate.blockers ?? []" :key="`b${i}`" class="dangerText">
-              不能开始{{ blocker.call_id ? `（${blocker.call_id}）` : "" }}：{{ blocker.message_zh || blocker.code }}
+            <div
+              v-for="(blocker, i) in card.estimate.estimate.blockers ?? []"
+              :key="`b${i}`"
+              class="dangerText"
+              :title="[blocker.call_id, blocker.code].filter(Boolean).join(' · ')">
+              {{ blockerText(blocker) }}
             </div>
           </template>
 
@@ -77,11 +85,13 @@ import {
   formatEstimateSpent,
   formatStageCost,
   getC2dEstimate,
+  type C2dBlocker,
   type C2dCostClass,
   type C2dEstimateResponse,
 } from "@toonflow/node-shared/c2dCost";
 import type { C2dJob } from "@toonflow/node-shared/c2dCameraEdit";
 import c2dSpendConfirm from "@toonflow/node-shared/c2dSpendConfirm";
+import { callLabel, errorMessage, hasChinese } from "./c2dStageBarLabels";
 
 // D7 A1: the only two ways to run (一键出片 / 先出预演给我看), or 开始出片 after a previs. Both call
 // scripts/c2d_run.py through runStart; each card shows its estimate, and the confirm button carries the amount.
@@ -105,6 +115,8 @@ const props = defineProps<{
   target?: C2dRunTarget | null;
   fromStage?: "upstream_01" | null;
   readOnly?: boolean;
+  /** Segment ids in film order (graph.calls04), for 「第 N 段」 in blocker lines. */
+  callOrder?: readonly string[];
 }>();
 
 const emit = defineEmits<{
@@ -127,8 +139,8 @@ function makeCard(target: C2dRunTarget): RunCard {
       button: "一键出片",
       actionLabel: "一键出片",
       lines: [
-        "从当前状态一路跑到成片，中途不停下等人确认。已经是最新的阶段直接跳过。",
-        "拍摄条件变了的生成段会自动重拍；终审不通过的段在次数上限内自动再拍（每段最多 2 条）。",
+        "从现在的进度一路做到成片，中途不停下等人确认。已经是最新的阶段直接跳过。",
+        "拍摄条件变了的生成段会自动重拍；终审不通过的段在次数上限内自动重拍（每段最多 2 条）。",
         "本次花费上限：确认时的已知最高估价，超过就自动停下等你确认；算不出的部分无法封顶。",
       ],
     };
@@ -140,8 +152,8 @@ function makeCard(target: C2dRunTarget): RunCard {
       button: "先出预演给我看",
       actionLabel: "先出预演",
       lines: [
-        "依次跑 01 剧本、02A 资产（生成图片和声音，付费媒体）、02B 分镜、03 白模和首帧复查，出完白模就停。",
-        "不写 04 视频提示词，不出开端图，不拍视频。之后在 3D 预演台调机位、套用都免费，再点「开始出片」。",
+        "依次做 01 剧本、02A 资产（生成图片和声音，付费媒体）、02B 分镜、03 白模（含检查每镜开头画面），出完白模就停。",
+        "不写 04 视频提示词，不出开端图，不拍视频。之后在分镜卡的「手控运镜」（3D 预演台）里调机位、套用都免费，再点「开始出片」。",
       ],
     };
   }
@@ -151,7 +163,7 @@ function makeCard(target: C2dRunTarget): RunCard {
     button: "开始出片",
     actionLabel: "开始出片",
     lines: [
-      "接着预演往下跑：03 编译、04 拍视频、05 剪辑。你在预演台调过的机位直接进入编译。",
+      "接着预演继续：写视频提示词、04 拍视频、05 终剪。你在 3D 预演台调好的机位会直接用上。",
       "本次花费上限：确认时的已知最高估价，超过就自动停下等你确认；算不出的部分无法封顶。",
     ],
   };
@@ -187,6 +199,27 @@ watch(() => [props.modelValue, props.projectId, props.target, props.fromStage] a
   for (const card of cards) void loadCard(card);
 }, { immediate: true });
 
+// Estimate rows by stage key (Code2Verse run_estimate STAGE_ROWS), named with the glossary stage names; a sub-step
+// goes after a dot. The raw key stays in the cell's title.
+const STAGE_ROW_LABELS: Record<string, string> = {
+  "01": "01 剧本",
+  "02A": "02A 资产（图片与声音）",
+  "02B": "02B 分镜",
+  "03": "03 白模 · 搭白模、检查每镜开头画面",
+  "04C": "04 视频 · 写提示词、出开端图",
+  "04": "04 视频 · 拍视频",
+  "05": "05 终剪",
+};
+
+function stageRowLabel(stage: string, title: string) {
+  return STAGE_ROW_LABELS[stage.toUpperCase()] ?? (hasChinese(title) ? title : "其他步骤");
+}
+
+function blockerText(blocker: C2dBlocker) {
+  const where = blocker.call_id ? `（${callLabel(blocker.call_id, props.callOrder)}）` : "";
+  return hasChinese(blocker.message_zh) ? `不能开始${where}：${blocker.message_zh}` : `不能开始${where}，请联系技术支持`;
+}
+
 function classTag(value: C2dCostClass) {
   return ({ free: "success", llm: "warning", paid: "danger" } as const)[value] ?? "danger";
 }
@@ -219,11 +252,11 @@ async function start(card: RunCard) {
       }),
     });
     if (!outcome.ok) return;
-    ElMessage.success(`已开始${card.title}。运行期间项目只读，阶段栏可以看到进度，也可以停止。`);
+    ElMessage.success(`已开始${card.title}。运行期间作品只读，阶段栏可以看到进度，也可以停止。`);
     emit("started", outcome.result.job ?? null, card.target);
     emit("update:modelValue", false);
   } catch (err) {
-    ElMessage.error(err instanceof Error ? err.message : "启动失败");
+    ElMessage.error(errorMessage("启动失败", err));
     void loadCard(card);
   }
 }
@@ -339,6 +372,19 @@ async function start(card: RunCard) {
   .dangerText {
     margin: 0;
     color: var(--el-color-danger);
+  }
+
+  .techDetails {
+    font-size: 12px;
+    color: var(--el-text-color-secondary);
+
+    summary {
+      cursor: pointer;
+    }
+
+    span {
+      word-break: break-all;
+    }
   }
 }
 </style>

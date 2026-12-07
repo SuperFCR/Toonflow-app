@@ -33,19 +33,19 @@
           <strong>{{ options?.category_zh || fixCategoryLabels[category] }} · 怎么修</strong>
           <el-button size="small" text @click="step = 'ask'">上一步</el-button>
         </div>
-        <div v-if="optionsLoading" class="mutedText">正在列出修法（只读，不调用大模型，不花钱）…</div>
+        <div v-if="optionsLoading" class="mutedText">正在列出修法（不调用大模型，不花钱）…</div>
         <div v-else-if="optionsError" class="dangerText">{{ optionsError }}</div>
         <template v-else-if="options">
           <div class="segmentLine">
-            <span>段 <code>{{ options.segment.callId }}</code></span>
+            <span :title="options.segment.callId">{{ segmentName(options.segment.callId) }}</span>
             <span>已拍 {{ options.segment.takes.used }}/{{ options.segment.takes.max }} 条</span>
-            <span v-if="options.segment.currentTakeId">当前用 {{ options.segment.currentTakeId }}</span>
+            <span v-if="options.segment.currentTakeId" :title="options.segment.currentTakeId">当前用{{ takeLabel(options.segment.currentTakeId) }}</span>
             <span v-if="options.segment.otherUsableTakes.length">还有 {{ options.segment.otherUsableTakes.length }} 条可免费换用</span>
           </div>
           <div v-if="options.segment.takes.used === 0" class="warnText">
             这段还没拍出生成版本，没有可返修的东西。改机位请用本镜的「手控运镜」（免费），再出片。
           </div>
-          <div v-else-if="options.segment.takes.left <= 0" class="warnText">这段已拍满 {{ options.segment.takes.max }} 条，只能换用已有版本或改剪辑。</div>
+          <div v-else-if="options.segment.takes.left <= 0" class="warnText">这段已拍满 {{ options.segment.takes.max }} 条，只能换用已有的生成版本或改剪辑。</div>
           <section v-if="options.recommended" class="optionCard recommended">
             <div class="optionHead">
               <el-tag size="small" type="success" effect="dark">推荐</el-tag>
@@ -87,7 +87,7 @@
           <el-button size="small" text @click="step = 'options'">上一步</el-button>
         </div>
         <template v-if="mode === 'reshoot'">
-          <p class="lead">不改机位，把你写的原因记成人工否决后重拍本段。重拍时附上你写的原因；不会换参考图，也不会按问题类型另加约束，不用大模型改写提示词。审片、终审等会调用大模型的步骤，下一步按本段实际情况列出。</p>
+          <p class="lead">不改机位，先记下你的不满意，再重拍本段。重拍时附上你写的原因；不会换参考图，也不会按问题类型另加约束，不用大模型改写提示词。审片、终审等会调用大模型的步骤，下一步按本段实际情况列出。</p>
           <el-radio-group v-if="category === 'people'" v-model="failureType" size="small">
             <el-radio-button value="action">{{ failureTypeLabels.action }}</el-radio-button>
             <el-radio-button value="character">{{ failureTypeLabels.character }}</el-radio-button>
@@ -112,21 +112,21 @@
         <div v-else-if="impactError" class="dangerText">{{ impactError }}</div>
         <template v-else-if="impact">
           <p v-if="!impact.exact" class="warnText">{{ wbTerm("inexactImpact") }}</p>
-          <p v-if="mode === 'swap'" class="lead">换用 {{ swapTakeId || "另一条生成版本" }}，再按当前剪辑导出成片。免费，不调用大模型；终审标为「需要重新审片」。</p>
-          <p v-if="mode === 'reedit'" class="lead">整片重新剪辑：调用大模型；在次数上限内可能触发付费补拍。</p>
+          <p v-if="mode === 'swap'" class="lead">换用{{ swapTakeId ? takeLabel(swapTakeId) : "另一条生成版本" }}，再按当前剪辑导出成片。免费，不调用大模型；终审标为「需要重新审片」。</p>
+          <p v-if="mode === 'reedit'" class="lead">整片重新剪辑：调用大模型；在次数上限内可能付费重拍。</p>
           <table v-if="impact.calls.length" class="impactTable">
             <thead>
               <tr><th>段</th><th>为什么受影响</th><th>要做什么</th><th>已用次数/上限</th><th>每次预计费用</th></tr>
             </thead>
             <tbody>
               <tr v-for="call in impact.calls" :key="call.call_id">
-                <td><code>{{ call.call_id }}</code><div class="mutedText">{{ call.shot_ids.join("、") }}</div></td>
+                <td :title="[call.call_id, ...call.shot_ids].join(' · ')">{{ segmentName(call.call_id, call.shot_ids) }}</td>
                 <td>
-                  {{ call.reason_zh || fixRoleLabels[call.role] || call.role }}
+                  {{ call.reason_zh || fixRoleLabels[call.role] || "受这次修改影响" }}
                   <div v-if="call.condition?.changed" class="warnText">条件已变{{ call.condition.reason ? `：${call.condition.reason}` : "" }}</div>
                 </td>
                 <td>
-                  {{ fixActionLabels[call.action] || call.action }}
+                  {{ fixActionLabels[call.action] || "其他处理" }}
                   <div v-if="call.action === 'reshoot' && call.opening_regen" class="mutedText">开端图要重画</div>
                 </td>
                 <td>{{ call.quota ? `${call.quota.used}/${call.quota.max}` : "—" }}</td>
@@ -135,7 +135,7 @@
             </tbody>
           </table>
           <p v-if="needsReshoot && !reshootCalls.length" class="warnText">
-            这次没有需要重拍的段<template v-if="mode === 'camera'">；只改白模的话，用预演台里的「{{ wbTerm("applyFree") }}」即可</template>。
+            这次没有需要重拍的段<template v-if="mode === 'camera'">；只改白模的话，用「{{ wbTerm("cameraDesk") }}」里的「{{ wbTerm("applyFree") }}」即可</template>。
           </p>
 
           <div v-if="planWarnings.length" class="noteList">
@@ -159,7 +159,7 @@
           <p v-if="needsReshoot" class="mutedText">{{ wbTerm("quotaNotReset").replace("{max}", String(quotaMax || "—")) }}。生成开始后不能中途取消，只能在两步之间停下。</p>
           <div v-if="impact.blockers.length" class="noteList">
             <div v-for="(blocker, i) in impact.blockers" :key="`b${i}`" class="dangerText">
-              不能开始{{ blocker.call_id ? `（${blocker.call_id}）` : "" }}：{{ blockerText(blocker) }}
+              不能开始{{ blocker.call_id ? `（${segmentName(blocker.call_id)}）` : "" }}：{{ blockerText(blocker) }}
             </div>
           </div>
         </template>
@@ -176,21 +176,26 @@
             <span v-if="item.state === 'ok'" class="okText">完成</span>
             <span v-else-if="item.state === 'failed'" class="dangerText">失败</span>
             <span v-if="item.llmCalls" class="mutedText">调用大模型 {{ item.llmCalls }} 次</span>
-            <div v-if="item.message" class="mutedText">{{ item.message }}</div>
+            <template v-if="item.message && item.state === 'failed'">
+              <div class="mutedText">这一步没成功，已停下</div>
+              <details class="mutedText"><summary>技术详情</summary>{{ item.message }}</details>
+            </template>
+            <div v-else-if="item.message" class="mutedText">{{ item.message }}</div>
           </li>
         </ol>
         <el-progress v-if="running" :percentage="job?.progress ?? 0" :strokeWidth="8" />
-        <p v-if="running" class="mutedText">{{ job?.message || "已提交…" }}　生成中途不能取消；关掉这个窗口不会停止作业，可在作业列表查看。</p>
+        <p v-if="running" class="mutedText">{{ job?.message || "已提交…" }}　生成中途不能取消；关掉这个窗口不会停止任务，进度会显示在顶部阶段栏右侧。</p>
         <div v-if="runError" class="dangerText">{{ runError }}</div>
         <template v-if="runResult && !running">
           <p v-if="runResult.ok" class="okText">
-            {{ mode === "swap" ? "已换用" : mode === "reedit" ? "已重新剪辑" : `已重拍${runResult.reshotCalls.length ? `：${runResult.reshotCalls.join("、")}` : "（没有段需要重拍）"}` }}，成片已重新导出。
+            {{ mode === "swap" ? "已换用" : mode === "reedit" ? "已重新剪辑" : `已重拍${runResult.reshotCalls.length ? `：${runResult.reshotCalls.map(id => segmentName(id)).join("、")}` : "（没有段需要重拍）"}` }}，成片已重新导出。
             <a v-if="runResult.finalVideo" :href="mediaUrl(runResult.finalVideo)" target="_blank" rel="noopener">打开成片</a>
           </p>
-          <p v-else class="dangerText">
-            停在：{{ runResult.stoppedAt ? fixStoppedAtLabels[runResult.stoppedAt] || runResult.stoppedAt : "未知步骤" }}{{ runResult.message ? `。${runResult.message}` : "" }}
-          </p>
-          <p v-if="runResult.ok && !runResult.revisionId" class="mutedText">这次没有返修记录（侧车较旧），不能对比和退回。</p>
+          <template v-else>
+            <p class="dangerText">停在：{{ runResult.stoppedAt ? fixStoppedAtLabels[runResult.stoppedAt] || "未知步骤" : "未知步骤" }}，这次没有做完。</p>
+            <details v-if="runResult.message" class="mutedText"><summary>技术详情</summary>{{ runResult.message }}</details>
+          </template>
+          <p v-if="runResult.ok && !runResult.revisionId" class="mutedText">这次没有返修记录（Studio 后端版本较旧），不能对比和退回。</p>
         </template>
       </template>
 
@@ -213,12 +218,12 @@
           </div>
           <div class="compareGrid">
             <figure>
-              <figcaption>修之前<template v-if="compareRow.compare?.before?.takeId"> · {{ compareRow.compare.before.takeId }}</template></figcaption>
+              <figcaption>修之前<template v-if="compareRow.compare?.before?.takeId"> · {{ takeLabel(compareRow.compare.before.takeId) }}</template></figcaption>
               <video v-if="beforeUrl" ref="beforeVideo" :src="beforeUrl" controls preload="metadata" class="compareVideo" />
               <div v-else class="missingMedia">没有修之前的画面</div>
             </figure>
             <figure>
-              <figcaption>修之后<template v-if="compareRow.compare?.after?.takeId"> · {{ compareRow.compare.after.takeId }}</template></figcaption>
+              <figcaption>修之后<template v-if="compareRow.compare?.after?.takeId"> · {{ takeLabel(compareRow.compare.after.takeId) }}</template></figcaption>
               <video v-if="afterUrl" ref="afterVideo" :src="afterUrl" controls preload="metadata" class="compareVideo" />
               <div v-else class="missingMedia">没有修之后的画面</div>
             </figure>
@@ -248,8 +253,8 @@
             <tr v-for="row in records" :key="row.id">
               <td>{{ formatTime(row.createdAt) }}</td>
               <td>{{ row.category_zh }} · {{ row.action_zh }}</td>
-              <td><code>{{ row.callIds.join("、") }}</code></td>
-              <td>{{ revisionStatusLabels[row.status] || row.status }}</td>
+              <td :title="row.callIds.join('、')">{{ row.callIds.map(id => segmentName(id)).join("、") }}</td>
+              <td>{{ revisionStatusLabels[row.status] || "未知" }}</td>
               <td>{{ revisionCostText(row) }}</td>
               <td class="rowActions">
                 <el-button size="small" text type="primary" @click="showCompare(row)">查看对比</el-button>
@@ -307,7 +312,8 @@ import {
 } from "element-plus";
 import { c2dReadOnlyTip, emitC2dRefresh, useC2dRunState } from "@toonflow/node-shared/c2dClient";
 import { costClassLabel, formatCost, type C2dCostClass, type C2dCostRange } from "@toonflow/node-shared/c2dCost";
-import { wbTerm } from "@toonflow/node-shared/c2dWhitebox";
+import { issueLabel, wbTerm } from "@toonflow/node-shared/c2dWhitebox";
+import { callLabel, shotLabel, takeLabel } from "@toonflow/node-shared/c2dLabels";
 import {
   C2dApiError,
   failureTypeLabels,
@@ -410,14 +416,14 @@ const categoryItems: { key: FixCategory; hint: string }[] = [
 const revisionStatusLabels: Record<string, string> = { running: "进行中", done: "已完成", failed: "失败", undone: "已退回" };
 
 const blockerLabels: Record<string, string> = {
-  quota_exhausted: "这段已拍满 2 条，只能换用已有版本或改剪辑",
+  quota_exhausted: "这段已拍满 2 条，只能换用已有的生成版本或改剪辑",
   budget_exceeded: "最低花费已超过预算剩余",
   busy: "这一段正在生成中",
-  not_compiled: "项目还没编译到 04，没有可重拍的段",
+  not_compiled: "还没写视频提示词，没有可以重拍的段",
 };
 
 const segmentCallId = computed(() => props.callId || options.value?.segment.callId || null);
-const dialogTitle = computed(() => `${wbTerm("fixSegment")}${segmentCallId.value ? ` · ${segmentCallId.value}` : ""}${props.shotId ? `（${props.shotId}）` : ""}`);
+const dialogTitle = computed(() => `${wbTerm("fixSegment")}${segmentCallId.value ? ` · ${segmentName(segmentCallId.value)}` : props.shotId ? ` · ${shotLabel(props.shotId)}` : ""}`);
 
 const impact = computed(() => impactRes.value?.impact ?? null);
 const reshootCalls = computed(() => impact.value?.calls.filter(call => call.action === "reshoot") ?? []);
@@ -469,9 +475,9 @@ const planWarnings = computed(() => {
   const lines: string[] = [];
   if (plan.allow_draft_video?.[shotId] === false) lines.push(`本镜：${wbTerm("draftVideoDropped")}`);
   const errors = (plan.issues?.[shotId] ?? []).filter(issue => issue.severity === "error");
-  if (errors.length) lines.push(`本镜几何检查有 ${errors.length} 个错误（只报告，不会自动改你的机位）：${errors.map(issue => issue.code).join("、")}`);
+  if (errors.length) lines.push(`本镜几何检查有 ${errors.length} 个错误（只报告，不会自动改你的机位）：${[...new Set(errors.map(issue => issueName(issue.code)))].join("、")}`);
   const renamed = Object.keys(plan.plate_renames ?? {});
-  if (renamed.length) lines.push(`同机位组的底图跟着变：${renamed.join("、")}`);
+  if (renamed.length) lines.push(`同机位组的底图跟着变：${renamed.map(id => shotLabel(id)).join("、")}`);
   return lines;
 });
 
@@ -491,7 +497,7 @@ const runSteps = computed(() => {
     const failed = rows.some(row => !row.ok);
     return {
       name,
-      label: fixStepLabels[name as FixStepName] || name,
+      label: fixStepLabels[name as FixStepName] || "其他步骤",
       state: failed ? "failed" : rows.length ? "ok" : "pending",
       llmCalls: rows.reduce((sum, row) => sum + (row.llmCalls || 0), 0),
       message: rows.map(row => row.message).filter(Boolean).join("；"),
@@ -539,16 +545,29 @@ function optionCost(opt: FixOption) {
 
 function optionButton(opt: FixOption) {
   switch (opt.next.type) {
-    case "openCutPanel": return "去剪辑面板";
-    case "openRollout": return "去发车卡";
-    case "openCard": return "去 02A 卡";
-    case "desk": return opt.next.fixMode === "camera" ? "打开预演台手调机位" : "下一步";
+    case "openCutPanel": return "去剪辑台";
+    case "openRollout": return "去视频卡";
+    case "openCard": return "去资产卡";
+    case "desk": return opt.next.fixMode === "camera" ? `打开「${wbTerm("cameraDesk")}」调机位` : "下一步";
     default: return opt.costClass === "free" ? "用这个修法（免费）" : "下一步：看影响和费用";
   }
 }
 
+// 「第 N 节拍第 M 镜」 from the segment id; a segment id of another shape names its shots, never the raw id.
+function segmentName(callId: string | null | undefined, shotIds?: readonly string[] | null) {
+  const label = callLabel(callId);
+  if (label && label !== callId) return label;
+  const shots = (shotIds ?? []).map(id => shotLabel(id)).filter(Boolean);
+  return shots.length ? shots.join("、") : "这一段";
+}
+
+function issueName(code: string) {
+  const label = issueLabel(code);
+  return label !== code ? label : "其他几何问题";
+}
+
 function blockerText(blocker: FixBlocker) {
-  return blockerLabels[blocker.code] || blocker.message_zh || blocker.code;
+  return blockerLabels[blocker.code] || blocker.message_zh || "原因不明，请联系技术支持";
 }
 
 function costCell(call: FixImpactCall) {
@@ -575,8 +594,8 @@ function revisionCostText(row: RevisionRow) {
 
 function undoBlockedText(row: RevisionRow) {
   if (row.status !== "done" || row.undo.possible) return "";
-  const reasons = row.undo.blockedBy.map(item => (typeof item === "string" ? item : item.reason_zh || item.path_zh || item.rel || item.revisionId || "")).filter(Boolean);
-  return `现在退不回：${reasons.join("；") || "之后又有改动碰过同样的文件"}。先退回更晚的那次返修。`;
+  const reasons = row.undo.blockedBy.map(item => (typeof item === "string" ? item : item.reason_zh || item.path_zh || "")).filter(Boolean);
+  return `现在退不回：${reasons.join("；") || "之后又有改动碰过同样的内容"}。先退回更晚的那次返修。`;
 }
 
 // v busts the media cache: the re-exported film keeps its path.
@@ -638,7 +657,7 @@ function chooseOption(opt: FixOption) {
   chosen.value = opt;
   const next = opt.next;
   if (next.type === "openCard") {
-    emit("navigate", { kind: "openCard", nodeId: next.nodeId, message: `已定位到 02A 卡：在卡上重新生成（付费，会先估价确认）。重做后，一键出片会重拍所有用到它的段。` });
+    emit("navigate", { kind: "openCard", nodeId: next.nodeId, message: "已定位到资产卡：在卡上重新生成（付费，会先估价确认）。重做后，一键出片会重拍所有用到它的段。" });
     emit("update:modelValue", false);
     return;
   }
@@ -646,7 +665,7 @@ function chooseOption(opt: FixOption) {
     emit("navigate", {
       kind: next.type,
       callId: next.callId,
-      message: next.type === "openRollout" ? `已定位到 ${next.callId} 的发车卡：改提示词、换模型或分辨率都在那里，重拍前会先估价确认。` : `已定位到剪辑面板：剪掉 ${next.callId} 的头尾后导出成片（免费，不调用大模型）。`,
+      message: next.type === "openRollout" ? `已定位到${segmentName(next.callId)}的视频卡：改提示词、换视频模型都在那里，重拍前会先估价确认。` : `已定位到剪辑台：剪掉${segmentName(next.callId)}的头尾后导出成片（免费，不调用大模型）。`,
     });
     emit("update:modelValue", false);
     return;
@@ -655,7 +674,7 @@ function chooseOption(opt: FixOption) {
     if (next.fixMode === "camera") {
       mode.value = "camera";
       if (!props.shotId) {
-        ElMessage.warning("手调机位要在这一段的分镜卡上做");
+        ElMessage.warning(`「${wbTerm("cameraDesk")}」要在这一段的分镜卡上做`);
         return;
       }
       deskVisible.value = true;
@@ -674,7 +693,7 @@ function chooseOption(opt: FixOption) {
   }
   if (next.mode === "camera") {
     if (!props.shotId) {
-      ElMessage.warning("手调机位要在这一段的分镜卡上做");
+      ElMessage.warning(`「${wbTerm("cameraDesk")}」要在这一段的分镜卡上做`);
       return;
     }
     deskVisible.value = true;
@@ -754,7 +773,7 @@ async function confirmRun() {
     job.value = done;
     emitC2dRefresh(props.projectId);
     if (done.status !== "succeeded") {
-      runError.value = done.error || done.message || "返修作业失败";
+      runError.value = done.error || done.message || "返修任务失败";
       return;
     }
     const result = done.result;
@@ -779,7 +798,7 @@ async function confirmRun() {
       await goImpact("影响范围或费用刚变了，以下是重新估算的结果，请再确认一次。");
       return;
     }
-    runError.value = err instanceof Error ? err.message : "返修作业失败";
+    runError.value = err instanceof Error ? err.message : "返修任务失败";
   } finally {
     running.value = false;
     waitAbort = null;
@@ -801,7 +820,7 @@ async function showCompareById(revisionId: string) {
   try {
     const rows = await fetchRevisions(props.callId ?? undefined);
     compareRow.value = rows.find(row => row.id === revisionId) ?? (await fetchRevisions()).find(row => row.id === revisionId) ?? null;
-    if (!compareRow.value) compareError.value = `找不到返修记录 ${revisionId}`;
+    if (!compareRow.value) compareError.value = "找不到这次返修记录";
   } catch (err) {
     compareError.value = err instanceof Error ? err.message : "读取返修记录失败";
   } finally {
@@ -838,7 +857,7 @@ function undoConfirmText(row: RevisionRow) {
   const used = takes ? `退回后，这段仍算已拍 ${takes.used} 条（每段最多 ${takes.max} 条）。` : "退回后，用掉的生成次数不会退回。";
   return [
     `退回「${row.category_zh} · ${row.action_zh}」：免费，不调用大模型。`,
-    "会恢复：这一段选用的生成版本、手调机位记录和对应的白模与编译结果、剪辑决策表和剪辑覆盖、成片文件。",
+    `会恢复：这一段选用的生成版本、${wbTerm("cameraDesk")}调的机位和对应的白模与视频提示词、剪辑决策表和切点、成片。`,
     "退不回来的：",
     `· 已经花掉的钱（${revisionCostText(row)}）；`,
     `· 用掉的生成次数：${used}`,
@@ -875,9 +894,13 @@ async function undoRevision(row: RevisionRow) {
   } catch (err) {
     const conflict = undoConflictOf(err);
     if (conflict) {
-      const newer = conflict.newerRevisions.map(item => (typeof item === "string" ? item : item.id)).join("、");
-      const files = conflict.conflicts.map(item => item.path_zh || item.rel).join("、");
-      ElMessage.warning(`先退回更晚的那次返修${newer ? `（${newer}）` : ""}：之后又有改动碰过同样的文件${files ? `（${files}）` : ""}。`);
+      const newer = conflict.newerRevisions
+        .map(item => records.value.find(rec => rec.id === (typeof item === "string" ? item : item.id)))
+        .map(rec => (rec ? `${formatTime(rec.createdAt)} 的返修` : ""))
+        .filter(Boolean)
+        .join("、");
+      const files = conflict.conflicts.map(item => item.path_zh || "").filter(Boolean).join("、");
+      ElMessage.warning(`先退回更晚的那次返修${newer ? `（${newer}）` : ""}：之后又有改动碰过同样的内容${files ? `（${files}）` : ""}。`);
       return;
     }
     ElMessage.error(err instanceof Error ? err.message : "退回失败");
@@ -889,7 +912,7 @@ async function undoRevision(row: RevisionRow) {
 // ---- closing ----
 async function beforeClose(done: () => void) {
   if (running.value) {
-    const ok = await ElMessageBox.confirm("返修作业会在后台继续（包括付费重拍），关掉窗口不会停止它，可在作业列表查看。确定关闭？", "关闭返修窗口", {
+    const ok = await ElMessageBox.confirm("返修任务会在后台继续（包括付费重拍），关掉窗口不会停止它，进度会显示在顶部阶段栏右侧。确定关闭？", "关闭返修窗口", {
       confirmButtonText: "关闭窗口",
       cancelButtonText: "留在这里",
       type: "warning",
@@ -898,7 +921,7 @@ async function beforeClose(done: () => void) {
     }).then(() => true, () => false);
     if (!ok) return;
     waitAbort?.abort();
-    ElMessage.info("返修作业仍在后台运行，可在作业列表查看");
+    ElMessage.info("返修任务仍在后台运行，进度会显示在顶部阶段栏右侧");
   }
   beforeVideoEl.value?.pause();
   afterVideoEl.value?.pause();

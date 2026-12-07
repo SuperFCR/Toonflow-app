@@ -12,9 +12,9 @@
           @click.stop="handleDirectReroll">
           {{ card.mediaUrl ? "🎲 重抽（付费）" : "✨ 生成（付费）" }}
         </el-button>
-        <el-button size="small" :disabled="readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click.stop="openTweakDialog">✏️ 改词</el-button>
+        <el-button size="small" :disabled="readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click.stop="openTweakDialog">✏️ 改提示词</el-button>
         <el-button size="small" :loading="busy" :disabled="readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click.stop="fileInputRef?.click()">📤 上传（免费）</el-button>
-        <el-button size="small" @click.stop="openHistory">🕘 {{ card.versionCount ?? 0 }}</el-button>
+        <el-button size="small" title="卡片版本（切换免费）" @click.stop="openHistory">🕘 {{ card.versionCount ?? 0 }}</el-button>
         <el-button size="small" :type="card.locked ? 'success' : 'default'" :disabled="readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click.stop="toggleLock">
           {{ card.locked ? "🔓 解锁（免费）" : "🔒 锁定（免费）" }}
         </el-button>
@@ -23,13 +23,13 @@
 
     <div class="c2dVisualCard">
       <div class="metaLine">
-        <span class="subLabel">{{ card.subtitle || card.category }}</span>
-        <span v-if="card.sourceType === 'user_ref'" class="miniPill userRef">覆盖</span>
-        <span v-if="card.beforeLine" class="miniPill beforeLine">镜前</span>
+        <span class="subLabel">{{ card.subtitle || (card.category ? enumLabel("cardCategory", card.category) : "") }}</span>
+        <span v-if="card.sourceType === 'user_ref'" class="miniPill userRef">你上传的</span>
+        <span v-if="card.beforeLine" class="miniPill beforeLine">出场前造型</span>
       </div>
 
       <div v-if="card.parentUpdatedNotice" class="noticeBar">
-        ⚠️ {{ card.parentUpdatedNotice.message || "父卡已更新，本卡受锁定/覆盖保护" }}
+        ⚠️ {{ card.parentUpdatedNotice.message || "来源图已更新；这张卡已锁定或用的是你上传的图，没有跟着重画" }}
       </div>
 
       <div class="mediaViewport" :class="aspectClass">
@@ -37,7 +37,7 @@
         <div v-else class="emptyGlass">
           <span class="emptyIcon">{{ categoryGlyph }}</span>
           <strong class="emptyState">{{ emptyStateText }}</strong>
-          <small v-if="card.category !== 'style'" class="emptyModel">{{ card.model || "单集模型锁待定" }}</small>
+          <small v-if="card.category !== 'style'" class="emptyModel" :title="modelKeys || undefined">{{ card.model ? `出图模型：${modelName}` : "还没选定出图模型" }}</small>
         </div>
 
         <span class="cornerBadge topLeft">{{ card.aspect || "3:4" }}</span>
@@ -50,23 +50,23 @@
             @pointerdown.stop
             @click.stop="viewerVisible = true">🔍</button>
           <span v-if="card.status === 'needs_attention'" class="cornerBadge danger">🚨</span>
-          <span v-if="card.executionMode === 'dry_preview'" class="cornerBadge dryBadge" title="旧离线预演项目留下的占位图，不是真实生成">旧离线占位</span>
+          <span v-if="card.executionMode === 'dry_preview'" class="cornerBadge dryBadge" :title="enumLabel('executionMode', 'dry_preview')">旧版示意</span>
           <span v-if="card.locked" class="cornerBadge locked">🔒</span>
-          <span v-if="card.activeVersionId" class="cornerBadge">{{ card.activeVersionId }}</span>
+          <span v-if="card.activeVersionId" class="cornerBadge" :title="card.activeVersionId">{{ cardVersionLabel(card.activeVersionId) }}</span>
         </div>
       </div>
 
       <div v-if="card.status === 'needs_attention'" class="noticeBar" role="alert">
-        {{ card.lastError || "资产未通过质检" }}
-        <small v-if="card.gateSummary">L1: {{ card.gateSummary.l1_status }} · ArcFace {{ card.gateSummary.arcface_score ?? (card.gateSummary.arcfaceNote || "未记录") }}<template v-if="card.gateSummary.arcface_score != null && card.gateSummary.arcface_embedding_model"> · {{ card.gateSummary.arcface_embedding_model }}</template></small>
-        <small v-if="card.gateSummary?.arcfaceNote && card.gateSummary.arcface_score != null">{{ card.gateSummary.arcfaceNote }}</small>
+        <span :title="card.lastError || undefined">{{ attentionText }}</span>
+        <small v-if="card.gateSummary" :title="gateTip">自动审图：{{ reviewStatusText(card.gateSummary.l1_status) }}<template v-if="card.gateSummary.arcface_score != null"> · 人脸相似度 {{ Number(card.gateSummary.arcface_score).toFixed(2) }}</template></small>
+        <small v-if="card.gateSummary?.arcfaceNote">{{ faceNote }}</small>
         <small v-if="card.gateSummary?.defects?.length">{{ card.gateSummary.defects.join(" · ") }}</small>
       </div>
-      <div v-if="card.status === 'deferred' && card.writeback" class="noticeBar">
-        04 已用镜头 {{ card.writeback.shotId || "?" }}（{{ card.writeback.producerCall || "?" }}）尾帧回写，图为回写结果
+      <div v-if="card.status === 'deferred' && card.writeback" class="noticeBar" :title="[card.writeback.shotId, card.writeback.producerCall].filter(Boolean).join(' · ')">
+        这张图取自{{ shotLabel(card.writeback.shotId) || "某一镜" }}视频的最后一帧
       </div>
-      <div v-else-if="card.status === 'deferred'" class="noticeBar">等待镜后尾帧回写</div>
-      <c2dProvenance :provenance="card.provenance" :basePrompt="card.basePrompt" :title="card.title || card.cardId" :note="card.gateSummary?.arcfaceNote" />
+      <div v-else-if="card.status === 'deferred'" class="noticeBar">等视频拍完后，从最后一帧取图</div>
+      <c2dProvenance :provenance="card.provenance" :basePrompt="card.basePrompt" :title="cardName" :note="faceNote || undefined" />
       <div class="summaryRow">
         <span class="summaryText" :title="card.summary">{{ card.summary || "暂无资产描述" }}</span>
         <el-button
@@ -90,32 +90,30 @@
 
   <el-image-viewer v-if="viewerVisible && shownMediaUrl" :urlList="[shownMediaUrl]" teleported @close="viewerVisible = false" />
 
-  <el-dialog v-model="tweakVisible" :title="`微调提示词并重抽 · ${card.title || card.cardId}`" width="580px" appendToBody>
+  <el-dialog v-model="tweakVisible" :title="`改提示词并重抽 · ${cardName}`" width="580px" appendToBody>
     <div class="tweakDialogBody">
       <div class="modeBar">
-        <span class="engineMeta">
-          {{ card.provider || "image" }} · {{ card.model || "default" }}
-        </span>
+        <span class="engineMeta" :title="modelKeys">出图模型：{{ modelName }}</span>
         <span class="costHint">重抽是付费媒体，先估价再确认</span>
       </div>
 
       <div class="promptSection">
-        <div class="sectionLabel">{{ card.basePromptLabel || "底层基准英文 Prompt" }}</div>
-        <div class="basePromptBox">{{ card.basePrompt || card.promptText || "（由 Stage 01 view_2a 自动组装英文生图提示词）" }}</div>
-        <div class="liveNote">重抽由 02A 流水线按当前剧本重新拼 prompt，再追加下面的微调。</div>
+        <div class="sectionLabel">{{ card.basePromptLabel || "生成用的英文提示词（原文）" }}</div>
+        <div class="basePromptBox">{{ card.basePrompt || card.promptText || "（还没有记录；重抽时会按 01 剧本自动写英文提示词）" }}</div>
+        <div class="liveNote">重抽时会按当前剧本重新写提示词，再加上你下面写的修改说明。</div>
       </div>
 
       <div v-if="card.promptOverride" class="activeOverrideNote">
-        <strong>当前已生效英文微调：</strong>{{ card.promptOverride }}
+        <strong>目前在用的修改说明（英文）：</strong>{{ stripPromptTag(card.promptOverride) }}
       </div>
 
       <div class="promptSection">
-        <div class="sectionLabel">补充 / 微调指令（可选，留空即按原 Prompt 重抽）</div>
+        <div class="sectionLabel">修改说明（可选；留空就按原提示词重抽）</div>
         <el-input
           v-model="promptPatch"
           type="textarea"
           :rows="4"
-          placeholder="输入外观 / 光影 / 材质修改说明（支持中文或英文；引号外的中文自动译为英文追加到底层 Prompt，引号内台词/看板文字原样保留）" />
+          placeholder="写外观、光线、材质要怎么改（中文或英文都行；引号外的中文会自动翻成英文加进提示词，引号里的台词和招牌文字原样保留）" />
       </div>
     </div>
     <template #footer>
@@ -124,22 +122,22 @@
         v-if="card.promptOverride || card.promptNote || promptPatch.trim()"
         :loading="busy"
         :disabled="readOnly"
-        @click="confirmTweakReroll(true)">清空微调并重抽（付费）</el-button>
+        @click="confirmTweakReroll(true)">清空修改说明并重抽（付费）</el-button>
       <el-button type="primary" :loading="busy" :disabled="readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click="confirmTweakReroll(false)">
-        按微调重抽（付费，先估价）
+        按修改说明重抽（付费，先估价）
       </el-button>
     </template>
   </el-dialog>
 
-  <el-dialog v-model="historyVisible" :title="`候选版本历史（切换免费） · ${card.title || card.cardId}`" width="620px" appendToBody>
+  <el-dialog v-model="historyVisible" :title="`卡片版本（切换免费） · ${cardName}`" width="620px" appendToBody>
     <div class="historyGrid">
       <div v-for="ver in historyVersions" :key="ver.versionId" class="historyItem" :class="{ activeVer: ver.active }">
         <img v-if="ver.mediaUrl" :src="ver.mediaUrl" class="histThumb" />
-        <div class="histMeta">
-          <strong>{{ ver.versionId }} ({{ ver.sourceType }})</strong>
-          <small>{{ ver.model || "default" }}</small>
+        <div class="histMeta" :title="[ver.versionId, ver.sourceType, ver.model].filter(Boolean).join(' · ')">
+          <strong>{{ cardVersionLabel(ver.versionId) }}<template v-if="ver.sourceType"> · {{ enumLabel("cardSource", ver.sourceType) }}</template></strong>
+          <small v-if="ver.model && ver.sourceType !== 'user_ref'">{{ enumLabel("mediaModel", ver.model) }}</small>
           <el-button size="small" type="primary" :disabled="ver.active || readOnly" :title="readOnly ? c2dReadOnlyTip : ''" :loading="busy" @click="revertTo(ver.versionId)">
-            {{ ver.active ? "当前生效" : "切回此版（免费）" }}
+            {{ ver.active ? "正在用" : "换回这一版（免费）" }}
           </el-button>
         </div>
       </div>
@@ -154,6 +152,7 @@ import { IconUserScan } from "@tabler/icons-vue";
 import { ElButton, ElDialog, ElImageViewer, ElInput, ElMessage } from "element-plus";
 import { nodeSkeleton, nodeTools, useNode, z, type NodeHandle } from "@toonflow/nodes-scaffold/runtime";
 import {
+  c2dErrorText,
   c2dGet,
   c2dPost,
   c2dReadOnlyTip,
@@ -164,6 +163,7 @@ import {
 } from "@toonflow/node-shared/c2dClient";
 import c2dSpendConfirm from "@toonflow/node-shared/c2dSpendConfirm";
 import c2dProvenance, { type C2dProvenance } from "@toonflow/node-shared/c2dProvenance";
+import { cardVersionLabel, enumLabel, hasChinese, hasEnumLabel, shotLabel } from "@toonflow/node-shared/c2dLabels";
 
 type VisualCardData = {
   projectId?: string;
@@ -210,12 +210,12 @@ defineOptions({
   inheritAttrs: false,
   icon: IconUserScan,
   handles: [
-    { id: "scriptIn", type: "target", dataType: "*", label: "上游输入" },
-    { id: "assetOut", type: "source", dataType: "*", label: "资产血缘输出" },
+    { id: "scriptIn", type: "target", dataType: "*", label: "来自剧本" },
+    { id: "assetOut", type: "source", dataType: "*", label: "交给用到它的卡" },
   ] satisfies NodeHandle[],
 });
 
-const { node, nodeProps, outputs } = useNode({ label: "02A 视觉卡" });
+const { node, nodeProps, outputs } = useNode({ label: "02A 资产卡" });
 const localCardOverride = ref<VisualCardData | null>(null);
 watch(() => (node.data as { c2d?: VisualCardData }).c2d, () => {
   localCardOverride.value = null;
@@ -223,14 +223,47 @@ watch(() => (node.data as { c2d?: VisualCardData }).c2d, () => {
 const card = computed<VisualCardData>(() => localCardOverride.value ?? ((node.data as { c2d?: VisualCardData }).c2d ?? {}));
 
 const shownMediaUrl = computed(() => card.value.mediaUrl || card.value.writeback?.mediaUrl || "");
+// The card's name in dialogs and toasts; the card id is never shown.
+const cardName = computed(() => card.value.title || (card.value.category ? enumLabel("cardCategory", card.value.category) : "这张卡"));
+// Model display name (raw provider / model keys stay in the title).
+const modelKeys = computed(() => [card.value.provider, card.value.model].filter(Boolean).join(" / "));
+// "user_ref" only says the current image was uploaded; it is not the model a re-roll uses.
+const modelName = computed(() => {
+  const keys = [card.value.model, card.value.provider].filter((v): v is string => Boolean(v) && v !== "user_ref");
+  const known = keys.find(v => hasEnumLabel("mediaModel", v));
+  return known || keys.length ? enumLabel("mediaModel", known ?? keys[0]) : "默认模型";
+});
+// The needs-attention bar: a Chinese error as it is, a raw (English or machine-code) one in plain words; raw text in the title.
+const attentionText = computed(() => {
+  const err = card.value.lastError;
+  return err ? c2dErrorText(new Error(err), "上次生成出错了") : "资产没通过质检";
+});
+// The sidecar's ArcFace note, worded like the rest of the card (人脸相似度).
+const faceNote = computed(() => String(card.value.gateSummary?.arcfaceNote || "").replace(/ArcFace\s*分数/g, "人脸相似度"));
 const emptyStateText = computed(() => {
   if (card.value.category === "style" && card.value.producer === "text_only") return "纯文字画风说明，没有生成过图片";
   const st = card.value.status;
-  if (st === "deferred") return "等待镜后尾帧回写";
-  if (st === "disabled") return "保留关闭";
-  if (st === "needs_attention") return "需重抽或人工覆盖";
-  return "待生成 / 上传参考";
+  if (st === "deferred") return "等视频拍完后，从最后一帧取图";
+  if (st === "disabled") return "暂不使用";
+  if (st === "needs_attention") return "需要重抽，或上传你自己的图";
+  return "待生成，或上传参考图";
 });
+// 自动审图 (L1) result; the raw status, score and embedding model stay in the tooltip.
+const REVIEW_STATUS: Record<string, string> = {
+  passed: "通过",
+  rejected: "未通过",
+  failed: "出错",
+  skipped: "没做",
+  skipped_user_ref: "你上传的图不审",
+  planned: "还没做",
+};
+const reviewStatusText = (status?: string) => (status && REVIEW_STATUS[status]) || "结果未记录";
+const gateTip = computed(() => {
+  const g = card.value.gateSummary;
+  return g ? [g.l1_status, g.arcface_score != null ? `ArcFace ${g.arcface_score}` : "", g.arcface_embedding_model].filter(Boolean).join(" · ") : "";
+});
+/** The override as written, without the pipeline's mode tag (EDIT_SELF: / REPLACE_T2I: / REPLACE:). */
+const stripPromptTag = (text?: string) => String(text || "").replace(/^\s*(?:EDIT_SELF|REPLACE_T2I|REPLACE)\s*:\s*/i, "");
 
 const aspectClass = computed(() => {
   const asp = String(card.value.aspect || "3:4").trim();
@@ -284,24 +317,24 @@ type PaidOp = "generate_one" | "reroll_one";
 type CardOpResult = { card?: VisualCardData; circuitBroken?: boolean; error?: string; translatedPromptOverride?: string };
 
 function opError(err: unknown, fallback: string) {
-  return isProjectRunningError(err) ? c2dReadOnlyTip : err instanceof Error ? err.message : fallback;
+  return isProjectRunningError(err) ? c2dReadOnlyTip : c2dErrorText(err, fallback);
 }
 
 /** Estimate → confirm with the amount → cardOp with confirmSpend. Resolves null when the user did not confirm. */
 async function confirmPaidCardOp(op: PaidOp, body: Record<string, unknown>, signal?: AbortSignal) {
   const projectId = card.value.projectId;
   const cardId = card.value.cardId;
-  if (!projectId || !cardId) throw new Error("缺少卡片上下文");
+  if (!projectId || !cardId) throw new Error("找不到这张卡的信息，请刷新后再试");
   if (readOnly.value) throw new Error(c2dReadOnlyTip);
   if (!spendConfirm.value) throw new Error("确认窗口没有就绪，没有开始生成");
   const label = op === "generate_one" ? "生成这张图" : "重抽这张图";
   const outcome = await spendConfirm.value.run({
-    title: `${label} · ${card.value.title || cardId}`,
+    title: `${label} · ${cardName.value}`,
     actionLabel: label,
     request: { projectId, kind: "cardOp", params: { cardId, op } },
     lines: [
-      `${card.value.provider || "image"} · ${card.value.model || "default"}：生成新版本并设为当前生效版本，旧版本留在历史里，可以免费切回。`,
-      "引用这张卡的镜头会标为「条件已变」；之后点「一键出片」会自动重拍它们（付费，先估价确认）。",
+      `出图模型：${modelName.value}。会生成新的卡片版本，并设为正在用的版本；旧版本留在「卡片版本」里，可以免费换回。`,
+      "用到这张卡的段会标为「条件已变·待人工确认」；之后点「一键出片」会自动重拍它们（付费，先估价确认）。",
     ],
     signal,
     exec: estimateToken => c2dPost<CardOpResult>("cardOp", { projectId, cardId, op, ...body, confirmSpend: true, estimateToken }),
@@ -319,12 +352,14 @@ async function runCardOp(op: PaidOp, extraPrompt?: string, clearPromptOverride =
     });
     if (!res) return false;
     if (res.card) localCardOverride.value = { ...card.value, ...res.card };
+    const version = res.card?.activeVersionId ? cardVersionLabel(res.card.activeVersionId) : "新的版本";
     if (res.circuitBroken) {
-      ElMessage.warning(`单卡已熔断保护: ${res.error || res.card?.lastError || "请尝试微调提示词或上传参考图"}`);
+      const why = [res.error, res.card?.lastError].find(hasChinese) || "可以改提示词再试，或上传参考图";
+      ElMessage.warning(`这张卡连续生成失败，已停止自动重试：${why}`);
     } else if (res.translatedPromptOverride) {
-      ElMessage.success(`${card.value.cardId} 已自动转译微调词并更新至 ${res.card?.activeVersionId || "新版"}`);
+      ElMessage.success(`「${cardName.value}」已更新到${version}（你的修改说明已自动翻成英文）`);
     } else {
-      ElMessage.success(`${card.value.cardId} 已更新至 ${res.card?.activeVersionId || "新版"}`);
+      ElMessage.success(`「${cardName.value}」已更新到${version}`);
     }
     emitC2dRefresh(card.value.projectId);
     return true;
@@ -372,7 +407,7 @@ async function onUploadFile(ev: Event) {
       uploadFilename: file.name,
     });
     if (res.card) localCardOverride.value = { ...card.value, ...res.card };
-    ElMessage.success("已上传覆盖并自动完成中性灰归一化与锁定");
+    ElMessage.success("已用你上传的图替换并锁定");
     emitC2dRefresh(card.value.projectId);
   } catch (err) {
     ElMessage.error(opError(err, "上传失败"));
@@ -394,7 +429,7 @@ async function toggleLock() {
     if (res.card) localCardOverride.value = { ...card.value, ...res.card };
     emitC2dRefresh(card.value.projectId);
   } catch (err) {
-    ElMessage.error(opError(err, "锁定切换失败"));
+    ElMessage.error(opError(err, card.value.locked ? "解锁失败" : "锁定失败"));
   } finally {
     busy.value = false;
   }
@@ -410,7 +445,7 @@ async function openHistory() {
     });
     historyVersions.value = res.versions || [];
   } catch (err) {
-    ElMessage.error(err instanceof Error ? err.message : "读取历史失败");
+    ElMessage.error(c2dErrorText(err, "读取卡片版本失败"));
   }
 }
 
@@ -425,11 +460,11 @@ async function revertTo(versionId: string) {
       versionId,
     });
     if (res.card) localCardOverride.value = { ...card.value, ...res.card };
-    ElMessage.success(`已切回 ${versionId}（免费）`);
+    ElMessage.success(`已换回${cardVersionLabel(versionId)}（免费）`);
     await openHistory();
     emitC2dRefresh(card.value.projectId);
   } catch (err) {
-    ElMessage.error(opError(err, "版本回退失败"));
+    ElMessage.error(opError(err, "换回这一版失败"));
   } finally {
     busy.value = false;
   }
@@ -449,7 +484,7 @@ nodeTools.register({
   async execute(args, { signal }) {
     const projectId = card.value.projectId;
     const cardId = card.value.cardId;
-    if (!projectId || !cardId) throw new Error("缺少卡片上下文");
+    if (!projectId || !cardId) throw new Error("找不到这张卡的信息，请刷新后再试");
     if (readOnly.value) throw new Error(c2dReadOnlyTip);
     if (args.op === "generate_one" || args.op === "reroll_one") {
       const res = await confirmPaidCardOp(args.op, args.promptPatch ? { promptPatch: args.promptPatch } : {}, signal);

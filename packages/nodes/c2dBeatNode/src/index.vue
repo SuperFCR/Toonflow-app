@@ -9,13 +9,15 @@
 
     <div class="c2dBeatCard">
       <div class="badgeRow">
-        <el-tag size="small" type="primary">{{ beat.shotSize }} · {{ beat.cameraMotion }}</el-tag>
-        <el-tag size="small" type="info">{{ beat.controlLevel || "L2" }}</el-tag>
-        <el-tag v-if="beat.cameraYawDeg" size="small" type="info">🧭 {{ beat.cameraYawDeg }}°</el-tag>
-        <el-tag v-if="(beat.audioHandleSec ?? 0) > 0" size="small" type="success">
-          L-cut +{{ beat.audioHandleSec }}s
+        <el-tag size="small" type="primary" :title="[beat.shotSize, beat.cameraMotion].filter(Boolean).join(' · ')">
+          {{ enumLabel("shotSize", beat.shotSize) }} · {{ enumLabel("cameraMove", beat.cameraMotion) }}
         </el-tag>
-        <el-tag v-if="beat.onerTag" size="small" type="warning">🔗 {{ beat.onerTag }}</el-tag>
+        <el-tag size="small" type="info" :title="beat.controlLevel || 'L2'">{{ enumLabel("controlLevel", beat.controlLevel || "L2") }}</el-tag>
+        <el-tag v-if="beat.cameraYawDeg" size="small" type="info">🧭 {{ beat.cameraYawDeg }}°</el-tag>
+        <el-tag v-if="(beat.audioHandleSec ?? 0) > 0" size="small" type="success" title="这一镜的声音延后到下一镜的画面里再切（L 切）">
+          声音延后 {{ beat.audioHandleSec }} 秒切
+        </el-tag>
+        <el-tag v-if="beat.onerTag" size="small" type="warning" :title="beat.onerTag">🔗 {{ enumLabel("transition", beat.onerTag) }}</el-tag>
         <el-tag v-if="beat.masterAudioSync" size="small" type="danger">🎵 {{ beatLabel("beatLock") }}</el-tag>
       </div>
 
@@ -25,7 +27,7 @@
         <el-tooltip v-if="wbIssues.length" placement="top" :showArrow="false" :popperStyle="{ maxWidth: '300px', lineHeight: '1.6' }">
           <template #content>
             <div v-for="(issue, i) in wbIssues.slice(0, TIP_ISSUES)" :key="i">
-              {{ severityLabel(issue.severity) }} · {{ issueLabel(issue.code) }}{{ issue.entity ? ` · ${issue.entity}` : "" }}
+              {{ severityLabel(issue.severity) }} · {{ issueName(issue.code) }}
             </div>
             <div v-if="wbIssues.length > TIP_ISSUES">{{ wbTerm("moreIssues").replace("{n}", String(wbIssues.length)) }}</div>
           </template>
@@ -59,7 +61,7 @@
 
       <div v-if="wb && sceneReview && (sceneReview.pending || reviewing)" class="cameraRow nodrag nopan" @pointerdown.stop>
         <el-tooltip :content="sceneReviewTip" placement="top" :showArrow="false" :popperStyle="{ maxWidth: '320px', lineHeight: '1.6' }">
-          <el-tag size="small" type="warning" effect="plain">{{ sceneReviewStateLabel(sceneReview.state) }} · {{ sceneReview.sceneId }}</el-tag>
+          <el-tag size="small" type="warning" effect="plain" :title="sceneReview.sceneId">{{ sceneReviewStateLabel(sceneReview.state) }} · {{ sceneLabel(sceneReview.sceneId) }}</el-tag>
         </el-tooltip>
         <el-button
           v-if="sceneReview.canRequest"
@@ -88,14 +90,18 @@
       </div>
       <div v-if="media.kind !== 'none' && wbNotice" class="wbHint">{{ notRenderedLabel(wbNotice) }}</div>
 
-      <div v-if="beat.cameraPerspective || beat.secondaryMotion" class="goalText">{{ beat.cameraPerspective }} · {{ beat.secondaryMotion }}</div>
-      <div v-if="beat.masterAudioBinding?.track_id" class="goalText">{{ beatLabel("masterTrack") }} {{ beat.masterAudioBinding.track_id }} [{{ beat.masterAudioBinding.audio_t0 }}–{{ beat.masterAudioBinding.audio_t1 }}] {{ beat.masterAudioBinding.lyric_excerpt }}</div>
-      <div v-if="beat.transitionFromPrev?.cut_motivation" class="goalText">{{ beat.cutTransition }} · {{ beat.transitionFromPrev.cut_motivation }}</div>
+      <div v-if="beat.cameraPerspective || beat.secondaryMotion" class="goalText" :title="[beat.cameraPerspective, beat.secondaryMotion].filter(Boolean).join(' · ')">
+        {{ [beat.cameraPerspective ? enumLabel("cameraAngle", beat.cameraPerspective) : "", beat.secondaryMotion ? enumLabel("cameraMove", beat.secondaryMotion) : ""].filter(Boolean).join(" · ") }}
+      </div>
+      <div v-if="beat.masterAudioBinding?.track_id" class="goalText" :title="beat.masterAudioBinding.track_id">{{ beatLabel("masterTrack") }} {{ beat.masterAudioBinding.audio_t0 }}–{{ beat.masterAudioBinding.audio_t1 }} 秒 {{ beat.masterAudioBinding.lyric_excerpt }}</div>
+      <div v-if="beat.transitionFromPrev?.cut_motivation" class="goalText" :title="[beat.cutTransition, beat.transitionFromPrev.cut_motivation].filter(Boolean).join(' · ')">
+        {{ [enumLabel("transition", beat.cutTransition), hasChinese(beat.transitionFromPrev.cut_motivation) ? beat.transitionFromPrev.cut_motivation : ""].filter(Boolean).join(" · ") }}
+      </div>
       <div class="goalText">{{ beat.goal || beatLabel("goalPlaceholder") }}</div>
       <div v-if="beat.studioNote" class="noteText">📝 {{ beat.studioNote }}</div>
 
       <div class="footerRow">
-        <span class="metaText">{{ beat.sceneId }} · {{ beat.durationSec }}s</span>
+        <span class="metaText" :title="[beat.shotId, beat.sceneId].filter(Boolean).join(' · ')">{{ sceneLabel(beat.sceneId) }} · {{ beat.durationSec }} 秒</span>
         <div class="footerBtns nodrag nopan" @pointerdown.stop>
           <el-button size="small" text @click.stop="highlightUpstream">🔗 {{ beatLabel("lineage") }}</el-button>
         </div>
@@ -103,11 +109,11 @@
     </div>
   </nodeSkeleton>
 
-  <el-dialog v-model="detailVisible" :title="`${wbTerm('details')} · ${beat.shotId}`" width="720px" appendToBody @close="detailVideoEl?.pause()">
+  <el-dialog v-model="detailVisible" :title="`${wbTerm('details')} · ${shotLabel(beat.shotId)}`" width="720px" appendToBody @close="detailVideoEl?.pause()">
     <div v-if="wb" class="wbDetail">
       <div class="wbTags">
         <el-tag v-if="wb.renderer" size="small" type="info">{{ rendererLabel(wb.renderer) }}</el-tag>
-        <el-tag v-if="wb.controlLevel" size="small" type="info">{{ wb.controlLevel }}</el-tag>
+        <el-tag v-if="wb.controlLevel" size="small" type="info" :title="wb.controlLevel">{{ enumLabel("controlLevel", wb.controlLevel) }}</el-tag>
         <el-tag v-if="wb.camera?.newTerm" size="small" type="warning">{{ wbTerm("newTerm") }}</el-tag>
         <el-tag v-if="issueCounts.error" size="small" type="danger">{{ severityLabel("error") }} {{ issueCounts.error }}</el-tag>
         <el-tag v-if="issueCounts.warn" size="small" type="warning">{{ severityLabel("warn") }} {{ issueCounts.warn }}</el-tag>
@@ -115,7 +121,7 @@
       <div v-if="wbNotice" class="wbReason">{{ notRenderedLabel(wbNotice) }}</div>
 
       <section v-if="wb.video" class="wbSection">
-        <h4>{{ wbTerm("segment") }} <small>{{ segmentCaption(wb.video) }}</small></h4>
+        <h4>{{ wbTerm("segment") }} <small :title="wb.video.callId || ''">{{ segmentCaption({ ...wb.video, callId: callLabel(wb.video.callId) }) }}</small></h4>
         <video ref="detailVideo" :src="wb.video.url" controls preload="metadata" class="wbVideo" />
       </section>
 
@@ -129,7 +135,9 @@
       <section v-if="wb.camera" class="wbSection">
         <dl class="wbCamera">
           <dt>{{ wbTerm("cameraText") }}</dt>
-          <dd>{{ [wb.camera.sourceMove, wb.camera.sourceMotion].filter(Boolean).join(" · ") || "—" }}</dd>
+          <dd :title="[wb.camera.sourceMove, wb.camera.sourceMotion].filter(Boolean).join(' · ')">
+            {{ [wb.camera.sourceMove, wb.camera.sourceMotion].filter(Boolean).map(move => enumLabel("cameraMove", move)).join(" · ") || "—" }}
+          </dd>
           <dt>{{ wbTerm("cameraPrimitives") }}</dt>
           <dd>{{ formatPrimitives(wb.camera.primitives) || "—" }}</dd>
           <template v-if="wb.camera.note">
@@ -158,10 +166,13 @@
           <ul>
             <li v-for="(issue, i) in group.items" :key="i">
               <el-tag size="small" :type="issue.severity === 'error' ? 'danger' : 'warning'">{{ severityLabel(issue.severity) }}</el-tag>
-              <strong>{{ issueLabel(issue.code) }}</strong>
-              <code v-if="issueLabel(issue.code) !== issue.code">{{ issue.code }}</code>
-              <span v-if="issue.entity" class="wbMuted">{{ issue.entity }}</span>
-              <div v-if="issue.detail" class="wbIssueDetail">{{ issue.detail }}</div>
+              <strong :title="issue.code">{{ issueName(issue.code) }}</strong>
+              <details v-if="issue.detail || issue.entity" class="wbIssueDetail">
+                <summary>技术细节</summary>
+                <code>{{ issue.code }}</code>
+                <span v-if="issue.entity" class="wbMuted"> · {{ issue.entity }}</span>
+                <div v-if="issue.detail">{{ issue.detail }}</div>
+              </details>
             </li>
           </ul>
         </div>
@@ -170,15 +181,15 @@
       <section v-if="wb.autoCorrected?.length" class="wbSection">
         <h4>{{ wbTerm("autoCorrected") }}</h4>
         <ul>
-          <li v-for="(fix, i) in wb.autoCorrected" :key="i">
-            <code>{{ fix.action }}</code>
+          <li v-for="(fix, i) in wb.autoCorrected" :key="i" :title="fix.action">
+            <span>{{ autoFixLabel(fix.action) }}</span>
             <span v-if="fix.factor != null">×{{ fix.factor }}</span>
           </li>
         </ul>
       </section>
 
       <section v-if="wb.godview?.url" class="wbSection">
-        <h4>{{ wbTerm("godview") }} <small>{{ wb.godview.location }}</small></h4>
+        <h4>{{ wbTerm("godview") }} <small :title="wb.godview.location || ''">{{ sceneLabel(wb.godview.location) }}</small></h4>
         <el-image :src="wb.godview.url" :previewSrcList="[wb.godview.url]" previewTeleported fit="contain" class="wbGodview" />
       </section>
     </div>
@@ -234,6 +245,7 @@ import {
   type BeatMediaFields,
 } from "@toonflow/node-shared/c2dWhitebox";
 import { activeSceneReviewJob, startSceneReview, waitC2dJob, type SceneReviewJobResult } from "@toonflow/node-shared/c2dCameraEdit";
+import { callLabel, enumLabel, hasChinese, sceneLabel, shotLabel } from "@toonflow/node-shared/c2dLabels";
 import { useVideoSegment } from "@toonflow/node-shared/useVideoSegment";
 import { beatLabel } from "./beatLabels";
 import cameraDesk from "./cameraDesk.vue";
@@ -267,12 +279,12 @@ defineOptions({
   inheritAttrs: false,
   icon: IconCamera,
   handles: [
-    { id: "assetIn", type: "target", dataType: "*", label: "02A 资产引用" },
-    { id: "beatOut", type: "source", dataType: "*", label: "04 视频调用输入" },
+    { id: "assetIn", type: "target", dataType: "*", label: "用到的素材" },
+    { id: "beatOut", type: "source", dataType: "*", label: "交给视频卡" },
   ] satisfies NodeHandle[],
 });
 
-const { id: currentNodeId, node, nodeProps, outputs } = useNode({ label: "02B 分镜卡" });
+const { id: currentNodeId, node, nodeProps, outputs } = useNode({ label: "分镜卡" });
 const flow = useVueFlow();
 const beat = computed<BeatData>(() => (node.data as { c2d?: BeatData }).c2d ?? {});
 // D7: while the project runs every write button is grey (the stage bar publishes the run state).
@@ -290,8 +302,20 @@ const media = computed(() => resolveBeatMedia(beat.value));
 const mediaCaption = computed(() => {
   const m = media.value;
   if (m.kind !== "video" || (!m.segment && !m.callId)) return "";
-  return segmentCaption({ callId: m.callId, t0: m.segment?.t0 ?? 0, t1: m.segment?.t1 ?? 0, wholeFile: !m.segment, approx: m.approx });
+  return segmentCaption({ callId: callLabel(m.callId), t0: m.segment?.t0 ?? 0, t1: m.segment?.t1 ?? 0, wholeFile: !m.segment, approx: m.approx });
 });
+// Geometry issue names only; an unknown code is not shown raw (it stays under 技术细节 and in the tooltip).
+function issueName(code: string) {
+  const label = issueLabel(code);
+  return label !== code ? label : "其他几何问题";
+}
+// Whitebox auto-corrections: web rows say increase_camera_distance; Blender rows carry a rule name.
+const AUTO_FIX_LABELS: Record<string, string> = { increase_camera_distance: "机位拉远" };
+function autoFixLabel(action: string) {
+  if (AUTO_FIX_LABELS[action]) return AUTO_FIX_LABELS[action];
+  const label = issueLabel(action);
+  return label !== action ? label : "其他自动修正";
+}
 const cardVideoEl = useTemplateRef<HTMLVideoElement>("cardVideo");
 useVideoSegment(cardVideoEl, () => (media.value.kind === "video" ? media.value.segment : null));
 
@@ -372,7 +396,7 @@ function onReviseNavigate(target: ReviseNavigate) {
   if (target.kind === "openCard") {
     const found = target.nodeId ? focusNodes([target.nodeId]) : false;
     if (found) ElMessage.info(target.message);
-    else ElMessage.warning(`画布上没找到这张 02A 卡${target.nodeId ? `（${target.nodeId}）` : ""}，请在 02A 区域里找它。`);
+    else ElMessage.warning("画布上没找到这张资产卡，请在「02A 资产」区域里找它。");
     return;
   }
   if (!target.callId) return;
@@ -428,7 +452,7 @@ async function requestSceneReview() {
       actionLabel: "调用大模型复查",
       request: { projectId, kind: "sceneReview", params: { sceneId: review.sceneId } },
       fallbackLabel: "调用大模型，费用未知",
-      lines: [wbTerm("sceneReviewConfirm").replace("{scene}", review.sceneId)],
+      lines: [wbTerm("sceneReviewConfirm").replace("{scene}", sceneLabel(review.sceneId))],
       exec: () => startSceneReview(projectId, review.sceneId),
     });
     if (outcome.ok) void followSceneReview(projectId, outcome.result.job.jobId);
@@ -498,7 +522,7 @@ function highlightUpstream() {
   if (matchedIds.length) {
     void flow.fitView({ nodes: matchedIds, padding: 0.2, maxZoom: 0.95, duration: 260 });
   }
-  ElMessage.info(beatLabel("focusedSources", { shot: beat.value.shotId ?? "", n: Math.max(0, matchedIds.length - 1) }));
+  ElMessage.info(beatLabel("focusedSources", { shot: shotLabel(beat.value.shotId) || "这一镜", n: Math.max(0, matchedIds.length - 1) }));
 }
 
 </script>
