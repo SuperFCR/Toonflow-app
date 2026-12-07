@@ -66,11 +66,12 @@
             <span>入点(s)</span>
             <el-input-number v-model="selected.inSec" size="small" :min="0" :max="outMax" :step="0.2" :disabled="readOnly" />
             <span>出点(s)</span>
-            <el-input-number v-model="selected.outSec" size="small" :min="0.4" :max="outMax" :step="0.2" :disabled="readOnly" />
+            <el-input-number v-model="selected.outSec" size="small" :min="0.4" :max="outMax" :step="0.2" :disabled="readOnly || !!selected.outLocked" />
           </div>
+          <small v-if="selected.outLocked" class="filmNote">{{ OUT_LOCKED_TEXT }}</small>
           <div v-if="monitorMode === 'source' && monitorSrc" class="trimRow">
             <el-button size="small" :disabled="readOnly" @click="markIn">用当前画面做入点</el-button>
-            <el-button size="small" :disabled="readOnly" @click="markOut">用当前画面做出点</el-button>
+            <el-button size="small" :disabled="readOnly || !!selected.outLocked" @click="markOut">用当前画面做出点</el-button>
           </div>
           <small v-if="selected.rationale" class="filmNote">剪辑表 [{{ selected.edlTrimInSec }}–{{ selected.edlTrimOutSec }}s] · {{ selected.transitionIn?.type }} · {{ selected.audioPolicy }}：{{ selected.rationale }}</small>
           <div v-if="clipIssues.length" class="clipIssues" role="alert">
@@ -358,8 +359,13 @@ function markIn() {
   }
   selected.value.inSec = t;
 }
+const OUT_LOCKED_TEXT = "这条 take 比计划短，Stage 05 不接受手动出点：出点跟随 05，可以改入点";
 function markOut() {
   if (!selected.value || !videoEl.value) return;
+  if (selected.value.outLocked) {
+    ElMessage.warning(OUT_LOCKED_TEXT);
+    return;
+  }
   const t = round2(videoEl.value.currentTime);
   if (t <= selected.value.inSec) {
     ElMessage.warning(`出点要在入点 ${fmtSec(selected.value.inSec)}s 之后；先把入点往前移`);

@@ -369,8 +369,13 @@ function validateClips(): boolean {
       ElMessage.warning(`镜头 ${cl.callId} 入出点须满足 0 <= 入点 < 出点`);
       return false;
     }
+    const outMoved = shown.get(cl.callId)?.outSec !== cl.outSec;
+    if (outMoved && cl.outLocked) {
+      ElMessage.warning(`镜头 ${cl.callId} 这条 take 比计划短，Stage 05 不接受手动出点；出点跟随 05，可以只改入点`);
+      return false;
+    }
     const maxS = cl.maxDurationSec || 15;
-    if (shown.get(cl.callId)?.outSec !== cl.outSec && cl.outSec > maxS + 1e-6) {
+    if (outMoved && cl.outSec > maxS + 1e-6) {
       ElMessage.warning(cl.sourceUsableSec != null
         ? `镜头 ${cl.callId} 出点最多到 ${maxS}s（这条 take 在成片里能用的长度）`
         : `镜头 ${cl.callId} 出点暂时最多到 ${maxS}s（计划时长；这条 take 的实际长度要用它导出一次后才知道）`);

@@ -53,6 +53,8 @@ export type TimelineClip = {
   maxDurationSec?: number;
   // How far stage 05 is known to use the export take (measured length or the out it used); null when unknown.
   sourceUsableSec?: number | null;
+  // The film's take is shorter than the plan: stage 05 accepts no explicit out-point on it (in-point only).
+  outLocked?: boolean;
   durationSec?: number;
   trimSource?: "studio" | "current_final_cut" | "edl" | "none";
   // The trim a re-assembly passes on ([in, out]; a null side is left to 05), null when it follows the EDL.
