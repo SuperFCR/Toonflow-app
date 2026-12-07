@@ -1,6 +1,6 @@
 // Turns the cut desk data into timeline tracks (seconds here; the chart gets milliseconds).
 // Display only: nothing here changes what an export uses.
-import { fmtSec, type FinalCutData, type TimelineClip } from "./cutModel";
+import { fmtSec, isMasterLocked, type FinalCutData, type TimelineClip } from "./cutModel";
 
 export type TrackKey = "req" | "v1" | "a1" | "a3";
 
@@ -169,7 +169,7 @@ export function buildDeskTracks(cut: FinalCutData, opened: TimelineClip[], edite
   }
 
   // A3 song master: the clips stage 05 locked to it.
-  const locked = edited.filter(cl => fact(cl).appliedReason === "master_audio_sync_locked");
+  const locked = edited.filter(cl => isMasterLocked(fact(cl)));
   for (const cl of locked) {
     const p = places.get(cl.callId)!;
     items.push({

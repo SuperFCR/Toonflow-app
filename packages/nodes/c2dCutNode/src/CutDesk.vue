@@ -12,6 +12,7 @@
           @play="onPlay"
           @pause="onPause"
           @ended="onPause"
+          @emptied="onPause"
           @seeked="syncPlayhead"
           @timeupdate="onTimeUpdate"
           @click="togglePlay" />
@@ -41,7 +42,7 @@
 
           <div class="sourceBox">
             <div class="sourceBar" title="这条 take 的全长；点一下在上面看原片的这个位置" @click="onSourceBarClick">
-              <div v-if="openedSel.appliedInSec != null && openedSel.appliedOutSec != null" class="win applied"
+              <div v-if="openedSel.filmTakeKept && openedSel.appliedInSec != null && openedSel.appliedOutSec != null" class="win applied"
                 :style="winStyle(openedSel.appliedInSec, openedSel.appliedOutSec)">成片实际</div>
               <div class="win requested" :class="{ differs: requestDiffers }" :style="winStyle(selected.inSec, selected.outSec)">要求</div>
               <div v-if="sourceTime != null" class="srcHead" :style="{ left: `${pct(sourceTime)}%` }" />
@@ -63,9 +64,9 @@
           </div>
           <div class="trimRow">
             <span>入点(s)</span>
-            <el-input-number v-model="selected.inSec" size="small" :min="0" :max="14" :step="0.2" :disabled="readOnly" />
+            <el-input-number v-model="selected.inSec" size="small" :min="0" :max="outMax" :step="0.2" :disabled="readOnly" />
             <span>出点(s)</span>
-            <el-input-number v-model="selected.outSec" size="small" :min="0.4" :max="selected.maxDurationSec || 15" :step="0.2" :disabled="readOnly" />
+            <el-input-number v-model="selected.outSec" size="small" :min="0.4" :max="outMax" :step="0.2" :disabled="readOnly" />
           </div>
           <div v-if="monitorMode === 'source' && monitorSrc" class="trimRow">
             <el-button size="small" :disabled="readOnly" @click="markIn">用当前画面做入点</el-button>
@@ -164,7 +165,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
-import { ElButton, ElButtonGroup, ElInputNumber, ElOption, ElRadioButton, ElRadioGroup, ElSelect, ElTag } from "element-plus";
+import { ElButton, ElButtonGroup, ElInputNumber, ElMessage, ElOption, ElRadioButton, ElRadioGroup, ElSelect, ElTag } from "element-plus";
 import { Timeline, type TimelineGroup, type TimelineMarker } from "./vendor/vue-timeline-chart/vue-timeline-chart.js";
 import "./vendor/vue-timeline-chart/style.css";
 import {
@@ -244,6 +245,9 @@ const sourceTime = computed(() => {
   if (monitorMode.value === "source") return monitorSrc.value ? videoTime.value : null;
   const p = selectedPlace.value;
   if (!p || p.planned || videoTime.value < p.start || videoTime.value > p.end) return null;
+  // The bar is the export take; while the film shows another take (swap not exported yet, or a missing file)
+  // a head on it would claim a frame the film never used.
+  if (!openedSel.value?.filmTakeKept) return null;
   return p.sourceIn + (videoTime.value - p.start);
 });
 
@@ -337,11 +341,31 @@ function showSource() {
   setMode("source", selected.value?.inSec ?? 0);
 }
 const round2 = (v: number) => Math.round(v * 100) / 100;
+// Upper limit of the in/out fields: the graph's limit (plan, requested cut, what the film used) or, once the
+// source has loaded, the take's own length. Written back to the clip so the save check uses the same limit.
+const outMax = computed(() => Math.max(selected.value?.maxDurationSec || 15, sourceDuration.value ?? 0));
+watch([sourceDuration, selectedId], ([dur]) => {
+  if (dur && selected.value && monitorMode.value === "source" && dur > (selected.value.maxDurationSec || 0)) {
+    selected.value.maxDurationSec = round2(dur);
+  }
+});
 function markIn() {
-  if (selected.value && videoEl.value) selected.value.inSec = round2(videoEl.value.currentTime);
+  if (!selected.value || !videoEl.value) return;
+  const t = round2(videoEl.value.currentTime);
+  if (t >= selected.value.outSec) {
+    ElMessage.warning(`入点要在出点 ${fmtSec(selected.value.outSec)}s 之前；先把出点往后移`);
+    return;
+  }
+  selected.value.inSec = t;
 }
 function markOut() {
-  if (selected.value && videoEl.value) selected.value.outSec = round2(videoEl.value.currentTime);
+  if (!selected.value || !videoEl.value) return;
+  const t = round2(videoEl.value.currentTime);
+  if (t <= selected.value.inSec) {
+    ElMessage.warning(`出点要在入点 ${fmtSec(selected.value.inSec)}s 之后；先把入点往前移`);
+    return;
+  }
+  selected.value.outSec = Math.min(t, outMax.value);
 }
 
 // ---- source bar ----
@@ -481,11 +505,15 @@ function fit() {
   chart.value?.setViewport(-250, totalMs.value + 400);
 }
 // While playing, page the view forward when the playhead nears the right edge.
+// Page the view along with the playhead at the same zoom; once the film's end is in view, stop paging.
 function followPlayhead() {
   const { start, end } = viewport.value;
   const span = end - start;
   const ph = playheadSec.value * 1000;
-  if (ph > end - span * 0.04 || ph < start) chart.value?.setViewport(ph - span * 0.1, ph + span * 0.9);
+  if (ph < start || (ph > end - span * 0.04 && end < totalMs.value)) {
+    const s = Math.min(ph - span * 0.1, totalMs.value + 3000 - span);
+    chart.value?.setViewport(s, s + span);
+  }
 }
 
 // Without a film the monitor shows sources: start on the first clip.

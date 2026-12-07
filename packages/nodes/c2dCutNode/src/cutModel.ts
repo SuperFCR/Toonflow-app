@@ -51,6 +51,8 @@ export type TimelineClip = {
   maxDurationSec?: number;
   durationSec?: number;
   trimSource?: "studio" | "current_final_cut" | "edl" | "none";
+  // The trim a re-assembly passes on ([in, out]; a null side is left to 05), null when it follows the EDL.
+  trimRaw?: [number | null, number | null] | null;
   // The current film (from its report): applied trim while its take is kept, position, join to the previous segment.
   inFilm?: boolean;
   filmTakeKept?: boolean;
@@ -61,6 +63,8 @@ export type TimelineClip = {
   appliedInSec?: number | null;
   appliedOutSec?: number | null;
   appliedReason?: string | null;
+  // Stage 05 locks this call to the song master (per call, whatever the take): saved trims do not apply.
+  masterLocked?: boolean;
   appliedReasonLabel?: string | null;
   filmStartSec?: number | null;
   filmEndSec?: number | null;
@@ -245,6 +249,10 @@ const TIMING_TEXT: Record<string, string> = {
 
 // What the film did with this clip, next to what is requested. `opened` is the clip as the desk was opened
 // (not the values being edited).
+export function isMasterLocked(cl: TimelineClip) {
+  return cl.masterLocked ?? cl.appliedReason === "master_audio_sync_locked";
+}
+
 export function filmLines(opened: TimelineClip, edlFile: string | null | undefined) {
   const cl = opened;
   if (!cl.inFilm) return [];
@@ -254,7 +262,7 @@ export function filmLines(opened: TimelineClip, edlFile: string | null | undefin
     ? `成片实际 ${fmtSec(cl.appliedInSec)}–${fmtSec(cl.appliedOutSec)}s${cl.appliedReasonLabel ? `（${cl.appliedReasonLabel}）` : ""}`
     : "";
   // Stage 05 locks these to the song master before it reads any saved cut.
-  const masterLocked = cl.appliedReason === "master_audio_sync_locked";
+  const masterLocked = isMasterLocked(cl);
   if (cl.filmTakeUnresolved) {
     lines.push("成片用的 take 文件不在本项目里，同步回来之前不能重新导出");
     if (applied) lines.push(applied);
@@ -264,7 +272,12 @@ export function filmLines(opened: TimelineClip, edlFile: string | null | undefin
   } else if (applied) {
     const same = Math.abs((cl.appliedInSec ?? 0) - cl.inSec) < 0.02 && Math.abs((cl.appliedOutSec ?? 0) - cl.outSec) < 0.02;
     if (same) lines.push(applied);
-    else if (cl.trimSource === "studio" && !masterLocked) lines.push(`${applied}；下次导出改用你保存的 ${fmtSec(cl.inSec)}–${fmtSec(cl.outSec)}s`);
+    else if (cl.trimSource === "studio" && !masterLocked) {
+      // A saved row with no out-point leaves the out-point to 05 (auto window, speech tail): do not promise one.
+      lines.push(cl.trimRaw && cl.trimRaw[1] == null
+        ? `${applied}；下次导出入点改用你保存的 ${fmtSec(cl.inSec)}s，出点仍由 05 自动决定`
+        : `${applied}；下次导出改用你保存的 ${fmtSec(cl.inSec)}–${fmtSec(cl.outSec)}s`);
+    }
     else lines.push(`${req} → ${applied}`);
   }
   if (masterLocked) lines.push("这段跟歌曲母带锁定，改切点导出时不会生效");

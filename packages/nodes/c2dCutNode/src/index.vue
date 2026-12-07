@@ -263,26 +263,47 @@ const editableClips = ref<TimelineClip[]>([]);
 let deskBase = new Map<string, TimelineClip>();
 // Which clip the desk should select (a new object each time, so asking twice for one clip still works).
 const deskFocus = ref<{ callId: string } | null>(null);
+// 「哪里不满意」 closed the desk with unsaved in/out: the next opening keeps them instead of starting over.
+let keepDeskEdits = false;
+
+// Take the clips as compiled now and keep, side by side, only the in/out points the user moved: an untouched side
+// follows the new facts (a swap or an undo can move it; 05 may extend a cut on another take).
+function mergeDesk(clips: TimelineClip[]) {
+  const mine = new Map(editableClips.value.map(c => [c.callId, c]));
+  editableClips.value = clips.map((c) => {
+    const edited = mine.get(c.callId);
+    const base = deskBase.get(c.callId);
+    if (!edited || !base) return { ...c };
+    const inMoved = edited.inSec !== base.inSec;
+    const outMoved = edited.outSec !== base.outSec;
+    return {
+      ...c,
+      inSec: inMoved ? edited.inSec : c.inSec,
+      outSec: outMoved ? edited.outSec : c.outSec,
+      // The desk raises the limit to the take's probed length; keep it while the user's out-point stays.
+      maxDurationSec: outMoved ? Math.max(edited.maxDurationSec || 0, c.maxDurationSec || 0) : c.maxDurationSec,
+    };
+  });
+  deskBase = new Map(clips.map(c => [c.callId, c]));
+}
 
 function openTimelineDrawer(callId?: string) {
-  editableClips.value = (cut.value.clips ?? []).map(c => ({ ...c }));
-  deskBase = new Map((cut.value.clips ?? []).map(c => [c.callId, c]));
+  const clips = cut.value.clips ?? [];
+  if (keepDeskEdits && editableClips.value.length) {
+    mergeDesk(clips);
+    ElMessage.info("剪辑台保留了你还没保存的切点改动");
+  } else {
+    editableClips.value = clips.map(c => ({ ...c }));
+    deskBase = new Map(clips.map(c => [c.callId, c]));
+  }
+  keepDeskEdits = false;
   deskFocus.value = callId ? { callId } : null;
   drawerVisible.value = true;
 }
 
-// A swap, an undo or a finished export recompiles the graph while the desk is open; a segment's range can then
-// change (05 may extend a cut on another take). Take the new facts and keep only the in/out the user moved.
+// A swap, an undo or a finished export recompiles the graph while the desk is open.
 watch(() => cut.value.clips, (clips) => {
-  if (!drawerVisible.value) return;
-  const mine = new Map(editableClips.value.map(c => [c.callId, c]));
-  editableClips.value = (clips ?? []).map((c) => {
-    const edited = mine.get(c.callId);
-    const base = deskBase.get(c.callId);
-    const moved = edited && base && (edited.inSec !== base.inSec || edited.outSec !== base.outSec);
-    return moved ? { ...c, inSec: edited.inSec, outSec: edited.outSec } : { ...c };
-  });
-  deskBase = new Map((clips ?? []).map(c => [c.callId, c]));
+  if (drawerVisible.value) mergeDesk(clips ?? []);
 });
 
 // The revise dialog (「哪里不满意」 → trim) asks this card to open the desk on one segment.
@@ -298,6 +319,7 @@ onBeforeUnmount(() => window.removeEventListener("c2dOpenCutPanel", onOpenCutPan
 // 「哪里不满意」 on a segment: the stage bar routes it to the segment's first shot card, which opens the dialog.
 function openRevise(callId: string) {
   if (!cut.value.projectId) return;
+  keepDeskEdits = changedClips().length > 0;
   drawerVisible.value = false;
   emitC2dOpenRevise({ projectId: cut.value.projectId, callId, source: "cut_panel" });
 }
@@ -318,6 +340,7 @@ async function switchClipTake(callId: string, takeId: string) {
   }
 }
 
+// The out-point limit: the plan / requested cut / what the film used (graph), raised by the desk to the take's length.
 function validateClips(): boolean {
   for (const cl of editableClips.value) {
     const maxS = cl.maxDurationSec || 15;
@@ -345,11 +368,17 @@ function changedClips() {
 async function saveTimelineOnly(): Promise<string[] | null> {
   if (!cut.value.projectId || writeBlock.value) return null;
   if (!validateClips()) return null;
+  const clips = changedClips();
+  if (!clips.length) {
+    // Nothing to send: a save would only rewrite the file and block undoing the last recorded export.
+    ElMessage.info("切点没有改动；未改动的片段继续跟随剪辑决策表");
+    return [];
+  }
   busy.value = true;
   try {
     const res = await c2dPost<{ changedClips?: string[] }>("editTimeline", {
       projectId: cut.value.projectId,
-      clips: changedClips(),
+      clips,
     });
     const changed = res?.changedClips ?? [];
     ElMessage.success(changed.length ? `已保存 ${changed.length} 个改动过的切点` : "切点没有改动；未改动的片段继续跟随剪辑决策表");
@@ -387,17 +416,28 @@ async function confirmReassemble(signal?: AbortSignal): Promise<boolean> {
   }
 }
 
-// Every export from this card is recorded as an "edit" revision (undo from the revision list); a single trimmed
-// segment is named in it.
+// Every export from this card is recorded as an "edit" revision (undo from the revision list). The export and
+// its undo cover everything changed since the last export (earlier saved trims and take swaps too), so a segment
+// is named only when it is the only one that differs from the current film.
 function reassembleBody(changed: string[] = []) {
+  const differs = new Set([
+    ...(cut.value.clips ?? []).filter(c => c.trimSource === "studio" || c.exportChangesTake).map(c => c.callId),
+    ...changed,
+  ]);
   return {
     projectId: cut.value.projectId,
-    revision: { category: "edit", source: "cut_panel", ...(changed.length === 1 ? { callId: changed[0] } : {}) },
+    revision: { category: "edit", source: "cut_panel", ...(differs.size === 1 ? { callId: [...differs][0] } : {}) },
   };
 }
 
-async function triggerReassemble(skipConfirm = false, changed: string[] = []) {
-  if (!cut.value.projectId || writeBlock.value) return false;
+// `afterSave`: the trims were just saved; the save itself held the run lock for a moment, so a read-only flag seen
+// meanwhile is not a reason to skip the confirmed export (the sidecar answers 423 if the project really runs).
+async function triggerReassemble(skipConfirm = false, changed: string[] = [], afterSave = false) {
+  if (!cut.value.projectId) return false;
+  if (writeBlock.value && !afterSave) {
+    ElMessage.warning(writeBlock.value);
+    return false;
+  }
   if (!skipConfirm && !(await confirmReassemble())) return false;
   busy.value = true;
   try {
@@ -417,7 +457,7 @@ async function saveAndReassemble() {
   if (writeBlock.value || !(await confirmReassemble())) return;
   const changed = await saveTimelineOnly();
   if (!changed) return;
-  if (await triggerReassemble(true, changed)) drawerVisible.value = false;
+  if (await triggerReassemble(true, changed, true)) drawerVisible.value = false;
 }
 
 nodeTools.register({
