@@ -2,7 +2,7 @@
   <nodeSkeleton v-bind="nodeProps" :previewReady="true" :topVisible="Boolean(node.selected) && !busy" topWidth="max-content">
     <template #top>
       <div class="c2dTopToolbar nodrag nopan" @pointerdown.stop @mousedown.stop @dblclick.stop>
-        <el-button size="small" type="primary" :loading="busy" @click.stop="openRolloutDialog">+ Rollout</el-button>
+        <el-button size="small" type="primary" :loading="busy" :disabled="readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click.stop="openRolloutDialog">+ 重拍一条</el-button>
         <el-button size="small" :disabled="(callData.takes?.length ?? 0) < 1" @click.stop="compareVisible = true">
           并排对比
         </el-button>
@@ -44,7 +44,7 @@
         preload="metadata"
         class="videoFrame nodrag nopan"
         @pointerdown.stop />
-      <div v-else class="emptyVideo">尚无视频采样 · 点击下方 Rollout 生成候选 Take</div>
+      <div v-else class="emptyVideo">还没有视频 · 点下方「重拍一条」生成（付费，先估价）</div>
 
       <div v-if="callData.takes?.length" class="takePills nodrag nopan" @pointerdown.stop>
         <el-button
@@ -63,29 +63,26 @@
       </div>
 
       <div class="opsRow nodrag nopan" @pointerdown.stop>
-        <el-button size="small" type="primary" plain :loading="busy" @click.stop="openRolloutDialog">+ Rollout</el-button>
-        <el-button v-if="previewTakeId && previewTakeId !== committedTakeId" size="small" type="primary" :loading="busy" @click.stop="chooseTake(previewTakeId)">设为导出用版本</el-button>
+        <el-button size="small" type="primary" plain :loading="busy" :disabled="readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click.stop="openRolloutDialog">+ 重拍一条</el-button>
+        <el-button v-if="previewTakeId && previewTakeId !== committedTakeId" size="small" type="primary" :loading="busy" :disabled="readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click.stop="chooseTake(previewTakeId)">设为导出用版本</el-button>
         <el-button size="small" text @click.stop="highlightLineage">🔗 血缘</el-button>
       </div>
     </div>
   </nodeSkeleton>
 
-  <el-dialog v-model="rolloutVisible" :title="`Stage 04 视频 Rollout 采样 · ${callData.callId}`" width="680px" appendToBody>
+  <el-dialog v-model="rolloutVisible" :title="`04 重拍这一段 · ${callData.callId}`" width="680px" appendToBody>
     <div class="rolloutForm">
       <div class="formRow">
-        <el-button :type="currentExecMode === 'dry' ? 'primary' : 'default'" @click="switchExecMode('dry')">Offline Mode</el-button>
-        <el-button :type="currentExecMode === 'live' ? 'danger' : 'default'" @click="switchExecMode('live')">Live 真实视频</el-button>
         <el-select v-model="providerDraft" aria-label="视频底座" @change="onProviderChange">
           <el-option label="MiniMax-H3" value="minimax_h3" />
           <el-option label="Seedance 2.0" value="seedance" />
         </el-select>
         <el-input v-model="modelDraft" aria-label="视频模型" placeholder="模型 ID" />
       </div>
-      <p>{{ currentExecMode === "dry" ? "Offline Mode 只生成本地占位视频（彩条），不调用任何视频接口。" : "Live 会提交真实视频生成并产生供应商费用或消耗额度。" }}</p>
-      <p v-if="currentExecMode !== 'dry'">判官不通过时会自动再拍，实际付费视频条数可能多于轮数；每段累计生成条数有上限（项目设置里的「每段最多生成条数」，默认 3 条），到达上限后任务会失败。</p>
+      <p>每次重拍 1 条，会调用视频接口并产生费用或消耗额度。每段能拍的条数有上限（默认 2 条），拍满后只能换用已有版本或改剪辑。点「估价并重拍」会先估价，确认按钮上写着金额，确认后才开始。</p>
       <p v-if="switchesWholeFilm" role="alert">注意：视频底座和模型是全片设置，不是这一段的设置。在这里换底座或模型会让全片改用新的底座/模型：其它段已有的生成版本会失效、需要重新付费生成，全片提示词也会重新编译（换底座时由大模型重写）。只想重拍这一段，请保持原底座和模型。</p>
       <div class="formRow">
-        <span>{{ currentExecMode === "dry" ? "追加离线占位版本数（1–3）" : "重拍轮数（1–3）" }} · 模型 {{ callData.model || "MiniMax-H3" }}</span>
+        <span>当前模型 {{ callData.videoModel || callData.model || "MiniMax-H3" }}</span>
         <div class="rowRight">
           <el-button size="small" :type="promptMode === 'slots' ? 'primary' : 'default'" @click="promptMode = 'slots'">
             6 槽结构化
@@ -93,7 +90,6 @@
           <el-button size="small" :type="promptMode === 'raw' ? 'primary' : 'default'" @click="switchToRaw">
             全文预览编辑
           </el-button>
-          <el-input-number v-model="rolloutCount" size="small" :min="1" :max="3" />
         </div>
       </div>
 
@@ -113,7 +109,7 @@
     </div>
     <template #footer>
       <el-button @click="rolloutVisible = false">取消</el-button>
-      <el-button type="primary" :loading="busy" @click="submitRollout">发起 Rollout</el-button>
+      <el-button type="primary" :loading="busy" :disabled="readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click="submitRollout">估价并重拍</el-button>
     </template>
   </el-dialog>
 
@@ -124,7 +120,7 @@
         <div class="compareFooter">
           <div>
             <strong>{{ tk.label }}</strong>
-            <small> · {{ tk.model || callData.videoModel }} · {{ tk.executionMode || "live" }}</small>
+            <small> · {{ tk.model || callData.videoModel }}{{ tk.executionMode === "dry_preview" ? " · 旧的离线占位" : "" }}</small>
             <div>{{ takeStatusLabel(tk) }} · 用时 {{ tk.elapsedSec ?? "未知" }} 秒</div>
             <div v-if="tk.independentReview" :title="tk.independentReview.reason || ''">{{ independentReviewText(tk) }}</div>
             <details v-if="tk.sentPrompt" class="sentPrompt">
@@ -134,22 +130,25 @@
             <div v-else>当时发出的 prompt：未记录</div>
             <div v-if="tk.error" role="alert">{{ tk.error }}</div>
           </div>
-          <el-button size="small" type="primary" :disabled="tk.takeId === committedTakeId" :loading="busy" @click="chooseTake(tk.takeId)">
+          <el-button size="small" type="primary" :disabled="tk.takeId === committedTakeId || readOnly" :title="readOnly ? c2dReadOnlyTip : ''" :loading="busy" @click="chooseTake(tk.takeId)">
             {{ tk.takeId === committedTakeId ? "当前导出用 ✓" : "设为导出用版本" }}
           </el-button>
         </div>
       </div>
     </div>
   </el-dialog>
+  <c2dSpendConfirm ref="spendConfirm" />
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, reactive, ref, watch, watchEffect } from "vue";
+import { computed, onBeforeUnmount, onMounted, reactive, ref, useTemplateRef, watch, watchEffect } from "vue";
 import { useVueFlow } from "@vue-flow/core";
 import { IconMovie } from "@tabler/icons-vue";
-import { ElButton, ElDialog, ElInput, ElInputNumber, ElMessage, ElMessageBox, ElOption, ElSelect, ElTag } from "element-plus";
+import { ElButton, ElDialog, ElInput, ElMessage, ElMessageBox, ElOption, ElSelect, ElTag } from "element-plus";
 import { nodeSkeleton, nodeTools, useNode, z, type NodeHandle } from "@toonflow/nodes-scaffold/runtime";
-import { c2dPost, emitC2dRefresh, getC2dExecutionMode, onC2dExecutionModeChange, setC2dExecutionMode, type C2dExecutionMode } from "@toonflow/node-shared/c2dClient";
+import { c2dPost, c2dReadOnlyTip, emitC2dRefresh, isProjectRunningError, useC2dRunState } from "@toonflow/node-shared/c2dClient";
+import { getC2dEstimate, type C2dEstimateResponse } from "@toonflow/node-shared/c2dCost";
+import c2dSpendConfirm from "@toonflow/node-shared/c2dSpendConfirm";
 
 type TakeItem = {
   takeId: string;
@@ -350,20 +349,18 @@ watchEffect(() => {
 const busy = ref(false);
 const rolloutVisible = ref(false);
 const compareVisible = ref(false);
-const rolloutCount = ref(1);
-const currentExecMode = ref<C2dExecutionMode>(getC2dExecutionMode());
-const stopModeListener = onC2dExecutionModeChange(mode => { currentExecMode.value = mode; });
-onBeforeUnmount(stopModeListener);
+// D7: read-only while the project runs; a re-shoot costs money, so it goes through the shared estimate + confirm.
+const { readOnly } = useC2dRunState(() => callData.value.projectId);
+const spendConfirm = useTemplateRef<InstanceType<typeof c2dSpendConfirm>>("spendConfirm");
+function opError(err: unknown, fallback: string) {
+  return isProjectRunningError(err) ? c2dReadOnlyTip : err instanceof Error ? err.message : fallback;
+}
 const providerDraft = ref("minimax_h3");
 const modelDraft = ref("");
 const originalProvider = computed(() => callData.value.videoProvider?.startsWith("seedance") ? "seedance" : callData.value.videoProvider || "minimax_h3");
 // Provider/model are compiled for the whole film, so changing them here affects every call.
 const switchesWholeFilm = computed(() => providerDraft.value !== originalProvider.value
   || (!!modelDraft.value && modelDraft.value !== (callData.value.videoModel || callData.value.model)));
-async function switchExecMode(mode: C2dExecutionMode) {
-  try { currentExecMode.value = await setC2dExecutionMode(mode); }
-  catch (err) { ElMessage.error(err instanceof Error ? err.message : "切换模式失败"); }
-}
 function onProviderChange() {
   modelDraft.value = providerDraft.value === "seedance" ? "doubao-seedance-2-0-260128" : "MiniMax-H3";
 }
@@ -379,7 +376,10 @@ const slotDraft = reactive<Record<PromptSlotKey, string>>({
 });
 
 function openRolloutDialog() {
-  rolloutCount.value = 1;
+  if (readOnly.value) {
+    ElMessage.warning(c2dReadOnlyTip);
+    return;
+  }
   providerDraft.value = originalProvider.value;
   modelDraft.value = callData.value.videoModel || callData.value.model || "";
   const slots = callData.value.promptSlots ?? {};
@@ -400,13 +400,11 @@ function switchToRaw() {
   }
 }
 
-const WHOLE_FILM_SWITCH = "whole_film_provider_switch";
-
-// Ask before a re-roll switches the whole film's provider/model; closing or Esc counts as cancel.
-async function confirmWholeFilmSwitch(serverMessage: string): Promise<boolean> {
-  const detail = serverMessage.replace(/^whole_film_provider_switch:\s*/, "").split("已拒绝")[0].trim();
+// Ask before a re-shoot switches the whole film's provider/model; closing or Esc counts as cancel.
+async function confirmWholeFilmSwitch(notes: string[]): Promise<boolean> {
+  const detail = notes.find(line => line.includes("全片")) ?? "换模型或底座对全片生效：其余各段已有的版本作废，之后一键出片会按新模型重拍。";
   return ElMessageBox.confirm(
-    `${detail} 确认后会把全片切换到新的底座/模型，并开始重拍 ${callData.value.callId}。`,
+    `${detail} 确认后才会估这一段重拍的价钱，估价确认后才开始。`,
     "这会切换全片的视频底座/模型",
     {
       confirmButtonText: "确认切换全片",
@@ -419,46 +417,73 @@ async function confirmWholeFilmSwitch(serverMessage: string): Promise<boolean> {
   ).then(() => true, () => false);
 }
 
+type RolloutRequest = { promptOverride?: string; promptSlots?: Record<PromptSlotKey, string>; videoProvider?: string; model?: string };
+
+/**
+ * Estimate → (whole-film switch confirm when the estimate asks for it) → confirm with the amount → rollout with
+ * confirmSpend. The rollout body carries exactly the estimate's params (the sidecar re-estimates and compares).
+ * Resolves null when the user did not confirm.
+ */
+async function confirmRollout(req: RolloutRequest, signal?: AbortSignal) {
+  const projectId = callData.value.projectId;
+  const callId = callData.value.callId;
+  if (!projectId || !callId) throw new Error("缺少镜头上下文");
+  if (readOnly.value) throw new Error(c2dReadOnlyTip);
+  if (!spendConfirm.value) throw new Error("确认窗口没有就绪，没有开始重拍");
+  const params: Record<string, unknown> = { callId, ...req };
+  let estimate: C2dEstimateResponse = await getC2dEstimate({ projectId, kind: "rollout", params }, signal);
+  if (estimate.estimate.blockers?.some(b => b.code === "whole_film_switch_unconfirmed")) {
+    if (!(await confirmWholeFilmSwitch(estimate.estimate.notes_zh ?? []))) {
+      ElMessage.info("已取消，没有重拍，全片底座/模型保持不变");
+      return null;
+    }
+    params.confirmWholeFilmSwitch = true;
+    estimate = await getC2dEstimate({ projectId, kind: "rollout", params }, signal);
+  }
+  const outcome = await spendConfirm.value.run({
+    title: `重拍 ${callId}`,
+    actionLabel: "重拍这一段",
+    estimate,
+    lines: [`${callId} 重拍 1 条：生成后出现在这张卡的版本里，要点「设为导出用版本」再导出才会进成片。`],
+    signal,
+    exec: estimateToken => c2dPost("rollout", { projectId, ...params, confirmSpend: true, estimateToken }, signal),
+  });
+  return outcome.ok ? outcome.result : null;
+}
+
+// What this dialog changes compared with the current call: only those fields go to the estimate and the rollout.
+function rolloutRequest(): RolloutRequest {
+  const d = callData.value;
+  const req: RolloutRequest = {};
+  if (promptMode.value === "slots") {
+    if (slotDefs.some(def => slotDraft[def.key] !== (d.promptSlots?.[def.key] || ""))) req.promptSlots = { ...slotDraft };
+  } else if (rolloutPrompt.value !== (d.promptText || "")) {
+    req.promptOverride = rolloutPrompt.value;
+  }
+  const providerChanged = providerDraft.value !== originalProvider.value;
+  if (providerChanged) req.videoProvider = providerDraft.value;
+  if (modelDraft.value && (providerChanged || modelDraft.value !== (d.videoModel || d.model))) req.model = modelDraft.value;
+  return req;
+}
+
 async function submitRollout() {
-  if (!callData.value.projectId || !callData.value.callId) return;
+  if (!callData.value.projectId || !callData.value.callId || busy.value) return;
   busy.value = true;
   try {
-    const body: Record<string, unknown> = {
-      projectId: callData.value.projectId,
-      callId: callData.value.callId,
-      ...(promptMode.value === "slots"
-        ? (slotDefs.some(d => slotDraft[d.key] !== (callData.value.promptSlots?.[d.key] || "")) ? { promptSlots: { ...slotDraft } } : {})
-        : (rolloutPrompt.value !== (callData.value.promptText || "") ? { promptOverride: rolloutPrompt.value } : {})),
-      videoProvider: providerDraft.value,
-      ...(modelDraft.value && (modelDraft.value !== (callData.value.videoModel || callData.value.model) || providerDraft.value !== originalProvider.value) ? { model: modelDraft.value } : {}),
-      numTakes: rolloutCount.value,
-      executionMode: currentExecMode.value,
-    };
-    try {
-      await c2dPost("rollout", body);
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : "";
-      if (!msg.startsWith(WHOLE_FILM_SWITCH)) throw err;
-      if (!(await confirmWholeFilmSwitch(msg))) {
-        ElMessage.info("已取消，未提交 Rollout，全片底座/模型保持不变");
-        return;
-      }
-      await c2dPost("rollout", { ...body, confirmWholeFilmSwitch: true });
-    }
-    ElMessage.success(currentExecMode.value === "dry"
-      ? `已提交：为 ${callData.value.callId} 追加 ${rolloutCount.value} 条离线占位版本`
-      : `已提交：${callData.value.callId} 重拍 ${rolloutCount.value} 轮`);
+    const res = await confirmRollout(rolloutRequest());
+    if (!res) return;
+    ElMessage.success(`已提交：${callData.value.callId} 重拍 1 条`);
     rolloutVisible.value = false;
     emitC2dRefresh(callData.value.projectId);
   } catch (err) {
-    ElMessage.error(err instanceof Error ? err.message : "Rollout 提交失败");
+    ElMessage.error(opError(err, "重拍提交失败"));
   } finally {
     busy.value = false;
   }
 }
 
 async function chooseTake(takeId: string) {
-  if (!callData.value.projectId || !callData.value.callId) return;
+  if (!callData.value.projectId || !callData.value.callId || readOnly.value) return;
   busy.value = true;
   try {
     await c2dPost("selectTake", {
@@ -471,11 +496,19 @@ async function chooseTake(takeId: string) {
     ElMessage.success(`已把 ${takeId} 记为导出用版本；需要点「导出成片」才会替换成片`);
     emitC2dRefresh(callData.value.projectId);
   } catch (err) {
-    ElMessage.error(err instanceof Error ? err.message : "选片失败");
+    ElMessage.error(opError(err, "选片失败"));
   } finally {
     busy.value = false;
   }
 }
+
+function onOpenRollout(ev: Event) {
+  const detail = (ev as CustomEvent<{ projectId?: string; callId?: string }>).detail;
+  if (!detail || detail.projectId !== callData.value.projectId || detail.callId !== callData.value.callId) return;
+  openRolloutDialog();
+}
+onMounted(() => window.addEventListener("c2dOpenRollout", onOpenRollout));
+onBeforeUnmount(() => window.removeEventListener("c2dOpenRollout", onOpenRollout));
 
 function highlightLineage() {
   const targetIds = new Set<string>([
@@ -499,15 +532,15 @@ function highlightLineage() {
 
 nodeTools.register({
   name: "rolloutOrSelectTake",
-  description: "为此 Stage 04 镜头节点发起 Rollout 采样或切换生效 Take",
+  description: "为此 Stage 04 镜头节点重拍 1 条（付费：先估价，用户在弹窗里确认金额后才开始）或切换导出用 Take",
   parameters: z.strictObject({
     action: z.enum(["rollout", "selectTake"]),
-    numTakes: z.number().int().min(1).max(3).optional(),
     promptOverride: z.string().optional(),
     takeId: z.string().optional(),
   }),
   async execute(args) {
     if (!callData.value.projectId || !callData.value.callId) throw new Error("缺少镜头上下文");
+    if (readOnly.value) throw new Error(c2dReadOnlyTip);
     if (args.action === "selectTake") {
       if (!args.takeId) throw new Error("selectTake 需要 takeId");
       const res = await c2dPost("selectTake", {
@@ -519,13 +552,8 @@ nodeTools.register({
       emitC2dRefresh(callData.value.projectId);
       return res;
     }
-    const res = await c2dPost("rollout", {
-      projectId: callData.value.projectId,
-      callId: callData.value.callId,
-      promptOverride: args.promptOverride,
-      numTakes: args.numTakes ?? 1,
-      executionMode: currentExecMode.value,
-    });
+    const res = await confirmRollout(args.promptOverride !== undefined ? { promptOverride: args.promptOverride } : {});
+    if (!res) return { ok: false, message: "用户没有确认费用，没有重拍" };
     emitC2dRefresh(callData.value.projectId);
     return res;
   },
