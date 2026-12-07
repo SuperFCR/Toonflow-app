@@ -252,8 +252,9 @@ export function trimSourceText(cl: TimelineClip, edlFile: string | null | undefi
     if (edlFile === "edit_plan.json") return "旧剪辑表不读，按计划时长";
     return "没有剪辑表，按计划时长";
   }
-  // The EDL was cut for another take: stage 05 (like the CLI) uses [0, plan] instead.
-  if ((cl.trimSource || "edl") === "edl" && cl.edlWindowReset) return "剪辑表是为另一条 take 剪的，按计划时长";
+  // The EDL was cut for another take: stage 05 (like the CLI) starts from [0, plan] and re-checks it on this take
+  // (its source-length floor can make the out longer), so the shown window is provisional.
+  if ((cl.trimSource || "edl") === "edl" && cl.edlWindowReset) return "剪辑表是为另一条 take 剪的，05 会按这条 take 重新定切点，先按计划时长显示";
   return TRIM_SOURCE_TEXT[cl.trimSource || "edl"] || "要求";
 }
 
@@ -289,7 +290,7 @@ export function filmLines(opened: TimelineClip, edlFile: string | null | undefin
     else if (cl.trimSource === "studio" && !masterLocked) {
       // A saved row with no out-point leaves the out-point to 05 (the edit plan's out, else its auto window).
       lines.push(cl.trimRaw && cl.trimRaw[1] == null
-        ? `${applied}；下次导出入点改用你保存的 ${fmtSec(cl.inSec)}s，出点${edlFile === "edit_decision_plan.json" && cl.edlTrimOutSec != null ? "沿用剪辑表" : "仍由 05 自动决定"}`
+        ? `${applied}；下次导出入点改用你保存的 ${fmtSec(cl.inSec)}s，出点${cl.edlWindowReset ? "由 05 按这条 take 重新定（剪辑表是为另一条 take 剪的）" : edlFile === "edit_decision_plan.json" && cl.edlTrimOutSec != null ? "沿用剪辑表" : "仍由 05 自动决定"}`
         : `${applied}；下次导出改用你保存的 ${fmtSec(cl.inSec)}–${fmtSec(cl.outSec)}s`);
     }
     else lines.push(`${req} → ${applied}`);

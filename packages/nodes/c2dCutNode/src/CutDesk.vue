@@ -74,7 +74,8 @@
             <el-button size="small" :disabled="readOnly || !!selected.masterLocked" @click="markIn">用当前画面做入点</el-button>
             <el-button size="small" :disabled="readOnly || !!selected.outLocked || !!selected.masterLocked" @click="markOut">用当前画面做出点</el-button>
           </div>
-          <small v-if="selected.rationale" class="filmNote">剪辑表 [{{ selected.edlTrimInSec }}–{{ selected.edlTrimOutSec }}s] · {{ selected.transitionIn?.type }} · {{ selected.audioPolicy }}：{{ selected.rationale }}</small>
+          <small v-if="selected.edlWindowReset" class="filmNote">剪辑表是为另一条 take 剪的：先按 [{{ selected.edlTrimInSec }}–{{ selected.edlTrimOutSec }}s] 显示，05 会按这条 take 重新定切点</small>
+          <small v-else-if="selected.rationale" class="filmNote">剪辑表 [{{ selected.edlTrimInSec }}–{{ selected.edlTrimOutSec }}s] · {{ selected.transitionIn?.type }} · {{ selected.audioPolicy }}：{{ selected.rationale }}</small>
           <div v-if="clipIssues.length" class="clipIssues" role="alert">
             <small v-for="(issue, idx) in clipIssues" :key="idx">{{ issueText(issue, openedClips) }}</small>
           </div>
