@@ -93,3 +93,9 @@ export async function resolveWorkspace(req: Request, path: string) {
   }
   throw Object.assign(new Error("服务器部署只能使用服务器工作区"), { status: 403 });
 }
+
+/** c2d Studio 项目都在数据目录的 workspaces 下（含该目录本身）；directory 传 resolveWorkspace 返回的真实路径，数据目录在启动时已取真实路径。 */
+export function isStudioWorkspaceDirectory(directory: string, dataDirectory = dirname(conf.path)) {
+  const offset = relative(resolve(dataDirectory, "workspaces"), resolve(directory));
+  return offset !== ".." && !offset.startsWith(`..${sep}`) && !isAbsolute(offset);
+}

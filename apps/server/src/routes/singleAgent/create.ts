@@ -24,6 +24,10 @@ export default Router().post("/", validateFields(inputSchema.shape), async (req,
   u.mcpControl.assertAppRequest(req);
   const input = inputSchema.parse(req.body);
   const directory = input.directory ? await u.workspace.resolveWorkspace(req, input.directory) : undefined;
+  // c2d Studio：这里的对话直接调用已配置的模型，不记入 C2D 账本；Studio 项目目录（白模预演 TrumanMap 会带上）一律拒绝。
+  if (directory && u.workspace.isStudioWorkspaceDirectory(directory)) {
+    throw Object.assign(new Error("Studio 项目里的白模预演 AI 对话不走账本，已关闭"), { status: 403 });
+  }
   const controller = new AbortController();
   let sessionId: string | undefined;
   const abort = () => {
