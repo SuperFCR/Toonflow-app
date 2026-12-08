@@ -9,6 +9,7 @@ import conf from "@/utils/conf";
 import { notifyModelCatalogChange } from "@/utils/localModel/events";
 import { parseTool, toolsDirectory } from "@/utils/plugins/tools";
 import { parseNodeModels, parseNodeServerTool } from "@/utils/plugins/nodes";
+import { assertNodeNotPinned } from "@/utils/plugins/pinnedNodes";
 import { extDirectory, extFileName, extNameFromFile, extPaths, parseExt, resolveExtPath, validateExtSource } from "@/utils/plugins/ext";
 import { addMediaProvider } from "@/utils/media/provider";
 import { isSafeSegment } from "@/utils/skills/files";
@@ -136,6 +137,8 @@ export async function installNode(fileName: string, source: string, force = fals
   if (!source.trim()) invalid("节点文件内容为空，请重新上传节点脚本");
   if (Buffer.byteLength(source, "utf8") > maxBytes) invalid("节点文件不能超过 20 MB", 413);
   const name = fileName.slice(0, -7);
+  // C2D: 固定节点（白模预演 TrumanMap）不接受任何安装或覆盖，含强制安装。
+  assertNodeNotPinned(name);
   if (/^\s*(?:<!doctype\s+html\b|<html\b)/i.test(source)) {
     invalid("节点文件实际是 HTML 网页，不是节点脚本，请重新上传构建生成的 .umd.js 文件");
   }

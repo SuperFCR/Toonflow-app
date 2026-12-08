@@ -5,10 +5,12 @@ import { Router } from "express";
 import { z } from "zod";
 import { validateFields } from "@/lib/middleware";
 import { error, success } from "@/lib/responseFormat";
+import { isPinnedNode, pinnedNodeMessage } from "@/utils/plugins/pinnedNodes";
 
 const router = Router();
 
 export default router.delete("/", validateFields({ name: z.string().regex(/^[a-z][a-zA-Z0-9]*$/) }), async (req, res) => {
+  if (isPinnedNode(req.body.name)) return res.status(409).json(error(pinnedNodeMessage, null, 409));
   const nodesDirectory = resolve(dirname(u.conf.path), "nodes");
   const filePath = resolve(nodesDirectory, `${req.body.name}.umd.js`);
   const markerPath = resolve(nodesDirectory, `${req.body.name}.disabled`);

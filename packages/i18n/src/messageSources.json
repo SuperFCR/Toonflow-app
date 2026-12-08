@@ -14597,5 +14597,11 @@
   ],
   "请填写接口地址": [
     "packages/providerWeb/providerEditor.vue"
+  ],
+  "白模预演 TrumanMap 已固定为 C2D 修改版，不能通过插件市场或手动安装来更新、覆盖或卸载": [
+    "apps/server/src/utils/plugins/pinnedNodes.ts"
+  ],
+  "已固定为 C2D 修改版": [
+    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
   ]
 }

@@ -25,6 +25,8 @@ export interface Plugin {
   installedAt?: number;
   enabled?: boolean;
   builtin?: boolean;
+  /** C2D: 固定节点（白模预演 TrumanMap），不能从插件市场更新、覆盖或卸载。 */
+  pinned?: boolean;
   canConfigure?: boolean;
   canManage?: boolean;
   configRules?: Raw<Rule[]>;

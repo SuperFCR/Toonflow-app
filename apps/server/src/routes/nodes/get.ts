@@ -3,6 +3,7 @@ import { readdir } from "@toonflow/file";
 import { Router } from "express";
 import { success } from "@/lib/responseFormat";
 import { translateMessage } from "@/lib/i18n";
+import { isPinnedNode } from "@/utils/plugins/pinnedNodes";
 
 const router = Router();
 
@@ -28,6 +29,8 @@ export default router.get("/", async (req, res) => {
         ...metadata,
         marketIdentifiers: u.pluginInstall.getMarketIdentifiers("node", name),
         builtin: req.app.locals.builtinPlugins.node.has(name),
+        // C2D: 固定节点不在插件市场提供更新，也不能卸载。
+        pinned: isPinnedNode(name),
         url: `/api/nodes/files?name=${name}`,
         enabled: !files.some((entry) => entry.name === `${name}.disabled`),
         config: canConfigure ? u.nodePlugins.getNodeConfig(metadata) : {},

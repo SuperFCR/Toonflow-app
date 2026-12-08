@@ -4628,5 +4628,7 @@
   "Windows 更新": "Atualizações do Windows",
   "Windows 通知": "Notificações do Windows",
   "逐帧拉片": "Decupagem quadro a quadro",
-  "从视频或视频生成节点可一键创建并自动连线，默认不在添加节点菜单显示，可在「节点菜单管理」中开启。默认本地提取关键帧、片段和原音轨，开启 AI 后可逐镜头分析并总结全片。": "Nos nós de vídeo ou de geração de vídeo, crie com um clique e conecte automaticamente. Por padrão não aparece no menu de adicionar nós; ative em «Gerenciar menu de nós». Por padrão, quadros-chave, trechos e a faixa de áudio original são extraídos localmente. Ative a IA para analisar cada plano e resumir o vídeo completo."
+  "从视频或视频生成节点可一键创建并自动连线，默认不在添加节点菜单显示，可在「节点菜单管理」中开启。默认本地提取关键帧、片段和原音轨，开启 AI 后可逐镜头分析并总结全片。": "Nos nós de vídeo ou de geração de vídeo, crie com um clique e conecte automaticamente. Por padrão não aparece no menu de adicionar nós; ative em «Gerenciar menu de nós». Por padrão, quadros-chave, trechos e a faixa de áudio original são extraídos localmente. Ative a IA para analisar cada plano e resumir o vídeo completo.",
+  "白模预演 TrumanMap 已固定为 C2D 修改版，不能通过插件市场或手动安装来更新、覆盖或卸载": "A Pré-visualização em blockout TrumanMap está fixada na versão modificada pelo C2D e não pode ser atualizada, substituída nem desinstalada pelo Marketplace de plugins ou por instalação manual",
+  "已固定为 C2D 修改版": "Fixado na versão modificada pelo C2D"
 }

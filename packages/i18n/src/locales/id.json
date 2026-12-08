@@ -4628,5 +4628,7 @@
   "Windows 更新": "Pembaruan Windows",
   "Windows 通知": "Notifikasi Windows",
   "逐帧拉片": "Perincian frame demi frame",
-  "从视频或视频生成节点可一键创建并自动连线，默认不在添加节点菜单显示，可在「节点菜单管理」中开启。默认本地提取关键帧、片段和原音轨，开启 AI 后可逐镜头分析并总结全片。": "Buat dan hubungkan secara otomatis dalam satu klik dari node video atau pembuatan video. Secara default tidak ditampilkan di menu tambah node; aktifkan di \"Kelola menu node\". Keyframe, klip, dan audio asli diekstrak secara lokal secara default. Aktifkan AI untuk menganalisis setiap adegan dan meringkas seluruh video."
+  "从视频或视频生成节点可一键创建并自动连线，默认不在添加节点菜单显示，可在「节点菜单管理」中开启。默认本地提取关键帧、片段和原音轨，开启 AI 后可逐镜头分析并总结全片。": "Buat dan hubungkan secara otomatis dalam satu klik dari node video atau pembuatan video. Secara default tidak ditampilkan di menu tambah node; aktifkan di \"Kelola menu node\". Keyframe, klip, dan audio asli diekstrak secara lokal secara default. Aktifkan AI untuk menganalisis setiap adegan dan meringkas seluruh video.",
+  "白模预演 TrumanMap 已固定为 C2D 修改版，不能通过插件市场或手动安装来更新、覆盖或卸载": "Pratinjau Blockout TrumanMap dikunci pada versi modifikasi C2D dan tidak dapat diperbarui, ditimpa, atau dicopot melalui pasar plug-in maupun pemasangan manual",
+  "已固定为 C2D 修改版": "Dikunci pada versi modifikasi C2D"
 }

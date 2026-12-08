@@ -158,7 +158,8 @@
               :disabled="plugin.state === 0 || loading || deletingPlugins.has(plugin.key) || collectingPlugins.has(plugin.key) || pendingPlugins.has(plugin.key)"
               :aria-label="`${plugin.state === 1 ? '更新版本' : plugin.state === 2 ? '修改后重新提交' : '等待审核'} ${plugin.displayName}`"
               @click="openResubmit(plugin)">{{ plugin.state === 1 ? '更新版本' : plugin.state === 2 ? '修改后重新提交' : '等待审核' }}</el-button>
-            <el-text v-if="installLabel(plugin) === '已安装'" type="info" size="small">已安装</el-text>
+            <el-text v-if="getInstalledPlugin(plugin)?.pinned" type="info" size="small">已固定为 C2D 修改版</el-text>
+            <el-text v-else-if="installLabel(plugin) === '已安装'" type="info" size="small">已安装</el-text>
             <el-popconfirm
               v-else-if="pluginTypes[plugin.type].path && plugin.url && plugin.fileName"
               :title="`${translate(installLabel(plugin))}${pluginTypes[plugin.type].label}“${plugin.displayName}”（${plugin.fileName}）？`"
@@ -257,7 +258,7 @@
                 </el-button>
               </el-badge>
               <el-popconfirm
-                v-if="plugin.author !== 'Toonflow' || plugin.type === 'skill' || plugin.type === 'agent' || plugin.type === 'ext'"
+                v-if="!plugin.pinned && (plugin.author !== 'Toonflow' || plugin.type === 'skill' || plugin.type === 'agent' || plugin.type === 'ext')"
                 :title="`确定卸载“${plugin.displayName}”${plugin.type === 'skill' ? '及其附属文件' : ''}吗？`"
                 width="280"
                 confirmButtonText="卸载"
@@ -829,6 +830,7 @@ async function deletePlugin(plugin: Plugin) {
 async function installMarketPlugin(plugin: Plugin) {
   const path = pluginTypes[plugin.type].path;
   if (!path || !plugin.url || !plugin.fileName || loading.value || pendingPlugins.value.has(plugin.key) || deletingPlugins.value.has(plugin.key)) return;
+  if (getInstalledPlugin(plugin)?.pinned) return;
   const action = installLabel(plugin);
   if (action === "已安装") return;
   pendingPlugins.value.add(plugin.key);

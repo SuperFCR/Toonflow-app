@@ -4628,5 +4628,7 @@
   "Windows 更新": "Kemas kini Windows",
   "Windows 通知": "Pemberitahuan Windows",
   "逐帧拉片": "Pecahan bingkai demi bingkai",
-  "从视频或视频生成节点可一键创建并自动连线，默认不在添加节点菜单显示，可在「节点菜单管理」中开启。默认本地提取关键帧、片段和原音轨，开启 AI 后可逐镜头分析并总结全片。": "Cipta dan sambungkannya secara automatik dengan sekali klik daripada nod video atau nod penjanaan video. Secara lalai tidak dipaparkan dalam menu tambah nod; hidupkan dalam «Urus menu nod». Bingkai utama, klip dan trek audio asal diekstrak secara setempat secara lalai. Hidupkan AI untuk menganalisis setiap syot dan meringkaskan seluruh video."
+  "从视频或视频生成节点可一键创建并自动连线，默认不在添加节点菜单显示，可在「节点菜单管理」中开启。默认本地提取关键帧、片段和原音轨，开启 AI 后可逐镜头分析并总结全片。": "Cipta dan sambungkannya secara automatik dengan sekali klik daripada nod video atau nod penjanaan video. Secara lalai tidak dipaparkan dalam menu tambah nod; hidupkan dalam «Urus menu nod». Bingkai utama, klip dan trek audio asal diekstrak secara setempat secara lalai. Hidupkan AI untuk menganalisis setiap syot dan meringkaskan seluruh video.",
+  "白模预演 TrumanMap 已固定为 C2D 修改版，不能通过插件市场或手动安装来更新、覆盖或卸载": "Pratonton Blockout TrumanMap dikunci pada versi ubah suai C2D dan tidak boleh dikemas kini, ditindih atau dinyahpasang melalui pasaran plug-in atau pemasangan manual",
+  "已固定为 C2D 修改版": "Dikunci pada versi ubah suai C2D"
 }
