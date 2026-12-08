@@ -81,6 +81,8 @@
             <div class="infoTitle">{{ wbTerm("measured") }}<small v-if="previewLoading">（正在按关键帧算轨迹…）</small></div>
             <div class="measuredText" :title="shownMeasured.tip">{{ shownMeasured.text || "—" }}</div>
             <div v-if="shownAllowDraftVideo === false" class="dangerText">{{ wbTerm("draftVideoDropped") }}</div>
+            <!-- Stage 03 V4 previs: how the padded tail of a short shot moves, and what the desk draws more simply. -->
+            <div v-for="(note, i) in shownNotes" :key="`note${i}`" class="mutedText">{{ note }}</div>
             <div v-if="previewError" class="dangerText">{{ previewError }}</div>
             <div v-for="(err, i) in allKeyframeErrors" :key="`kerr${i}`" class="dangerText">{{ err }}</div>
           </div>
@@ -303,6 +305,10 @@ const shownMeasured = computed(() => {
   return { text: measuredShown(en, src?.measuredTextZh), tip: measuredOriginalTip(en, src?.measuredTextZh) };
 });
 const shownIssues = computed(() => (keyframes.value.length && preview.value ? preview.value.issues : desk.value?.issues) ?? []);
+const shownNotes = computed(() => [
+  ...(keyframes.value.length && preview.value ? preview.value.notesZh ?? [] : []),
+  ...(desk.value?.lossy?.length ? [`布局示意简化：${desk.value.lossy.join("；")}`] : []),
+]);
 const shownAllowDraftVideo = computed(() => (keyframes.value.length && preview.value ? preview.value.allowDraftVideo : desk.value?.allowDraftVideo ?? null));
 const pathUsable = computed(() => keyframes.value.length > 0 && !allKeyframeErrors.value.length && !previewLoading.value && !unsavedPose.value);
 const canApply = computed(() => !busy.value && pathUsable.value && (dirty.value || editState.value === "pending" || editState.value === "stale"));
