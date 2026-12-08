@@ -76,18 +76,25 @@
           <span v-if="storyline.pending.counts.running" class="runningText">{{ stageBarLabel("running") }} {{ storyline.pending.counts.running }}</span>
           <span v-if="!pendingChips.length" class="noPending">{{ stageBarLabel("noPending") }}</span>
         </div>
-        <el-button size="small" text :disabled="busy" :title="stageBarLabel('collapseAllTip')" @click="queueViewOp({ op: 'collapseAll' })">{{ stageBarLabel("collapseAll") }}</el-button>
-        <el-button
-          size="small"
-          text
-          :disabled="busy || !storyline.expandAllAllowed"
-          :title="storyline.expandAllAllowed ? stageBarLabel('expandAllTip') : stageBarLabel('expandAllTooMany')"
-          @click="queueViewOp({ op: 'expandAll' })">{{ stageBarLabel("expandAll") }}</el-button>
       </template>
+    </div>
+
+    <!-- Canvas view tools in one group: they only change what the canvas shows, never the project. -->
+    <div class="viewCluster">
+      <el-button-group>
+        <template v-if="storyline">
+          <el-button size="small" :disabled="busy" :title="stageBarLabel('collapseAllTip')" @click="queueViewOp({ op: 'collapseAll' })">{{ stageBarLabel("collapseAll") }}</el-button>
+          <el-button
+            size="small"
+            :disabled="busy || !storyline.expandAllAllowed"
+            :title="storyline.expandAllAllowed ? stageBarLabel('expandAllTip') : stageBarLabel('expandAllTooMany')"
+            @click="queueViewOp({ op: 'expandAll' })">{{ stageBarLabel("expandAll") }}</el-button>
+        </template>
+        <el-button size="small" :title="stageBarLabel('relayoutTip')" :loading="busy" @click="resetCanvasLayout">⟳ {{ stageBarLabel("relayout") }}</el-button>
+      </el-button-group>
       <el-button
         v-if="beats02b.length"
         size="small"
-        plain
         :title="stageBarLabel('animaticTip')"
         @click="openAnimatic()">▶ {{ stageBarLabel("animatic") }}</el-button>
     </div>
@@ -150,6 +157,10 @@
         ⏳ {{ runningJobTitle }} ({{ runningJobPct }}%)
       </el-tag>
 
+      <el-tooltip :content="spendTip" placement="bottom" :showArrow="false">
+        <span class="ledgerBadge">{{ spendLabel }}</span>
+      </el-tooltip>
+
       <el-button
         size="small"
         type="success"
@@ -157,12 +168,6 @@
         :disabled="readOnly || !activeProjectId"
         :title="readOnly ? readOnlyTip : stageBarLabel('runButtonTip')"
         @click="openRunDialog({})">🎬 {{ stageBarLabel("runButton") }}</el-button>
-
-      <el-tooltip :content="spendTip" placement="bottom" :showArrow="false">
-        <span class="ledgerBadge">{{ spendLabel }}</span>
-      </el-tooltip>
-
-      <el-button size="small" text :title="stageBarLabel('relayoutTip')" :loading="busy" @click="resetCanvasLayout">⟳ {{ stageBarLabel("relayout") }}</el-button>
       <el-button
         size="small"
         :type="agentVisible ? 'primary' : 'default'"
@@ -1540,8 +1545,8 @@ onUnmounted(dropAiFence);
   height: 38px;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  justify-content: flex-start;
+  gap: 12px;
   padding: 0 10px;
   border-radius: 10px;
   background: color-mix(in srgb, var(--el-bg-color-overlay) 92%, transparent);
@@ -1557,18 +1562,36 @@ onUnmounted(dropAiFence);
     display: none;
   }
 
+  // Groups left to right: work, stages + pending, canvas view tools; run state, spend, 出片 and 助手 sit at the right
+  // end. A thin rule separates the groups; spacing comes from `gap` only (no Element Plus sibling margins).
   .leftCluster,
   .stagesCluster,
+  .viewCluster,
   .rightCluster {
     display: flex;
     align-items: center;
     gap: 6px;
     flex-wrap: nowrap;
     flex-shrink: 0;
+
+    > .el-button + .el-button {
+      margin-left: 0;
+    }
+  }
+
+  .stagesCluster,
+  .viewCluster {
+    padding-left: 12px;
+    border-left: 1px solid var(--el-border-color-lighter);
+  }
+
+  .rightCluster {
+    margin-left: auto;
+    padding-left: 12px;
   }
 
   .projectSelect {
-    width: 196px;
+    width: 280px;
   }
 
   .pendingGroup {
