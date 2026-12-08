@@ -1622,7 +1622,8 @@ onUnmounted(dropAiFence);
   position: fixed;
   top: 70px;
   left: 15px;
-  right: calc(var(--agentWidth, 0px) + 15px);
+  // As wide as its content (no empty stretch on wide screens), never wider than the space left of the assistant.
+  max-width: calc(100vw - var(--agentWidth, 0px) - 30px);
   z-index: 6;
   height: 38px;
   display: flex;
@@ -1644,8 +1645,8 @@ onUnmounted(dropAiFence);
     display: none;
   }
 
-  // Groups left to right: work, stages + pending, canvas view tools; run state, spend, 出片 and 助手 sit at the right
-  // end. Spacing comes from `gap` only (no Element Plus sibling margins).
+  // Groups left to right: work, stages + pending, canvas view tools; then run state, spend, 开始制作 and 助手 right
+  // after them. Spacing comes from `gap` only (no Element Plus sibling margins).
   .leftCluster,
   .stagesCluster,
   .viewCluster,
@@ -1662,7 +1663,7 @@ onUnmounted(dropAiFence);
   }
 
   .rightCluster {
-    margin-left: auto;
+    margin-left: 8px;
   }
 
   .projectSelect {
