@@ -39,7 +39,7 @@ describe("pinned node helper", () => {
     let caught: unknown;
     try { pinned.assertNodeNotPinned("trumanMap"); } catch (error) { caught = error; }
     expect(caught).toBeInstanceOf(Error);
-    expect((caught as Error).message).toBe("白模预演 TrumanMap 已固定为 C2D 修改版，不能通过插件市场或手动安装来更新、覆盖或卸载");
+    expect((caught as Error).message).toBe("场景布局板 TrumanMap 已固定为 C2D 修改版，不能通过插件市场或手动安装来更新、覆盖或卸载");
     expect((caught as { status?: number }).status).toBe(409);
     expect(() => pinned.assertNodeNotPinned("imageNode")).not.toThrow();
   });

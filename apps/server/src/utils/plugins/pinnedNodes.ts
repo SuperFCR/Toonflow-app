@@ -3,7 +3,7 @@
 // 插件市场、本地或远程安装、强制安装都不能更新或覆盖它们，也不能卸载。
 export const pinnedNodeNames: ReadonlySet<string> = new Set(["trumanMap"]);
 
-export const pinnedNodeMessage = "白模预演 TrumanMap 已固定为 C2D 修改版，不能通过插件市场或手动安装来更新、覆盖或卸载";
+export const pinnedNodeMessage = "场景布局板 TrumanMap 已固定为 C2D 修改版，不能通过插件市场或手动安装来更新、覆盖或卸载";
 
 export function isPinnedNode(name: unknown): boolean {
   return typeof name === "string" && pinnedNodeNames.has(name);
