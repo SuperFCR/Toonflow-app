@@ -23,7 +23,8 @@ export type TrumanMapLocation = {
   cameraStaleShots: string[];
   /**
    * Shots the board changed: their seeded camera was changed or deleted, or another camera plays on 成片 over their
-   * window. Renaming a camera or picking it on the 成片 row alone is not a change.
+   * window. Renaming a camera or picking it on the 成片 row alone is not a change, and neither is a shot where what
+   * the board plays already matches 03's current camera (e.g. written back; newer sidecars, `inSyncShots`).
    */
   editedShots: string[];
   approximateShots: string[];
@@ -83,7 +84,11 @@ export type TrumanMapPullRow = {
   shotId: string;
   beatId: string | null;
   level: string | null;
-  /** False when 成片 plays the seeded camera, unchanged (name and front aside), over the whole 03 window. */
+  /**
+   * False when 成片 plays the seeded camera, unchanged (name and front aside), over the whole 03 window, and also
+   * (newer sidecars) when what the board plays there already matches 03's current camera, e.g. after a write-back:
+   * the write-back sheet lists only changed rows, so such a shot is not offered again.
+   */
   changed: boolean;
   /** The board was seeded with this shot (false: left out of the board). */
   seeded: boolean;
