@@ -495,7 +495,8 @@ async function selectAsset(entry: PickedEntry) {
   }
 }
 const { createCanvasContext, getNodeRevision } = useCanvasTools({
-  availableNodes,
+  // The floating Agent's node list and addNode follow the add-node menu: no TrumanMap node in Studio workspaces.
+  availableNodes: menuNodes,
   nodes: persistentNodes,
   findNode: findPersistentNode,
   flushSave: flushCanvasSave,
