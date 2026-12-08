@@ -82,11 +82,16 @@ describe("schema", () => {
     ["track", shot => ({ ...shot, track: { mode: "aim", point: { x: 0, y: 1, z: 0 } } })],
     ["pan", shot => ({ ...shot, keys: shot.keys!.map((key, index) => index === 1 ? { ...key, pan: 5 } : key) })],
     ["tilt", shot => ({ ...shot, keys: shot.keys!.map((key, index) => index === 2 ? { ...key, tilt: -3 } : key) })],
-    ["no key at 0", shot => ({ ...shot, keys: shot.keys!.slice(1) })],
     ["frame.roll", shot => ({ ...shot, frame: { ...shot.frame, roll: 5 } })],
     ["duplicate at", shot => ({ ...shot, keys: [...shot.keys!, { ...shot.keys![1]!, id: "dup" }] })],
     ["position on target", shot => ({ ...shot, keys: shot.keys!.map((key, index) => index === 3 ? { ...key, target: key.position } : key) })],
   ];
+  test("the first pinned key may come after the shot start", () => {
+    const shot = pinned();
+    const later = { ...shot, frame: { position: shot.keys![1]!.position!, target: shot.keys![1]!.target!, focalLength: 50 }, keys: shot.keys!.slice(1) };
+    expect(cameraShotSchema.safeParse(later).success).toBe(true);
+    expect(isPinnedShot(later)).toBe(true);
+  });
   for (const [name, change] of broken) test(`rejects pinned shot with ${name}`, () => {
     expect(cameraShotSchema.safeParse(change(pinned())).success).toBe(false);
   });
@@ -97,6 +102,8 @@ describe("desk-identical interpolation (goldens from user_patch.sample_path)", (
     expect(goldens.cases.length).toBeGreaterThanOrEqual(8);
     expect(goldens.cases.some(item => item.name === "walk_camera_B02_S02")).toBe(true);
     expect(new Set(goldens.cases.map(item => item.keys.length))).toEqual(new Set([1, 2, 3, 4, 5]));
+    // 第一个关键点晚于镜头开头（之前保持不动）的情况也在镜头段一层比对。
+    expect(goldens.cases.some(item => item.keys[0]!.at > 0.1)).toBe(true);
   });
   for (const golden of goldens.cases) {
     test(`${golden.name}: desk sampler on raw seconds`, () => {
@@ -110,9 +117,9 @@ describe("desk-identical interpolation (goldens from user_patch.sample_path)", (
         expectNear(actual.roll, expected.roll, `${golden.name}@${expected.t} roll`);
       });
     });
-    if (!golden.pinnable) continue;
     test(`${golden.name}: pinned shot (keys store focal, at = progress)`, () => {
       const shot = pinnedShotFrom(golden);
+      expect(shot.keys!.map(key => key.at)).toEqual(golden.keys.map(key => key.at));
       let checked = 0;
       for (const expected of golden.samples) {
         if (expected.progress < 0 || expected.progress > 1) continue;
@@ -286,20 +293,58 @@ describe("editing helpers", () => {
     expect(moved.keys![0]!.roll).toBe(7);
     expect(cameraShotSchema.safeParse(moved).success).toBe(true);
     expect(setPinnedKeyPose(shot, "k1", { position: { x: 1, y: 1, z: 1 }, target: { x: 1, y: 1, z: 1 } })).toBe(shot);
-    expect(removePinnedKey(shot, "k0")).toBe(shot);
     expect(removePinnedKey(shot, "k2").keys!.map(key => key.id)).toEqual(["k0", "k1", "k3"]);
-    expect(movePinnedKey(shot, "k0", 0.2)).toBe(shot);
+    // 第一个关键点也能删：之后从新的第一个关键点的画面开始，frame跟着同步。
+    const headless = removePinnedKey(shot, "k0");
+    expect(headless.keys!.map(key => key.id)).toEqual(["k1", "k2", "k3"]);
+    expect(headless.frame).toEqual({ position: shot.keys![1]!.position!, target: shot.keys![1]!.target!, focalLength: 50 });
+    expect(cameraShotSchema.safeParse(headless).success).toBe(true);
+    // 只剩一个关键点时不能删。
+    const single = { ...shot, keys: shot.keys!.slice(2, 3) };
+    expect(removePinnedKey(single, "k2")).toBe(single);
+    expect(removePinnedKey(shot, "nope")).toBe(shot);
+    // 任何关键点都能在镜头段里挪，关键点按时间重新排好；撞上别的关键点的时刻不行。
     expect(movePinnedKey(shot, "k2", 0.3)).toBe(shot);
+    expect(movePinnedKey(shot, "k2", 0.30005)).toBe(shot);
     expect(movePinnedKey(shot, "k2", 0.9).keys!.map(key => key.at)).toEqual([0, 0.3, 0.9, 1]);
+    const late = movePinnedKey(shot, "k0", 0.2);
+    expect(late.keys!.map(key => [key.id, key.at])).toEqual([["k0", 0.2], ["k1", 0.3], ["k2", 0.65], ["k3", 1]]);
+    expect(late.frame).toEqual(shot.frame);
+    expect(cameraShotSchema.safeParse(late).success).toBe(true);
+    const crossed = movePinnedKey(shot, "k3", 0.1);
+    expect(crossed.keys!.map(key => key.id)).toEqual(["k0", "k3", "k1", "k2"]);
+    expect(cameraShotSchema.safeParse(crossed).success).toBe(true);
+    // 挪到镜头段之外会收进0–1。
+    expect(movePinnedKey(shot, "k3", 1.5).keys!.at(-1)!.at).toBe(1);
   });
-  test("updateCameraTake keeps frame equal to the pose at 0 and adds the start key", () => {
+  test("a first key after the start holds its pose before it, like the desk", () => {
+    const shot = movePinnedKey(pinned(), "k0", 0.2);
+    for (const at of [0, 0.1, 0.2]) {
+      const pose = getPinnedPose(shot, at)!;
+      expectVec(pose.position, shot.keys![0]!.position!, `position@${at}`, 1e-12);
+      expectVec(pose.target, shot.keys![0]!.target!, `target@${at}`, 1e-12);
+      expectNear(pose.focalLength, 35, `focal@${at}`, 1e-9);
+    }
+    expectVec(sampleCameraTake(shot, 0).position, shot.frame.position, "sampleCameraTake@0", 1e-12);
+  });
+  test("updateCameraTake keeps frame equal to the pose at 0 (the first key's pose) and adds no start key", () => {
     const shot = { ...pinned(), frame: { position: { x: 9, y: 9, z: 9 }, target: { x: 0, y: 0, z: 0 }, focalLength: 12 } };
     const camera: SceneCamera = { id: "c", name: "c", frame: shot.frame, shots: [shot] };
     const updated = updateCameraTake(camera, "p", take => ({ ...take, keys: take.keys!.slice(1) }));
     const result = cameraTrackSchema.parse(updated).shots![0]!;
-    expect(result.keys![0]!.at).toBe(0);
-    expect(result.keys![0]!.position).toEqual(shot.keys![1]!.position!);
+    expect(result.keys!.map(key => key.id)).toEqual(["k1", "k2", "k3"]);
+    expect(result.keys![0]!.at).toBe(0.3);
     expect(result.frame).toEqual({ position: shot.keys![1]!.position!, target: shot.keys![1]!.target!, focalLength: 50 });
+    const resynced = cameraTrackSchema.parse(updateCameraTake(camera, "p", take => take)).shots![0]!;
+    expect(resynced.frame).toEqual({ position: shot.keys![0]!.position!, target: shot.keys![0]!.target!, focalLength: 35 });
+  });
+  test("splitting before the first key keeps a single-key head that holds", () => {
+    const shot = movePinnedKey(pinned(), "k0", 0.5);
+    const camera: SceneCamera = { id: "c", name: "c", frame: shot.frame, shots: [shot] };
+    const [head, tail] = cameraTrackSchema.parse(splitCameraShot(camera, "p", 3, "q")).shots!;
+    expect(head!.keys!.length).toBe(1);
+    expectVec(getPinnedPose(head!, 0)!.position, shot.keys!.find(key => key.id === "k1")!.position!, "head hold", 1e-9);
+    expect(isPinnedShot(tail)).toBe(true);
   });
   test("getShotKeyValues on a pinned shot gives the interpolated lens with pan/tilt 0", () => {
     const values = getShotKeyValues(pinned(), 0.3);

@@ -9,7 +9,6 @@
    "aspect": 1.7777777777777777,
    "start": 2.0,
    "end": 5.0,
-   "pinnable": true,
    "keys": [
     {
      "t": 2.0,
@@ -922,7 +921,6 @@
    "aspect": 1.7777777777777777,
    "start": 0.0,
    "end": 3.0,
-   "pinnable": true,
    "keys": [
     {
      "t": 0.0,
@@ -1886,7 +1884,6 @@
    "aspect": 1.7777777777777777,
    "start": 10.0,
    "end": 14.0,
-   "pinnable": true,
    "keys": [
     {
      "t": 10.0,
@@ -2935,7 +2932,6 @@
    "aspect": 1.7777777777777777,
    "start": 1.0,
    "end": 6.0,
-   "pinnable": true,
    "keys": [
     {
      "t": 1.0,
@@ -4052,7 +4048,6 @@
    "aspect": 1.7777777777777777,
    "start": 0.0,
    "end": 8.0,
-   "pinnable": true,
    "keys": [
     {
      "t": 0.0,
@@ -5135,7 +5130,6 @@
    "aspect": 1.7777777777777777,
    "start": 0.0,
    "end": 4.0,
-   "pinnable": false,
    "keys": [
     {
      "t": 0.8,
@@ -6201,7 +6195,6 @@
    "aspect": 2.39,
    "start": 20.0,
    "end": 26.0,
-   "pinnable": true,
    "keys": [
     {
      "t": 20.0,
@@ -7267,7 +7260,6 @@
    "aspect": 1.7778,
    "start": 15.8,
    "end": 18.4,
-   "pinnable": true,
    "keys": [
     {
      "t": 15.8,

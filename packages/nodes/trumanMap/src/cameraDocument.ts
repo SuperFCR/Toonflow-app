@@ -94,8 +94,8 @@ const shotFields = {
 
 /**
  * C2D: 固定机位的规则检查：一段镜头要么每个关键点都有position和target（固定机位），要么都没有（原来的镜头段，规则不变）。
- * 固定机位的镜头段：没有轨迹path、没有aimEnd、不跟踪；关键点pan、tilt都是0（朝向只由注视点决定）；at=0处必须有关键点；
- * 关键点时间不重复；机位和注视点不重合；frame.roll为0（横滚写在关键点上，是绝对角度）。返回发现的问题（空=没问题）。
+ * 固定机位的镜头段：没有轨迹path、没有aimEnd、不跟踪；关键点pan、tilt都是0（朝向只由注视点决定）；
+ * 第一个关键点可以晚于镜头开头（在它之前保持它的画面）；关键点时间不重复；机位和注视点不重合；frame.roll为0（横滚写在关键点上，是绝对角度）。返回发现的问题（空=没问题）。
  */
 export function getPinnedShotIssues(shot: { frame: { roll?: number }; path?: unknown; aimEnd?: unknown; track?: unknown; keys?: readonly ShotKey[] }): { path: (string | number)[]; message: string }[] {
   const keys = shot.keys ?? [];
@@ -111,7 +111,6 @@ export function getPinnedShotIssues(shot: { frame: { roll?: number }; path?: unk
   if (shot.track !== undefined) issues.push({ path: ["track"], message: "固定机位的镜头段不能跟踪物体或点" });
   if (shot.frame.roll) issues.push({ path: ["frame", "roll"], message: "固定机位的镜头段frame.roll必须为0（横滚写在关键点上）" });
   const times = keys.map(key => key.at).sort((a, b) => a - b);
-  if (!(times[0]! <= 0.000001)) issues.push({ path: ["keys"], message: "固定机位的镜头段在开头（at=0）必须有关键点" });
   if (times.some((at, index) => index > 0 && at - times[index - 1]! <= 0.000001)) issues.push({ path: ["keys"], message: "固定机位的关键点时间不能重复" });
   return issues;
 }
@@ -333,8 +332,9 @@ export function getShotKeyValues(take: Pick<CameraTake, "frame" | "keys" | "easi
 // ---------------------------------------------------------------- C2D 固定机位（pinned shots）
 // C2D: 固定机位：镜头段的每个关键点都另外记下这一刻的机位位置position和注视点target（世界坐标，米）。
 // 这样的镜头段不走轨迹、不跟踪（机位上的跟踪在这段时间里也不生效），朝向只由注视点决定（关键点pan、tilt恒为0），
-// 关键点roll是画面的绝对横滚角（frame.roll恒为0），焦段每个关键点各自一个。at=0处总有一个关键点，
-// frame（位置、注视点、焦段）每次写入都同步成at=0的画面，所以frame就是这段镜头真正的开头。
+// 关键点roll是画面的绝对横滚角（frame.roll恒为0），焦段每个关键点各自一个。第一个关键点可以晚于镜头开头（at>0），
+// 在它之前保持它的画面（和手控运镜台一样）；frame（位置、注视点、焦段）每次写入都同步成at=0的画面
+// （也就是第一个关键点的画面），所以frame就是这段镜头真正的开头。
 // 过渡规则和 Code2Verse 手控运镜台 lib/c2d/stage03_previs/user_patch.py 的 sample_path 完全一致（那边是标准，这里照抄）：
 // 位置xyz、注视点xyz、竖直视场角fov、横滚roll 八路各自按原始秒数（at×镜头时长）插值；easing为linear时逐段线性，
 // 否则单调三次（PCHIP，端点斜率与scipy PchipInterpolator一致；2个关键点就是线性，1个就是定值）；
@@ -445,15 +445,10 @@ function samplePinnedTake(take: CameraTake, progress: number): CameraPose {
 function pinnedFrame(key: PinnedKey): CameraFraming {
   return { position: { ...key.position }, target: { ...key.target }, focalLength: clampFocal(key.focal) };
 }
-function uniqueKeyId(keys: readonly ShotKey[], base: string) {
-  let id = base.slice(0, 150), suffix = 1;
-  while (keys.some(key => key.id === id)) id = `${base.slice(0, 150)}-${++suffix}`;
-  return id;
-}
 /**
- * 整理固定机位：关键点按时间排好、同一时刻只留一个、pan/tilt归零、数值收进范围；at≤0.0001的关键点对齐到0，
- * 开头没有关键点时补一个和第一个关键点一样的（第一个关键点之前本来就保持不动，画面不变）；
- * 去掉path、aimEnd、track和frame.roll，frame同步成at=0的画面。不是固定机位时原样返回。
+ * 整理固定机位：关键点按时间排好、同一时刻只留一个、pan/tilt归零、数值收进范围；at≤0.0001的关键点对齐到0；
+ * 开头没有关键点时不补（第一个关键点之前保持它的画面，和手控运镜台一样）；
+ * 去掉path、aimEnd、track和frame.roll，frame同步成at=0的画面（第一个关键点的画面）。不是固定机位时原样返回。
  */
 export function normalizePinnedTake<T extends CameraTake>(take: T): T {
   if (!isPinnedShot(take)) return take;
@@ -463,7 +458,6 @@ export function normalizePinnedTake<T extends CameraTake>(take: T): T {
     keys.push({ ...key, focal: clampFocal(key.focal), pan: 0, tilt: 0, roll: clampRoll(key.roll), position: clampVector(key.position), target: clampVector(key.target) });
   }
   if (keys[0]!.at <= 0.0001) keys[0] = { ...keys[0]!, at: 0 };
-  else keys.unshift({ ...keys[0]!, id: uniqueKeyId(keys, keys[0]!.id + "-start"), at: 0 });
   const { path: _path, aimEnd: _aimEnd, track: _track, ...rest } = take as CameraTake;
   return { ...rest, frame: pinnedFrame(keys[0]!), keys } as T;
 }
@@ -526,7 +520,7 @@ export function unpinShot<T extends CameraTake>(take: T): T {
   const { path: _path, aimEnd: _aimEnd, keys: _keys, ...rest } = take as CameraTake;
   return { ...rest, frame, ...(path ? { path } : {}), ...(separation(last.target, first.target) > 0.001 ? { aimEnd: { ...last.target } } : {}), ...(changing ? { keys: lens } : {}) } as T;
 }
-/** 固定机位：把绝对画面（位置、注视点，可选焦段、横滚）写进一个关键点；改的是at=0的关键点时frame一起同步。找不到关键点或位置与注视点重合时原样返回。 */
+/** 固定机位：把绝对画面（位置、注视点，可选焦段、横滚）写进一个关键点；改的是第一个关键点时frame一起同步。找不到关键点或位置与注视点重合时原样返回。 */
 export function setPinnedKeyPose<T extends CameraTake>(take: T, keyId: string, pose: { position: Vector; target: Vector; focalLength?: number; roll?: number }): T {
   if (!isPinnedShot(take) || !take.keys!.some(key => key.id === keyId) || separation(pose.position, pose.target) <= 0.000001) return take;
   const keys = take.keys!.map(key => key.id !== keyId ? key : {
@@ -549,19 +543,22 @@ export function addPinnedKey<T extends CameraTake>(take: T, at: number, id: stri
   const key: PinnedKey = { id, at: time, focal: clampFocal(pose.focalLength), pan: 0, tilt: 0, roll: clampRoll(pose.roll), position: clampVector(pose.position), target: clampVector(pose.target) };
   return normalizePinnedTake({ ...take, keys: [...take.keys!, key] });
 }
-/** 固定机位：删掉一个关键点。开头（at=0）的关键点和唯一的关键点不能删（固定机位总要有开头的画面），这时原样返回。 */
+/** 固定机位：删掉一个关键点（包括第一个，删后从新的第一个关键点的画面开始）。只剩一个关键点时不能删（固定机位至少要有一个画面），这时原样返回。 */
 export function removePinnedKey<T extends CameraTake>(take: T, keyId: string): T {
   if (!isPinnedShot(take)) return take;
   const key = take.keys!.find(item => item.id === keyId);
-  if (!key || key.at <= 0.0001 || take.keys!.length < 2) return take;
+  if (!key || take.keys!.length < 2) return take;
   return normalizePinnedTake({ ...take, keys: take.keys!.filter(item => item.id !== keyId) });
 }
-/** 固定机位：把一个关键点挪到at（0–1）。开头的关键点固定在at=0不能挪；挪到另一个关键点的时刻（相差不到0.0001）也不行；这时原样返回。 */
+/**
+ * 固定机位：把一个关键点挪到at（0–1，镜头段内任意时刻，第一个关键点也能挪）。关键点随后按时间重新排好，时间严格递增；
+ * 挪到另一个关键点的时刻（相差不到0.0001）不行，这时原样返回。
+ */
 export function movePinnedKey<T extends CameraTake>(take: T, keyId: string, at: number): T {
   if (!isPinnedShot(take)) return take;
   const key = take.keys!.find(item => item.id === keyId);
   const time = clampUnit(at);
-  if (!key || key.at <= 0.0001 || time <= 0.0001 || take.keys!.some(item => item.id !== keyId && Math.abs(item.at - time) <= 0.0001)) return take;
+  if (!key || take.keys!.some(item => item.id !== keyId && Math.abs(item.at - time) <= 0.0001)) return take;
   return normalizePinnedTake({ ...take, keys: take.keys!.map(item => item.id === keyId ? { ...item, at: time } : item) });
 }
 /** 镜头段的机位走过的路线（俯视平面图、取景范围用）：有轨迹时是轨迹锚点；固定机位按插值取steps+1个位置；都没有时undefined。 */

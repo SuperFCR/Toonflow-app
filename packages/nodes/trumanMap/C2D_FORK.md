@@ -40,3 +40,7 @@
     - `tests/cameraDocument.pinned.test.ts`：schema、与手控运镜台逐点一致的金标准（误差 ≤ 1e-6）、各编辑函数。
     - `tests/sceneValidation.pinned.test.ts`：守护测试，用 TrumanMap 自己的 `parseSceneDocument` 读含固定机位的小画板。
     - 夹具：`tests/fixtures/pinnedGoldens.json` 由 Code2Verse `tests/tools/gen_trumanmap_pinned_goldens.py` 用真实 `sample_path` 生成，不要手改；`tests/fixtures/pinnedBoard.json` 是小画板。
+- 2026-12-08：固定机位不再要求 at=0 处有关键点（和手控运镜台一致）。
+  - `src/cameraDocument.ts`：`getPinnedShotIssues` 去掉“开头必须有关键点”；`normalizePinnedTake` 不再在开头补关键点，第一个关键点之前保持它的画面，frame 每次写入都同步成 at=0 的画面（即第一个关键点的画面）；`removePinnedKey` 只拒绝删最后剩下的那一个；`movePinnedKey` 可以挪任何关键点（含第一个）到镜头段内任意时刻，之后按时间重新排好，只拒绝撞上别的关键点的时刻。
+  - `src/holodeckAgent.ts`：AI 说明文字同步。
+  - 测试 `tests/cameraDocument.pinned.test.ts`：镜头段一层的金标准比对扩到“第一个关键点晚于开头”的情况；夹具 `tests/fixtures/pinnedGoldens.json` 重新生成（去掉了 `pinnable` 字段，数值不变）。
