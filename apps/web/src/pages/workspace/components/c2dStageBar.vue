@@ -167,20 +167,20 @@
         plain
         :disabled="readOnly || !activeProjectId"
         :title="readOnly ? readOnlyTip : stageBarLabel('runButtonTip')"
-        @click="openRunDialog({})">🎬 {{ stageBarLabel("runButton") }}</el-button>
+        @click="openRunDialog({})">{{ stageBarLabel("runButton") }}</el-button>
       <el-button
         size="small"
         :type="agentVisible ? 'primary' : 'default'"
         plain
-        @click="agentVisible = !agentVisible">🤖 {{ stageBarLabel("assistant") }}</el-button>
+        @click="agentVisible = !agentVisible">{{ stageBarLabel("assistant") }}</el-button>
     </div>
   </header>
 
-  <el-dialog v-model="createVisible" title="新建作品" width="620px" appendToBody>
+  <el-dialog v-model="createVisible" title="新建项目" width="620px" appendToBody>
     <div class="createForm">
-      <p class="createHint">这一步只保存原文和画幅，不生成任何东西、不花钱。建好后会打开出片对话框，由你选「一键出片」或「先出预演给我看」。</p>
+      <p class="createHint">仅保存剧本原文与画幅设置，不会触发生成或计费。创建后可选择「全流程出片」或「先出预演」。</p>
       <div class="formRow">
-        <span>作品名称</span>
+        <span>项目名称</span>
         <el-input v-model="newForm.title" placeholder="例如：雨夜追缉第一集" :maxlength="120" showWordLimit />
       </div>
       <div class="formRow">
@@ -192,17 +192,17 @@
       </div>
       <div class="uploadRow">
         <input ref="scriptFileRef" type="file" accept=".txt,.md,.json" class="hiddenInput" @change="loadScriptFile" />
-        <el-button size="small" @click="scriptFileRef?.click()">📄 从本地上传剧本文件 (.txt / .md)</el-button>
+        <el-button size="small" @click="scriptFileRef?.click()">导入本地剧本 (.txt / .md)</el-button>
       </div>
       <el-input
         v-model="newForm.scriptText"
         type="textarea"
         :rows="10"
-        placeholder="可以粘贴一句话创意、小说章节或完整剧本。完整剧本的台词会一字不改；「时间／地点／人物」这类场景标题行会自动去掉。" />
+        placeholder="可粘贴创意梗概、小说章节或完整剧本。完整剧本的对白将原样保留，场景头行会自动清理。" />
     </div>
     <template #footer>
       <el-button @click="createVisible = false">取消</el-button>
-      <el-button type="primary" :loading="busy" @click="submitCreate">创建（免费，不会生成任何东西）</el-button>
+      <el-button type="primary" :loading="busy" @click="submitCreate">创建项目</el-button>
     </template>
   </el-dialog>
 

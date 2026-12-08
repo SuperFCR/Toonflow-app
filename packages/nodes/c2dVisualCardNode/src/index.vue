@@ -2,21 +2,21 @@
   <nodeSkeleton v-bind="nodeProps" :previewReady="true" :topVisible="Boolean(node.selected) && !busy" topWidth="max-content">
     <template #top>
       <div class="c2dTopToolbar nodrag nopan" @pointerdown.stop @mousedown.stop @dblclick.stop>
-        <el-button v-if="shownMediaUrl" size="small" title="查看大图" @click.stop="viewerVisible = true">🔍</el-button>
+        <el-button v-if="shownMediaUrl" size="small" title="查看大图" @click.stop="viewerVisible = true">大图</el-button>
         <el-button
           v-if="card.status !== 'deferred' && card.status !== 'disabled'"
           size="small"
           :loading="busy"
           :disabled="readOnly"
-          :title="readOnly ? c2dReadOnlyTip : '付费媒体：先估价，确认按钮上写着金额'"
+          :title="readOnly ? c2dReadOnlyTip : '计费生成：点击后先估价再确认'"
           @click.stop="handleDirectReroll">
-          {{ card.mediaUrl ? "🎲 重抽（付费）" : "✨ 生成（付费）" }}
+          {{ card.mediaUrl ? "重新生成 $" : "生成 $" }}
         </el-button>
-        <el-button size="small" :disabled="readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click.stop="openTweakDialog">✏️ 改提示词</el-button>
-        <el-button size="small" :loading="busy" :disabled="readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click.stop="fileInputRef?.click()">📤 上传（免费）</el-button>
-        <el-button size="small" title="卡片版本（切换免费）" @click.stop="openHistory">🕘 {{ card.versionCount ?? 0 }}</el-button>
+        <el-button size="small" :disabled="readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click.stop="openTweakDialog">改提示词</el-button>
+        <el-button size="small" :loading="busy" :disabled="readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click.stop="fileInputRef?.click()">上传替换</el-button>
+        <el-button size="small" title="卡片版本" @click.stop="openHistory">版本 {{ card.versionCount ?? 0 }}</el-button>
         <el-button size="small" :type="card.locked ? 'success' : 'default'" :disabled="readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click.stop="toggleLock">
-          {{ card.locked ? "🔓 解锁（免费）" : "🔒 锁定（免费）" }}
+          {{ card.locked ? "解锁" : "锁定" }}
         </el-button>
       </div>
     </template>
@@ -24,14 +24,14 @@
     <div class="c2dVisualCard">
       <div class="metaLine">
         <span class="subLabel">{{ card.subtitle || (card.category ? enumLabel("cardCategory", card.category) : "") }}</span>
-        <span v-if="card.sourceType === 'user_ref'" class="miniPill userRef">你上传的</span>
+        <span v-if="card.sourceType === 'user_ref'" class="miniPill userRef">手动上传</span>
         <span v-if="card.beforeLine" class="miniPill beforeLine">出场前造型</span>
       </div>
 
       <div v-if="generating" class="noticeBar progressBar" role="status">⏳ {{ GENERATING_TEXT }}</div>
 
       <div v-if="card.parentUpdatedNotice" class="noticeBar">
-        ⚠️ {{ card.parentUpdatedNotice.message || "来源图已更新；这张卡已锁定或用的是你上传的图，没有跟着重画" }}
+        ⚠️ {{ card.parentUpdatedNotice.message || "上游参考图已更新；当前卡片已锁定或为手动上传图，未自动重绘" }}
       </div>
 
       <div class="mediaViewport" :class="aspectClass">
@@ -79,10 +79,10 @@
           class="quickGenBtn nodrag nopan"
           :loading="busy"
           :disabled="readOnly"
-          :title="readOnly ? c2dReadOnlyTip : '付费媒体：先估价，确认按钮上写着金额'"
+          :title="readOnly ? c2dReadOnlyTip : '计费生成：点击后先估价再确认'"
           @pointerdown.stop
           @click.stop="runCardOp('generate_one')">
-          生成（付费）
+          生成 $
         </el-button>
       </div>
 
@@ -92,30 +92,30 @@
 
   <el-image-viewer v-if="viewerVisible && shownMediaUrl" :urlList="[shownMediaUrl]" teleported @close="viewerVisible = false" />
 
-  <el-dialog v-model="tweakVisible" :title="`改提示词并重抽 · ${cardName}`" width="580px" appendToBody>
+  <el-dialog v-model="tweakVisible" :title="`编辑提示词 · ${cardName}`" width="580px" appendToBody>
     <div class="tweakDialogBody">
       <div class="modeBar">
         <span class="engineMeta" :title="modelKeys">出图模型：{{ modelName }}</span>
-        <span class="costHint">重抽是付费媒体，先估价再确认</span>
+        <span class="costHint">计费生成，提交前会先估价确认</span>
       </div>
 
       <div class="promptSection">
-        <div class="sectionLabel">{{ card.basePromptLabel || "生成用的英文提示词（原文）" }}</div>
-        <div class="basePromptBox">{{ card.basePrompt || card.promptText || "（还没有记录；重抽时会按 01 剧本自动写英文提示词）" }}</div>
-        <div class="liveNote">重抽时会按当前剧本重新写提示词，再加上你下面写的修改说明。</div>
+        <div class="sectionLabel">{{ card.basePromptLabel || "基础生成提示词（英文）" }}</div>
+        <div class="basePromptBox">{{ card.basePrompt || card.promptText || "（暂无记录；生成时将按 01 剧本自动编写英文提示词）" }}</div>
+        <div class="liveNote">重新生成时将结合当前剧本与下方的修改说明。</div>
       </div>
 
       <div v-if="card.promptOverride" class="activeOverrideNote">
-        <strong>目前在用的修改说明（英文）：</strong>{{ stripPromptTag(card.promptOverride) }}
+        <strong>当前生效的修改说明（英文）：</strong>{{ stripPromptTag(card.promptOverride) }}
       </div>
 
       <div class="promptSection">
-        <div class="sectionLabel">修改说明（可选；留空就按原提示词重抽）</div>
+        <div class="sectionLabel">修改说明（可选；留空则按原提示词生成）</div>
         <el-input
           v-model="promptPatch"
           type="textarea"
           :rows="4"
-          placeholder="写外观、光线、材质要怎么改（中文或英文都行；引号外的中文会自动翻成英文加进提示词，引号里的台词和招牌文字原样保留）" />
+          placeholder="填写外观、光线、材质等调整要求（中英文均可；引号外中文自动翻译，引号内文字原样保留）" />
       </div>
     </div>
     <template #footer>
@@ -124,14 +124,14 @@
         v-if="card.promptOverride || card.promptNote || promptPatch.trim()"
         :loading="busy"
         :disabled="readOnly"
-        @click="confirmTweakReroll(true)">清空修改说明并重抽（付费）</el-button>
+        @click="confirmTweakReroll(true)">重置并生成</el-button>
       <el-button type="primary" :loading="busy" :disabled="readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click="confirmTweakReroll(false)">
-        按修改说明重抽（付费，先估价）
+        按说明生成
       </el-button>
     </template>
   </el-dialog>
 
-  <el-dialog v-model="historyVisible" :title="`卡片版本（切换免费） · ${cardName}`" width="620px" appendToBody>
+  <el-dialog v-model="historyVisible" :title="`卡片版本 · ${cardName}`" width="620px" appendToBody>
     <div class="historyGrid">
       <div v-for="ver in historyVersions" :key="ver.versionId" class="historyItem" :class="{ activeVer: ver.active }">
         <img v-if="ver.mediaUrl" :src="ver.mediaUrl" class="histThumb" />
@@ -139,7 +139,7 @@
           <strong>{{ cardVersionLabel(ver.versionId) }}<template v-if="ver.sourceType"> · {{ enumLabel("cardSource", ver.sourceType) }}</template></strong>
           <small v-if="ver.model && ver.sourceType !== 'user_ref'">{{ enumLabel("mediaModel", ver.model) }}</small>
           <el-button size="small" type="primary" :disabled="ver.active || readOnly" :title="readOnly ? c2dReadOnlyTip : ''" :loading="busy" @click="revertTo(ver.versionId)">
-            {{ ver.active ? "正在用" : "换回这一版（免费）" }}
+            {{ ver.active ? "当前使用" : "启用此版" }}
           </el-button>
         </div>
       </div>
@@ -247,17 +247,17 @@ const emptyStateText = computed(() => {
   const st = card.value.status;
   if (st === "deferred") return "等视频拍完后，从最后一帧取图";
   if (st === "disabled") return "暂不使用";
-  if (st === "needs_attention") return "需要重抽，或上传你自己的图";
+  if (st === "needs_attention") return "需重新生成或上传参考图";
   return "待生成，或上传参考图";
 });
 // 自动审图 (L1) result; the raw status, score and embedding model stay in the tooltip.
 const REVIEW_STATUS: Record<string, string> = {
   passed: "通过",
   rejected: "未通过",
-  failed: "出错",
-  skipped: "没做",
-  skipped_user_ref: "你上传的图不审",
-  planned: "还没做",
+  failed: "异常",
+  skipped: "已跳过",
+  skipped_user_ref: "上传图免审",
+  planned: "待审",
 };
 const reviewStatusText = (status?: string) => (status && REVIEW_STATUS[status]) || "结果未记录";
 const gateTip = computed(() => {
@@ -347,14 +347,14 @@ async function confirmPaidCardOp(op: PaidOp, body: Record<string, unknown>, sign
   if (!projectId || !cardId) throw new Error("找不到这张卡的信息，请刷新后再试");
   if (readOnly.value) throw new Error(c2dReadOnlyTip);
   if (!spendConfirm.value) throw new Error("确认窗口没有就绪，没有开始生成");
-  const label = op === "generate_one" ? "生成这张图" : "重抽这张图";
+  const label = op === "generate_one" ? "生成图片" : "重新生成";
   const outcome = await spendConfirm.value.run({
     title: `${label} · ${cardName.value}`,
     actionLabel: label,
     request: { projectId, kind: "cardOp", params: { cardId, op } },
     lines: [
-      `出图模型：${modelName.value}。会生成新的卡片版本，并设为正在用的版本；旧版本留在「卡片版本」里，可以免费换回。`,
-      "用到这张卡的段会标为「条件已变·待人工确认」；之后点「一键出片」会自动重拍它们（付费，先估价确认）。",
+      `出图模型：${modelName.value}。将生成新卡片版本并自动启用，旧版本可在「版本」中切换。`,
+      "引用本卡的生成段将标记为「条件已变·待人工确认」；后续运行「全流程出片」时会自动重拍。",
     ],
     signal,
     progressText: GENERATING_TEXT,
@@ -489,7 +489,7 @@ async function revertTo(versionId: string) {
       versionId,
     });
     if (res.card) localCardOverride.value = { ...card.value, ...res.card };
-    ElMessage.success(`已换回${cardVersionLabel(versionId)}（免费）`);
+    ElMessage.success(`已切换为${cardVersionLabel(versionId)}`);
     await openHistory();
     emitC2dRefresh(card.value.projectId);
   } catch (err) {

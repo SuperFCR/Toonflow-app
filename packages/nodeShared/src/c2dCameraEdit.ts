@@ -501,81 +501,81 @@ export async function waitC2dJob<R = unknown>(
 // ---- Labels (plain Chinese; the fix dialog and the desk use them) ----
 
 export const fixModeLabels: Record<FixMode, string> = {
-  previs: "只重做预演",
-  camera: "手控运镜后重拍",
-  replan: "一句话让 AI 重新规划本镜",
+  previs: "仅更新预演",
+  camera: "调机位后重拍",
+  replan: "AI 重规划本镜",
   reshoot: "直接重拍本段",
-  swap: "换用另一条生成版本",
+  swap: "切换已有版本",
   reedit: "整片重新剪辑",
 };
 
 export const fixCategoryLabels: Record<FixCategory, string> = {
   camera: "运镜",
-  people: "人或动作",
+  people: "人物与动作",
   quality: "画面质量",
-  edit: "剪辑",
+  edit: "剪辑与节奏",
 };
 
 export const fixRoleLabels: Record<FixRole, string> = {
   edited: "本镜所在段",
-  plate_sibling: "同机位的空场底图跟着变",
-  tail_dependent: "开端图接上一段的最后一帧",
-  rereview: "下一段要重新审片（衔接）",
+  plate_sibling: "同机位空场底图同步更新",
+  tail_dependent: "首帧衔接上一段尾帧",
+  rereview: "下一段需重新审片（衔接）",
 };
 
 export const fixActionLabels: Record<FixAction, string> = {
-  rerender_previs: "只重录白模（免费）",
-  mark_condition_changed: "标为『条件已变·待人工确认』（不重拍、不花钱）",
-  reshoot: "重拍（付费）",
-  rereview: "重新审片（调用大模型，不花视频钱）",
+  rerender_previs: "仅更新预演",
+  mark_condition_changed: "标记为待确认（不重拍）",
+  reshoot: "重拍",
+  rereview: "AI 重新审片",
 };
 
 export const failureTypeLabels: Record<FailureType, string> = {
-  action: "动作不对",
-  character: "人物不像",
-  camera: "镜头",
+  action: "动作异常",
+  character: "人物不一致",
+  camera: "镜头问题",
   artifact: "画面瑕疵",
   other: "其他",
 };
 
 export const fixStepLabels: Record<FixStepName, string> = {
-  apply: "重做预演",
-  replan: "AI 重新规划",
-  reject: "记下你的不满意",
-  recompile: "重写视频提示词",
+  apply: "更新预演",
+  replan: "AI 重规划",
+  reject: "记录驳回原因",
+  recompile: "更新视频提示词",
   generate: "重拍",
   export: "导出成片",
-  swap: "换用生成版本",
+  swap: "切换生成版本",
   reedit: "重新剪辑",
 };
 
 export const fixStoppedAtLabels: Record<FixStoppedAt, string> = {
-  needs_reconfirm: "影响范围变大了，需要你再确认一次",
-  apply_failed: "重做预演失败",
-  replan_failed: "AI 重新规划失败，没有改动任何文件",
-  reject_failed: "没能记下你的不满意，没有重拍",
-  recompile_failed: "重写视频提示词失败",
+  needs_reconfirm: "影响范围已扩大，请重新确认",
+  apply_failed: "更新预演失败",
+  replan_failed: "AI 重规划失败，未改动文件",
+  reject_failed: "记录驳回原因失败，未重拍",
+  recompile_failed: "更新视频提示词失败",
   generation_failed: "重拍失败",
   export_failed: "导出成片失败",
 };
 
 export const previsApplyErrorLabels: Record<string, string> = {
-  invalid_record: "关键帧不合法，没有写入任何文件",
-  level_not_rendered: "这一镜只用文字控制，白模不影响视频，改机位没有效果",
-  needs_replan: "03 白模的输入变了，要先把 03 白模完整重做一遍（可能调用大模型），这里不会替你做",
-  not_web: "这个作品的白模是旧方式做的，不能手控运镜",
-  no_world: "还没有 03 白模",
-  side_effect_other_shots: "这样改会连带改动其他镜头的几何检查结果，已拒绝",
-  stage03_busy: "03 白模正被别的任务占用，请稍后再试",
-  render_busy: "白模录制正忙，请稍后再试",
+  invalid_record: "关键帧参数不合法，未写入文件",
+  level_not_rendered: "本镜由文字提示词控制，预演机位不参与视频生成，调整机位无效",
+  needs_replan: "03 预演输入已变更，需先重新运行 03 预演（可能调用大模型）",
+  not_web: "当前项目的预演由旧版生成，暂不支持调机位",
+  no_world: "尚未生成 03 预演",
+  side_effect_other_shots: "此修改会影响其他镜头的几何校验结果，已拒绝",
+  stage03_busy: "03 预演正被其他任务占用，请稍后再试",
+  render_busy: "预演渲染正忙，请稍后再试",
   busy: "项目正忙，请稍后再试",
-  patch_changed: "这一镜的运镜刚在别处改过，请关掉手控运镜再重新打开",
-  render_failed: "方案已保存，白模录制失败，可重试",
-  impact_changed: "影响范围刚变了，请再确认一次",
-  project_busy: "项目上还有任务在跑，请等它结束",
+  patch_changed: "本镜机位已在别处更新，请关闭 3D 运镜台后重新打开",
+  render_failed: "机位已保存，预演渲染失败，可重试",
+  impact_changed: "影响范围已变更，请重新确认",
+  project_busy: "项目有任务正在运行，请等待结束",
 };
 
-export function previsApplyErrorLabel(code: string | null | undefined, fallback = "重做预演失败") {
+export function previsApplyErrorLabel(code: string | null | undefined, fallback = "更新预演失败") {
   return (code && previsApplyErrorLabels[code]) || fallback;
 }
 

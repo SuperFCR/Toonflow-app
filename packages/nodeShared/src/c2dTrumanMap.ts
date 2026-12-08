@@ -62,9 +62,9 @@ export function getTrumanMapStatus(projectId: string, signal?: AbortSignal) {
 
 // ---- One status per project, shared by every story frame (and every plugin bundle: kept on window) ----
 
-export const NO_STAGE03_ZH = "先跑 03 白模";
-const STATUS_LOADING_ZH = "正在读取白模预演状态";
-const STATUS_FAILED_ZH = "读不到白模预演状态，请刷新页面后重试";
+export const NO_STAGE03_ZH = "先生成 03 预演";
+const STATUS_LOADING_ZH = "正在读取场景布局板状态";
+const STATUS_FAILED_ZH = "场景布局板状态读取失败，请刷新重试";
 
 /** Sent after every status load ({projectId}). */
 export const TRUMANMAP_STATUS_EVENT = "c2dTrumanMapStatus";

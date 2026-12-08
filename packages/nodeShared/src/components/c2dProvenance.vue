@@ -3,7 +3,7 @@
     v-if="chips.length"
     type="button"
     class="c2dProvChip nodrag nopan"
-    :title="`${chipText}（点开看这张卡是怎么来的）`"
+    :title="`${chipText}（查看生成溯源）`"
     @pointerdown.stop
     @mousedown.stop
     @dblclick.stop
@@ -14,10 +14,10 @@
     </template>
   </button>
 
-  <el-dialog v-model="visible" :title="`怎么来的 · ${title || ''}`" width="680px" appendToBody class="c2dProvDialog">
+  <el-dialog v-model="visible" :title="`生成溯源 · ${title || ''}`" width="680px" appendToBody class="c2dProvDialog">
     <div class="provBody" @pointerdown.stop @mousedown.stop @wheel.stop>
       <section>
-        <h4>谁生成的</h4>
+        <h4>生成方式</h4>
         <div class="kv">
           <span>{{ made.label || "未记录" }}</span>
           <span v-if="modelName" :title="modelKeys">{{ modelName }}</span>
@@ -25,9 +25,9 @@
           <span v-if="made.modeNote">{{ made.modeNote }}</span>
         </div>
         <p v-if="made.note && hasChinese(made.note)" class="muted">备注：{{ made.note }}</p>
-        <p v-if="made.spokenLine" class="muted">念的样句：「{{ made.spokenLine }}」</p>
+        <p v-if="made.spokenLine" class="muted">试听台词：「{{ made.spokenLine }}」</p>
         <p v-if="made.kind === 'writeback'" class="muted" :title="writebackIds">
-          这张图取自{{ shotLabel(made.shotId, undefined, "zh") || "某一镜" }}视频的最后一帧，共取过 {{ made.publishedCount ?? 0 }} 次<span v-if="made.rejectedCount">，被拒 {{ made.rejectedCount }} 次</span>
+          取自{{ shotLabel(made.shotId, undefined, "zh") || "某一镜" }}视频尾帧，已截取 {{ made.publishedCount ?? 0 }} 次<span v-if="made.rejectedCount">，未通过 {{ made.rejectedCount }} 次</span>
         </p>
         <div v-if="made.film?.length" class="filmList">
           <div v-for="(f, i) in made.film" :key="i" class="muted">
@@ -35,7 +35,7 @@
             <audio v-if="f.media?.mediaUrl" :src="f.media.mediaUrl" controls preload="none" />
           </div>
         </div>
-        <p v-if="made.activeVersion?.studioTweak" class="muted">当前版本是在 Studio 里改提示词重抽的：{{ stripPromptTag(made.activeVersion.studioTweak) }}</p>
+        <p v-if="made.activeVersion?.studioTweak" class="muted">当前版本在 Studio 中修改提示词重新生成：{{ stripPromptTag(made.activeVersion.studioTweak) }}</p>
       </section>
 
       <section>
@@ -56,7 +56,7 @@
             <img v-if="m.mediaUrl && isImage(m.rel)" :src="m.mediaUrl" alt="" />
             <audio v-else-if="m.mediaUrl && isAudio(m.rel)" :src="m.mediaUrl" controls preload="none" />
             <video v-else-if="m.mediaUrl && isVideo(m.rel)" :src="m.mediaUrl" controls preload="none" />
-            <div v-else class="missingFile">{{ m.missing ? "文件不在了" : "无预览" }}</div>
+            <div v-else class="missingFile">{{ m.missing ? "文件缺失" : "无预览" }}</div>
             <figcaption>{{ m.role }}</figcaption>
           </figure>
         </div>
@@ -97,7 +97,7 @@
             <pre class="promptBox">{{ r.error }}</pre>
           </details>
         </div>
-        <p v-if="!(provenance?.review || []).length" class="muted">未审查或没记录</p>
+        <p v-if="!(provenance?.review || []).length" class="muted">未审查或未记录</p>
         <p v-if="provenance?.earlierReviewRuns" class="muted">之前还跑过 {{ provenance.earlierReviewRuns }} 轮，没列出</p>
       </section>
 

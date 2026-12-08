@@ -59,9 +59,14 @@
       </div>
     </div>
     <template #footer>
-      <el-button v-if="busy && progressText" @click="hideWhileBusy">先关掉，后台继续</el-button>
-      <el-button v-else :disabled="busy" @click="cancel">取消</el-button>
-      <el-button type="primary" :loading="busy" :disabled="!canConfirm" @click="confirm">{{ confirmText }}</el-button>
+      <div class="spendFooter">
+        <span v-if="!loading && (estimate || fallbackLabel)" class="footerEstimate">预计：{{ amountSummary }}</span>
+        <div class="footerBtns">
+          <el-button v-if="busy && progressText" @click="hideWhileBusy">后台运行</el-button>
+          <el-button v-else :disabled="busy" @click="cancel">取消</el-button>
+          <el-button type="primary" :loading="busy" :disabled="!canConfirm" @click="confirm">{{ confirmText }}</el-button>
+        </div>
+      </div>
     </template>
   </el-dialog>
 </template>
@@ -157,10 +162,8 @@ const canConfirm = computed(() => {
   if (estimate.value) return !(estimate.value.blockers?.length);
   return Boolean(fallbackLabel.value);
 });
-const confirmText = computed(() => {
-  const amount = estimate.value ? formatCost(estimate.value.total, { short: true }) : fallbackLabel.value || "费用未知";
-  return `确认${actionLabel.value}（${amount}）`;
-});
+const amountSummary = computed(() => (estimate.value ? formatCost(estimate.value.total, { short: true }) : fallbackLabel.value || "费用未知"));
+const confirmText = computed(() => `确认${actionLabel.value}`);
 
 // 04C (writing the video prompts and opening frames) is a step of 04 视频, not a stage of its own.
 const stageCode = (stage: string) => (stage === "04C" ? "04" : stage);
@@ -380,6 +383,28 @@ defineExpose({ run });
 
   .dangerText {
     color: var(--el-color-danger);
+  }
+}
+
+.spendFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+
+  .footerEstimate {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--el-text-color-secondary);
+    text-align: left;
+  }
+
+  .footerBtns {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-left: auto;
   }
 }
 </style>

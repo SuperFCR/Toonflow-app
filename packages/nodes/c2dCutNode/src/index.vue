@@ -2,8 +2,8 @@
   <nodeSkeleton v-bind="nodeProps" :previewReady="true" :topVisible="Boolean(node.selected) && !busy" topWidth="max-content">
     <template #top>
       <div class="c2dTopToolbar nodrag nopan" @pointerdown.stop @mousedown.stop @dblclick.stop>
-        <el-button size="small" type="primary" @click.stop="openTimelineDrawer()">🎞️ 剪辑台</el-button>
-        <el-button size="small" type="success" :loading="busy" :disabled="Boolean(writeBlock)" :title="writeBlock" @click.stop="triggerReassemble()">📤 导出成片</el-button>
+        <el-button size="small" type="primary" @click.stop="openTimelineDrawer()">剪辑台</el-button>
+        <el-button size="small" type="success" :loading="busy" :disabled="Boolean(writeBlock)" :title="writeBlock" @click.stop="triggerReassemble()">导出成片</el-button>
       </div>
     </template>
 
@@ -12,8 +12,8 @@
         <el-tag size="small" :type="qcTagType" effect="dark">{{ qcTagText }}</el-tag>
         <el-tag v-if="cut.filmDurationSec != null" size="small" type="info" :title="lengthTitle">成片 {{ fmtSec(cut.filmDurationSec) }} 秒</el-tag>
         <el-tag v-else size="small" type="info" title="按切点累加，没算自动对齐和声音交叠的微调">按切点累加 {{ cut.totalTimelineSec ?? 0 }} 秒</el-tag>
-        <el-tag v-if="cut.qc?.lufs != null" size="small" :type="loudnessClipped ? 'warning' : 'success'" :title="loudnessTitle">{{ loudnessClipped ? "声音太响，有削波" : "响度正常" }}</el-tag>
-        <el-tag v-if="cut.qc?.avDeltaSec != null" size="small" :type="avSynced ? 'info' : 'warning'" :title="`画面和声音的长度差 ${cut.qc.avDeltaSec} 秒`">{{ avSynced ? "音画同步 ✓" : "音画长度对不上" }}</el-tag>
+        <el-tag v-if="cut.qc?.lufs != null" size="small" :type="loudnessClipped ? 'warning' : 'success'" :title="loudnessTitle">{{ loudnessClipped ? "音频削波" : "响度正常" }}</el-tag>
+        <el-tag v-if="cut.qc?.avDeltaSec != null" size="small" :type="avSynced ? 'info' : 'warning'" :title="`音画时长差 ${cut.qc.avDeltaSec} 秒`">{{ avSynced ? "音画同步 ✓" : "音画不同步" }}</el-tag>
       </div>
       <div v-if="cut.baselineUnknown" class="baselineBanner" role="alert">
         {{ BASELINE_UNKNOWN_TEXT }}
@@ -39,7 +39,7 @@
         <summary>返修建议</summary>
         <div v-for="(rec, idx) in cut.qc.reworkRecommendations" :key="`rw-${idx}`" :title="reworkTitle(rec)">{{ reworkText(rec, cut.clips ?? []) }}</div>
       </details>
-      <a v-if="cut.qc?.contactSheetUrl" :href="cut.qc.contactSheetUrl" target="_blank" rel="noopener">查看终审接触表</a>
+      <a v-if="cut.qc?.contactSheetUrl" :href="cut.qc.contactSheetUrl" target="_blank" rel="noopener">查看审片抽帧图</a>
       <div v-if="cut.qc?.audioCheckUrl" class="qcAudio">
         <span>终审时听的成片音频</span>
         <audio :src="cut.qc.audioCheckUrl" controls preload="none" />
@@ -49,7 +49,7 @@
         <summary>后期配乐时间点</summary>
         <div v-for="(cue, idx) in cut.postAudioCues" :key="`cue-${idx}`" :title="postAudioCueTitle(cue)">{{ postAudioCueText(cue, idx) }}</div>
       </details>
-      <el-button v-if="cut.cleanMp4Url" size="small" class="nodrag nopan" @click="previewClean = !previewClean">{{ previewClean ? "切回成片" : "对照：没加后期配乐的版本" }}</el-button>
+      <el-button v-if="cut.cleanMp4Url" size="small" class="nodrag nopan" @click="previewClean = !previewClean">{{ previewClean ? "返回成片" : "对照无配乐版" }}</el-button>
       <video
         v-if="previewMp4Url"
         :src="previewMp4Url"
@@ -103,7 +103,7 @@
       </div>
 
       <div class="actionBar nodrag nopan" @pointerdown.stop>
-        <el-button size="small" type="primary" plain @click.stop="openTimelineDrawer()">🎞️ 剪辑台</el-button>
+        <el-button size="small" type="primary" plain @click.stop="openTimelineDrawer()">剪辑台</el-button>
         <el-button size="small" type="success" :loading="busy" :disabled="Boolean(writeBlock)" :title="writeBlock" @click.stop="triggerReassemble()">导出成片</el-button>
       </div>
     </div>
@@ -177,7 +177,7 @@ const lengthTitle = computed(() => {
   return `成片报告里记录的时长。按切点累加是 ${req ?? "?"} 秒（没算自动对齐和声音交叠的微调）`;
 });
 // What the card says when the current film's report cannot be read (the sidecar refuses save and export then).
-const BASELINE_UNKNOWN_TEXT = "成片报告读不出来，不知道下次导出会沿用哪一条生成版本和哪些切点；为了不盖掉成片用过的切点，暂时不能保存切点或导出成片。请重新出一次成片";
+const BASELINE_UNKNOWN_TEXT = "成片报告读取失败，无法确认当前导出基线；为防止误覆盖切点，暂禁用保存与导出，请重新导出成片";
 // Same limit as the film's technical check (画面和声音的长度差超过 0.1 秒算对不上).
 const avSynced = computed(() => Math.abs(cut.value.qc?.avDeltaSec ?? 0) <= 0.1);
 const loudnessClipped = computed(() => {

@@ -303,7 +303,7 @@ function checkSourceText(source: string) {
 
 export function checkStatusText(ck: QcCheck) {
   const base = CHECK_STATUS_TEXT[ck.status] || "状态未知";
-  if (ck.key === "final_cut_verify" && ck.status !== "not_run" && ck.matchesFilm === false) return `${base}（核的是旧成片）`;
+  if (ck.key === "final_cut_verify" && ck.status !== "not_run" && ck.matchesFilm === false) return `${base}（质检已过期）`;
   return base;
 }
 

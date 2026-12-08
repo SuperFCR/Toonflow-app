@@ -12,13 +12,13 @@
     <div class="reviseRoot">
       <div v-if="readOnly" class="warnText">{{ c2dReadOnlyTip }}：可以看选项、对比和返修记录，执行和退回要等运行停下。</div>
 
-      <!-- 1. 哪里不满意 -->
+      <!-- 1. 选择问题类型 -->
       <template v-if="step === 'ask'">
         <div class="stepHead">
-          <strong>哪里不满意？</strong>
+          <strong>选择问题类型</strong>
           <el-button size="small" text type="primary" @click="openRecords">返修记录</el-button>
         </div>
-        <p class="lead">先说哪里不满意，下一步列出能解决这类问题的修法：最便宜的作为推荐，其余放进「更多」。每个修法都写明免费、调用大模型还是付费媒体。</p>
+        <p class="lead">选择需要调整的方向，系统将按成本由低到高推荐返修方案，并标明是否调用大模型或产生生成费用。</p>
         <div class="categoryGrid">
           <button v-for="item in categoryItems" :key="item.key" type="button" class="categoryCard" @click="chooseCategory(item.key)">
             <strong>{{ fixCategoryLabels[item.key] }}</strong>
@@ -30,10 +30,10 @@
       <!-- 2. 推荐修法 + 更多 -->
       <template v-else-if="step === 'options'">
         <div class="stepHead">
-          <strong>{{ options?.category_zh || fixCategoryLabels[category] }} · 怎么修</strong>
+          <strong>{{ options?.category_zh || fixCategoryLabels[category] }} · 返修方案</strong>
           <el-button size="small" text @click="step = 'ask'">上一步</el-button>
         </div>
-        <div v-if="optionsLoading" class="mutedText">正在列出修法（不调用大模型，不花钱）…</div>
+        <div v-if="optionsLoading" class="mutedText">正在加载返修方案…</div>
         <div v-else-if="optionsError" class="dangerText">{{ optionsError }}</div>
         <template v-else-if="options">
           <div class="segmentLine">
@@ -43,7 +43,7 @@
             <span v-if="options.segment.otherUsableTakes.length">还有 {{ options.segment.otherUsableTakes.length }} 条可免费换用</span>
           </div>
           <div v-if="options.segment.takes.used === 0" class="warnText">
-            这段还没拍出生成版本，没有可返修的东西。改机位请用本镜的「手控运镜」（免费），再出片。
+            本段尚未生成视频版本，无需返修。调整机位请点击本镜的「调机位」并在 3D 运镜台更新预演。
           </div>
           <div v-else-if="options.segment.takes.left <= 0" class="warnText">这段已拍满 {{ options.segment.takes.max }} 条，只能换用已有的生成版本或改剪辑。</div>
           <section v-if="options.recommended" class="optionCard recommended">
@@ -87,12 +87,12 @@
           <el-button size="small" text @click="step = 'options'">上一步</el-button>
         </div>
         <template v-if="mode === 'reshoot'">
-          <p class="lead">不改机位，先记下你的不满意，再重拍本段。重拍时附上你写的原因；不会换参考图，也不会按问题类型另加约束，不用大模型改写提示词。审片、终审等会调用大模型的步骤，下一步按本段实际情况列出。</p>
+          <p class="lead">保持机位不变，记录驳回原因后直接重拍本段；不更换参考图，也不改写提示词。审片与终审所需步骤将在下一步列出。</p>
           <el-radio-group v-if="category === 'people'" v-model="failureType" size="small">
             <el-radio-button value="action">{{ failureTypeLabels.action }}</el-radio-button>
             <el-radio-button value="character">{{ failureTypeLabels.character }}</el-radio-button>
           </el-radio-group>
-          <el-input v-model="reason" type="textarea" :rows="2" maxlength="500" showWordLimit placeholder="哪里不好（必填，一句话）" />
+          <el-input v-model="reason" type="textarea" :rows="2" maxlength="500" showWordLimit placeholder="请简述驳回原因（必填）" />
           <p v-if="chosen?.action === 'reshoot' && category === 'camera'" class="warnText">直接重拍不改机位：机位不会变。</p>
         </template>
         <template v-else-if="mode === 'replan'">
@@ -135,7 +135,7 @@
             </tbody>
           </table>
           <p v-if="needsReshoot && !reshootCalls.length" class="warnText">
-            这次没有需要重拍的段<template v-if="mode === 'camera'">；只改白模的话，用「{{ wbTerm("cameraDesk") }}」里的「{{ wbTerm("applyFree") }}」即可</template>。
+            本次无受影响需重拍的段<template v-if="mode === 'camera'">；若仅更新预演，可在「{{ wbTerm("cameraDeskTitle") }}」中点击「{{ wbTerm("applyFree") }}」</template>。
           </p>
 
           <div v-if="planWarnings.length" class="noteList">
@@ -210,11 +210,11 @@
         <template v-else-if="compareRow">
           <div class="compareBar">
             <el-radio-group v-model="compareView" size="small">
-              <el-radio-button value="film">成片里的这一段</el-radio-button>
-              <el-radio-button value="take" :disabled="!hasTakeVideos">只看这一段生成版本</el-radio-button>
+              <el-radio-button value="film">成片片段</el-radio-button>
+              <el-radio-button value="take" :disabled="!hasTakeVideos">原片版本</el-radio-button>
             </el-radio-group>
             <el-button size="small" @click="playBoth">并排播放</el-button>
-            <el-tag v-if="compareRow.status === 'undone'" size="small" type="info">已退回</el-tag>
+            <el-tag v-if="compareRow.status === 'undone'" size="small" type="info">已撤销</el-tag>
           </div>
           <div class="compareGrid">
             <figure>
@@ -238,8 +238,8 @@
         <div class="stepHead">
           <strong>返修记录</strong>
           <span>
-            <el-checkbox v-if="callId" v-model="recordsThisSegment" size="small" @change="loadRecords">只看这一段</el-checkbox>
-            <el-button size="small" text @click="step = 'ask'">回到「哪里不满意」</el-button>
+            <el-checkbox v-if="callId" v-model="recordsThisSegment" size="small" @change="loadRecords">仅看本段</el-checkbox>
+            <el-button size="small" text @click="step = 'ask'">重选问题</el-button>
           </span>
         </div>
         <div v-if="recordsLoading" class="mutedText">正在读取…</div>
@@ -265,7 +265,7 @@
                   type="warning"
                   :disabled="readOnly || undoing || !row.undo.possible"
                   :title="row.undo.possible ? '' : undoBlockedText(row)"
-                  @click="undoRevision(row)">退回（免费）</el-button>
+                  @click="undoRevision(row)">撤销返修</el-button>
               </td>
             </tr>
           </tbody>
@@ -275,20 +275,20 @@
 
     <template #footer>
       <template v-if="step === 'compare' && compareRow">
-        <el-button @click="requestClose">保留</el-button>
+        <el-button @click="requestClose">保留结果</el-button>
         <el-button
           v-if="compareRow.status === 'done'"
           type="warning"
           :loading="undoing"
           :disabled="readOnly || !compareRow.undo.possible"
-          @click="undoRevision(compareRow)">退回（免费，不调用大模型）</el-button>
+          @click="undoRevision(compareRow)">撤销返修</el-button>
       </template>
       <template v-else>
         <el-button @click="requestClose">{{ step === "run" && !running ? "关闭" : "取消" }}</el-button>
-        <el-button v-if="step === 'form'" type="primary" :disabled="!canGoImpact" @click="goImpact()">下一步：看影响和费用</el-button>
+        <el-button v-if="step === 'form'" type="primary" :disabled="!canGoImpact" @click="goImpact()">下一步：确认影响</el-button>
         <el-button v-if="step === 'impact'" type="primary" :disabled="!canConfirm" :title="readOnly ? c2dReadOnlyTip : ''" @click="confirmRun">{{ confirmText }}</el-button>
-        <el-button v-if="step === 'run' && !running && !runResult?.ok" @click="step = 'ask'">回到第一步</el-button>
-        <el-button v-if="step === 'run' && !running && runResult?.ok && runResult.revisionId" type="primary" @click="showCompareById(runResult.revisionId)">看对比</el-button>
+        <el-button v-if="step === 'run' && !running && !runResult?.ok" @click="step = 'ask'">返回重选</el-button>
+        <el-button v-if="step === 'run' && !running && runResult?.ok && runResult.revisionId" type="primary" @click="showCompareById(runResult.revisionId)">查看对比</el-button>
       </template>
     </template>
   </el-dialog>
@@ -413,7 +413,7 @@ const categoryItems: { key: FixCategory; hint: string }[] = [
   { key: "edit", hint: "切点、头尾、节奏" },
 ];
 
-const revisionStatusLabels: Record<string, string> = { running: "进行中", done: "已完成", failed: "失败", undone: "已退回" };
+const revisionStatusLabels: Record<string, string> = { running: "进行中", done: "已完成", failed: "失败", undone: "已撤销" };
 
 const blockerLabels: Record<string, string> = {
   quota_exhausted: "这段已拍满 2 条，只能换用已有的生成版本或改剪辑",
@@ -454,10 +454,9 @@ const canConfirm = computed(() => Boolean(impact.value) && !impactLoading.value 
   && !impact.value!.blockers.length && (!needsReshoot.value || reshootCalls.value.length > 0));
 
 const confirmText = computed(() => {
-  if (impactClass.value === "free" && !impactNeedsSpendNow()) return mode.value === "swap" ? "换用并重新导出成片（免费）" : `确认：${fixModeLabels[mode.value]}（免费）`;
-  const amount = formatCost(impactCost.value, { short: true });
-  if (needsReshoot.value) return `确认：重拍 ${reshootCalls.value.length} 段（${amount}）`;
-  return `确认：${fixModeLabels[mode.value]}（${amount}）`;
+  if (impactClass.value === "free" && !impactNeedsSpendNow()) return mode.value === "swap" ? "换用并导出" : "确认执行";
+  if (needsReshoot.value) return `确认重拍 ${reshootCalls.value.length} 段`;
+  return "确认执行";
 });
 
 const budgetText = computed(() => {
@@ -545,11 +544,11 @@ function optionCost(opt: FixOption) {
 
 function optionButton(opt: FixOption) {
   switch (opt.next.type) {
-    case "openCutPanel": return "去剪辑台";
-    case "openRollout": return "去视频卡";
-    case "openCard": return "去资产卡";
-    case "desk": return opt.next.fixMode === "camera" ? `打开「${wbTerm("cameraDesk")}」调机位` : "下一步";
-    default: return opt.costClass === "free" ? "用这个修法（免费）" : "下一步：看影响和费用";
+    case "openCutPanel": return "前往剪辑台";
+    case "openRollout": return "前往视频卡";
+    case "openCard": return "前往资产卡";
+    case "desk": return opt.next.fixMode === "camera" ? "打开 3D 运镜台" : "下一步";
+    default: return opt.costClass === "free" ? "选择此方案" : "下一步：确认影响";
   }
 }
 
@@ -572,7 +571,7 @@ function blockerText(blocker: FixBlocker) {
 
 function costCell(call: FixImpactCall) {
   if (call.action === "reshoot") return formatUsd(call.cost_per_take_usd);
-  if (call.action === "rereview") return "不花视频钱";
+  if (call.action === "rereview") return "仅消耗模型";
   return "免费";
 }
 
@@ -640,7 +639,7 @@ async function chooseCategory(key: FixCategory) {
   optionsError.value = "";
   const callId = props.callId;
   if (!callId) {
-    optionsError.value = "这一镜还没有对应的生成段，没有可返修的东西；改机位请用「手控运镜」（免费）。";
+    optionsError.value = "本镜暂无对应生成段，无需返修；调整机位请点击「调机位」。";
     return;
   }
   optionsLoading.value = true;
@@ -869,7 +868,7 @@ function undoConfirmText(row: RevisionRow) {
 async function undoRevision(row: RevisionRow) {
   if (undoing.value || readOnly.value || !row.undo.possible) return;
   const ok = await ElMessageBox.confirm(undoConfirmText(row), "退回这次返修", {
-    confirmButtonText: "退回（免费）",
+    confirmButtonText: "确认撤销",
     cancelButtonText: "取消",
     type: "warning",
     distinguishCancelAndClose: true,

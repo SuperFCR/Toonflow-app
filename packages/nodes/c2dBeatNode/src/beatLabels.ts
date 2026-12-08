@@ -4,16 +4,16 @@ import { c2dFormat, c2dLang, type C2dTerm } from "@toonflow/node-shared/c2dLang"
 // Follows the host language; Chinese by default.
 const TERMS = {
   animatic: { zh: "分镜连播", en: "Play storyboard" },
-  lineageHighlight: { zh: "高亮来源", en: "Highlight sources" },
-  lineage: { zh: "看来源", en: "Sources" },
+  lineageHighlight: { zh: "追踪上游", en: "Trace upstream" },
+  lineage: { zh: "追踪上游", en: "Trace upstream" },
   beatLock: { zh: "跟着歌曲节拍", en: "Follows the song" },
   masterTrack: { zh: "歌曲母带", en: "Song master" },
   goalPlaceholder: { zh: "分镜叙事意图", en: "Story intent of the shot" },
   keyframes: { zh: "{n} 个关键帧", en: "{n} keyframes" },
   revisions: { zh: "返修记录", en: "Revisions" },
   reviseTip: {
-    zh: "先说哪里不满意，再看能怎么修：免费、调用大模型还是付费，每个修法都写明；修完可以对比，不满意就退回",
-    en: "Say what is wrong first, then pick a fix; each one says whether it is free, calls an AI model or is paid. Compare afterwards and undo if you do not like it",
+    zh: "定位本段问题并选择返修方案（换版本、调机位、AI 重规划、重拍或重剪）；完成后支持对比与撤销",
+    en: "Identify the issue and choose a revision method; compare results and undo if needed",
   },
   focusedSources: { zh: "已在画布上标出{shot}用到的 {n} 张卡", en: "Marked the {n} cards {shot} uses" },
 } satisfies Record<string, C2dTerm>;

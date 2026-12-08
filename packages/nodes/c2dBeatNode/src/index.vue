@@ -14,8 +14,8 @@
         </el-tag>
         <el-tag size="small" type="info" :title="beat.controlLevel || 'L2'">{{ enumLabel("controlLevel", beat.controlLevel || "L2") }}</el-tag>
         <el-tag v-if="beat.cameraYawDeg" size="small" type="info">🧭 {{ beat.cameraYawDeg }}°</el-tag>
-        <el-tag v-if="(beat.audioHandleSec ?? 0) > 0" size="small" type="success" title="这一镜的声音延后到下一镜的画面里再切（L 切）">
-          声音延后 {{ beat.audioHandleSec }} 秒切
+        <el-tag v-if="(beat.audioHandleSec ?? 0) > 0" size="small" type="success" title="本镜声音延后切入下一镜画面（L-Cut）">
+          L-Cut 延后 {{ beat.audioHandleSec }}s
         </el-tag>
         <el-tag v-if="beat.onerTag" size="small" type="warning" :title="beat.onerTag">🔗 {{ enumLabel("transition", beat.onerTag) }}</el-tag>
         <el-tag v-if="beat.masterAudioSync" size="small" type="danger">🎵 {{ beatLabel("beatLock") }}</el-tag>
@@ -451,7 +451,7 @@ async function requestSceneReview() {
   try {
     const outcome = await spendConfirm.value.run({
       title: wbTerm("sceneReviewButton"),
-      actionLabel: "调用大模型复查",
+      actionLabel: "AI 复查本场",
       request: { projectId, kind: "sceneReview", params: { sceneId: review.sceneId } },
       fallbackLabel: "调用大模型，费用未知",
       lines: [wbTerm("sceneReviewConfirm").replace("{scene}", sceneLabel(review.sceneId))],

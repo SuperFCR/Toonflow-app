@@ -1,11 +1,11 @@
 <template>
-  <section class="c2dHomeHub" aria-label="我的作品">
+  <section class="c2dHomeHub" aria-label="我的项目">
     <div class="hubHeader">
       <div class="hubTitleGroup">
-        <h3>我的作品</h3>
+        <h3>我的项目</h3>
       </div>
       <div class="hubActions">
-        <el-tooltip v-if="sampleAvailable" content="把随包附带的示例复制成一个新的本地项目再打开（原件不受影响）。复制免费；示例里的付费动作照样先估价、再确认。" placement="bottom" :showArrow="false">
+        <el-tooltip v-if="sampleAvailable" content="复制内置示例为本地项目并打开（不影响原件）；示例中的计费操作同样会先估价再确认。" placement="bottom" :showArrow="false">
           <el-button
             size="small"
             :type="projects.length ? 'default' : 'success'"
@@ -13,7 +13,7 @@
             :loading="sampleOpening"
             :disabled="openingId !== ''"
             @click="openSampleProject">
-            🎞️ 打开示例项目
+            体验示例项目
           </el-button>
         </el-tooltip>
         <el-button
@@ -22,19 +22,19 @@
           :disabled="!workGroups.length"
           :loading="openingId !== ''"
           @click="openC2dProject(workGroups[0]!.rep.projectId)">
-          🎬 继续最近的作品
+          继续最近项目
         </el-button>
       </div>
     </div>
     <div v-if="!projects.length && loaded && sampleAvailable" class="sampleCallout">
-      还没有任何项目。可以先「打开示例项目」看看一部真实跑完的短片：能看、调机位、返修、对比、退回。
+      暂无项目。可以先点击「体验示例项目」浏览完整短片流程，支持查看、调机位、返修对比与撤销。
     </div>
 
     <div class="hubToolbar">
       <el-input
         v-model="searchQuery"
         size="small"
-        placeholder="搜索作品名称"
+        placeholder="搜索项目名称"
         clearable
         class="searchBox" />
       <div class="filterTabs" role="tablist" aria-label="项目筛选">
@@ -50,7 +50,7 @@
           class="filterPill"
           :class="{ active: filterTab === 'final' }"
           @click="filterTab = 'final'">
-          🎬 已出成片
+          已出成片
         </button>
         <button
           v-if="runningGroupCount > 0"
@@ -66,7 +66,7 @@
           class="filterPill"
           :class="{ active: showEphemeral }"
           @click="showEphemeral = !showEphemeral">
-          临时项目 ({{ ephemeralCount }})
+          草稿项目 ({{ ephemeralCount }})
         </button>
       </div>
     </div>
@@ -86,7 +86,7 @@
           <button
             type="button"
             class="runChip"
-            :title="runningRunOf(group) === group.rep ? undefined : '正在运行的是这部作品的另一次制作，点这里打开它'"
+            :title="runningRunOf(group) === group.rep ? undefined : '正在运行的是该项目的另一条历史记录，点击打开'"
             @click.stop="openC2dProject(runningRunOf(group)!.projectId)">{{ runLabel(runningRunOf(group)!) }}</button>
         </div>
         <div class="cardStatus" :class="{ finalReady: group.rep.hasFinalMp4 }">{{ statusText(group.rep) }}</div>
@@ -99,7 +99,7 @@
         </div>
         <template v-if="group.runs.length > 1">
           <button type="button" class="runsToggle" @click.stop="toggleGroup(group.key)">
-            共 {{ group.runs.length }} 次制作 {{ expanded.has(group.key) ? "▴" : "▾" }}
+            运行记录 ({{ group.runs.length }}) {{ expanded.has(group.key) ? "▴" : "▾" }}
           </button>
           <div v-if="expanded.has(group.key)" class="runList">
             <button
@@ -117,7 +117,7 @@
         </template>
       </div>
     </div>
-    <div v-else class="emptyHub">没有找到匹配的作品</div>
+    <div v-else class="emptyHub">未找到匹配的项目</div>
   </section>
 </template>
 

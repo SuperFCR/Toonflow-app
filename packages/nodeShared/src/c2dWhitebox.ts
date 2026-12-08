@@ -139,28 +139,29 @@ export const whiteboxTerms = {
   wholeFile: { zh: "整段", en: "whole clip" },
   approx: { zh: "约", en: "about" },
   seconds: { zh: "秒", en: "s" },
-  cameraDesk: { zh: "手控运镜", en: "Hand-set camera" },
-  fixSegment: { zh: "修这一段", en: "Fix this segment" },
-  cameraEditUnavailable: { zh: "手控运镜不可用", en: "Hand-set camera unavailable" },
+  cameraDesk: { zh: "调机位", en: "Adjust camera" },
+  cameraDeskTitle: { zh: "3D 运镜台", en: "3D camera desk" },
+  fixSegment: { zh: "返修本段", en: "Revise segment" },
+  cameraEditUnavailable: { zh: "调机位不可用", en: "Camera edit unavailable" },
   cameraSource: { zh: "机位来源", en: "Camera source" },
-  applyFree: { zh: "按新轨迹重做预演（免费，不调用大模型）", en: "Redo the previs with this path (free, no AI)" },
-  clearFree: { zh: "回到自动机位（免费，不调用大模型）", en: "Back to the automatic camera (free, no AI)" },
+  applyFree: { zh: "应用并更新预演", en: "Apply & update previs" },
+  clearFree: { zh: "恢复自动机位", en: "Reset to auto camera" },
   markedCallsHint: {
-    zh: "这些段已有生成视频：{calls}。重做预演后它们会标为『条件已变·待人工确认』，现在不重拍，也不花钱。之后点「一键出片」会自动重拍它们（付费，先估价确认）；也可以用『修这一段』单独处理。",
-    en: "These segments already have videos: {calls}. After the previs is redone they are marked \"conditions changed, awaiting your confirmation\"; nothing is re-shot or paid now. \"Make the film\" re-shoots them later (paid, estimate first); or use \"Fix this segment\" for one of them.",
+    zh: "以下段已有生成视频：{calls}。更新预演后将标为「条件已变·待人工确认」，当前不重拍、不计费。后续运行「全流程出片」会自动重拍，也可通过「返修本段」单独处理。",
+    en: "These segments already have videos: {calls}. After updating the previs they are marked \"conditions changed, awaiting confirmation\"; nothing is re-shot or billed now. \"Full production\" re-shoots them later, or use \"Revise segment\" for one.",
   },
   draftVideoDropped: {
-    zh: "这样改后，这一段的白模视频不会交给视频模型（整段只用静帧）",
+    zh: "按此轨迹调整后，本段预演视频不送入视频模型（整段仅用参考静帧）",
     en: "With this path the blockout video is not sent to the video model (the whole segment uses stills only)",
   },
-  quotaNotReset: { zh: "每段最多拍 {max} 条，人工修改不会重置已拍的条数", en: "At most {max} takes per segment; a manual fix does not reset the count" },
-  inexactImpact: { zh: "至少这些段；AI 规划完若范围变大，会停下来再问你", en: "At least these segments; if the AI re-plan widens the scope, it stops and asks again" },
+  quotaNotReset: { zh: "每段最多生成 {max} 条，人工修改不重置已用次数", en: "At most {max} takes per segment; a manual fix does not reset the count" },
+  inexactImpact: { zh: "至少影响以下段；AI 重规划若扩大影响范围，将暂停并再次确认", en: "At least these segments; if AI re-plan widens the scope, it stops and asks again" },
   costUnknown: { zh: "费用未知", en: "Cost unknown" },
-  sceneReviewButton: { zh: "大模型复查本场白模（调用大模型）", en: "AI review of this scene's blockout (calls the LLM)" },
+  sceneReviewButton: { zh: "AI 复查本场", en: "AI review scene" },
   sceneReviewRunning: { zh: "复查中…", en: "Reviewing…" },
   sceneReviewConfirm: {
-    zh: "将调用大模型复查这一场（{scene}）的白模（不花视频钱）。画面与上次审查相同时沿用上次结论，不调用。继续吗？",
-    en: "This asks the LLM to review the blockout of this scene ({scene}) (no video cost). If the images did not change since the last review, the last verdict is kept without a call. Continue?",
+    zh: "将调用大模型复查本场（{scene}）预演（仅消耗模型额度，不触发视频生成）。若画面未变将沿用上次结论，是否继续？",
+    en: "This asks the LLM to review the previs of this scene ({scene}) (no video cost). If images did not change since the last review, the last verdict is kept without a call. Continue?",
   },
 } satisfies Record<string, Term>;
 
@@ -174,23 +175,23 @@ export const sceneReviewStateTerms: Record<SceneReviewState, Term> = {
 
 export const cameraEditStateTerms: Record<CameraEditState, Term> = {
   none: { zh: "机位：自动", en: "Camera: automatic" },
-  pending: { zh: "机位：手控·待重做预演", en: "Camera: hand-set, previs not redone yet" },
-  applied: { zh: "机位：手控·已生效", en: "Camera: hand-set, in effect" },
-  stale: { zh: "机位：手控·已失效（分镜或场景改了）", en: "Camera: hand-set, outdated (the storyboard or the scene changed)" },
+  pending: { zh: "机位：手动·待更新预演", en: "Camera: manual, previs pending" },
+  applied: { zh: "机位：手动·已生效", en: "Camera: manual, active" },
+  stale: { zh: "机位：手动·已失效", en: "Camera: manual, outdated" },
 };
 
 export const cameraEditReasonTerms: Record<CameraEditReason, Term> = {
-  not_web: { zh: "暂不支持：这个作品的白模是旧方式做的，不能手控运镜", en: "Not supported: this work's blockout was made the older way, so the camera can't be hand-set" },
-  overlay: { zh: "暂不支持：这是只读存档，不能直接改", en: "Not supported: this is a read-only archive" },
-  level_l1_l2: { zh: "这一镜只用文字控制，白模不影响视频，改机位没有效果", en: "This shot is controlled by text only; its blockout does not reach the video, so a camera edit has no effect" },
-  no_stage03: { zh: "还没有 03 白模", en: "No blockout yet" },
-  v4_previs: { zh: "暂不支持：这个作品的白模是新版预演做的，3D 预演台还不能改机位", en: "Not supported yet: this work's blockout was made by the new previs, which the 3D camera desk cannot edit yet" },
+  not_web: { zh: "暂不支持：当前项目的预演由旧版生成，暂不支持在 3D 运镜台调机位", en: "Not supported: this project's previs was made the older way, so the camera can't be edited" },
+  overlay: { zh: "暂不支持：当前为只读存档，不可直接修改", en: "Not supported: this is a read-only archive" },
+  level_l1_l2: { zh: "本镜由文字提示词控制，预演机位不参与视频生成，调整机位无效", en: "This shot is controlled by text only; its previs does not affect video, so camera edit has no effect" },
+  no_stage03: { zh: "尚未生成 03 预演", en: "No 03 previs yet" },
+  v4_previs: { zh: "暂不支持：当前项目的预演由新版引擎生成，3D 运镜台暂不支持调机位", en: "Not supported yet: this project's previs was made by the new engine, which the 3D camera desk cannot edit yet" },
 };
 
 // not_web also covers old offline preview projects (written by the removed offline mode), which are not Blender.
 const studioPreviewNotWeb: Term = {
-  zh: "暂不支持：这是旧版示意内容（不是真实生成），只能查看，不能手控运镜",
-  en: "Not supported: this is old sample content (not really generated); it can only be viewed and the camera can't be hand-set",
+  zh: "暂不支持：当前为旧版示意内容，仅支持查看，不支持调机位",
+  en: "Not supported: this is old sample content; it can only be viewed and the camera can't be edited",
 };
 
 export const cameraStaleReasonTerms: Record<string, Term> = {
@@ -202,23 +203,23 @@ export const cameraStaleReasonTerms: Record<string, Term> = {
 };
 
 export const cameraSourceTerms: Record<WhiteboxCameraSource | CameraPatchSource, Term> = {
-  auto: { zh: "自动", en: "Automatic" },
-  user_patch: { zh: "手控运镜", en: "Hand-set camera" },
-  desk: { zh: "3D 预演台", en: "3D previs stage" },
-  ai_replan_note: { zh: "一句话 AI 重规划", en: "AI re-plan from a note" },
+  auto: { zh: "自动机位", en: "Automatic" },
+  user_patch: { zh: "手动机位", en: "Manual camera" },
+  desk: { zh: "3D 运镜台", en: "3D camera desk" },
+  ai_replan_note: { zh: "AI 重规划", en: "AI re-plan" },
 };
 
 export const rendererTerms: Record<WhiteboxRenderer, Term> = {
-  web: { zh: "新版白模", en: "Current blockout" },
-  blender: { zh: "旧版白模", en: "Older blockout" },
-  studio_preview: { zh: "旧版示意内容（不是真实生成）", en: "Old sample content (not really generated)" },
+  web: { zh: "Web 预演", en: "Web previs" },
+  blender: { zh: "旧版预演", en: "Legacy previs" },
+  studio_preview: { zh: "旧版示意内容", en: "Legacy sample content" },
 };
 
 export const notRenderedTerms: Record<WhiteboxNotRenderedReason, Term> = {
-  l1_l2: { zh: "这一镜只用文字控制，没有白模", en: "Controlled by text only: no blockout" },
-  video_suppressed: { zh: "几何问题，白模视频已停用", en: "Blockout video disabled (geometry issue)" },
-  missing_files: { zh: "白模文件缺失", en: "Blockout files missing" },
-  no_stage03: { zh: "还没有 03 白模", en: "No blockout yet" },
+  l1_l2: { zh: "本镜由文字提示词控制，无预演画面", en: "Controlled by text only: no previs" },
+  video_suppressed: { zh: "存在几何异常，预演视频已停用", en: "Previs video disabled (geometry issue)" },
+  missing_files: { zh: "预演文件缺失", en: "Previs files missing" },
+  no_stage03: { zh: "尚未生成 03 预演", en: "No 03 previs yet" },
 };
 
 export const issueStageTerms: Record<WhiteboxIssueStage, Term> = {

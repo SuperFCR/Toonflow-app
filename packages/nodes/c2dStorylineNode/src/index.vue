@@ -101,9 +101,9 @@ defineOptions({ inheritAttrs: false });
 
 // zh/en labels (English terms from Code2Verse docs/c2d2v/glossary.yaml: 生成段 = Segment, 成片 = Final film).
 const TERMS = {
-  blocked: { zh: "卡住了", en: "Blocked" },
-  decide: { zh: "等你决定", en: "Needs a decision" },
-  stale: { zh: "需要更新", en: "Out of date" },
+  blocked: { zh: "异常阻塞", en: "Blocked" },
+  decide: { zh: "待确认", en: "Needs confirmation" },
+  stale: { zh: "待更新", en: "Needs update" },
   running: { zh: "运行中", en: "Running" },
   noPending: { zh: "无待处理", en: "Nothing pending" },
   collapse: { zh: "收起", en: "Collapse" },
@@ -129,23 +129,23 @@ const TERMS = {
   notInFilm: { zh: "{n} 段不在成片里", en: "{n} segments not in the film" },
   extras: { zh: "（{list}）", en: " ({list})" },
   listSep: { zh: "，", en: ", " },
-  // 白模预演 (TrumanMap) board of the scene's 03 location.
-  board: { zh: "白模预演 · {scene}（免费，不调用模型）", en: "Blockout board · {scene} (free, no model calls)" },
+  // 场景布局板 (TrumanMap) board of the scene's 03 location.
+  board: { zh: "场景布局板 · {scene}", en: "Layout board · {scene}" },
   boardTip: {
-    zh: "在白模预演里打开这一场的 03 白模：免费，不调用模型；在里面的改动只留在白模预演里",
-    en: "Open this scene's 03 blockout on the board: free, no model calls; changes stay on the board",
+    zh: "打开本场的场景布局板（本地布景参考，不调用模型，不自动回写 03/04）",
+    en: "Open this scene's layout board (local reference, no model calls, does not overwrite 03/04)",
   },
-  boardEdited: { zh: "白模预演改了 {n} 个机位", en: "{n} cameras changed on the board" },
+  boardEdited: { zh: "布局板已调整 {n} 处机位", en: "{n} cameras edited on board" },
   boardEditedTip: {
-    zh: "这些改动只保存在白模预演里，还没有回到 03 白模和 04 视频",
-    en: "These changes are kept on the board only; they have not gone back into 03 or 04",
+    zh: "修改仅保存在场景布局板中，尚未同步至 03 预演与 04 视频",
+    en: "Changes stay on the layout board and are not synced to 03/04",
   },
-  boardStale: { zh: "白模预演已过时", en: "Board out of date" },
+  boardStale: { zh: "布局板待更新", en: "Board outdated" },
   boardStaleTip: {
-    zh: "03 白模在第 {n} 版白模预演之后重新算过；打开时可以新建一版（免费）",
-    en: "03 was solved again after board version {n}; you can start a new version (free) when opening it",
+    zh: "03 预演在第 {n} 版布局板之后已更新，打开时可新建版本",
+    en: "03 previs updated after board version {n}; you can create a new version when opening",
   },
-  boardBroken: { zh: "白模预演文件有问题", en: "Board file problem" },
+  boardBroken: { zh: "布局板文件异常", en: "Board file error" },
 } satisfies Record<string, C2dTerm>;
 type TermKey = keyof typeof TERMS;
 

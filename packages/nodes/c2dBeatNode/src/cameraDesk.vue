@@ -2,7 +2,7 @@
   <el-dialog
     :modelValue="modelValue"
     class="c2dCameraDeskDialog"
-    :title="`${wbTerm('cameraDesk')} · ${shotLabel(shotId)}${mode === 'fix' ? '（返修）' : ''}`"
+    :title="`${wbTerm('cameraDeskTitle')} · ${shotLabel(shotId)}${mode === 'fix' ? '（返修）' : ''}`"
     fullscreen
     appendToBody
     destroyOnClose
@@ -28,7 +28,7 @@
         <div v-if="editState === 'stale'" class="staleBanner">
           <span>{{ cameraEditStateLabel("stale") }}<template v-if="staleReason">：{{ cameraStaleReasonLabel(staleReason) }}</template></span>
           <el-button size="small" :disabled="busy" @click="startFromAuto">以当前自动机位重新开始</el-button>
-          <el-button v-if="mode !== 'fix'" size="small" type="danger" plain :disabled="busy || readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click="runApply('clear')">删除这条{{ wbTerm("cameraDesk") }}（免费，不调用大模型）</el-button>
+          <el-button v-if="mode !== 'fix'" size="small" type="danger" plain :disabled="busy || readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click="runApply('clear')">删除自定义运镜</el-button>
         </div>
 
         <div ref="stage" class="deskStage">
@@ -139,13 +139,13 @@
           <span class="busyText">{{ busyText || (readOnly ? c2dReadOnlyTip : "") }}</span>
           <el-button @click="requestClose">{{ mode === "fix" ? "取消" : "关闭" }}</el-button>
           <template v-if="mode === 'fix'">
-            <el-button type="primary" :disabled="!canUsePath" @click="handBack">下一步：看重拍影响</el-button>
+            <el-button type="primary" :disabled="!canUsePath" @click="handBack">下一步：确认影响</el-button>
           </template>
           <template v-else>
             <el-button :disabled="busy || readOnly || !hasRecord" :title="readOnly ? c2dReadOnlyTip : ''" @click="runApply('clear')">{{ wbTerm("clearFree") }}</el-button>
             <el-button type="primary" :loading="busy" :disabled="!canApply || readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click="runApply('save')">{{ wbTerm("applyFree") }}</el-button>
-            <el-tooltip v-if="previsReady" content="接着预演继续：写视频提示词、04 拍视频、05 终剪；先估价，确认按钮上写着金额" placement="top" :showArrow="false">
-              <el-button type="success" :disabled="busy" @click="startFilm">🎬 开始出片</el-button>
+            <el-tooltip v-if="previsReady" content="承接预演继续：生成视频提示词、04 拍视频与 05 终剪（点击后先估价确认）" placement="top" :showArrow="false">
+              <el-button type="success" :disabled="busy" @click="startFilm">继续拍片</el-button>
             </el-tooltip>
           </template>
         </div>
@@ -1094,7 +1094,7 @@ async function offerReshoot(callId: string, calls: string[]) {
 
 function confirmMarked(callIds: string[]) {
   return ElMessageBox.confirm(wbTerm("markedCallsHint").replace("{calls}", callIds.map(id => callLabel(id)).join("、")), "这些段会标为『条件已变·待人工确认』", {
-    confirmButtonText: "继续重做预演（免费）",
+    confirmButtonText: "继续更新预演",
     cancelButtonText: "取消",
     type: "warning",
     closeOnClickModal: false,
@@ -1136,7 +1136,7 @@ async function runApply(action: "save" | "clear") {
         }
         throw err;
       }
-      busyText.value = action === "save" ? "正在按新轨迹重做预演（免费，不调用大模型）…" : "正在回到自动机位（免费，不调用大模型）…";
+      busyText.value = action === "save" ? "正在应用新机位并更新预演…" : "正在恢复自动机位…";
       const done = await waitC2dJob<PrevisApplyJobResult>(props.projectId, started.job.jobId, (job) => {
         if (job.message) busyText.value = job.message;
       }, { signal: waitAbort.signal });

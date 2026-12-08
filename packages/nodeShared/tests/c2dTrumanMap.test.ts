@@ -152,11 +152,11 @@ describe("frame buttons", () => {
     status: { projectId: "p1", unavailableReason, locations }, error: null, loading: false,
   });
 
-  test("one button per scene, matched to its 03 location; a scene without one is off with 「先跑 03 白模」", () => {
+  test("one button per scene, matched to its 03 location; a scene without one is off with 「先生成 03 预演」", () => {
     const entries = tm.trumanMapEntries(status([location("S01", ["S01"]), location("S02", ["S02"])]), ["S02", "S03"]);
     expect(entries.map(e => [e.sceneId, e.location?.locationId ?? null, e.disabledReason])).toEqual([
       ["S02", "S02", null],
-      ["S03", null, "先跑 03 白模"],
+      ["S03", null, "先生成 03 预演"],
     ]);
   });
 
@@ -166,9 +166,9 @@ describe("frame buttons", () => {
   });
 
   test("no board possible, a failed read and a status not read yet each say why", () => {
-    expect(tm.trumanMapEntries(status([], "暂不支持：这是只读存档，不能打开白模预演"), ["S01"])[0].disabledReason).toBe("暂不支持：这是只读存档，不能打开白模预演");
-    expect(tm.trumanMapEntries({ status: null, error: "读不到白模预演状态，请刷新页面后重试", loading: false }, ["S01"])[0].disabledReason).toBe("读不到白模预演状态，请刷新页面后重试");
-    expect(tm.trumanMapEntries(null, ["S01"])[0].disabledReason).toBe("正在读取白模预演状态");
+    expect(tm.trumanMapEntries(status([], "暂不支持：当前为只读存档，无法打开场景布局板"), ["S01"])[0].disabledReason).toBe("暂不支持：当前为只读存档，无法打开场景布局板");
+    expect(tm.trumanMapEntries({ status: null, error: "场景布局板状态读取失败，请刷新重试", loading: false }, ["S01"])[0].disabledReason).toBe("场景布局板状态读取失败，请刷新重试");
+    expect(tm.trumanMapEntries(null, ["S01"])[0].disabledReason).toBe("正在读取场景布局板状态");
     expect(tm.trumanMapEntries(null, [])).toEqual([]);
   });
 });

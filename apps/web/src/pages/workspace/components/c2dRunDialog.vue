@@ -7,8 +7,8 @@
     :closeOnClickModal="false"
     @update:modelValue="(value: boolean) => emit('update:modelValue', value)">
     <div class="runDialog">
-      <p v-if="fromStage === 'upstream_01'" class="noticeText">剧本已保存。这次从「01 剧本」开始重新生成，后面的阶段按新剧本重做；已经花掉的钱不会退。</p>
-      <p v-if="readOnly" class="dangerText">作品正在运行（只读），停下后才能开始新的运行。</p>
+      <p v-if="fromStage === 'upstream_01'" class="noticeText">剧本已保存。本次将从「01 剧本」开始重新生成，后续阶段将按新剧本重建；此前已产生的费用不会退回。</p>
+      <p v-if="readOnly" class="dangerText">项目正在运行（只读），停止后可发起新的运行。</p>
       <div class="cardGrid" :class="{ single: cards.length === 1 }">
         <section v-for="card in cards" :key="card.target" class="runCard">
           <h4>{{ card.title }}</h4>
@@ -63,7 +63,7 @@
             @click="start(card)">{{ card.button }}</el-button>
         </section>
       </div>
-      <p class="mutedText">点按钮后还会再确认一次，确认按钮上写着金额。没有「不再提醒」，也不会自动批准付费。</p>
+      <p class="mutedText">点击后将弹出费用确认框；所有计费操作均需手动确认，不设自动批准。</p>
     </div>
     <template #footer>
       <el-button @click="emit('update:modelValue', false)">关闭</el-button>
@@ -128,43 +128,43 @@ const spendConfirm = useTemplateRef<InstanceType<typeof c2dSpendConfirm>>("spend
 const cards = reactive<RunCard[]>([]);
 let loadSerial = 0;
 
-const dialogTitle = computed(() => (props.target === "continue" ? "开始出片" : "出片"));
+const dialogTitle = computed(() => (props.target === "continue" ? "继续拍片" : "开始制作"));
 
 function makeCard(target: C2dRunTarget): RunCard {
   const base = { target, loading: true, error: "", estimate: null, detailOpen: false };
   if (target === "full") {
     return {
       ...base,
-      title: "一键出片",
-      button: "一键出片",
-      actionLabel: "一键出片",
+      title: "全流程出片",
+      button: "全流程出片",
+      actionLabel: "全流程出片",
       lines: [
-        "从现在的进度一路做到成片，中途不停下等人确认。已经是最新的阶段直接跳过。",
-        "拍摄条件变了的生成段会自动重拍；终审不通过的段在次数上限内自动重拍（每段最多 2 条）。",
-        "本次花费上限：确认时的已知最高估价，超过就自动停下等你确认；算不出的部分无法封顶。",
+        "从当前进度直达终剪成片，已达最新状态的阶段将自动跳过。",
+        "拍摄条件已变的生成段会自动重拍；终审未通过的段将在次数上限内自动重拍（每段最多 2 条）。",
+        "本次花费上限：确认时的已知最高估价，超出将自动暂停等待确认；未知部分无法封顶。",
       ],
     };
   }
   if (target === "previs") {
     return {
       ...base,
-      title: "先出预演给我看",
-      button: "先出预演给我看",
+      title: "先出预演",
+      button: "先出预演",
       actionLabel: "先出预演",
       lines: [
-        "依次做 01 剧本、02A 资产（生成图片和声音，付费媒体）、02B 分镜、03 白模（含检查每镜开头画面），出完白模就停。",
-        "不写 04 视频提示词，不出开端图，不拍视频。之后在分镜卡的「手控运镜」（3D 预演台）里调机位、套用都免费，再点「开始出片」。",
+        "依次完成 01 剧本、02A 资产（图片与音频，计费）、02B 分镜、03 预演（含首帧构图检查），并在预演完成后暂停。",
+        "暂不生成 04 视频提示词、开端图及视频。可在分镜卡的「3D 运镜台」调整机位后，再点击「继续拍片」。",
       ],
     };
   }
   return {
     ...base,
-    title: "开始出片",
-    button: "开始出片",
-    actionLabel: "开始出片",
+    title: "继续拍片",
+    button: "继续拍片",
+    actionLabel: "继续拍片",
     lines: [
-      "接着预演继续：写视频提示词、04 拍视频、05 终剪。你在 3D 预演台调好的机位会直接用上。",
-      "本次花费上限：确认时的已知最高估价，超过就自动停下等你确认；算不出的部分无法封顶。",
+      "承接当前预演继续执行：生成视频提示词、04 视频拍摄与 05 终剪；在 3D 运镜台调整的机位将自动生效。",
+      "本次花费上限：确认时的已知最高估价，超出将自动暂停等待确认；未知部分无法封顶。",
     ],
   };
 }
@@ -205,7 +205,7 @@ const STAGE_ROW_LABELS: Record<string, string> = {
   "01": "01 剧本",
   "02A": "02A 资产（图片与声音）",
   "02B": "02B 分镜",
-  "03": "03 白模 · 搭白模、检查每镜开头画面",
+  "03": "03 预演 · 场景预演与首帧检查",
   "04C": "04 视频 · 写提示词、出开端图",
   "04": "04 视频 · 拍视频",
   "05": "05 终剪",

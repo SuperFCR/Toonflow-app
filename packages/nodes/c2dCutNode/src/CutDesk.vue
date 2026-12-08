@@ -82,10 +82,10 @@
             <small v-for="(issue, idx) in clipIssues" :key="idx" :title="issueRaw(issue)">{{ issueText(issue, openedClips) }}</small>
           </div>
           <div class="insActions">
-            <el-button v-if="filmUrl && selectedPlace && !selectedPlace.planned" size="small" type="primary" plain @click="playInFilm">在成片里播放这段</el-button>
-            <el-button v-if="selectedSourceUrl" size="small" plain @click="showSource">看这段原片</el-button>
-            <el-button size="small" type="warning" plain title="说说这段哪里不满意：换生成版本、改切点、重写提示词或重拍，先看费用再决定" @click="emit('revise', selected.callId)">哪里不满意</el-button>
-            <el-button size="small" text @click="emit('locate', openedSel)">🔗 查看来源（视频 / 分镜 / 资产 / 剧本）</el-button>
+            <el-button v-if="filmUrl && selectedPlace && !selectedPlace.planned" size="small" type="primary" plain @click="playInFilm">播放成片片段</el-button>
+            <el-button v-if="selectedSourceUrl" size="small" plain @click="showSource">查看原片</el-button>
+            <el-button size="small" type="warning" plain title="针对本段选择返修方案（换版本、调机位、改切点或重拍）" @click="emit('revise', selected.callId)">返修本段</el-button>
+            <el-button size="small" text title="定位上游视频、分镜、资产与剧本" @click="emit('locate', openedSel)">追踪上游</el-button>
           </div>
         </template>
         <template v-else>
@@ -102,7 +102,7 @@
       <span class="timecode">{{ tc(playheadSec) }} / {{ tc(desk.totalSec) }}</span>
       <el-radio-group :modelValue="monitorMode" size="small" @change="(m: string | number | boolean | undefined) => setMode(m === 'film' ? 'film' : 'source')">
         <el-radio-button value="film" :disabled="!filmUrl">成片</el-radio-button>
-        <el-radio-button value="source" :disabled="!selectedSourceUrl">选中片段的原片</el-radio-button>
+        <el-radio-button value="source" :disabled="!selectedSourceUrl">片段原片</el-radio-button>
       </el-radio-group>
       <span class="spacer" />
       <small class="hint">Ctrl+滚轮缩放 · Shift+滚轮左右移动</small>

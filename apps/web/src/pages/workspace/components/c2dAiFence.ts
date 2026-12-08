@@ -3,7 +3,7 @@
 // compaction, which posts to /api/ai/generate without a folder the server could check; /api/ai/media/generate too.
 // TrumanMap and nodeScaffold's nodeAi send all of these with window.fetch (no axios, no XMLHttpRequest).
 
-export const AI_OFF_ZH = "Studio 里的白模预演不调用模型：AI 对话和上下文压缩已关闭";
+export const AI_OFF_ZH = "Studio 场景布局板不调用模型：AI 对话和上下文压缩已关闭";
 
 type FetchHost = {
   fetch: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;

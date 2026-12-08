@@ -2,11 +2,11 @@
   <nodeSkeleton v-bind="nodeProps" :previewReady="true" :topVisible="Boolean(node.selected) && !busy" topWidth="max-content">
     <template #top>
       <div class="c2dTopToolbar nodrag nopan" @pointerdown.stop @mousedown.stop @dblclick.stop>
-        <el-button size="small" type="primary" :loading="busy" :disabled="readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click.stop="openRolloutDialog">+ {{ shootVerb }}一条</el-button>
+        <el-button size="small" type="primary" :loading="busy" :disabled="readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click.stop="openRolloutDialog">{{ shootActionLabel }}</el-button>
         <el-button size="small" :disabled="(callData.takes?.length ?? 0) < 1" @click.stop="compareVisible = true">
           并排对比
         </el-button>
-        <el-button size="small" @click.stop="highlightLineage">🔗 高亮来源</el-button>
+        <el-button size="small" @click.stop="highlightLineage">追踪上游</el-button>
       </div>
     </template>
 
@@ -14,7 +14,7 @@
       <div class="topTags">
         <el-tag size="small" type="danger" effect="dark" :title="callData.callId">{{ segmentName }}</el-tag>
         <el-tag size="small" type="info" :title="`${enumLabel('controlLevel', callData.controlLevel || 'L2')}（${callData.controlLevel || 'L2'}）`">{{ callData.durationSec }} 秒</el-tag>
-        <el-tag v-if="levelMismatch" size="small" type="warning" effect="plain" :title="levelMismatchTip">已编译 {{ compiledLevel }} · 白模 {{ callData.whiteboxControlLevel }}</el-tag>
+        <el-tag v-if="levelMismatch" size="small" type="warning" effect="plain" :title="levelMismatchTip">待同步新机位</el-tag>
         <el-tag size="small" :type="(callData.takesCount ?? 0) > 0 ? 'success' : 'warning'">
           已拍 {{ callData.takesCount ?? 0 }} 条
         </el-tag>
@@ -38,8 +38,8 @@
         {{ callData.dirtyReason }}
       </div>
       <div v-if="callData.cameraStale" class="dirtyBanner nodrag nopan" @pointerdown.stop>
-        机位改过了：这一段的提示词{{ callData.takes?.length ? "和已拍的片子" : "" }}还是旧机位。
-        <el-button size="small" type="warning" link :loading="busy" :disabled="readOnly" :title="readOnly ? c2dReadOnlyTip : '先重写这一段的提示词（调用大模型），再拍 1 条；付费，先估价'" @click.stop="recompileAndShoot">按新机位重新编译并{{ shootVerb }}这一段</el-button>
+        机位已更新：本段提示词{{ callData.takes?.length ? "与视频" : "" }}仍为旧机位。
+        <el-button size="small" type="warning" link :loading="busy" :disabled="readOnly" :title="readOnly ? c2dReadOnlyTip : '更新提示词（调用大模型）并生成新版本（计费，提交前先估价）'" @click.stop="recompileAndShoot">应用新机位{{ shootVerb === '重拍' ? '重拍' : '生成' }}</el-button>
       </div>
 
       <video
@@ -49,7 +49,7 @@
         preload="metadata"
         class="videoFrame nodrag nopan"
         @pointerdown.stop />
-      <div v-else class="emptyVideo">还没有视频 · 点下方「{{ shootVerb }}一条」生成（付费，先估价）</div>
+      <div v-else class="emptyVideo">暂无视频 · 点击下方「{{ shootActionLabel }}」（提交前先估价确认）</div>
 
       <div v-if="callData.takes?.length" class="takePills nodrag nopan" @pointerdown.stop>
         <el-button
@@ -68,14 +68,14 @@
       </div>
 
       <div class="opsRow nodrag nopan" @pointerdown.stop>
-        <el-button size="small" type="primary" plain :loading="busy" :disabled="readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click.stop="openRolloutDialog">+ {{ shootVerb }}一条</el-button>
-        <el-button v-if="previewTakeId && previewTakeId !== committedTakeId" size="small" type="primary" :loading="busy" :disabled="readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click.stop="chooseTake(previewTakeId)">设为导出用版本</el-button>
-        <el-button size="small" text @click.stop="highlightLineage">🔗 看来源</el-button>
+        <el-button size="small" type="primary" plain :loading="busy" :disabled="readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click.stop="openRolloutDialog">{{ shootActionLabel }}</el-button>
+        <el-button v-if="previewTakeId && previewTakeId !== committedTakeId" size="small" type="primary" :loading="busy" :disabled="readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click.stop="chooseTake(previewTakeId)">选为正片</el-button>
+        <el-button size="small" text @click.stop="highlightLineage">追踪上游</el-button>
       </div>
     </div>
   </nodeSkeleton>
 
-  <el-dialog v-model="rolloutVisible" :title="`${shootVerb}这一段 · ${segmentName}`" width="680px" appendToBody>
+  <el-dialog v-model="rolloutVisible" :title="`${shootActionLabel} · ${segmentName}`" width="680px" appendToBody>
     <div class="rolloutForm">
       <div class="formRow">
         <el-select v-model="providerDraft" aria-label="视频服务" @change="onProviderChange">
@@ -84,8 +84,8 @@
         </el-select>
         <el-input v-model="modelDraft" aria-label="视频模型" placeholder="模型名称" />
       </div>
-      <p>每次{{ shootVerb }} 1 条，会调用视频接口并产生费用或消耗额度。每段能拍的条数有上限（默认 2 条），拍满后只能换用已有的生成版本或改剪辑。点「估价并{{ shootVerb }}」会先估价，确认按钮上写着金额，确认后才开始。</p>
-      <p v-if="callData.cameraStale" role="alert">注意：机位改过了，这里{{ shootVerb }}会沿用旧机位的提示词。要用新机位，请关掉这个窗口，点卡片上的「按新机位重新编译并{{ shootVerb }}这一段」。</p>
+      <p>每次生成 1 条视频将产生计费或消耗额度，每段默认上限 2 条；拍满后可切换已有版本或调整剪辑。提交前将先展示估价并由您确认。</p>
+      <p v-if="callData.cameraStale" role="alert">提示：本镜机位已更新，在此直接生成仍沿用旧机位提示词。如需应用新机位，请关闭此窗口并点击卡片上的「应用新机位{{ shootVerb === '重拍' ? '重拍' : '生成' }}」。</p>
       <p v-if="switchesWholeFilm" role="alert">注意：视频服务和模型是全片设置，不是这一段的设置。在这里换视频服务或模型会让全片改用新的服务和模型：其它段已有的生成版本会失效、需要重新付费生成，全片的视频提示词也会重写（换视频服务时由大模型重写）。只想重拍这一段，请保持原来的视频服务和模型。</p>
       <div class="formRow">
         <span :title="callData.videoModel || callData.model || ''">当前模型：{{ currentModelLabel }}</span>
@@ -115,7 +115,7 @@
     </div>
     <template #footer>
       <el-button @click="rolloutVisible = false">取消</el-button>
-      <el-button type="primary" :loading="busy" :disabled="readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click="submitRollout">估价并{{ shootVerb }}</el-button>
+      <el-button type="primary" :loading="busy" :disabled="readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click="submitRollout">{{ shootActionLabel }}</el-button>
     </template>
   </el-dialog>
 
@@ -137,7 +137,7 @@
             <div v-if="tk.error" role="alert">{{ tk.error }}</div>
           </div>
           <el-button size="small" type="primary" :disabled="tk.takeId === committedTakeId || readOnly" :title="readOnly ? c2dReadOnlyTip : ''" :loading="busy" @click="chooseTake(tk.takeId)">
-            {{ tk.takeId === committedTakeId ? "当前导出用 ✓" : "设为导出用版本" }}
+            {{ tk.takeId === committedTakeId ? "已选用 ✓" : "选为正片" }}
           </el-button>
         </div>
       </div>
@@ -274,6 +274,7 @@ const levelMismatchTip = computed(() => {
 });
 // 「拍」 before the first take, 「重拍」 after (glossary: 补拍 / 重拍).
 const shootVerb = computed(() => ((callData.value.takes?.length ?? 0) > 0 || (callData.value.takesCount ?? 0) > 0 ? "重拍" : "拍"));
+const shootActionLabel = computed(() => (shootVerb.value === "重拍" ? "重拍" : "生成版本"));
 // The segment by its shots (「第 1 节拍第 1 镜」); never the raw call id, which stays in the tooltip.
 const segmentName = computed(() => {
   const id = callData.value.callId;
@@ -347,11 +348,11 @@ const exportNotes = computed<string[]>(() => {
   if (!("exportTakeId" in d) || localSelectedTake.value) return [];
   const notes: string[] = [];
   if (d.exportUnknown) {
-    notes.push("成片报告读不出来，不知道导出会用哪一条；导出先停用，见剪辑卡");
+    notes.push("成片报告读取失败，无法确认当前导出基线，请前往剪辑卡查看");
     return notes;
   }
   if (d.exportOffListFile) {
-    notes.push("导出用的片段不在生成版本列表里（例如手工合并的片段）");
+    notes.push("正片选用的片段不在生成版本列表内（如手动合并的片段）");
   }
   if (d.exportChangesFilm) {
     notes.push(`当前成片用的是${d.filmTakeId ? takeLabel(d.filmTakeId) : d.filmOffListFile ? "列表外的片段" : "另一条"}，下次导出会换成${takeLabel(d.exportTakeId) || "另一条"}`);
@@ -405,14 +406,14 @@ function takeStatusLabel(tk: TakeItem): string {
   if (tk.executionMode === "dry_preview") return "旧版示意内容·未审查";
   const st = String(tk.reviewStatus || "").toLowerCase();
   if (st === "passed") return "已过审";
-  if (st === "rejected" || st === "failed") return tk.takeId === committedTakeId.value ? "被拒·仍在导出用" : "被拒";
+  if (st === "rejected" || st === "failed") return tk.takeId === committedTakeId.value ? "未通过·当前正片" : "未通过";
   if (st === "unavailable" || st === "needs_confirmation") return "审查不可用·待确认";
   return "未审查";
 }
 // "被拒·仍在导出用" already says it is the export take; do not add "· 导出用" a second time.
 function takePillText(tk: TakeItem): string {
   const status = takeStatusLabel(tk);
-  const exportMark = tk.takeId === committedTakeId.value && !status.includes("导出用") ? " · 导出用" : "";
+  const exportMark = tk.takeId === committedTakeId.value && !status.includes("当前正片") ? " · 当前正片" : "";
   return `${takeName(tk)} · ${status}${exportMark}`;
 }
 const activeVideoUrl = computed(() => {
@@ -542,11 +543,11 @@ async function confirmRollout(req: RolloutRequest, signal?: AbortSignal) {
   }
   const outcome = await spendConfirm.value.run({
     title: req.recompile ? `按新机位重新编译并${shootVerb.value}${segmentName.value}` : `${shootVerb.value}${segmentName.value}`,
-    actionLabel: req.recompile ? `重写并${shootVerb.value}` : `${shootVerb.value}这一段`,
+    actionLabel: req.recompile ? (shootVerb.value === "重拍" ? "应用新机位重拍" : "应用新机位生成") : shootActionLabel.value,
     estimate,
     lines: [
-      ...(req.recompile ? ["先按新机位重写这一段的提示词（调用大模型），写不成就停下，不拍、不花视频的钱。"] : []),
-      `${segmentName.value}${shootVerb.value} 1 条：拍好后自动记为这一段的导出用版本（旧版本保留，可以换回）；点「导出成片」后才会进成片。`,
+      ...(req.recompile ? ["将先按新机位更新本段视频提示词（调用大模型），若失败将暂停且不触发视频生成。"] : []),
+      `${segmentName.value}将生成 1 条新版本并自动选为正片（旧版本保留可随时切换）；点击「导出成片」后写入成片。`,
     ],
     signal,
     exec: estimateToken => c2dPost("rollout", { projectId, ...params, confirmSpend: true, estimateToken }, signal),
@@ -596,7 +597,7 @@ async function chooseTake(takeId: string) {
     });
     localSelectedTake.value = takeId;
     previewTakeId.value = null;
-    ElMessage.success(`已把${takeLabel(takeId)}记为导出用版本；需要点「导出成片」才会替换成片`);
+    ElMessage.success(`已将${takeLabel(takeId)}选为正片；点击「导出成片」后更新成片`);
     emitC2dRefresh(callData.value.projectId);
   } catch (err) {
     ElMessage.error(opError(err, "选片失败"));

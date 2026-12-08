@@ -332,7 +332,7 @@ const AUDIO_MODE = table([
   [["extend_prev_audio"], { zh: "延续上一镜的声音", en: "Carries the previous shot's sound" }],
   [["sfx_only"], { zh: "只有音效", en: "Sound effects only" }],
   [["master_audio_sync"], { zh: "跟着歌曲节拍", en: "Follows the song" }],
-  [["voice_only"], { zh: "只出声不出镜（画外音）", en: "Voice only (off-screen)" }],
+  [["voice_only"], { zh: "画外音角色", en: "Voice only (off-screen)" }],
 ]);
 
 // Control level L1–L4: the code is hidden; where it matters say how the shot is controlled.
@@ -369,7 +369,7 @@ const CARD_CATEGORY = table([
 const CARD_SOURCE = table([
   [["generated"], { zh: "AI 生成", en: "AI generated" }],
   [["edited_from_anchor"], { zh: "在原图基础上改", en: "Edited from its source image" }],
-  [["user_ref"], { zh: "你上传的", en: "Uploaded by you" }],
+  [["user_ref"], { zh: "手动上传", en: "Uploaded" }],
   [["pending"], { zh: "待生成", en: "Not generated yet" }],
   [["deferred_tail_writeback"], { zh: "拍完后从视频最后一帧取图", en: "Taken from the video's last frame after shooting" }],
   [["canon"], { zh: "按剧本设定", en: "From the script" }],
@@ -389,7 +389,7 @@ const CARD_STATUS = table([
 // executionMode of cards and takes; dry_preview is what the removed offline mode wrote.
 const EXECUTION_MODE = table([
   [["live"], { zh: "真实生成", en: "Generated" }],
-  [["user_ref"], { zh: "你上传的", en: "Uploaded by you" }],
+  [["user_ref"], { zh: "手动上传", en: "Uploaded" }],
   [["dry_preview"], { zh: "旧版示意内容（不是真实生成）", en: "Old sample content (not really generated)" }],
 ]);
 

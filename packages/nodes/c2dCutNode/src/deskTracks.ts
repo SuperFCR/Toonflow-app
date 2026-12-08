@@ -133,14 +133,14 @@ export function buildDeskTracks(cut: FinalCutData, opened: TimelineClip[], edite
         const a = audio.get(cl.callId)!;
         a.start -= ov;
         a.head = ov;
-        a.headBadge = `提前 ${fmtSec(ov)} 秒`;
+        a.headBadge = `J-Cut 提前 ${fmtSec(ov)}s`;
       } else if (tr.mode === "l_cut") {
         const fromId = tr.fromCallId || filmOrder[i - 1]?.callId;
         const a = fromId ? audio.get(fromId) : undefined;
         if (a && !places.get(fromId!)!.planned) {
           a.end += ov;
           a.tail = ov;
-          a.tailBadge = `延后 ${fmtSec(ov)} 秒`;
+          a.tailBadge = `L-Cut 延后 ${fmtSec(ov)}s`;
         }
       }
     });
@@ -150,7 +150,7 @@ export function buildDeskTracks(cut: FinalCutData, opened: TimelineClip[], edite
         const a = audio.get(cl.callId)!;
         a.end += cl.audioHandleSec;
         a.tail = cl.audioHandleSec;
-        a.tailBadge = `计划延后 ${fmtSec(cl.audioHandleSec)} 秒`;
+        a.tailBadge = `计划 L-Cut ${fmtSec(cl.audioHandleSec)}s`;
       }
     });
   }

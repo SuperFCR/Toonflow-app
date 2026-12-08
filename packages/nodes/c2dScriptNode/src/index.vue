@@ -2,7 +2,7 @@
   <nodeSkeleton v-bind="nodeProps" :previewReady="true" :topVisible="Boolean(node.selected) && !busy" topWidth="max-content">
     <template #top>
       <div class="c2dTopToolbar nodrag nopan" @pointerdown.stop @mousedown.stop @dblclick.stop>
-        <el-button size="small" type="primary" :disabled="readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click.stop="openEditor">✏️ 编辑剧本</el-button>
+        <el-button size="small" type="primary" :disabled="readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click.stop="openEditor">编辑剧本</el-button>
       </div>
     </template>
 
@@ -16,7 +16,7 @@
           size="small"
           type="warning"
           effect="plain"
-          title="剧本已保存但还没用上：在出片对话框里从「01 剧本」开始重新生成，才会按新剧本出片（会先估价再确认）">剧本已改 · 还没用上</el-tag>
+          title="剧本已保存但尚未生效：点击顶栏「开始制作」从 01 剧本重新生成即可应用新剧本">已修改 · 待生效</el-tag>
       </div>
 
       <div class="statsGrid">
@@ -41,7 +41,7 @@
       <div class="excerptBox nowheel">{{ info.sourceExcerpt || "暂无剧本摘要" }}</div>
 
       <div class="actionRow nodrag nopan" @pointerdown.stop>
-        <el-button size="small" text type="primary" :disabled="readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click.stop="openEditor">✏️ 编辑剧本</el-button>
+        <el-button size="small" text type="primary" :disabled="readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click.stop="openEditor">编辑剧本</el-button>
         <span v-if="readOnly" class="readOnlyText">{{ c2dReadOnlyTip }}</span>
       </div>
     </div>
@@ -49,21 +49,21 @@
 
   <el-dialog v-model="dialogVisible" title="编辑剧本" width="640px" appendToBody>
     <div class="editorBody">
-      <p class="editorNote">分两步：先保存剧本（免费，不生成任何东西），再打开出片对话框，从「01 剧本」开始重新生成；估价确认之前不会开始运行，也不花钱。</p>
+      <p class="editorNote">保存剧本仅更新文本，不触发生成或计费。保存后将自动打开「开始制作」弹窗，由您选择从 01 剧本重新生成。</p>
       <div class="editorRow">
-        <span>作品名称</span>
-        <el-input v-model="draftTitle" placeholder="输入作品名称" :maxlength="120" showWordLimit />
+        <span>项目名称</span>
+        <el-input v-model="draftTitle" placeholder="输入项目名称" :maxlength="120" showWordLimit />
       </div>
       <el-input
         v-model="draftText"
         type="textarea"
         :rows="12"
-        placeholder="可以粘贴一句话创意、小说章节或完整剧本；完整剧本的台词会一字不改。" />
+        placeholder="可粘贴创意梗概、小说章节或完整剧本；完整剧本的对白将原样保留。" />
       <div v-if="readOnly" class="readOnlyText">{{ c2dReadOnlyTip }}</div>
     </div>
     <template #footer>
       <el-button @click="dialogVisible = false">取消</el-button>
-      <el-button type="primary" :loading="busy" :disabled="readOnly || !draftText.trim()" @click="submitSave">保存剧本（免费），再选怎么出片</el-button>
+      <el-button type="primary" :loading="busy" :disabled="readOnly || !draftText.trim()" @click="submitSave">保存剧本</el-button>
     </template>
   </el-dialog>
   <c2dSpendConfirm ref="spendConfirm" />
@@ -126,7 +126,7 @@ const canonAudit = computed(() => {
   const ok = info.value.canonAuditOk;
   if (ok === true) return { type: "success" as const, text: "原著核对通过", tip: "剧本已经和原著核对过，没有发现问题" };
   if (ok === false) return { type: "warning" as const, text: "原著核对待复查", tip: "和原著核对时发现了要再看一遍的地方" };
-  return { type: "info" as const, text: "还没做原著核对", tip: "这部作品还没有原著核对的记录" };
+  return { type: "info" as const, text: "未做原著核对", tip: "该项目暂无原著核对记录" };
 });
 const voiceOnlyLabel = computed(() => enumLabel("audioMode", "voice_only"));
 
@@ -178,7 +178,7 @@ async function submitSave() {
   busy.value = true;
   try {
     await saveScript(projectId, draftText.value, draftTitle.value);
-    ElMessage.success("剧本已保存（免费）。下面选怎么出片；不确认就不会运行。");
+    ElMessage.success("剧本已保存。请在弹窗中选择制作方式，确认后才会开始执行。");
     dialogVisible.value = false;
     emitC2dRefresh(projectId);
     emitC2dOpenRunDialog({ projectId, fromStage: "upstream_01" });
