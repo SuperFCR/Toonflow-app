@@ -662,7 +662,8 @@ export const previsApplyErrorLabels: Record<string, string> = {
   stage03_busy: "03 预演正被其他任务占用，请稍后再试",
   render_busy: "预演渲染正忙，请稍后再试",
   busy: "项目正忙，请稍后再试",
-  patch_changed: "本镜机位已在别处更新，请关闭手控运镜（高级）后重新打开",
+  // Shown by the desk and by the layout board's write-back sheet (both apply through applyDeskPath).
+  patch_changed: "机位在打开后被别处改过，这次没有写入；请关掉重新打开后再试",
   render_failed: "机位已保存，预演渲染失败，可重试",
   impact_changed: "影响范围已变更，请重新确认",
   project_busy: "项目有任务正在运行，请等待结束",

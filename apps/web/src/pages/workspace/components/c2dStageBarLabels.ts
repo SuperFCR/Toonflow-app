@@ -204,8 +204,8 @@ const TERMS = {
     en: "Fitted to the board frame by frame with {n} keyframes; at most {cm} cm and {deg}° off the board",
   },
   writeBackApproxOff: {
-    zh: "用满 {n} 个关键帧仍和布局板差 {cm} 厘米、{deg} 度，比平时允许的大；可以在「手控运镜（高级）」里细看后再写回",
-    en: "Even with {n} keyframes it is {cm} cm and {deg}° off the board, more than usual; check it in \"Hand-set camera (advanced)\" first",
+    zh: "用满 {n} 个关键帧仍和布局板差 {cm} 厘米、{deg} 度，比平时允许的大；可以在「3D 运镜台（高级）」里细看后再写回",
+    en: "Even with {n} keyframes it is {cm} cm and {deg}° off the board, more than usual; check it in \"3D camera desk (advanced)\" first",
   },
   writeBackExactText: { zh: "照布局板的固定机位原样写回，{n} 个关键帧", en: "Written back exactly as the board's pinned shot, {n} keyframes" },
   writeBackRetimed: {
@@ -214,14 +214,14 @@ const TERMS = {
   },
   writeBackMeasured: { zh: "写回后的实测运镜：", en: "Measured camera after write-back:" },
   writeBackIssues: { zh: "检查提示：", en: "Checks:" },
-  writeBackDesk: { zh: "在手控运镜（高级）里细看", en: "Check in Hand-set camera (advanced)" },
+  writeBackDesk: { zh: "在 3D 运镜台（高级）里细看", en: "Check in the 3D camera desk (advanced)" },
   writeBackDeskTip: {
-    zh: "不写回，把布局板的运镜放进这个镜头的「手控运镜（高级）」草稿，在那里看过再应用",
-    en: "Do not write back; put the board's move into this shot's \"Hand-set camera (advanced)\" draft to review and apply there",
+    zh: "不写回，把布局板的运镜放进这个镜头的「3D 运镜台（高级）」草稿，在那里看过再应用",
+    en: "Do not write back; put the board's move into this shot's \"3D camera desk (advanced)\" draft to review and apply there",
   },
   writeBackDeskOpened: {
-    zh: "已把布局板的运镜放进{shot}的「手控运镜（高级）」草稿；其余镜头还没写回，再打开并关闭布局板会重新列出",
-    en: "The board's move is now a \"Hand-set camera (advanced)\" draft of {shot}; the other shots were not written back and are listed again when you reopen and close the board",
+    zh: "已把布局板的运镜放进{shot}的「3D 运镜台（高级）」草稿；其余镜头还没写回，再打开并关闭布局板会重新列出",
+    en: "The board's move is now a \"3D camera desk (advanced)\" draft of {shot}; the other shots were not written back and are listed again when you reopen and close the board",
   },
   writeBackSkip: { zh: "先不写回", en: "Not now" },
   writeBackApply: { zh: "写回选中的镜头", en: "Write back selected shots" },

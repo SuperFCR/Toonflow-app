@@ -547,7 +547,7 @@ function optionButton(opt: FixOption) {
     case "openCutPanel": return "前往剪辑台";
     case "openRollout": return "前往视频卡";
     case "openCard": return "前往资产卡";
-    case "desk": return opt.next.fixMode === "camera" ? "打开手控运镜（高级）" : "下一步";
+    case "desk": return opt.next.fixMode === "camera" ? "打开 3D 运镜台（高级）" : "下一步";
     default: return opt.costClass === "free" ? "选择此方案" : "下一步：确认影响";
   }
 }

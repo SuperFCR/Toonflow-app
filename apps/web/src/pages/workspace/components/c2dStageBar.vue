@@ -1408,7 +1408,7 @@ function onWriteBackApplied() {
   if (pid) window.dispatchEvent(new CustomEvent(TRUMANMAP_CHANGED_EVENT, { detail: { projectId: pid } }));
 }
 
-// 「在手控运镜（高级）里细看」: the sheet saved the draft; reveal and focus the shot's card, which opens its desk.
+// 「在 3D 运镜台（高级）里细看」: the sheet saved the draft; reveal and focus the shot's card, which opens its desk.
 async function routeDesk(shotId: string) {
   const pid = writeBack.value?.projectId;
   if (!pid || pid !== activeProjectId.value) return;

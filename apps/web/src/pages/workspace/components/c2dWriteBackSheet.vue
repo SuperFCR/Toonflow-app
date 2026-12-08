@@ -73,7 +73,7 @@ import { readableError, stageBarLabel } from "./c2dStageBarLabels";
 
 // The write-back sheet (TrumanMap board -> 03): shown when a closed board changed 03 shots (GET trumanMapPull). Ticked
 // shots go one by one through the desk's own apply (applyDeskPath: fixImpact -> previsApply -> job), stopping at the
-// first failure; 「在手控运镜（高级）里细看」 saves the board's path as a desk draft instead and asks the host to open the desk.
+// first failure; 「在 3D 运镜台（高级）里细看」 saves the board's path as a desk draft instead and asks the host to open the desk.
 
 const props = defineProps<{
   modelValue: boolean;

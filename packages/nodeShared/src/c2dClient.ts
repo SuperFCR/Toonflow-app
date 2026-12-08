@@ -271,7 +271,7 @@ export function takeC2dPendingRevise(projectId: string | undefined, shotId: stri
 }
 
 /**
- * 「在手控运镜（高级）里细看」 in the stage bar's write-back sheet (TrumanMap board -> 03): the sheet saved the board's path
+ * 「在 3D 运镜台（高级）里细看」 in the stage bar's write-back sheet (TrumanMap board -> 03): the sheet saved the board's path
  * as a desk draft; the stage bar moves the canvas to the shot and the shot's card opens its desk, which restores the
  * draft. The request also waits on window for a few seconds (the card may mount after its section was revealed).
  */

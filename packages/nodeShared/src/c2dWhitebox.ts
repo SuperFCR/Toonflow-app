@@ -139,17 +139,17 @@ export const whiteboxTerms = {
   wholeFile: { zh: "整段", en: "whole clip" },
   approx: { zh: "约", en: "about" },
   seconds: { zh: "秒", en: "s" },
-  // 「调机位」 opens the scene's layout board (TrumanMap) on this shot; the desk stays as 「手控运镜（高级）」.
+  // 「调机位」 opens the scene's layout board (TrumanMap) on this shot; the desk stays as 「3D 运镜台（高级）」.
   cameraDesk: { zh: "调机位", en: "Adjust camera" },
   cameraBoardTip: {
     zh: "在场景布局板里打开这一场，选中这个镜头（免费，不调用大模型）；关闭布局板时可以把改过的运镜写回预演",
     en: "Opens this scene's layout board on this shot (free, no LLM); when you close the board you can write changed camera moves back to the previs",
   },
   cameraBoardMissing: {
-    zh: "03 预演里找不到这个镜头所在的场，打不开场景布局板；可以用「手控运镜（高级）」调机位",
-    en: "This shot's scene is not in the 03 previs, so the layout board cannot open; use \"Hand-set camera (advanced)\" instead",
+    zh: "03 预演里找不到这个镜头所在的场，打不开场景布局板；可以用「3D 运镜台（高级）」调机位",
+    en: "This shot's scene is not in the 03 previs, so the layout board cannot open; use \"3D camera desk (advanced)\" instead",
   },
-  cameraDeskTitle: { zh: "手控运镜（高级）", en: "Hand-set camera (advanced)" },
+  cameraDeskTitle: { zh: "3D 运镜台（高级）", en: "3D camera desk (advanced)" },
   cameraDeskTip: {
     zh: "逐个关键帧手动设定这一镜的机位路线，应用后重做白模（免费）",
     en: "Set this shot's camera path keyframe by keyframe; applying redoes the blockout (free)",
@@ -218,7 +218,7 @@ export const cameraStaleReasonTerms: Record<string, Term> = {
 export const cameraSourceTerms: Record<WhiteboxCameraSource | CameraPatchSource, Term> = {
   auto: { zh: "自动机位", en: "Automatic" },
   user_patch: { zh: "手动机位", en: "Manual camera" },
-  desk: { zh: "手控运镜或场景布局板", en: "Hand-set camera or layout board" },
+  desk: { zh: "3D 运镜台或场景布局板", en: "3D camera desk or layout board" },
   ai_replan_note: { zh: "AI 重规划", en: "AI re-plan" },
 };
 

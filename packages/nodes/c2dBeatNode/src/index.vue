@@ -405,7 +405,7 @@ function onOpenReviseEvent(ev: Event) {
   acceptRevise(takeC2dPendingRevise(beat.value.projectId, beat.value.shotId));
 }
 
-// 「在手控运镜（高级）里细看」 from the stage bar's write-back sheet: the desk opens on this shot and restores the draft.
+// 「在 3D 运镜台（高级）里细看」 from the stage bar's write-back sheet: the desk opens on this shot and restores the draft.
 function acceptDeskRequest() {
   if (cameraEdit.value?.supported && takeC2dPendingCameraDesk(beat.value.projectId, beat.value.shotId)) openDesk();
 }
