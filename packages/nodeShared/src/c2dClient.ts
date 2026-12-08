@@ -264,6 +264,30 @@ export function takeC2dPendingRevise(projectId: string | undefined, shotId: stri
   return detail;
 }
 
+/**
+ * 「在 3D 运镜台里细看」 in the stage bar's write-back sheet (TrumanMap board -> 03): the sheet saved the board's path
+ * as a desk draft; the stage bar moves the canvas to the shot and the shot's card opens its desk, which restores the
+ * draft. The request also waits on window for a few seconds (the card may mount after its section was revealed).
+ */
+export type C2dOpenCameraDeskDetail = { projectId: string; shotId: string };
+const pendingDeskKey = Symbol.for("c2d.pendingCameraDesk");
+type PendingDesk = C2dOpenCameraDeskDetail & { at: number };
+
+export function emitC2dOpenCameraDesk(detail: C2dOpenCameraDeskDetail) {
+  (window as unknown as Record<symbol, PendingDesk | undefined>)[pendingDeskKey] = { ...detail, at: Date.now() };
+  window.dispatchEvent(new CustomEvent("c2dOpenCameraDesk", { detail }));
+}
+
+/** Whether a pending desk request is for this shot; taken once, so only one card opens the desk. */
+export function takeC2dPendingCameraDesk(projectId: string | undefined, shotId: string | undefined, maxAgeMs = 15000): boolean {
+  const host = window as unknown as Record<symbol, PendingDesk | undefined>;
+  const pending = host[pendingDeskKey];
+  if (!pending || !projectId || !shotId) return false;
+  if (pending.projectId !== projectId || pending.shotId !== shotId || Date.now() - pending.at > maxAgeMs) return false;
+  host[pendingDeskKey] = undefined;
+  return true;
+}
+
 /** Ask the owner of the cut panel / the rollout card (another plugin) to open it for this segment. */
 export function emitC2dOpenPeerCard(kind: "cutPanel" | "rollout", detail: { projectId: string; callId: string }) {
   window.dispatchEvent(new CustomEvent(kind === "cutPanel" ? "c2dOpenCutPanel" : "c2dOpenRollout", { detail }));

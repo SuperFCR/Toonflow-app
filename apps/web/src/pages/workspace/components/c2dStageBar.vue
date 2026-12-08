@@ -218,6 +218,17 @@
 
   <!-- 白模预演: upstream's TrumanMap project page on a board folder the sidecar seeded; never given a `request`. -->
   <trumanMapScene v-if="trumanMap" :directory="trumanMap.dir" @close="closeTrumanMap" />
+  <!-- After a board closed with changed 03 shots: pick which camera moves go back to 03 (free, one by one). -->
+  <c2dWriteBackSheet
+    v-if="writeBack"
+    v-model="writeBackVisible"
+    :projectId="writeBack.projectId"
+    :pull="writeBack.pull"
+    :sceneName="writeBack.sceneName"
+    :shotName="(id: string) => shotLabel(id, beats02b)"
+    :callName="(id: string) => callLabel(id, callOrder)"
+    @openDesk="routeDesk"
+    @applied="onWriteBackApplied" />
 
   <el-dialog v-model="animaticVisible" :title="stageBarLabel('animaticTitle')" width="740px" appendToBody @closed="stopAnimaticTimer">
     <div v-if="currentAnimaticBeat" class="animaticBody">
@@ -290,6 +301,7 @@ import {
   C2dApiError,
   c2dGet,
   c2dPost,
+  emitC2dOpenCameraDesk,
   emitC2dOpenRevise,
   emitC2dRunState,
   isC2dReadOnly,
@@ -326,6 +338,8 @@ import {
   stageName,
 } from "./c2dStageBarLabels";
 import c2dRunDialog from "./c2dRunDialog.vue";
+import c2dWriteBackSheet from "./c2dWriteBackSheet.vue";
+import { getTrumanMapPull, type TrumanMapPull } from "@toonflow/node-shared/c2dTrumanMap";
 import { installAiFence } from "./c2dAiFence";
 import { useWorkspaceStore } from "@/stores/workspace";
 import { writeClipboardText } from "@/lib/clipboard";
@@ -1226,8 +1240,9 @@ function handleOpenReviseEvent(ev: Event) {
 
 // ---- 白模预演: the free TrumanMap board of one 03 location (a story frame's button sends c2dOpenTrumanMap) ----
 // The sidecar seeds each version once from 03 (trumanMapPrepare); upstream's sceneProject.vue edits it on its own
-// private canvas. While it is open the AI fence answers the editor's model calls in the page. Nothing on the board
-// flows back into 03 or 04.
+// private canvas. While it is open the AI fence answers the editor's model calls in the page. When it closes,
+// trumanMapPull lists the 03 shots whose camera move the board changed and the write-back sheet lets the user write
+// them back (the desk's own free apply, shot by shot); nothing flows back unasked.
 // Local copies of node-shared's C2dOpenTrumanMapDetail and TrumanMapPrepared (the fields used here): the web app's
 // typecheck resolves @toonflow/node-shared from the runtime checkout.
 type TrumanMapOpenDetail = { projectId?: string; locationId?: string; sceneId?: string; boardIssue?: string | null };
@@ -1240,7 +1255,9 @@ const trumanMapScene = defineAsyncComponent(() => import("@/pages/home/pages/tru
   closeTrumanMap();
   throw err;
 }));
-const trumanMap = shallowRef<{ projectId: string; dir: string } | null>(null);
+const trumanMap = shallowRef<{ projectId: string; dir: string; locationId: string; sceneId?: string } | null>(null);
+const writeBack = shallowRef<{ projectId: string; pull: TrumanMapPull; sceneName: string } | null>(null);
+const writeBackVisible = ref(false);
 let trumanMapOpening = false;
 let liftAiFence: (() => void) | null = null;
 
@@ -1324,7 +1341,7 @@ async function openTrumanMap(detail: TrumanMapOpenDetail) {
     if (pid !== activeProjectId.value) return;
     // The fence goes on before the editor mounts and comes off after it unmounted (watch below, onUnmounted).
     liftAiFence ??= installAiFence(window);
-    trumanMap.value = { projectId: pid, dir: board.dir };
+    trumanMap.value = { projectId: pid, dir: board.dir, locationId, sceneId: detail.sceneId };
   } catch (err) {
     ElMessage.error(errorMessage(stageBarLabel("trumanMapOpenFailed"), err));
   } finally {
@@ -1336,7 +1353,42 @@ async function openTrumanMap(detail: TrumanMapOpenDetail) {
 function closeTrumanMap() {
   const host = trumanMap.value;
   trumanMap.value = null;
-  if (host) window.dispatchEvent(new CustomEvent(TRUMANMAP_CHANGED_EVENT, { detail: { projectId: host.projectId } }));
+  if (!host) return;
+  window.dispatchEvent(new CustomEvent(TRUMANMAP_CHANGED_EVENT, { detail: { projectId: host.projectId } }));
+  void offerWriteBack(host);
+}
+
+/** The write-back sheet when the board changed 03 shots; nothing is shown when it changed none. */
+async function offerWriteBack(host: { projectId: string; locationId: string; sceneId?: string }) {
+  const checking = ElMessage({ message: stageBarLabel("writeBackChecking"), duration: 0 });
+  try {
+    const pull = await getTrumanMapPull(host.projectId, host.locationId);
+    if (host.projectId !== activeProjectId.value || !pull.rows.some(row => row.changed)) return;
+    writeBack.value = { projectId: host.projectId, pull, sceneName: sceneLabel(host.sceneId) || host.locationId };
+    writeBackVisible.value = true;
+  } catch (err) {
+    ElMessage.error(errorMessage(stageBarLabel("writeBackPullFailed"), err));
+  } finally {
+    checking.close();
+  }
+}
+
+function onWriteBackApplied() {
+  const pid = writeBack.value?.projectId;
+  if (pid) window.dispatchEvent(new CustomEvent(TRUMANMAP_CHANGED_EVENT, { detail: { projectId: pid } }));
+}
+
+// 「在 3D 运镜台里细看」: the sheet saved the draft; reveal and focus the shot's card, which opens its desk.
+async function routeDesk(shotId: string) {
+  const pid = writeBack.value?.projectId;
+  if (!pid || pid !== activeProjectId.value) return;
+  const section = (storyline.value?.frames ?? []).flatMap(f => f.sections).find(sec => sec.shotIds?.includes(shotId));
+  if (section && !section.expanded) {
+    await queueViewOp({ op: "reveal", sectionId: section.sectionId });
+    await waitForCanvas();
+  }
+  props.focusStage?.(`ids:c2d_beat_${shotId}`);
+  emitC2dOpenCameraDesk({ projectId: pid, shotId });
 }
 
 watch(trumanMap, (host) => {

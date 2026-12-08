@@ -152,8 +152,8 @@ const TERMS = {
   },
   trumanMapNoticeAi: { zh: "内置 AI 对话与上下文压缩已在 Studio 模式下关闭。", en: "Built-in AI chat and context compaction are disabled in Studio." },
   trumanMapNoticeKept: {
-    zh: "在此板中对机位、物件与人物的修改仅保存在布局板内，暂不自动回写至 03 预演与 04 视频；后续支持将布局板机位导入 3D 运镜台。",
-    en: "Changes here stay on this layout board and do not flow back into 03 or 04 yet; importing cameras into the 3D camera desk is planned.",
+    zh: "关闭布局板时，如果改了 03 镜头的运镜，会列出这些镜头，由你勾选要不要写回 03 预演（免费，不调用大模型）；物件与人物的修改只保存在布局板内。",
+    en: "When you close the board, the 03 shots whose camera move you changed are listed and you choose which to write back to 03 previs (free, no model calls); object and character changes stay on the board.",
   },
   trumanMapNoticeVersions: { zh: "03 预演更新后可新建布局板版本，旧版本会自动保留。", en: "After 03 updates you can create a new board version; old versions are kept." },
   trumanMapNoticeOk: { zh: "打开布局板", en: "Open board" },
@@ -176,6 +176,59 @@ const TERMS = {
   listSep: { zh: "、", en: ", " },
   trumanMapOpenFailed: { zh: "无法打开场景布局板", en: "Could not open layout board" },
   trumanMapLoadFailed: { zh: "场景布局板编辑器加载失败，请刷新重试", en: "Layout board editor failed to load; refresh and try again" },
+  // Write-back sheet: the board's camera moves of 03 shots, applied one by one through the desk's own apply.
+  writeBackChecking: { zh: "正在查看布局板改了哪些镜头的运镜…", en: "Checking which shots' camera moves the board changed…" },
+  writeBackPullFailed: { zh: "没能查看布局板改了哪些镜头，布局板已保存", en: "Could not check what the board changed; the board is saved" },
+  writeBackTitle: { zh: "{scene}：把布局板的运镜写回 03 预演", en: "{scene}: write the board's camera moves back to 03 previs" },
+  writeBackIntro: {
+    zh: "布局板改了下面这些镜头的运镜。勾选的镜头会按布局板的运镜逐个重做白模（免费，不调用大模型）；只改运镜，不改 03 的时长。04 视频提示词和已拍的片子不会跟着改。",
+    en: "The board changed the camera moves of these shots. Ticked shots get their blockout redone with the board's move, one by one (free, no model calls); only the move changes, not the 03 timing. 04 video prompts and shot takes do not change.",
+  },
+  writeBackStale: {
+    zh: "这版布局板之后 03 预演又更新过，有的镜头不能直接写回（下面会说明）。",
+    en: "03 previs was updated after this board version, so some shots cannot be written back (see below).",
+  },
+  writeBackExact: { zh: "精确", en: "Exact" },
+  writeBackApprox: { zh: "近似", en: "Approximate" },
+  writeBackApproxText: {
+    zh: "按布局板逐帧取样拟合成 {n} 个关键帧，和布局板最多差 {cm} 厘米、{deg} 度",
+    en: "Fitted to the board frame by frame with {n} keyframes; at most {cm} cm and {deg}° off the board",
+  },
+  writeBackApproxOff: {
+    zh: "用满 {n} 个关键帧仍和布局板差 {cm} 厘米、{deg} 度，比平时允许的大；可以在 3D 运镜台里细看后再写回",
+    en: "Even with {n} keyframes it is {cm} cm and {deg}° off the board, more than usual; check it in the 3D camera desk first",
+  },
+  writeBackExactText: { zh: "照布局板的固定机位原样写回，{n} 个关键帧", en: "Written back exactly as the board's pinned shot, {n} keyframes" },
+  writeBackRetimed: {
+    zh: "时长没写回：布局板里这段是 {board} 秒，03 里是 {window} 秒；只写回 03 这段时间里的运镜",
+    en: "Timing not written back: on the board this is {board} s, in 03 it is {window} s; only the move within the 03 time is written back",
+  },
+  writeBackMeasured: { zh: "写回后的实测运镜：", en: "Measured camera after write-back:" },
+  writeBackIssues: { zh: "检查提示：", en: "Checks:" },
+  writeBackDesk: { zh: "在 3D 运镜台里细看", en: "Check in the 3D camera desk" },
+  writeBackDeskTip: {
+    zh: "不写回，把布局板的运镜放进这个镜头的 3D 运镜台草稿，在那里看过再应用",
+    en: "Do not write back; put the board's move into this shot's camera desk draft to review and apply there",
+  },
+  writeBackDeskOpened: {
+    zh: "已把布局板的运镜放进{shot}的 3D 运镜台草稿；其余镜头还没写回，再打开并关闭布局板会重新列出",
+    en: "The board's move is now a camera desk draft of {shot}; the other shots were not written back and are listed again when you reopen and close the board",
+  },
+  writeBackSkip: { zh: "先不写回", en: "Not now" },
+  writeBackApply: { zh: "写回选中的镜头", en: "Write back selected shots" },
+  writeBackClose: { zh: "关闭", en: "Close" },
+  writeBackWaiting: { zh: "等待中", en: "Waiting" },
+  writeBackDone: { zh: "已写回，白模已重做（免费）", en: "Written back, blockout redone (free)" },
+  writeBackDeclined: { zh: "你取消了这一镜，没有写回", en: "You cancelled this shot; nothing written back" },
+  writeBackFailed: { zh: "{shot}没有写回：{reason}。后面的镜头没有动。", en: "{shot} was not written back: {reason}. The shots after it were left as they are." },
+  writeBackFailedBare: { zh: "{shot}没有写回。后面的镜头没有动。", en: "{shot} was not written back. The shots after it were left as they are." },
+  writeBackAllDone: {
+    zh: "选中的镜头都已写回。04 视频提示词和已拍的片子还是旧机位；要用新机位，到对应的 04 视频卡上「按新机位重新编译并重拍」（会先估价）。",
+    en: "All selected shots are written back. 04 prompts and takes still use the old camera; to use the new one, recompile and re-shoot on the 04 video card (priced first).",
+  },
+  writeBackBusyClose: { zh: "正在写回，等这一镜做完再关", en: "Writing back; close after this shot is done" },
+  writeBackMarkedTitle: { zh: "这些段会标为『条件已变·待人工确认』", en: "These segments will be marked \"conditions changed\"" },
+  writeBackMarkedOk: { zh: "继续写回", en: "Continue" },
 } satisfies Record<string, C2dTerm>;
 
 export type StageBarLabelKey = keyof typeof TERMS;

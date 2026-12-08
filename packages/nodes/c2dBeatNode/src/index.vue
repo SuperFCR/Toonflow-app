@@ -219,6 +219,7 @@ import {
   c2dReadOnlyTip,
   emitC2dOpenPeerCard,
   emitC2dRefresh,
+  takeC2dPendingCameraDesk,
   takeC2dPendingRevise,
   useC2dRunState,
   type C2dOpenReviseDetail,
@@ -379,11 +380,21 @@ function onOpenReviseEvent(ev: Event) {
   acceptRevise(takeC2dPendingRevise(beat.value.projectId, beat.value.shotId));
 }
 
+// 「在 3D 运镜台里细看」 from the stage bar's write-back sheet: the desk opens on this shot and restores the draft.
+function acceptDeskRequest() {
+  if (cameraEdit.value?.supported && takeC2dPendingCameraDesk(beat.value.projectId, beat.value.shotId)) openDesk();
+}
+
 onMounted(() => {
   window.addEventListener("c2dOpenRevise", onOpenReviseEvent);
+  window.addEventListener("c2dOpenCameraDesk", acceptDeskRequest);
   acceptRevise(takeC2dPendingRevise(beat.value.projectId, beat.value.shotId));
+  acceptDeskRequest();
 });
-onBeforeUnmount(() => window.removeEventListener("c2dOpenRevise", onOpenReviseEvent));
+onBeforeUnmount(() => {
+  window.removeEventListener("c2dOpenRevise", onOpenReviseEvent);
+  window.removeEventListener("c2dOpenCameraDesk", acceptDeskRequest);
+});
 
 function focusNodes(ids: string[]) {
   const present = ids.filter(id => flow.findNode(id));

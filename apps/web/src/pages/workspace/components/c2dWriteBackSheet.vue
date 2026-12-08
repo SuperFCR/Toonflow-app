@@ -1,0 +1,306 @@
+<template>
+  <el-dialog
+    :modelValue="modelValue"
+    :title="stageBarLabel('writeBackTitle', { scene: sceneName })"
+    width="720px"
+    appendToBody
+    :closeOnClickModal="false"
+    :beforeClose="beforeClose">
+    <div class="writeBackSheet">
+      <p class="introText">{{ stageBarLabel("writeBackIntro") }}</p>
+      <p v-if="pull.stale" class="warnText">{{ stageBarLabel("writeBackStale") }}</p>
+
+      <section v-for="row in rows" :key="row.shotId" class="shotRow" :class="{ blocked: !row.writable }">
+        <div class="rowHead">
+          <el-checkbox
+            :modelValue="picked[row.shotId] ?? false"
+            :disabled="!row.writable || running || finished"
+            @update:modelValue="(value: string | number | boolean) => (picked[row.shotId] = Boolean(value))">
+            <b>{{ shotName(row.shotId) }}</b>
+          </el-checkbox>
+          <el-tag v-if="row.mode" size="small" :type="row.mode === 'exact' ? 'success' : 'warning'" effect="plain">
+            {{ stageBarLabel(row.mode === "exact" ? "writeBackExact" : "writeBackApprox") }}
+          </el-tag>
+          <span class="rowState" :class="state[row.shotId]?.kind">{{ stateText(row) }}</span>
+          <el-tooltip v-if="row.record" :content="stageBarLabel('writeBackDeskTip')" placement="top" :showArrow="false">
+            <el-button size="small" text type="primary" :disabled="running" @click="openDesk(row)">{{ stageBarLabel("writeBackDesk") }}</el-button>
+          </el-tooltip>
+        </div>
+        <p v-if="row.blockedReason" class="dangerText">{{ row.blockedReason }}</p>
+        <p v-if="row.mode" class="mutedText">{{ modeText(row) }}</p>
+        <p v-if="row.retimed && row.boardWindow" class="warnText">
+          {{ stageBarLabel("writeBackRetimed", { board: span(row.boardWindow), window: span(row.window) }) }}
+        </p>
+        <p v-for="(note, i) in row.notesZh" :key="`n${i}`" class="mutedText">{{ note }}</p>
+        <p v-if="measured(row)" class="measuredText">
+          <span class="mutedText">{{ stageBarLabel("writeBackMeasured") }}</span>{{ measured(row) }}
+        </p>
+        <p v-if="row.issues.length" class="mutedText">
+          {{ stageBarLabel("writeBackIssues") }}{{ issueNames(row) }}
+        </p>
+      </section>
+
+      <p v-if="failure" class="dangerText">{{ failure }}</p>
+      <p v-else-if="finished" class="doneText">{{ stageBarLabel("writeBackAllDone") }}</p>
+    </div>
+    <template #footer>
+      <template v-if="finished || failure">
+        <el-button type="primary" @click="close">{{ stageBarLabel("writeBackClose") }}</el-button>
+      </template>
+      <template v-else>
+        <el-button :disabled="running" @click="close">{{ stageBarLabel("writeBackSkip") }}</el-button>
+        <el-button type="primary" :loading="running" :disabled="!pickedRows.length" @click="writeBack">
+          {{ stageBarLabel("writeBackApply") }}
+        </el-button>
+      </template>
+    </template>
+  </el-dialog>
+</template>
+
+<script setup lang="ts">
+import { computed, reactive, ref, watch } from "vue";
+import { ElMessage, ElMessageBox } from "element-plus";
+import {
+  applyDeskPath,
+  clearDeskDraft,
+  previsApplyErrorLabel,
+  saveDeskDraft,
+} from "@toonflow/node-shared/c2dCameraEdit";
+import { emitC2dRefresh } from "@toonflow/node-shared/c2dClient";
+import type { TrumanMapPull, TrumanMapPullRow } from "@toonflow/node-shared/c2dTrumanMap";
+import { issueLabel, wbTerm } from "@toonflow/node-shared/c2dWhitebox";
+import { readableError, stageBarLabel } from "./c2dStageBarLabels";
+
+// The write-back sheet (TrumanMap board -> 03): shown when a closed board changed 03 shots (GET trumanMapPull). Ticked
+// shots go one by one through the desk's own apply (applyDeskPath: fixImpact -> previsApply -> job), stopping at the
+// first failure; 「在 3D 运镜台里细看」 saves the board's path as a desk draft instead and asks the host to open the desk.
+
+const props = defineProps<{
+  modelValue: boolean;
+  projectId: string;
+  pull: TrumanMapPull;
+  sceneName: string;
+  shotName: (shotId: string) => string;
+  callName: (callId: string) => string;
+}>();
+
+const emit = defineEmits<{
+  "update:modelValue": [value: boolean];
+  /** The draft is saved; the host routes the canvas to the shot and opens its desk. */
+  openDesk: [shotId: string];
+  /** At least one shot was written back (the host refreshes). */
+  applied: [shotIds: string[]];
+}>();
+
+type RowState = { kind: "waiting" | "running" | "done" | "failed"; text: string };
+
+const rows = computed(() => props.pull.rows.filter(row => row.changed));
+const picked = reactive<Record<string, boolean>>({});
+const state = reactive<Record<string, RowState>>({});
+const running = ref(false);
+const finished = ref(false);
+const failure = ref("");
+
+watch(() => props.pull, () => {
+  for (const key of Object.keys(picked)) delete picked[key];
+  for (const key of Object.keys(state)) delete state[key];
+  // Exact and approximate rows start ticked; a row that cannot be written back cannot be ticked.
+  for (const row of rows.value) picked[row.shotId] = row.writable;
+  running.value = false;
+  finished.value = false;
+  failure.value = "";
+}, { immediate: true });
+
+const pickedRows = computed(() => rows.value.filter(row => row.writable && row.record && picked[row.shotId]));
+
+function seconds(value: number) {
+  return Number.isInteger(value) ? String(value) : value.toFixed(2).replace(/0$/, "");
+}
+
+function span(range: [number, number]) {
+  return `${seconds(range[0])}–${seconds(range[1])}`;
+}
+
+function modeText(row: TrumanMapPullRow) {
+  const n = row.keyframeCount;
+  if (row.mode === "exact") return stageBarLabel("writeBackExactText", { n });
+  const cm = ((row.residual?.pos_m ?? 0) * 100).toFixed(1);
+  const deg = Math.max(row.residual?.ang_deg ?? 0, row.residual?.roll_deg ?? 0).toFixed(1);
+  return stageBarLabel(row.withinTolerance === false ? "writeBackApproxOff" : "writeBackApproxText", { n, cm, deg });
+}
+
+function measured(row: TrumanMapPullRow) {
+  return row.measuredTextZh || row.measuredText;
+}
+
+function issueNames(row: TrumanMapPullRow) {
+  return [...new Set(row.issues.map(issue => issueLabel(issue.code)))].join(stageBarLabel("listSep"));
+}
+
+function stateText(row: TrumanMapPullRow) {
+  return state[row.shotId]?.text ?? "";
+}
+
+function confirmMarked(callIds: string[]) {
+  return ElMessageBox.confirm(wbTerm("markedCallsHint").replace("{calls}", callIds.map(id => props.callName(id)).join(stageBarLabel("listSep"))),
+    stageBarLabel("writeBackMarkedTitle"), {
+      confirmButtonText: stageBarLabel("writeBackMarkedOk"),
+      cancelButtonText: stageBarLabel("cancel"),
+      type: "warning",
+      closeOnClickModal: false,
+      distinguishCancelAndClose: true,
+    }).then(() => true, () => false);
+}
+
+async function writeBack() {
+  if (running.value || !pickedRows.value.length) return;
+  running.value = true;
+  failure.value = "";
+  const queue = pickedRows.value;
+  for (const row of queue) state[row.shotId] = { kind: "waiting", text: stageBarLabel("writeBackWaiting") };
+  const applied: string[] = [];
+  try {
+    for (const row of queue) {
+      const sid = row.shotId;
+      state[sid] = { kind: "running", text: "" };
+      try {
+        const outcome = await applyDeskPath(props.projectId, sid, "save", row.record, {
+          onProgress: (text) => { state[sid] = { kind: "running", text }; },
+          confirmMarked,
+          onImpactChanged: () => ElMessage.warning(previsApplyErrorLabel("impact_changed")),
+        });
+        if (outcome.status === "declined") {
+          state[sid] = { kind: "failed", text: stageBarLabel("writeBackDeclined") };
+          failure.value = stageBarLabel("writeBackFailed", { shot: props.shotName(sid), reason: stageBarLabel("writeBackDeclined") });
+          break;
+        }
+        if (!outcome.ok) {
+          // render_failed: the camera is saved, the blockout was not recorded.
+          const reason = outcome.message || previsApplyErrorLabel(outcome.code);
+          state[sid] = { kind: "failed", text: reason };
+          failure.value = stageBarLabel("writeBackFailed", { shot: props.shotName(sid), reason });
+          applied.push(sid);
+          break;
+        }
+        clearDeskDraft(props.projectId, sid);
+        applied.push(sid);
+        state[sid] = { kind: "done", text: stageBarLabel("writeBackDone") };
+      } catch (err) {
+        const reason = readableError(err);
+        state[sid] = { kind: "failed", text: reason || "" };
+        failure.value = reason
+          ? stageBarLabel("writeBackFailed", { shot: props.shotName(sid), reason })
+          : stageBarLabel("writeBackFailedBare", { shot: props.shotName(sid) });
+        break;
+      }
+    }
+    for (const row of queue) if (state[row.shotId]?.kind === "waiting") delete state[row.shotId];
+    if (!failure.value) finished.value = true;
+  } finally {
+    running.value = false;
+    if (applied.length) {
+      emitC2dRefresh(props.projectId);
+      emit("applied", applied);
+    }
+  }
+}
+
+function openDesk(row: TrumanMapPullRow) {
+  if (!row.record || running.value) return;
+  saveDeskDraft(props.projectId, row.shotId, { keyframes: row.record.keyframes, interpolation: row.record.interpolation, basePatchSha: row.basePatchSha });
+  ElMessage.info(stageBarLabel("writeBackDeskOpened", { shot: props.shotName(row.shotId) }));
+  emit("update:modelValue", false);
+  emit("openDesk", row.shotId);
+}
+
+function close() {
+  if (running.value) return;
+  emit("update:modelValue", false);
+}
+
+function beforeClose(done: () => void) {
+  if (running.value) {
+    ElMessage.warning(stageBarLabel("writeBackBusyClose"));
+    return;
+  }
+  done();
+  emit("update:modelValue", false);
+}
+</script>
+
+<style lang="scss" scoped>
+.writeBackSheet {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 13px;
+
+  p {
+    margin: 0;
+    line-height: 1.5;
+  }
+
+  .introText {
+    color: var(--el-text-color-regular);
+  }
+
+  .shotRow {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 10px 12px;
+    border: 1px solid var(--el-border-color);
+    border-radius: 8px;
+
+    &.blocked {
+      background: var(--el-fill-color-lighter);
+    }
+  }
+
+  .rowHead {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+
+    .rowState {
+      flex: 1;
+      min-width: 0;
+      color: var(--el-text-color-secondary);
+      font-size: 12px;
+      text-align: right;
+
+      &.done {
+        color: var(--el-color-success);
+      }
+
+      &.failed {
+        color: var(--el-color-danger);
+      }
+
+      &.running {
+        color: var(--el-color-primary);
+      }
+    }
+  }
+
+  .measuredText {
+    word-break: break-word;
+  }
+
+  .mutedText {
+    color: var(--el-text-color-secondary);
+  }
+
+  .warnText {
+    color: var(--el-color-warning);
+  }
+
+  .dangerText {
+    color: var(--el-color-danger);
+  }
+
+  .doneText {
+    color: var(--el-color-success);
+  }
+}
+</style>
