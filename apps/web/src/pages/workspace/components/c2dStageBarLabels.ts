@@ -175,6 +175,7 @@ const SCENE_RE = /^(?:L\d+)?(?:scene|sc|s)_?(\d+)$/i;
 
 const ID_TERMS = {
   shot: { zh: "第 {n} 镜", en: "Shot {n}" },
+  scene: { zh: "第 {n} 场", en: "Scene {n}" },
   sceneShot: { zh: "第 {scene} 场第 {shot} 镜", en: "Scene {scene}, shot {shot}" },
   beatShot: { zh: "第 {beat} 节拍第 {shot} 镜", en: "Beat {beat}, shot {shot}" },
   beatShots: { zh: "第 {beat} 节拍第 {shots} 镜", en: "Beat {beat}, shots {shots}" },
@@ -203,6 +204,13 @@ function beatShotsText(ids: string[]): string | null {
     return idText("beatShots", { beat: all[0].beat, shots: consecutive ? `${nums[0]}–${nums[nums.length - 1]}` : nums.join(idText("listSep")) });
   }
   return all.map(p => idText("beatShot", p)).join(idText("listSep"));
+}
+
+/** Scene id → 「第 1 场」 (S01 / scene_1 / L2S01); other shapes come back unchanged; empty → "". */
+export function sceneLabel(id: string | null | undefined): string {
+  const raw = (id ?? "").trim();
+  const m = SCENE_RE.exec(raw);
+  return m ? idText("scene", { n: Number(m[1]) }) : raw;
 }
 
 export type ShotRef = { shotId?: string | null; sceneId?: string | null };

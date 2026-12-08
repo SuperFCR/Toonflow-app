@@ -311,6 +311,7 @@ import {
   compileSectionLabel,
   errorMessage,
   hasChinese,
+  sceneLabel,
   shotLabel,
   shotSizeLabel,
   stageBarLabel,
@@ -675,6 +676,7 @@ function animaticFraming(beat: BeatSummary) {
 function pendingSubject(item: PendingItem) {
   if (item.unit === "shot") return shotLabel(item.id, beats02b.value);
   if (item.unit === "call") return callLabel(item.id, callOrder.value);
+  if (item.unit === "scene") return sceneLabel(item.id);
   if (item.unit === "film") return stageBarLabel("pendingFilm");
   if (item.unit === "stage") return stageName(item.id || item.stage);
   return "";

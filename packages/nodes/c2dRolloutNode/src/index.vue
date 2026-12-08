@@ -14,6 +14,7 @@
       <div class="topTags">
         <el-tag size="small" type="danger" effect="dark" :title="callData.callId">{{ segmentName }}</el-tag>
         <el-tag size="small" type="info" :title="`${enumLabel('controlLevel', callData.controlLevel || 'L2')}（${callData.controlLevel || 'L2'}）`">{{ callData.durationSec }} 秒</el-tag>
+        <el-tag v-if="levelMismatch" size="small" type="warning" effect="plain" :title="levelMismatchTip">已编译 {{ compiledLevel }} · 白模 {{ callData.whiteboxControlLevel }}</el-tag>
         <el-tag size="small" :type="(callData.takesCount ?? 0) > 0 ? 'success' : 'warning'">
           已拍 {{ callData.takesCount ?? 0 }} 条
         </el-tag>
@@ -214,6 +215,9 @@ type RolloutData = {
   dirtyReason?: string | null;
   // A camera desk apply is newer than this call's compiled prompt (sidecar graph calls04).
   cameraStale?: boolean;
+  // Highest whitebox level of this call's shots (sidecar graph calls04); differs from controlLevel when the levels
+  // moved after the call was compiled.
+  whiteboxControlLevel?: string | null;
   upstreamBeatNodeIds?: string[];
   upstreamCardIds?: string[];
 };
@@ -255,6 +259,19 @@ const exportTakeId = computed(() => ("exportTakeId" in callData.value
 const committedTakeId = computed(() => localSelectedTake.value ?? exportTakeId.value);
 const activeTakeId = computed(() => previewTakeId.value ?? committedTakeId.value);
 const activeTake = computed(() => callData.value.takes?.find(t => t.takeId === activeTakeId.value) ?? null);
+const compiledLevel = computed(() => callData.value.controlLevel || "L2");
+// Only for a compiled call: an uncompiled preview has no 「已编译」 level to compare.
+const levelMismatch = computed(() => {
+  const wbLevel = callData.value.whiteboxControlLevel;
+  return Boolean(wbLevel) && wbLevel !== compiledLevel.value && callData.value.promptStatus !== "uncompiled_preview";
+});
+const levelMismatchTip = computed(() => {
+  const compiled = `${enumLabel("controlLevel", compiledLevel.value)}（${compiledLevel.value}）`;
+  const wbLevel = callData.value.whiteboxControlLevel || "";
+  const whitebox = `${enumLabel("controlLevel", wbLevel)}（${wbLevel}）`;
+  const made = (callData.value.takes?.length ?? 0) > 0 || (callData.value.takesCount ?? 0) > 0 ? "提示词和已拍的片子" : "提示词";
+  return `这一段上次编译时记下的级别是 ${compiled}；白模卡按现在的设定是 ${whitebox}。两边不一致，说明这一段现在的${made}不是按白模的级别做的。`;
+});
 // 「拍」 before the first take, 「重拍」 after (glossary: 补拍 / 重拍).
 const shootVerb = computed(() => ((callData.value.takes?.length ?? 0) > 0 || (callData.value.takesCount ?? 0) > 0 ? "重拍" : "拍"));
 // The segment by its shots (「第 1 节拍第 1 镜」); never the raw call id, which stays in the tooltip.
