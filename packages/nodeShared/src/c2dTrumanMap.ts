@@ -40,7 +40,17 @@ export type TrumanMapStatus = {
   locations: TrumanMapLocation[];
 };
 
-export type TrumanMapCamera = { shotId: string; cameraId: string; level: string | null; pullable: boolean | null; approximate: boolean | null };
+export type TrumanMapCamera = {
+  shotId: string;
+  cameraId: string;
+  level: string | null;
+  pullable: boolean | null;
+  approximate: boolean | null;
+  /** The seeded camera shots of this 03 shot on the board, in time order (one, or approximate sub-shots). */
+  boardShotIds: string[];
+  /** The 03 window on the board's time base (seconds), as seeded. */
+  window: [number, number] | null;
+};
 
 /** POST trumanMapPrepare: the board version to open (`dir` is sceneProject.vue's `directory`). */
 export type TrumanMapPrepared = {
@@ -230,6 +240,11 @@ export function useTrumanMapStatus(projectId: MaybeRefOrGetter<string | null | u
     void version.value;
     return readTrumanMapStatus(toValue(projectId));
   });
+}
+
+/** The 03 location holding this shot (the storyboard card's 「调机位」 opens its board), null when none does. */
+export function trumanMapLocationOfShot(entry: TrumanMapStatusEntry | null, shotId: string): TrumanMapLocation | null {
+  return entry?.status?.locations.find(loc => loc.shotIds.includes(shotId)) ?? null;
 }
 
 /** One 「白模预演」 button: a 02B scene and one 03 location of it (`parts` > 1 when the scene spans several). */

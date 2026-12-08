@@ -23,9 +23,12 @@ import assetLibrary from "@/pages/workspace/panels/canvas/components/assetLibrar
 
 type ProjectFile = { toonflowCanvas: true; nodes: Node[]; edges: unknown[]; viewport: { x: number; y: number; zoom: number } };
 export type SceneRequest = { prompt: string; images: File[]; model: string; reasoningEffort: string; format: string };
+// C2D：打开后定位到的镜头段：机位id、这台机位上的镜头段id、找不到这段时播放头去的成片秒数。
+export type SceneFocus = { cameraId: string; shotId?: string; start?: number };
 
 // request：首页“生成预演”新建的场景，打开后设好画幅，把描述作为第一条消息发给内置 Agent。
-const props = defineProps<{ directory: string; request?: SceneRequest }>();
+// focus（C2D Studio 分镜卡「调机位」）：打开后选中这段镜头、打开演绎面板（时间轴和取景窗），播放头放在这段开头。
+const props = defineProps<{ directory: string; request?: SceneRequest; focus?: SceneFocus }>();
 const emit = defineEmits<{ close: [] }>();
 // 项目文件沿用画布格式，场景数据由插件写在同一目录的 assets/节点ID/ 下；同一文件夹也能作为普通项目打开。
 const projectPath = "白模预演.json";
@@ -154,7 +157,25 @@ onMounted(async () => {
     return;
   }
   if (props.request) sendRequest(props.request, files).catch(error => { if (!lifetime.signal.aborted) showError(error); });
+  // 定位不了只是停在编辑器原来的画面，不打断用户。
+  else if (props.focus) focusShot(props.focus).catch(() => undefined);
 });
+
+// C2D：经节点函数定位（和 sendRequest 同一入口）：按机位和镜头段id选中这段镜头；板上这台机位或这段镜头已经删了、
+// 或者不在了，就只打开演绎面板，播放头放到 focus.start。
+async function focusShot(focus: SceneFocus) {
+  const tools = getNodeTools();
+  const call = (name: string, args: Record<string, unknown>) => tools.call({ nodeId: nodeId.value, name: `node:${name}`, args }, lifetime.signal);
+  for (let tries = 0; !tools.list([nodeId.value], ["node:editorSelect"]).next().value; tries++) {
+    if (lifetime.signal.aborted || tries >= 200) return;
+    await new Promise(resolve => setTimeout(resolve, 50));
+  }
+  const picked = await call("editorSelect", { camera: focus.cameraId, ...(focus.shotId ? { shotId: focus.shotId } : {}) })
+    .then(result => !focus.shotId || (result as { shotSelected?: boolean } | undefined)?.shotSelected === true, () => false);
+  if (picked || lifetime.signal.aborted) return;
+  await call("editorPanel", { panel: "life" });
+  if (focus.start !== undefined) await call("editorPlayback", { action: "seek", seconds: Math.max(0, focus.start) });
+}
 
 // 通过插件注册的节点函数操作编辑器（自动打开编辑器、等视口就绪），和画布总 Agent 调用的是同一入口。
 async function sendRequest(request: SceneRequest, target: ReturnType<typeof useWorkspaceFiles>) {

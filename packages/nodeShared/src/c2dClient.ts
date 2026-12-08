@@ -216,7 +216,11 @@ export function emitC2dOpenRunDialog(detail: C2dOpenRunDialogDetail) {
   window.dispatchEvent(new CustomEvent("c2dOpenRunDialog", { detail }));
 }
 
-/** 「白模预演」 on a story frame: the stage bar opens the free TrumanMap board of this 03 location (c2dTrumanMap.ts). */
+/**
+ * 「白模预演」 on a story frame: the stage bar opens the free TrumanMap board of this 03 location (c2dTrumanMap.ts).
+ * A storyboard card's 「调机位」 also sends `shotId`: the board opens on that 03 shot (its camera shot selected, the
+ * timeline and viewfinder open, the playhead at its start). Closing it offers the same write-back sheet.
+ */
 export type C2dOpenTrumanMapDetail = {
   projectId: string;
   locationId: string;
@@ -224,6 +228,8 @@ export type C2dOpenTrumanMapDetail = {
   sceneId?: string;
   /** Why the latest board cannot be read (trumanMapStatus boardIssue): the stage bar offers a new version first. */
   boardIssue?: string | null;
+  /** The 03 shot to open the board on (storyboard card). */
+  shotId?: string;
 };
 
 export function emitC2dOpenTrumanMap(detail: C2dOpenTrumanMapDetail) {
@@ -265,7 +271,7 @@ export function takeC2dPendingRevise(projectId: string | undefined, shotId: stri
 }
 
 /**
- * 「在 3D 运镜台里细看」 in the stage bar's write-back sheet (TrumanMap board -> 03): the sheet saved the board's path
+ * 「在手控运镜（高级）里细看」 in the stage bar's write-back sheet (TrumanMap board -> 03): the sheet saved the board's path
  * as a desk draft; the stage bar moves the canvas to the shot and the shot's card opens its desk, which restores the
  * draft. The request also waits on window for a few seconds (the card may mount after its section was revealed).
  */

@@ -113,8 +113,8 @@ const TERMS = {
   offlineCleanupFailed: { zh: "清理失败", en: "Cleanup failed" },
   previsReady: { zh: "预演就绪 · 待调机位", en: "Previs ready · adjust cameras" },
   previsReadyTip: {
-    zh: "03 预演已就绪，尚未拍摄视频。可在分镜卡的「3D 运镜台」中调整机位并更新预演，确认后点击「继续拍片」。",
-    en: "03 previs is ready and nothing is filmed yet. Adjust cameras in the 3D camera desk, then click \"Continue filming\".",
+    zh: "03 预演已就绪，尚未拍摄视频。可点分镜卡的「调机位」在场景布局板里调整机位、关闭时写回预演，确认后点击「继续拍片」。",
+    en: "03 previs is ready and nothing is filmed yet. Click \"Adjust camera\" on a storyboard card to adjust it on the layout board and write it back when you close the board, then click \"Continue filming\".",
   },
   startFilm: { zh: "继续拍片", en: "Continue filming" },
   runEnded: { zh: "上次运行：{state}", en: "Last run: {state}" },
@@ -173,6 +173,15 @@ const TERMS = {
   },
   trumanMapDropped: { zh: "未导入：{shot}（{reason}）", en: "Omitted: {shot} ({reason})" },
   trumanMapDroppedBare: { zh: "未导入：{shot}", en: "Omitted: {shot}" },
+  // Opened from a storyboard card on a shot that this board version left out: the whole board opens.
+  trumanMapNoShot: {
+    zh: "第 {n} 版场景布局板里没有{shot}，打开后不会定位到这个镜头",
+    en: "Layout board version {n} does not have {shot}; it opens without going to that shot",
+  },
+  trumanMapNoShotWhy: {
+    zh: "第 {n} 版场景布局板里没有{shot}（{reason}），打开后不会定位到这个镜头",
+    en: "Layout board version {n} does not have {shot} ({reason}); it opens without going to that shot",
+  },
   listSep: { zh: "、", en: ", " },
   trumanMapOpenFailed: { zh: "无法打开场景布局板", en: "Could not open layout board" },
   trumanMapLoadFailed: { zh: "场景布局板编辑器加载失败，请刷新重试", en: "Layout board editor failed to load; refresh and try again" },
@@ -195,8 +204,8 @@ const TERMS = {
     en: "Fitted to the board frame by frame with {n} keyframes; at most {cm} cm and {deg}° off the board",
   },
   writeBackApproxOff: {
-    zh: "用满 {n} 个关键帧仍和布局板差 {cm} 厘米、{deg} 度，比平时允许的大；可以在 3D 运镜台里细看后再写回",
-    en: "Even with {n} keyframes it is {cm} cm and {deg}° off the board, more than usual; check it in the 3D camera desk first",
+    zh: "用满 {n} 个关键帧仍和布局板差 {cm} 厘米、{deg} 度，比平时允许的大；可以在「手控运镜（高级）」里细看后再写回",
+    en: "Even with {n} keyframes it is {cm} cm and {deg}° off the board, more than usual; check it in \"Hand-set camera (advanced)\" first",
   },
   writeBackExactText: { zh: "照布局板的固定机位原样写回，{n} 个关键帧", en: "Written back exactly as the board's pinned shot, {n} keyframes" },
   writeBackRetimed: {
@@ -205,14 +214,14 @@ const TERMS = {
   },
   writeBackMeasured: { zh: "写回后的实测运镜：", en: "Measured camera after write-back:" },
   writeBackIssues: { zh: "检查提示：", en: "Checks:" },
-  writeBackDesk: { zh: "在 3D 运镜台里细看", en: "Check in the 3D camera desk" },
+  writeBackDesk: { zh: "在手控运镜（高级）里细看", en: "Check in Hand-set camera (advanced)" },
   writeBackDeskTip: {
-    zh: "不写回，把布局板的运镜放进这个镜头的 3D 运镜台草稿，在那里看过再应用",
-    en: "Do not write back; put the board's move into this shot's camera desk draft to review and apply there",
+    zh: "不写回，把布局板的运镜放进这个镜头的「手控运镜（高级）」草稿，在那里看过再应用",
+    en: "Do not write back; put the board's move into this shot's \"Hand-set camera (advanced)\" draft to review and apply there",
   },
   writeBackDeskOpened: {
-    zh: "已把布局板的运镜放进{shot}的 3D 运镜台草稿；其余镜头还没写回，再打开并关闭布局板会重新列出",
-    en: "The board's move is now a camera desk draft of {shot}; the other shots were not written back and are listed again when you reopen and close the board",
+    zh: "已把布局板的运镜放进{shot}的「手控运镜（高级）」草稿；其余镜头还没写回，再打开并关闭布局板会重新列出",
+    en: "The board's move is now a \"Hand-set camera (advanced)\" draft of {shot}; the other shots were not written back and are listed again when you reopen and close the board",
   },
   writeBackSkip: { zh: "先不写回", en: "Not now" },
   writeBackApply: { zh: "写回选中的镜头", en: "Write back selected shots" },

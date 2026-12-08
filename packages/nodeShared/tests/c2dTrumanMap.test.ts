@@ -79,6 +79,28 @@ describe("requests", () => {
     window.removeEventListener("c2dOpenTrumanMap", listener);
     expect(seen).toEqual([{ projectId: "p1", locationId: "S02", sceneId: "S02", boardIssue: null }]);
   });
+
+  test("a storyboard card's open event also names the shot", () => {
+    const seen: unknown[] = [];
+    const listener = (ev: Event) => seen.push((ev as CustomEvent).detail);
+    window.addEventListener("c2dOpenTrumanMap", listener);
+    client.emitC2dOpenTrumanMap({ projectId: "p1", locationId: "S02", sceneId: "S02", boardIssue: null, shotId: "B02_S02" });
+    window.removeEventListener("c2dOpenTrumanMap", listener);
+    expect(seen).toEqual([{ projectId: "p1", locationId: "S02", sceneId: "S02", boardIssue: null, shotId: "B02_S02" }]);
+  });
+});
+
+describe("storyboard card", () => {
+  test("the shot's 03 location comes from the status, null when no location holds it", () => {
+    const status = { projectId: "p1", unavailableReason: null, locations: [
+      location("S01", ["S01"], { shotIds: ["B01_S01", "B01_S02"] }), location("S02", ["S02"], { shotIds: ["B02_S01"] })] };
+    const entry = { status, error: null, loading: false };
+    expect(tm.trumanMapLocationOfShot(entry, "B01_S02")?.locationId).toBe("S01");
+    expect(tm.trumanMapLocationOfShot(entry, "B02_S01")?.locationId).toBe("S02");
+    expect(tm.trumanMapLocationOfShot(entry, "B03_S01")).toBeNull();
+    expect(tm.trumanMapLocationOfShot({ status: null, error: "读取失败", loading: false }, "B01_S01")).toBeNull();
+    expect(tm.trumanMapLocationOfShot(null, "B01_S01")).toBeNull();
+  });
 });
 
 describe("shared status", () => {

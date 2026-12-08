@@ -217,7 +217,7 @@
     @started="onRunStarted" />
 
   <!-- 白模预演: upstream's TrumanMap project page on a board folder the sidecar seeded; never given a `request`. -->
-  <trumanMapScene v-if="trumanMap" :directory="trumanMap.dir" @close="closeTrumanMap" />
+  <trumanMapScene v-if="trumanMap" :directory="trumanMap.dir" :focus="trumanMap.focus" @close="closeTrumanMap" />
   <!-- After a board closed with changed 03 shots: pick which camera moves go back to 03 (free, one by one). -->
   <c2dWriteBackSheet
     v-if="writeBack"
@@ -1238,15 +1238,27 @@ function handleOpenReviseEvent(ev: Event) {
   void routeRevise(detail);
 }
 
-// ---- 白模预演: the free TrumanMap board of one 03 location (a story frame's button sends c2dOpenTrumanMap) ----
+// ---- 白模预演: the free TrumanMap board of one 03 location (a story frame's button sends c2dOpenTrumanMap; a
+// storyboard card's 「调机位」 sends it with shotId and the board opens on that shot) ----
 // The sidecar seeds each version once from 03 (trumanMapPrepare); upstream's sceneProject.vue edits it on its own
 // private canvas. While it is open the AI fence answers the editor's model calls in the page. When it closes,
 // trumanMapPull lists the 03 shots whose camera move the board changed and the write-back sheet lets the user write
 // them back (the desk's own free apply, shot by shot); nothing flows back unasked.
 // Local copies of node-shared's C2dOpenTrumanMapDetail and TrumanMapPrepared (the fields used here): the web app's
 // typecheck resolves @toonflow/node-shared from the runtime checkout.
-type TrumanMapOpenDetail = { projectId?: string; locationId?: string; sceneId?: string; boardIssue?: string | null };
-type TrumanMapBoard = { dir: string; generation: number; created: boolean; stale: boolean; approximate: string[]; dropped: { shotId: string; reason: string | null }[] };
+type TrumanMapOpenDetail = { projectId?: string; locationId?: string; sceneId?: string; boardIssue?: string | null; shotId?: string };
+type TrumanMapBoardCamera = { shotId: string; cameraId: string; boardShotIds?: string[]; window?: [number, number] | null };
+type TrumanMapBoard = {
+  dir: string;
+  generation: number;
+  created: boolean;
+  stale: boolean;
+  approximate: string[];
+  cameras: TrumanMapBoardCamera[];
+  dropped: { shotId: string; reason: string | null }[];
+};
+// sceneProject.vue's `focus`: the shot's camera, its first seeded camera shot, and the 03 window start on the board.
+type TrumanMapFocus = { cameraId: string; shotId?: string; start?: number };
 // Same name as TRUMANMAP_CHANGED_EVENT in @toonflow/node-shared/c2dTrumanMap: the story frames reload the board status.
 const TRUMANMAP_CHANGED_EVENT = "c2dTrumanMapChanged";
 const TRUMANMAP_NOTICE_KEY = "c2d.trumanMapNotice.v1";
@@ -1255,7 +1267,7 @@ const trumanMapScene = defineAsyncComponent(() => import("@/pages/home/pages/tru
   closeTrumanMap();
   throw err;
 }));
-const trumanMap = shallowRef<{ projectId: string; dir: string; locationId: string; sceneId?: string } | null>(null);
+const trumanMap = shallowRef<{ projectId: string; dir: string; locationId: string; sceneId?: string; focus?: TrumanMapFocus } | null>(null);
 const writeBack = shallowRef<{ projectId: string; pull: TrumanMapPull; sceneName: string } | null>(null);
 const writeBackVisible = ref(false);
 let trumanMapOpening = false;
@@ -1338,15 +1350,33 @@ async function openTrumanMap(detail: TrumanMapOpenDetail) {
       window.dispatchEvent(new CustomEvent(TRUMANMAP_CHANGED_EVENT, { detail: { projectId: pid } }));
       await noteTrumanMapSeed(board);
     }
+    const focus = detail.shotId ? await trumanMapFocus(board, detail.shotId) : undefined;
     if (pid !== activeProjectId.value) return;
     // The fence goes on before the editor mounts and comes off after it unmounted (watch below, onUnmounted).
     liftAiFence ??= installAiFence(window);
-    trumanMap.value = { projectId: pid, dir: board.dir, locationId, sceneId: detail.sceneId };
+    trumanMap.value = { projectId: pid, dir: board.dir, locationId, sceneId: detail.sceneId, focus };
   } catch (err) {
     ElMessage.error(errorMessage(stageBarLabel("trumanMapOpenFailed"), err));
   } finally {
     trumanMapOpening = false;
   }
+}
+
+/**
+ * Where the board opens for a storyboard card: the shot's seeded camera (prepare's manifest rows, not the camera
+ * name), its first camera shot and the 03 window start. A shot this version left out says so first and the whole
+ * board opens.
+ */
+async function trumanMapFocus(board: TrumanMapBoard, shotId: string): Promise<TrumanMapFocus | undefined> {
+  const row = board.cameras.find(item => item.shotId === shotId);
+  if (row) return { cameraId: row.cameraId, shotId: row.boardShotIds?.[0], start: row.window?.[0] };
+  const dropped = board.dropped.find(item => item.shotId === shotId);
+  const shot = shotLabel(shotId, beats02b.value);
+  const text = dropped && hasChinese(dropped.reason)
+    ? stageBarLabel("trumanMapNoShotWhy", { shot, n: board.generation, reason: dropped.reason! })
+    : stageBarLabel("trumanMapNoShot", { shot, n: board.generation });
+  await ElMessageBox.alert(text, stageBarLabel("trumanMapNoticeTitle"), { confirmButtonText: stageBarLabel("trumanMapOpen") }).catch(() => undefined);
+  return undefined;
 }
 
 /** The editor's close (it saved the board first), or a failed load. */
@@ -1378,7 +1408,7 @@ function onWriteBackApplied() {
   if (pid) window.dispatchEvent(new CustomEvent(TRUMANMAP_CHANGED_EVENT, { detail: { projectId: pid } }));
 }
 
-// 「在 3D 运镜台里细看」: the sheet saved the draft; reveal and focus the shot's card, which opens its desk.
+// 「在手控运镜（高级）里细看」: the sheet saved the draft; reveal and focus the shot's card, which opens its desk.
 async function routeDesk(shotId: string) {
   const pid = writeBack.value?.projectId;
   if (!pid || pid !== activeProjectId.value) return;
