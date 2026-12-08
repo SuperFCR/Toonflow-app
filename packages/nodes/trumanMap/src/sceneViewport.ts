@@ -304,7 +304,7 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
   let navigationEnabled = false;
   let navigationTime = 0;
   const navigationSpeed = 6;
-  let firstPersonLook: { pointerId: number; x: number; y: number; locked: boolean; yaw: number; pitch: number; time: number } | undefined;
+  let firstPersonLook: { pointerId: number; x: number; y: number; locked: boolean; yaw: number; pitch: number; time: number; moveAt?: number; skipLocked?: boolean } | undefined;
   let firstPersonTail: { yaw: number; pitch: number; time: number } | undefined;
   const lookRotation = new Euler(0, 0, 0, "YXZ");
   let viewTransition: { from: EditorView; to: EditorView; start: number; duration: number } | undefined;
@@ -1553,11 +1553,16 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
     const y = locked ? event.movementY : event.clientY - look.y;
     look.x = event.clientX;
     look.y = event.clientY;
+    const elapsed = look.moveAt === undefined ? 16 : Math.max(1, event.timeStamp - look.moveAt);
+    look.moveAt = event.timeStamp;
     if (!x && !y) return;
-    // C2D: 指针锁定刚生效或系统丢帧时，浏览器偶发一次数百像素的假位移（Chrome已知问题），视角会猛地跳一下；单次超过300像素的锁定位移丢弃。
-    if (locked && Math.abs(x) + Math.abs(y) > 300) return;
-    look.yaw -= x * 0.002;
-    look.pitch = MathUtils.clamp(look.pitch - y * 0.002, -Math.PI / 2 + 0.02, Math.PI / 2 - 0.02);
+    if (locked && look.skipLocked) { look.skipLocked = false; return; }
+    // C2D: 锁定期间浏览器偶发一次数百像素的假位移（Chrome已知问题），视角会猛地一跳。按两次事件间隔限速（每毫秒15像素，至少150像素）等比缩小，
+    // 不整次丢弃：掉帧时浏览器把几帧的真实位移合并进一次事件，间隔长、限额也随之放宽。
+    const size = Math.abs(x) + Math.abs(y), limit = Math.max(150, 15 * elapsed);
+    const scale = locked && size > limit ? limit / size : 1;
+    look.yaw -= x * scale * 0.002;
+    look.pitch = MathUtils.clamp(look.pitch - y * scale * 0.002, -Math.PI / 2 + 0.02, Math.PI / 2 - 0.02);
     event.preventDefault();
     invalidate();
   }
@@ -1667,7 +1672,8 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
 
   function handlePointerLockChange() {
     if (ownerDocument.pointerLockElement === canvas) {
-      if (firstPersonLook) firstPersonLook.locked = true;
+      // C2D: 锁定刚生效后的第一次位移常是浏览器的假跳变，丢掉这一次。
+      if (firstPersonLook) { firstPersonLook.locked = true; firstPersonLook.skipLocked = true; }
       else ownerDocument.exitPointerLock();
     } else if (firstPersonLook?.locked) cancelFirstPersonLook();
   }

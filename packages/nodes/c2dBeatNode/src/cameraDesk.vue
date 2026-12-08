@@ -379,6 +379,7 @@ async function loadDesk() {
       clearDeskDraft(props.projectId, props.shotId);
       if (draft.basePatchSha !== (rec?.sha256 ?? null)) notice.value = "本机草稿对应的机位已被别处改过，草稿已丢弃";
     }
+    dropWheel();
     live.value = null;
     preview.value = null;
     frameIndex.value = Math.min(frameIndex.value, Math.max(0, res.desk.times.length - 1));
@@ -442,6 +443,7 @@ watch(pathCameras, () => {
 // ---- Keyframe edits ----
 
 function seek(index: number) {
+  settleWheel();
   live.value = null;
   frameIndex.value = Math.min(Math.max(0, index), Math.max(0, times.value.length - 1));
 }
@@ -462,6 +464,7 @@ function seedKeyframes() {
 }
 
 function setKeyframe() {
+  settleWheel();
   const d = desk.value;
   const pose = currentPose.value;
   if (!d || !pose || busy.value) return;
@@ -479,6 +482,7 @@ function setKeyframe() {
 
 function deleteKeyframe() {
   if (!onKeyframe.value || busy.value) return;
+  dropWheel();
   live.value = null;
   keyframes.value = removeKeyframe(keyframes.value, currentTime.value, tolerance.value);
 }
@@ -486,6 +490,7 @@ function deleteKeyframe() {
 function startFromAuto() {
   const d = desk.value;
   if (!d || busy.value) return;
+  dropWheel();
   live.value = null;
   interpolation.value = "monotone_cubic";
   keyframes.value = cloneKeyframes(d.seedKeyframes);
@@ -601,6 +606,20 @@ function stepWheel(now: number) {
   if (!wheelPending) wheelTimer = setTimeout(commitEdit, 160);
 }
 
+/** Finish an eased wheel move on the frame it started on (committed there) before the playhead or play state changes. */
+function settleWheel() {
+  if (!wheelPending) return;
+  applyWheel(wheelPending);
+  clearTimeout(wheelTimer);
+  commitEdit();
+}
+
+/** Forget an eased wheel move whose keyframes or desk are being replaced. */
+function dropWheel() {
+  wheelPending = 0;
+  clearTimeout(wheelTimer);
+}
+
 // ---- Keys: captured on window while the desk is open, so the canvas host does not see them ----
 
 const flyCodes = new Set(["KeyW", "KeyA", "KeyS", "KeyD", "KeyQ", "KeyE", "KeyR", "KeyF"]);
@@ -682,6 +701,7 @@ let playStart = 0;
 let playFrom = 0;
 
 function togglePlay() {
+  settleWheel();
   if (playing.value) {
     playing.value = false;
     return;
@@ -1053,8 +1073,7 @@ function onClosed() {
   stopListening();
   teardown3D();
   clearTimeout(previewTimer);
-  clearTimeout(wheelTimer);
-  wheelPending = 0;
+  dropWheel();
   previewAbort?.abort();
   waitAbort?.abort();
   playing.value = false;
