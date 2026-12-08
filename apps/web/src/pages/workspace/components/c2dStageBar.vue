@@ -1546,7 +1546,7 @@ onUnmounted(dropAiFence);
   display: flex;
   align-items: center;
   justify-content: flex-start;
-  gap: 12px;
+  gap: 8px;
   padding: 0 10px;
   border-radius: 10px;
   background: color-mix(in srgb, var(--el-bg-color-overlay) 92%, transparent);
@@ -1563,7 +1563,7 @@ onUnmounted(dropAiFence);
   }
 
   // Groups left to right: work, stages + pending, canvas view tools; run state, spend, 出片 and 助手 sit at the right
-  // end. A thin rule separates the groups; spacing comes from `gap` only (no Element Plus sibling margins).
+  // end. Spacing comes from `gap` only (no Element Plus sibling margins).
   .leftCluster,
   .stagesCluster,
   .viewCluster,
@@ -1579,19 +1579,12 @@ onUnmounted(dropAiFence);
     }
   }
 
-  .stagesCluster,
-  .viewCluster {
-    padding-left: 12px;
-    border-left: 1px solid var(--el-border-color-lighter);
-  }
-
   .rightCluster {
     margin-left: auto;
-    padding-left: 12px;
   }
 
   .projectSelect {
-    width: 280px;
+    width: 196px;
   }
 
   .pendingGroup {
