@@ -1,4 +1,4 @@
-import { filmAspect, getFilmFrameHeight, type CameraShot, type SceneCamera } from "./cameraDocument";
+import { filmAspect, getFilmFrameHeight, isPinnedShot, type CameraShot, type SceneCamera } from "./cameraDocument";
 import { estimateLineSeconds } from "./shotCoverage";
 
 /** ACT: 台词说不完：这镜的台词按语速估的时长比镜头长0.3秒以上（手动剪短镜头后常见），返回估计秒数。 */
@@ -68,6 +68,7 @@ export function describeShotSize(camera: SceneCamera, focalLength: number) {
 }
 
 export function describeMovement(camera: SceneCamera, shot?: CameraShot) {
+  if (shot && isPinnedShot(shot)) return describePinnedMovement(shot);
   const parts: string[] = [];
   const track = shot?.track ?? camera.track;
   if (shot?.path) parts.push("移动/推拉");
@@ -76,6 +77,26 @@ export function describeMovement(camera: SceneCamera, shot?: CameraShot) {
   if (shot?.keys?.some(key => key.pan || key.tilt) || shot?.aimEnd) parts.push("摇");
   if (shot?.keys?.some(key => key.roll)) parts.push("斜角");
   if (shot?.shake) parts.push("手持");
+  return parts.length ? parts.join(" + ") : "固定";
+}
+
+/**
+ * C2D: 固定机位（关键点定下机位和注视点）的运动：机位位置变了是“移动/推拉”；视线方向变了、注视点也挪了是“摇”
+ * （绕着同一个注视点转的环绕只算移动，机位和注视点一起平移也只算移动）；焦段变了是“变焦”；横滚变了是“斜角”。
+ * 固定机位不跟踪；都没变时是“固定”。
+ */
+function describePinnedMovement(shot: CameraShot) {
+  const keys = [...(shot.keys ?? [])].sort((a, b) => a.at - b.at);
+  const first = keys[0]!;
+  const far = (a: Point, b: Point, limit: number) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) > limit;
+  const view = (key: (typeof keys)[number]) => normalize(sub(key.target!, key.position!));
+  const turned = (key: (typeof keys)[number]) => Math.acos(Math.min(1, Math.max(-1, dot(view(key), view(first))))) * 180 / Math.PI > 1;
+  const parts: string[] = [];
+  if (keys.some(key => far(key.position!, first.position!, 0.05))) parts.push("移动/推拉");
+  if (keys.some(key => far(key.target!, first.target!, 0.05) && turned(key))) parts.push("摇");
+  if (keys.some(key => Math.abs(key.focal - first.focal) > 0.5)) parts.push("变焦");
+  if (keys.some(key => Math.abs(key.roll - first.roll) > 0.5)) parts.push("斜角");
+  if (shot.shake) parts.push("手持");
   return parts.length ? parts.join(" + ") : "固定";
 }
 

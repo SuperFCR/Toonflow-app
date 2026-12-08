@@ -370,7 +370,7 @@ import performancePointEditor from "./performancePointEditor.vue";
 import cameraViewfinder, { type ViewfinderDelta } from "./cameraViewfinder.vue";
 import cameraAnchorEditor from "./cameraAnchorEditor.vue";
 import cameraKeyEditor from "./cameraKeyEditor.vue";
-import { cameraTrackSchema, splitCameraShot, type CameraShot, getShotKeyValues, toFraming, type ShotKeyValues, type CameraTake, type CameraTracking, getTopShotFront, toPathAnchors, trackingDefaults, type PathPoint, createSceneCamera, flyCamera, getCameraBasis, getCameraFocalLength, getCameraFov, getCameraGap, getCameraShot, getCameraShotAt, getPathLength, getProgramCamera, getProgramSegments, numberProgramSegments, filmAspect, getFilmFrameHeight, getFilmSize, setFilmFormat, filmFormats, filmFormatNames, type FilmFormat, insertCameraShot, applyTakeMove, applyTakeSize, applyTakeAngle, cameraAngleKinds, describeCameraAngle, cameraMoveKinds, shotSizeKinds, lookCamera, minFilmSeconds, minShotSeconds, moveCamera, reframeCameraTake, removeCameraShot as withoutCameraShot, rollCamera, sampleSceneCamera, setCameraTakePath, updateCameraTake, zoomCamera, type CameraFraming, type SceneCamera } from "./cameraDocument";
+import { cameraTrackSchema, getShotRoutePoints, splitCameraShot, type CameraShot, getShotKeyValues, toFraming, type ShotKeyValues, type CameraTake, type CameraTracking, getTopShotFront, toPathAnchors, trackingDefaults, type PathPoint, createSceneCamera, flyCamera, getCameraBasis, getCameraFocalLength, getCameraFov, getCameraGap, getCameraShot, getCameraShotAt, getPathLength, getProgramCamera, getProgramSegments, numberProgramSegments, filmAspect, getFilmFrameHeight, getFilmSize, setFilmFormat, filmFormats, filmFormatNames, type FilmFormat, insertCameraShot, applyTakeMove, applyTakeSize, applyTakeAngle, cameraAngleKinds, describeCameraAngle, cameraMoveKinds, shotSizeKinds, lookCamera, minFilmSeconds, minShotSeconds, moveCamera, reframeCameraTake, removeCameraShot as withoutCameraShot, rollCamera, sampleSceneCamera, setCameraTakePath, updateCameraTake, zoomCamera, type CameraFraming, type SceneCamera } from "./cameraDocument";
 import type { TimelineFolder } from "./sceneDocument";
 import { agentTouchedObjectIds, mergeSceneEdits } from "./sceneMerge";
 import performanceTimeline, { type TimelineItem } from "./performanceTimeline.vue";
@@ -2273,7 +2273,7 @@ function createShotListFile(rows: ShotListRow[], cameras: SceneCamera[], date: D
     if (!numbers.length) return [];
     const shot = rows.find(row => row.camera.id === camera.id)?.shot;
     const frame = shot?.frame ?? camera.frame;
-    return [{ number: `第${numbers.join("、")}镜`, name: camera.name.replace(/^分镜·/, ""), x: frame.position.x, z: frame.position.z, tx: frame.target.x, tz: frame.target.z, focalLength: frame.focalLength, ...(shot?.path ? { path: shot.path.map(point => ({ x: point.x, z: point.z })) } : {}) }];
+    return [{ number: `第${numbers.join("、")}镜`, name: camera.name.replace(/^分镜·/, ""), x: frame.position.x, z: frame.position.z, tx: frame.target.x, tz: frame.target.z, focalLength: frame.focalLength, ...((route => route ? { path: route.map(point => ({ x: point.x, z: point.z })) } : {})(shot && getShotRoutePoints(shot))) }];
   });
   const planRoutes: PlanRoute[] = getPerformanceTracks(props.modelValue.life, props.modelValue.objects, props.modelValue.objectGroups).flatMap(track => {
     const object = props.modelValue.objects.find(item => item.id === track.objectId);

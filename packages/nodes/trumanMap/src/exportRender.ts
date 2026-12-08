@@ -27,6 +27,8 @@ export async function captureOverview(viewport: Viewport, scene: SceneDocument, 
   const action: Vector3Value[] = [];
   for (const object of scene.objects) if (object.visible && isPerson(object.asset.shape)) action.push(viewport.getSubjectPosition({ objectId: object.id, mode: "aim" }) ?? object.position);
   for (const item of plan.cameras) for (const frame of [item.frame, ...(item.shots ?? []).map(shot => shot.frame)]) if (frame) action.push(frame.position, frame.target);
+  // C2D: 固定机位的机位和注视点写在关键点上，也算进取景范围。
+  for (const item of plan.cameras) for (const shot of item.shots ?? []) for (const key of shot.keys ?? []) { if (key.position) action.push(key.position); if (key.target) action.push(key.target); }
   type Box = { minX: number; maxX: number; minY: number; maxY: number; minZ: number; maxZ: number };
   const boxes: Box[] = scene.objects.filter(object => object.visible && !isPerson(object.asset.shape) && !object.asset.id.startsWith("brushPaving")).flatMap(object => {
     const { center, size } = viewport.getBounds(object.id);

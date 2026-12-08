@@ -21,3 +21,22 @@
 
 - 2026-12-08：新增本说明文件，固定版本。
 - 2026-12-08：插件市场和安装入口不能更新、覆盖或卸载 TrumanMap。新增 `apps/server/src/utils/plugins/pinnedNodes.ts`；`apps/server/src/utils/plugins/install.ts`（`installNode` 开头拒绝）、`apps/server/src/routes/nodes/uninstall.ts`（拒绝卸载）、`apps/server/src/routes/nodes/get.ts`（返回 `pinned`）；`apps/web/src/components/settings/panels/pluginMarket/{index.vue,types.ts}`（不显示更新/卸载）；`packages/i18n/src/locales/*.json` 与 `messageSources.json` 补两条文案的全部 22 种语言；测试 `apps/server/tests/c2dPinnedNodes.test.ts`。
+- 2026-12-08：固定机位（pinned shots）数据模型，还没有界面（界面在下一步）。
+  - `src/cameraDocument.ts`：
+    - 镜头关键点新增可选的 `position`、`target`（世界坐标，米）。
+    - `cameraShotSchema` 新增固定机位规则 `getPinnedShotIssues`：每个关键点都带或都不带；固定机位不能有 path、aimEnd、track；pan、tilt 为 0；at=0 处必须有关键点；关键点时间不重复；frame.roll 为 0。版本号仍是 1，老画板照常读取。
+    - 固定机位的取样：`samplePinnedPoses`、`getPinnedPose` 逐行照抄 Code2Verse `lib/c2d/stage03_previs/user_patch.py` 的 `sample_path`。位置、注视点、视场角、横滚按原始秒数插值：easing 为 linear 时逐段线性，否则单调三次（PCHIP，端点规则同 scipy），首尾保持不动。焦段先换成视场角再插值。`sampleCameraTake` 和 `getShotKeyValues` 遇到固定机位时走这条路。
+    - 固定机位里不跟踪：`getCameraTrackingAt`、`sampleSceneCamera` 在固定机位的时间段里不用机位上的跟踪。
+    - 编辑函数：`pinShot`、`unpinShot`（会丢信息，函数注释里写了丢什么）、`setPinnedKeyPose`、`addPinnedKey`、`removePinnedKey`、`movePinnedKey`、`normalizePinnedTake`、`getShotRoutePoints`。`updateCameraTake` 每次写入都整理固定机位，并把 frame 同步成开头的画面。
+    - 以下函数会正确处理固定机位：
+      - `splitCameraShot`：切点的画面写成前段 at=1、后段 at=0 的关键点，关键点在成片里的秒数不变。
+      - `reframeCameraTake`、`applyTakeSize`、`applyTakeAngle`：每个关键点一起平移、缩放或加横滚。
+      - `applyTakeMove`：一键运镜和普通镜头一样，替换掉原来的运动；从固定机位开头的画面出发，结果不再是固定机位。
+  - `src/shotList.ts`：`describeMovement` 按固定机位关键点上的位置、视线、焦段、横滚说运动（移动/推拉、摇、变焦、斜角），不会把动的固定机位说成「固定」。
+  - `src/holodeckAgent.ts`：只改了 AI 说明文字，补上固定机位关键点的 position、target 规则。Studio 里 AI 对话仍是关闭的。
+  - `src/exportRender.ts`：导出取景范围算进固定机位关键点上的机位和注视点。
+  - `src/sceneStudio.vue`：只改了镜头表机位平面图，固定机位按插值画出机位路线（`getShotRoutePoints`）。
+  - 测试（`cd packages/nodes/trumanMap && bun test tests/<文件>`）：
+    - `tests/cameraDocument.pinned.test.ts`：schema、与手控运镜台逐点一致的金标准（误差 ≤ 1e-6）、各编辑函数。
+    - `tests/sceneValidation.pinned.test.ts`：守护测试，用 TrumanMap 自己的 `parseSceneDocument` 读含固定机位的小画板。
+    - 夹具：`tests/fixtures/pinnedGoldens.json` 由 Code2Verse `tests/tools/gen_trumanmap_pinned_goldens.py` 用真实 `sample_path` 生成，不要手改；`tests/fixtures/pinnedBoard.json` 是小画板。

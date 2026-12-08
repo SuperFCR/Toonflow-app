@@ -12,6 +12,7 @@ export type PathPoint = z.infer<typeof pathPoint>;
 export type PathTurn = { pan: number; tilt: number; roll: number };
 // ACT: 镜头关键点：在这段镜头的某一时刻（at为0–1的时间进度）定下焦段、转向、俯仰、翻滚，关键点之间平滑过渡；
 // 第一个关键点之前从这段镜头原本的画面过渡过去，最后一个之后保持不变。转向/俯仰/翻滚是相对原朝向的度数，可以超过一圈（整圈翻滚、翻跟头）。
+// C2D: 固定机位（pinned shot）的关键点另外带position（机位位置）和target（注视点），世界坐标、米；规则见下面的“C2D 固定机位”。
 export const shotKeySchema = z.strictObject({
   id: identifier,
   at: z.number().finite().min(0).max(1),
@@ -19,9 +20,12 @@ export const shotKeySchema = z.strictObject({
   pan: z.number().finite().min(-1440).max(1440),
   tilt: z.number().finite().min(-1440).max(1440),
   roll: z.number().finite().min(-1440).max(1440),
+  position: vector.optional(),
+  target: vector.optional(),
 });
 export type ShotKey = z.infer<typeof shotKeySchema>;
-export type ShotKeyValues = Omit<ShotKey, "id" | "at">;
+/** 关键点里的焦段与朝向（固定机位的position、target不在这里，见PinnedPose）。 */
+export type ShotKeyValues = Pick<ShotKey, "focal" | "pan" | "tilt" | "roll">;
 
 /** ACT: 成片画幅（宽高比）：横屏16:9、电影宽银幕2.39:1和1.85:1、老电视4:3、竖屏短剧9:16。 */
 export const filmFormats = { "16:9": 16 / 9, "2.39:1": 2.39, "1.85:1": 1.85, "4:3": 4 / 3, "9:16": 9 / 16 } as const;
@@ -88,13 +92,38 @@ const shotFields = {
   note: z.string().trim().min(1).max(500).optional(),
 };
 
+/**
+ * C2D: 固定机位的规则检查：一段镜头要么每个关键点都有position和target（固定机位），要么都没有（原来的镜头段，规则不变）。
+ * 固定机位的镜头段：没有轨迹path、没有aimEnd、不跟踪；关键点pan、tilt都是0（朝向只由注视点决定）；at=0处必须有关键点；
+ * 关键点时间不重复；机位和注视点不重合；frame.roll为0（横滚写在关键点上，是绝对角度）。返回发现的问题（空=没问题）。
+ */
+export function getPinnedShotIssues(shot: { frame: { roll?: number }; path?: unknown; aimEnd?: unknown; track?: unknown; keys?: readonly ShotKey[] }): { path: (string | number)[]; message: string }[] {
+  const keys = shot.keys ?? [];
+  if (!keys.some(key => key.position || key.target)) return [];
+  const issues: { path: (string | number)[]; message: string }[] = [];
+  keys.forEach((key, index) => {
+    if (!key.position || !key.target) issues.push({ path: ["keys", index], message: "固定机位的镜头段里，每个关键点都要同时有机位位置position和注视点target（要么都有，要么都没有）" });
+    else if (separation(key.position, key.target) <= 0.000001) issues.push({ path: ["keys", index, "target"], message: "关键点的机位位置与注视点不能重合" });
+    if (key.pan || key.tilt) issues.push({ path: ["keys", index, "pan"], message: "固定机位的关键点pan、tilt必须为0（朝向只由注视点决定）" });
+  });
+  if (shot.path !== undefined) issues.push({ path: ["path"], message: "固定机位的镜头段不能有轨迹path（机位位置由关键点决定）" });
+  if (shot.aimEnd !== undefined) issues.push({ path: ["aimEnd"], message: "固定机位的镜头段不能有aimEnd（注视点由关键点决定）" });
+  if (shot.track !== undefined) issues.push({ path: ["track"], message: "固定机位的镜头段不能跟踪物体或点" });
+  if (shot.frame.roll) issues.push({ path: ["frame", "roll"], message: "固定机位的镜头段frame.roll必须为0（横滚写在关键点上）" });
+  const times = keys.map(key => key.at).sort((a, b) => a - b);
+  if (!(times[0]! <= 0.000001)) issues.push({ path: ["keys"], message: "固定机位的镜头段在开头（at=0）必须有关键点" });
+  if (times.some((at, index) => index > 0 && at - times[index - 1]! <= 0.000001)) issues.push({ path: ["keys"], message: "固定机位的关键点时间不能重复" });
+  return issues;
+}
+
 export const cameraShotSchema = z.strictObject({
   id: identifier,
   // 成片时间（秒），0是演绎开始的那一刻。
   start: seconds,
   end: seconds,
   ...shotFields,
-}).refine(shot => shot.end - shot.start >= minShotSeconds - 0.000001, { path: ["end"], message: "镜头段不能短于0.2秒" });
+}).refine(shot => shot.end - shot.start >= minShotSeconds - 0.000001, { path: ["end"], message: "镜头段不能短于0.2秒" })
+  .superRefine((shot, context) => { for (const issue of getPinnedShotIssues(shot)) context.addIssue({ code: "custom", ...issue }); });
 
 
 // ACT: 机位自身的frame是镜头段以外时刻的画面；shots是在时间轴上框选出来的镜头段，各自在自己的时间范围里生效。
@@ -232,6 +261,8 @@ function polylineLength(points: readonly Vector[]) { return pathLengths(points)[
 /** 一段取景在进度progress（0–1）时的画面，不含跟踪。 */
 export function sampleCameraTake(take: CameraTake, progress: number): CameraPose {
   const t = clampUnit(progress);
+  // C2D: 固定机位按关键点上的位置、注视点、视场角、横滚过渡（和手控运镜台同一规则），不走轨迹。
+  if (isPinnedShot(take)) return samplePinnedTake(take, t);
   const amount = take.easing === "linear" ? t : t * t * (3 - 2 * t);
   const { frame } = take;
   const position = take.path ? sampleCameraPath(take.path, amount) : { ...frame.position };
@@ -287,8 +318,10 @@ function throughKeys(times: readonly number[], values: readonly number[], t: num
   return (2 * x3 - 3 * x2 + 1) * values[index - 1]! + (x3 - 2 * x2 + x) * h * tangent(index - 1) + (-2 * x3 + 3 * x2) * values[index]! + (x3 - x2) * h * tangent(index);
 }
 /** 这段镜头第progress（0–1时间进度）时刻的焦段、转向、俯仰、翻滚：曲线平滑穿过各关键点，焦段按倍率过渡，看起来匀速推拉。 */
-export function getShotKeyValues(take: Pick<CameraTake, "frame" | "keys">, progress: number): ShotKeyValues {
+export function getShotKeyValues(take: Pick<CameraTake, "frame" | "keys" | "easing">, progress: number): ShotKeyValues {
   const t = clampUnit(progress);
+  // C2D: 固定机位：焦段由插值后的视场角换回，pan、tilt恒为0，roll是绝对横滚角。
+  if (isPinnedShot(take)) { const pose = getPinnedPose(take, t)!; return { focal: pose.focalLength, pan: 0, tilt: 0, roll: pose.roll }; }
   const keys = [...(take.keys ?? [])].sort((a, b) => a.at - b.at);
   const start = { at: 0, focal: take.frame.focalLength, pan: 0, tilt: 0, roll: 0 };
   const frames = keys.length && keys[0]!.at <= 0.0001 ? keys : [start, ...keys];
@@ -297,15 +330,260 @@ export function getShotKeyValues(take: Pick<CameraTake, "frame" | "keys">, progr
   return { focal: Math.exp(channel(key => Math.log(Math.max(1, key.focal)))), pan: channel(key => key.pan), tilt: channel(key => key.tilt), roll: channel(key => key.roll) };
 }
 
+// ---------------------------------------------------------------- C2D 固定机位（pinned shots）
+// C2D: 固定机位：镜头段的每个关键点都另外记下这一刻的机位位置position和注视点target（世界坐标，米）。
+// 这样的镜头段不走轨迹、不跟踪（机位上的跟踪在这段时间里也不生效），朝向只由注视点决定（关键点pan、tilt恒为0），
+// 关键点roll是画面的绝对横滚角（frame.roll恒为0），焦段每个关键点各自一个。at=0处总有一个关键点，
+// frame（位置、注视点、焦段）每次写入都同步成at=0的画面，所以frame就是这段镜头真正的开头。
+// 过渡规则和 Code2Verse 手控运镜台 lib/c2d/stage03_previs/user_patch.py 的 sample_path 完全一致（那边是标准，这里照抄）：
+// 位置xyz、注视点xyz、竖直视场角fov、横滚roll 八路各自按原始秒数（at×镜头时长）插值；easing为linear时逐段线性，
+// 否则单调三次（PCHIP，端点斜率与scipy PchipInterpolator一致；2个关键点就是线性，1个就是定值）；
+// 第一个关键点之前、最后一个之后保持不动。焦段先按当前成片画幅换成视场角（getCameraFov）再插值，取样后再换回焦段，
+// 所以白模预演里看到的就是03出片用的画面。
+type PinnedKey = ShotKey & { position: Vector; target: Vector };
+export type PinnedInterpolation = "monotone_cubic" | "linear";
+/** 手控运镜台格式的一个关键帧：time是秒，fov是竖直视场角（度），roll是横滚角（度）。 */
+export type PinnedPoseKey = { time: number; position: Vector; target: Vector; fov: number; roll: number };
+/** 固定机位在某一刻的画面：插值出的位置、注视点、视场角、横滚，以及由视场角换回的焦段。 */
+export type PinnedPose = { position: Vector; target: Vector; fov: number; roll: number; focalLength: number };
+
+/** 这段镜头是不是固定机位：有关键点，并且每个关键点都有position和target。 */
+export function isPinnedShot(take: Pick<CameraTake, "keys"> | undefined): boolean {
+  return !!take?.keys?.length && take.keys.every(key => !!key.position && !!key.target);
+}
+/** 固定机位的插值方式：沿用镜头段的easing，linear是逐段线性，其余（smooth或不写）是单调三次。 */
+export function getPinnedInterpolation(take: Pick<CameraTake, "easing">): PinnedInterpolation { return take.easing === "linear" ? "linear" : "monotone_cubic"; }
+function getPinnedKeys(take: Pick<CameraTake, "keys">): PinnedKey[] {
+  return (take.keys ?? []).filter((key): key is PinnedKey => !!key.position && !!key.target).sort((a, b) => a.at - b.at);
+}
+/** 镜头时长（秒）：取样用原始秒数；只有取景（不带start、end）时按1秒算——单调三次和线性插值对时间轴的伸缩平移不变，结果一样。 */
+function getTakeSeconds(take: object) {
+  const { start, end } = take as { start?: unknown; end?: unknown };
+  return typeof start === "number" && typeof end === "number" && end - start > 0.000001 ? end - start : 1;
+}
+function clampRoll(value: number) { return Math.min(1440, Math.max(-1440, Number.isFinite(value) ? value : 0)); }
+function wrapRoll(value: number) { return ((value + 180) % 360 + 360) % 360 - 180; }
+// 下面三个函数逐行对应 user_patch.py 的 _edge_slope、_pchip_slopes、_channel，运算顺序也一样。
+function pchipEdgeSlope(h0: number, h1: number, m0: number, m1: number) {
+  const sign = (value: number) => (value > 0 ? 1 : 0) - (value < 0 ? 1 : 0);
+  const slope = ((2 * h0 + h1) * m0 - h0 * m1) / (h0 + h1);
+  if (sign(slope) !== sign(m0)) return 0;
+  if (sign(m0) !== sign(m1) && Math.abs(slope) > 3 * Math.abs(m0)) return 3 * m0;
+  return slope;
+}
+function pchipSlopes(xs: readonly number[], ys: readonly number[]): number[] {
+  const count = xs.length;
+  if (count < 2) return xs.map(() => 0);
+  const h: number[] = [], m: number[] = [];
+  for (let index = 0; index < count - 1; index++) { h.push(xs[index + 1]! - xs[index]!); m.push((ys[index + 1]! - ys[index]!) / h[index]!); }
+  if (count === 2) return [m[0]!, m[0]!];
+  const slopes = xs.map(() => 0);
+  for (let k = 1; k < count - 1; k++) {
+    if (m[k - 1]! * m[k]! > 0) {
+      const w1 = 2 * h[k]! + h[k - 1]!, w2 = h[k]! + 2 * h[k - 1]!;
+      slopes[k] = (w1 + w2) / (w1 / m[k - 1]! + w2 / m[k]!);
+    }
+  }
+  slopes[0] = pchipEdgeSlope(h[0]!, h[1]!, m[0]!, m[1]!);
+  slopes[count - 1] = pchipEdgeSlope(h[count - 2]!, h[count - 3]!, m[count - 2]!, m[count - 3]!);
+  return slopes;
+}
+function pinnedChannel(xs: readonly number[], ys: readonly number[], slopes: readonly number[] | undefined, t: number) {
+  const count = xs.length;
+  if (t <= xs[0]!) return ys[0]!;
+  if (t >= xs[count - 1]!) return ys[count - 1]!;
+  let i = 0;
+  while (i < count - 2 && xs[i + 1]! <= t) i++;
+  const h = xs[i + 1]! - xs[i]!;
+  const s = (t - xs[i]!) / h;
+  if (!slopes) return ys[i]! + (ys[i + 1]! - ys[i]!) * s;
+  return ((1 + 2 * s) * (1 - s) ** 2 * ys[i]! + s * (1 - s) ** 2 * h * slopes[i]!
+    + s * s * (3 - 2 * s) * ys[i + 1]! + s * s * (s - 1) * h * slopes[i + 1]!);
+}
+/**
+ * 手控运镜台的取样（user_patch.sample_path）：keys按time从早到晚、time互不相同；在times（秒）各取一个画面。
+ * 八路（位置xyz、注视点xyz、fov、roll）各自插值；第一个关键帧之前、最后一个之后保持不动。
+ */
+export function samplePinnedPoses(keys: readonly PinnedPoseKey[], times: readonly number[], interpolation: PinnedInterpolation): (PinnedPoseKey)[] {
+  if (!keys.length) return [];
+  const xs = keys.map(key => key.time);
+  const axes = ["x", "y", "z"] as const;
+  const channels = [...axes.map(axis => keys.map(key => key.position[axis])), ...axes.map(axis => keys.map(key => key.target[axis])), keys.map(key => key.fov), keys.map(key => key.roll)];
+  const cubic = interpolation === "monotone_cubic";
+  const slopes = channels.map(ys => cubic ? pchipSlopes(xs, ys) : undefined);
+  return times.map(time => {
+    const values = channels.map((ys, index) => pinnedChannel(xs, ys, slopes[index], time));
+    return { time, position: { x: values[0]!, y: values[1]!, z: values[2]! }, target: { x: values[3]!, y: values[4]!, z: values[5]! }, fov: values[6]!, roll: values[7]! };
+  });
+}
+/** 固定机位关键点换成手控运镜台的关键帧：time=at×镜头时长（秒），焦段按成片画幅换成竖直视场角；同一时刻的重复关键点只取第一个。 */
+export function getPinnedPoseKeys(take: Pick<CameraTake, "keys">, seconds = getTakeSeconds(take), aspect = filmAspect): PinnedPoseKey[] {
+  const result: PinnedPoseKey[] = [];
+  for (const key of getPinnedKeys(take)) {
+    const time = key.at * seconds;
+    if (result.length && time <= result[result.length - 1]!.time) continue;
+    result.push({ time, position: { ...key.position }, target: { ...key.target }, fov: getCameraFov(key.focal, aspect), roll: key.roll });
+  }
+  return result;
+}
+/** 固定机位第progress（0–1时间进度）时刻的画面（不含手持晃动）。不是固定机位时返回undefined。 */
+export function getPinnedPose(take: Pick<CameraTake, "keys" | "easing">, progress: number, aspect = filmAspect): PinnedPose | undefined {
+  const seconds = getTakeSeconds(take);
+  const keys = getPinnedPoseKeys(take, seconds, aspect);
+  if (!keys.length) return undefined;
+  const [sample] = samplePinnedPoses(keys, [clampUnit(progress) * seconds], getPinnedInterpolation(take));
+  return { position: sample!.position, target: sample!.target, fov: sample!.fov, roll: sample!.roll, focalLength: getCameraFocalLength(sample!.fov, aspect) };
+}
+function samplePinnedTake(take: CameraTake, progress: number): CameraPose {
+  const pose = getPinnedPose(take, progress)!;
+  const position = clampVector(pose.position);
+  let target = clampVector(pose.target);
+  if (separation(position, target) <= 0.000001) target = added(position, getCameraBasis(take.frame).forward);
+  // 朝向由注视点决定，横滚是绝对角度：用up表示，整圈翻滚也连续。
+  return { ...orientCamera(position, target, 0, 0, 0, pose.roll), target, focalLength: clampFocal(pose.focalLength) };
+}
+function pinnedFrame(key: PinnedKey): CameraFraming {
+  return { position: { ...key.position }, target: { ...key.target }, focalLength: clampFocal(key.focal) };
+}
+function uniqueKeyId(keys: readonly ShotKey[], base: string) {
+  let id = base.slice(0, 150), suffix = 1;
+  while (keys.some(key => key.id === id)) id = `${base.slice(0, 150)}-${++suffix}`;
+  return id;
+}
+/**
+ * 整理固定机位：关键点按时间排好、同一时刻只留一个、pan/tilt归零、数值收进范围；at≤0.0001的关键点对齐到0，
+ * 开头没有关键点时补一个和第一个关键点一样的（第一个关键点之前本来就保持不动，画面不变）；
+ * 去掉path、aimEnd、track和frame.roll，frame同步成at=0的画面。不是固定机位时原样返回。
+ */
+export function normalizePinnedTake<T extends CameraTake>(take: T): T {
+  if (!isPinnedShot(take)) return take;
+  const keys: PinnedKey[] = [];
+  for (const key of getPinnedKeys(take)) {
+    if (keys.length && key.at - keys[keys.length - 1]!.at <= 0.000001) continue;
+    keys.push({ ...key, focal: clampFocal(key.focal), pan: 0, tilt: 0, roll: clampRoll(key.roll), position: clampVector(key.position), target: clampVector(key.target) });
+  }
+  if (keys[0]!.at <= 0.0001) keys[0] = { ...keys[0]!, at: 0 };
+  else keys.unshift({ ...keys[0]!, id: uniqueKeyId(keys, keys[0]!.id + "-start"), at: 0 });
+  const { path: _path, aimEnd: _aimEnd, track: _track, ...rest } = take as CameraTake;
+  return { ...rest, frame: pinnedFrame(keys[0]!), keys } as T;
+}
+/** 画面的绝对横滚角（度）：pose.up相对“地平线水平、看向注视点”的画面转了多少；没有up时就是pose.roll。结果取离near最近的那一圈。 */
+function absoluteRoll(pose: CameraPose, near: number) {
+  let angle = pose.roll ?? 0;
+  if (pose.up) {
+    const level = orientCamera(pose.position, pose.target, 0, 0, 0, 0);
+    const forward = normalized(difference(level.target, level.position)), up0 = level.up!;
+    const up = normalized(pose.up);
+    angle = Math.atan2(dot(up, cross(forward, up0)), dot(up, up0)) * 180 / Math.PI;
+  }
+  return angle + 360 * Math.round((near - angle) / 360);
+}
+function dot(a: Vector, b: Vector) { return a.x * b.x + a.y * b.y + a.z * b.z; }
+/**
+ * 把一段普通镜头变成固定机位：在at=0、每个已有关键点的时刻、at=1（再加上options.times）取这段镜头现在的画面
+ * （转向、俯仰折算进注视点，横滚记成绝对角度），写成固定机位关键点；已有关键点沿用原来的id。
+ * 这些时刻的画面和原来完全一样，中间按固定机位的规则重新过渡（原来弯的轨迹在两个关键点之间会变成平滑曲线或直线）。
+ * 轨迹path、aimEnd、跟踪track会被去掉：跟踪的效果默认不保留；调用方要保留时用options.sample给出含跟踪的画面。
+ * 手持晃动、缓动easing（此后决定插值方式）、front、note等保留。已经是固定机位时原样返回。
+ */
+export function pinShot<T extends CameraTake>(take: T, options: { createId?: () => string; sample?: (at: number) => CameraPose; times?: readonly number[] } = {}): T {
+  if (isPinnedShot(take)) return take;
+  const createId = options.createId ?? (() => crypto.randomUUID());
+  const sample = options.sample ?? ((at: number) => sampleCameraTake(take, at));
+  const times: number[] = [];
+  for (const at of [0, 1, ...(take.keys ?? []).map(key => key.at), ...(options.times ?? [])].map(clampUnit).sort((a, b) => a - b)) {
+    if (!times.length || at - times[times.length - 1]! > 0.0001) times.push(at);
+  }
+  const keys: PinnedKey[] = [];
+  for (const at of times) {
+    const pose = sample(at);
+    const position = clampVector(pose.position), target = clampVector(pose.target);
+    if (separation(position, target) <= 0.000001) continue;
+    const lensRoll = (take.frame.roll ?? 0) + (take.keys?.length ? getShotKeyValues(take, at).roll : 0);
+    const id = take.keys?.find(key => Math.abs(key.at - at) <= 0.0001)?.id ?? createId();
+    keys.push({ id, at, focal: clampFocal(pose.focalLength), pan: 0, tilt: 0, roll: clampRoll(absoluteRoll(pose, lensRoll)), position, target });
+  }
+  if (!keys.length) return take;
+  const { path: _path, aimEnd: _aimEnd, track: _track, keys: _keys, ...rest } = take as CameraTake;
+  return normalizePinnedTake({ ...rest, keys } as T);
+}
+/**
+ * 把固定机位变回普通镜头（会丢信息）：轨迹path穿过各关键点的机位位置（太短就不要轨迹），frame取第一个关键点的画面，
+ * 最后一个关键点的注视点和第一个不同时写成aimEnd；关键点只留焦段和相对横滚（pan、tilt为0），全都不变时不留关键点。
+ * 丢掉的：机位沿轨迹按弧长匀速（加缓动）走，不再在关键点的时刻到达关键点的位置；中间关键点的注视点；横滚超过一圈的部分照旧保留在关键点上。
+ */
+export function unpinShot<T extends CameraTake>(take: T): T {
+  if (!isPinnedShot(take)) return take;
+  const keys = getPinnedKeys(take);
+  const first = keys[0]!, last = keys[keys.length - 1]!;
+  const points: PathPoint[] = [];
+  for (const key of keys) if (!points.length || separation(points[points.length - 1]!, key.position) > 0.000001) points.push({ ...key.position });
+  const path = points.length >= 2 && getPathLength(points) >= 0.05 ? points.slice(0, maxPathPoints) : undefined;
+  const baseRoll = wrapRoll(first.roll);
+  const frame: CameraFraming = { position: { ...first.position }, target: { ...first.target }, focalLength: clampFocal(first.focal), ...(Math.abs(baseRoll) > 0.0001 ? { roll: Math.max(-180, Math.min(180, baseRoll)) } : {}) };
+  const lens: ShotKey[] = keys.map(key => ({ id: key.id, at: key.at, focal: clampFocal(key.focal), pan: 0, tilt: 0, roll: clampRoll(key.roll - first.roll) }));
+  const changing = lens.some(key => Math.abs(key.focal - frame.focalLength) > 0.000001 || Math.abs(key.roll) > 0.000001);
+  const { path: _path, aimEnd: _aimEnd, keys: _keys, ...rest } = take as CameraTake;
+  return { ...rest, frame, ...(path ? { path } : {}), ...(separation(last.target, first.target) > 0.001 ? { aimEnd: { ...last.target } } : {}), ...(changing ? { keys: lens } : {}) } as T;
+}
+/** 固定机位：把绝对画面（位置、注视点，可选焦段、横滚）写进一个关键点；改的是at=0的关键点时frame一起同步。找不到关键点或位置与注视点重合时原样返回。 */
+export function setPinnedKeyPose<T extends CameraTake>(take: T, keyId: string, pose: { position: Vector; target: Vector; focalLength?: number; roll?: number }): T {
+  if (!isPinnedShot(take) || !take.keys!.some(key => key.id === keyId) || separation(pose.position, pose.target) <= 0.000001) return take;
+  const keys = take.keys!.map(key => key.id !== keyId ? key : {
+    ...key, position: clampVector(pose.position), target: clampVector(pose.target), pan: 0, tilt: 0,
+    ...(pose.focalLength !== undefined && Number.isFinite(pose.focalLength) ? { focal: clampFocal(pose.focalLength) } : {}),
+    ...(pose.roll !== undefined ? { roll: clampRoll(pose.roll) } : {}),
+  });
+  return normalizePinnedTake({ ...take, keys });
+}
+/**
+ * 固定机位：在at（0–1）处加一个关键点，画面取这一刻插值出来的位置、注视点、焦段、横滚，加上后这一刻的画面不跳。
+ * 注意：单调三次插值的斜率看前后关键点，加点后相邻两段中间的走法可能略有变化（和手控运镜台一样），各关键点上的画面不变。
+ * 那一刻已有关键点（相差不到0.0001）或已满64个时原样返回。
+ */
+export function addPinnedKey<T extends CameraTake>(take: T, at: number, id: string): T {
+  if (!isPinnedShot(take)) return take;
+  const time = clampUnit(at);
+  if (take.keys!.length >= 64 || take.keys!.some(key => Math.abs(key.at - time) <= 0.0001)) return take;
+  const pose = getPinnedPose(take, time)!;
+  const key: PinnedKey = { id, at: time, focal: clampFocal(pose.focalLength), pan: 0, tilt: 0, roll: clampRoll(pose.roll), position: clampVector(pose.position), target: clampVector(pose.target) };
+  return normalizePinnedTake({ ...take, keys: [...take.keys!, key] });
+}
+/** 固定机位：删掉一个关键点。开头（at=0）的关键点和唯一的关键点不能删（固定机位总要有开头的画面），这时原样返回。 */
+export function removePinnedKey<T extends CameraTake>(take: T, keyId: string): T {
+  if (!isPinnedShot(take)) return take;
+  const key = take.keys!.find(item => item.id === keyId);
+  if (!key || key.at <= 0.0001 || take.keys!.length < 2) return take;
+  return normalizePinnedTake({ ...take, keys: take.keys!.filter(item => item.id !== keyId) });
+}
+/** 固定机位：把一个关键点挪到at（0–1）。开头的关键点固定在at=0不能挪；挪到另一个关键点的时刻（相差不到0.0001）也不行；这时原样返回。 */
+export function movePinnedKey<T extends CameraTake>(take: T, keyId: string, at: number): T {
+  if (!isPinnedShot(take)) return take;
+  const key = take.keys!.find(item => item.id === keyId);
+  const time = clampUnit(at);
+  if (!key || key.at <= 0.0001 || time <= 0.0001 || take.keys!.some(item => item.id !== keyId && Math.abs(item.at - time) <= 0.0001)) return take;
+  return normalizePinnedTake({ ...take, keys: take.keys!.map(item => item.id === keyId ? { ...item, at: time } : item) });
+}
+/** 镜头段的机位走过的路线（俯视平面图、取景范围用）：有轨迹时是轨迹锚点；固定机位按插值取steps+1个位置；都没有时undefined。 */
+export function getShotRoutePoints(take: CameraTake, steps = 32): Vector[] | undefined {
+  if (take.path) return take.path.map(point => ({ x: point.x, y: point.y, z: point.z }));
+  if (!isPinnedShot(take)) return undefined;
+  const seconds = getTakeSeconds(take);
+  const keys = getPinnedPoseKeys(take, seconds);
+  if (keys.length < 2) return undefined;
+  return samplePinnedPoses(keys, Array.from({ length: steps + 1 }, (_, index) => index / steps * seconds), getPinnedInterpolation(take)).map(sample => sample.position);
+}
+
 /** 每个锚点在轨迹曲线上的弧长位置（米）。 */
 function anchorDistances(points: readonly Vector[]) {
   const curve = getPathCurve(points);
   const lengths = pathLengths(curve);
   return points.map((_, index) => lengths[curve === points ? index : index * curveSteps]!);
 }
-/** 这一刻生效的跟踪：所在镜头段自己的，否则机位的。 */
+/** 这一刻生效的跟踪：所在镜头段自己的，否则机位的；落在固定机位的镜头段里时不跟踪（C2D）。 */
 export function getCameraTrackingAt(camera: SceneCamera, time: number): CameraTracking | undefined {
-  return getCameraShotAt(camera, time)?.track ?? camera.track;
+  const shot = getCameraShotAt(camera, time);
+  return shot && isPinnedShot(shot) ? undefined : shot?.track ?? camera.track;
 }
 // ACT: 手持感：几组频率互不成倍数的正弦叠成平滑的随机晃动（位置、转向、俯仰、横滚各一路），由时间和镜头段决定，
 // 同一时刻永远是同一个晃法，拖播放头、反复预演都一样。跟踪、云台之后再叠加，像人扛着稳定器拍。
@@ -352,7 +630,8 @@ export function sampleSceneCamera(camera: SceneCamera, time: number, resolve?: C
   const at = Number.isFinite(time) ? Math.max(0, time) : 0;
   const shot = getCameraShotAt(camera, at);
   const pose = shot ? sampleCameraTake(shot, (at - shot.start) / Math.max(0.000001, shot.end - shot.start)) : copyFraming(camera.frame);
-  return applyCameraTracking(pose, shot?.track ?? camera.track, resolve);
+  // C2D: 固定机位的镜头段不跟踪，机位上的跟踪在这段时间里也不生效。
+  return applyCameraTracking(pose, shot && isPinnedShot(shot) ? undefined : shot?.track ?? camera.track, resolve);
 }
 
 export function applyCameraTracking(pose: CameraFraming, track: CameraTracking | undefined, resolve?: CameraSubjectResolver): CameraFraming {
@@ -432,6 +711,7 @@ export function splitCameraShot(camera: SceneCamera, shotId: string, time: numbe
   const shot = getCameraShot(camera, shotId);
   if (!shot || !Number.isFinite(time) || time < shot.start + minShotSeconds - 1e-6 || time > shot.end - minShotSeconds + 1e-6) throw new Error("切点离镜头段两端太近（每段至少0.2秒）");
   const progress = (time - shot.start) / (shot.end - shot.start);
+  if (isPinnedShot(shot)) return splitPinnedShot(camera, shot, time, progress, newId);
   const amount = shot.easing === "linear" ? progress : progress * progress * (3 - 2 * progress);
   const { frame } = shot;
   const actual = sampleCameraTake(shot, progress);
@@ -462,6 +742,22 @@ export function splitCameraShot(camera: SceneCamera, shotId: string, time: numbe
     ...(shot.aimEnd ? { aimEnd: shot.aimEnd } : {}) };
   return { ...camera, shots: (camera.shots ?? []).flatMap(item => item.id === shot.id ? [before, after] : [item]) };
 }
+/**
+ * C2D: 切割固定机位：切点那一刻的画面（插值出来的位置、注视点、焦段、横滚）写成前段at=1和后段at=0的关键点，
+ * 其余关键点按时间分到前后两段、at按各自的新时长重算（关键点在成片里的秒数不变）。切点两边画面接得上；
+ * 单调三次插值的斜率看前后关键点，切点附近两段中间的走法可能和切开前略有不同。
+ */
+function splitPinnedShot(camera: SceneCamera, shot: CameraShot, time: number, progress: number, newId: string): SceneCamera {
+  const pose = getPinnedPose(shot, progress)!;
+  const cut = (id: string, at: number): PinnedKey => ({ id, at, focal: clampFocal(pose.focalLength), pan: 0, tilt: 0, roll: clampRoll(pose.roll), position: clampVector(pose.position), target: clampVector(pose.target) });
+  const keys = getPinnedKeys(shot);
+  const headKeys = [...keys.filter(key => key.at < progress - 0.0001).map(key => ({ ...key, at: Math.min(1, key.at / progress) })), cut(shot.id + "-cut", 1)];
+  const tailKeys = [cut(newId + "-cut", 0), ...keys.filter(key => key.at > progress + 0.0001).map(key => ({ ...key, at: Math.min(1, Math.max(0, (key.at - progress) / (1 - progress))) }))];
+  const { id: _id, start: _start, end: _end, keys: _keys, ...shared } = shot;
+  const before = normalizePinnedTake<CameraShot>({ ...shared, id: shot.id, start: shot.start, end: time, keys: headKeys });
+  const after = normalizePinnedTake<CameraShot>({ ...shared, id: newId, start: time, end: shot.end, keys: tailKeys });
+  return { ...camera, shots: (camera.shots ?? []).flatMap(item => item.id === shot.id ? [before, after] : [item]) };
+}
 export function insertCameraShot(camera: SceneCamera, shot: CameraShot): SceneCamera {
   return { ...camera, shots: [...(camera.shots ?? []), shot].sort((a, b) => a.start - b.start) };
 }
@@ -483,7 +779,8 @@ export function updateCameraTake(camera: SceneCamera, shotId: string | null | un
   if (!shotId) return { ...camera, frame: copyFraming(patch({ frame: camera.frame }).frame) };
   return { ...camera, shots: camera.shots?.map(shot => {
     if (shot.id !== shotId) return shot;
-    const next = getCameraTake(patch(getCameraTake(shot)));
+    // C2D: 固定机位每次写入都整理一遍（frame同步成开头的画面、去掉轨迹和跟踪）。
+    const next = normalizePinnedTake(getCameraTake(patch(getCameraTake(shot))));
     const rest = { ...shot } as Record<string, unknown>;
     for (const key of takeKeys) delete rest[key];
     return { ...rest, ...next } as CameraShot;
@@ -495,6 +792,12 @@ export function reframeCameraTake(take: CameraTake, from: CameraFraming, to: Cam
   const move = difference(to.position, from.position), aim = difference(to.target, from.target);
   const zoom = to.focalLength / from.focalLength, turn = (to.roll ?? 0) - (from.roll ?? 0);
   const shift = <T extends Vector>(point: T): T => ({ ...point, ...clampVector(added(point, move)) });
+  // C2D: 固定机位：每个关键点的机位一起移动、注视点一起偏移、焦段按同一倍率、横滚加同一个差，原来的运动保持不变。
+  if (isPinnedShot(take)) {
+    const roll = wrapRoll(turn);
+    const keys = take.keys!.map(key => ({ ...key, position: clampVector(added(key.position!, move)), target: clampVector(added(key.target!, aim)), focal: clampFocal(key.focal * zoom), roll: clampRoll(key.roll + roll) }));
+    return keys.some(key => separation(key.position, key.target) <= 0.000001) ? take : normalizePinnedTake({ ...take, keys });
+  }
   const frame: CameraFraming = { position: clampVector(added(take.frame.position, move)), target: clampVector(added(take.frame.target, aim)), focalLength: clampFocal(take.frame.focalLength * zoom), ...(Math.abs((take.frame.roll ?? 0) + turn) > 0.05 ? { roll: Math.max(-180, Math.min(180, (take.frame.roll ?? 0) + turn)) } : {}) };
   if (separation(frame.position, frame.target) <= 0.000001) return take;
   return {
@@ -669,9 +972,15 @@ export const cameraMoveKinds = ["push", "pull", "truckLeft", "truckRight", "cran
 export const shotSizeKinds = ["extremeWide", "wide", "medium", "close", "closeUp"] as const;
 const shotSizeHeights: Record<(typeof shotSizeKinds)[number], number> = { extremeWide: 4, wide: 1.3, medium: 0.65, close: 0.4, closeUp: 0.2 };
 
-/** 运镜：推拉沿视线、横移、升降、绕注视点40°环绕写成轨迹；摇35°、焦段拉长1.8倍写成关键点；clear回到固定机位。 */
+/**
+ * 运镜：推拉沿视线、横移、升降、绕注视点40°环绕写成轨迹；摇35°、焦段拉长1.8倍写成关键点；clear回到固定机位。
+ * C2D: 和普通镜头一样，一键运镜替换掉这段镜头原来的运动：固定机位从开头的画面（frame，横滚取开头关键点的）出发套用运镜，
+ * 结果不再是固定机位（手调的固定机位关键点被替换掉）。
+ */
 export function applyTakeMove(take: CameraTake, kind: (typeof cameraMoveKinds)[number], createId: () => string): CameraTake {
-  const { path: _path, keys: _keys, aimEnd: _aim, ...base } = take;
+  const { path: _path, keys: _keys, aimEnd: _aim, ...stripped } = take;
+  const startRoll = isPinnedShot(take) ? wrapRoll(getPinnedKeys(take)[0]!.roll) : 0;
+  const base: CameraTake = Math.abs(startRoll) > 0.05 ? { ...stripped, frame: { ...stripped.frame, roll: Math.max(-180, Math.min(180, startRoll)) } } : stripped;
   if (kind === "clear") return base;
   const position = base.frame.position, target = base.frame.target;
   const dx = target.x - position.x, dy = target.y - position.y, dz = target.z - position.z;
@@ -713,6 +1022,11 @@ export function applyTakeSize(take: CameraTake, kind: (typeof shotSizeKinds)[num
   const frame = { ...take.frame, position: next, focalLength: Math.round(focal * 10) / 10 };
   const factor = frame.focalLength / take.frame.focalLength;
   const shift = { x: next.x - position.x, y: next.y - position.y, z: next.z - position.z };
+  // C2D: 固定机位：每个关键点的机位一起平移、焦段按同一倍率缩放，frame随开头的关键点。
+  if (isPinnedShot(take)) {
+    const keys = take.keys!.map(key => ({ ...key, position: clampVector(added(key.position!, shift)), focal: clampFocal(key.focal * factor) }));
+    return keys.some(key => separation(key.position, key.target!) <= 0.000001) ? take : normalizePinnedTake({ ...take, keys });
+  }
   const path = take.path?.map(point => ({ x: point.x + shift.x, y: point.y + shift.y, z: point.z + shift.z }));
   return { ...take, frame, ...(path ? { path } : {}), ...(take.keys ? { keys: take.keys.map(key => ({ ...key, focal: Math.max(focalLimits.min, Math.min(focalLimits.max, key.focal * factor)) })) } : {}) };
 }
@@ -722,6 +1036,12 @@ export const cameraAngleKinds = ["eye", "high", "low", "overhead", "dutch"] as c
 const angleElevations: Record<Exclude<(typeof cameraAngleKinds)[number], "dutch">, number> = { eye: 3, high: 32, low: -22, overhead: 78 };
 export function applyTakeAngle(take: CameraTake, kind: (typeof cameraAngleKinds)[number]): CameraTake {
   const frame = take.frame;
+  // C2D: 固定机位的横滚在关键点上：荷兰角给每个关键点加同一个差（开头倾斜超过1°时扶正开头），运动不变。
+  if (kind === "dutch" && isPinnedShot(take)) {
+    const start = wrapRoll(getPinnedKeys(take)[0]!.roll);
+    const delta = Math.abs(start) > 1 ? -start : 15;
+    return normalizePinnedTake({ ...take, keys: take.keys!.map(key => ({ ...key, roll: clampRoll(key.roll + delta) })) });
+  }
   if (kind === "dutch") {
     const roll = Math.abs(frame.roll ?? 0) > 1 ? 0 : 15;
     const { roll: _roll, ...rest } = frame;
@@ -737,6 +1057,12 @@ export function applyTakeAngle(take: CameraTake, kind: (typeof cameraAngleKinds)
   if (target.y + Math.sin(elevation) * distance < 0.25) elevation = Math.asin(Math.max(-1, Math.min(1, (0.25 - target.y) / distance)));
   const next = { x: target.x + dir.x * Math.cos(elevation) * distance, y: target.y + Math.sin(elevation) * distance, z: target.z + dir.z * Math.cos(elevation) * distance };
   const shift = { x: next.x - position.x, y: next.y - position.y, z: next.z - position.z };
+  // C2D: 固定机位：每个关键点的机位一起平移（注视点不动），frame随开头的关键点。
+  if (isPinnedShot(take)) {
+    const rounded = { x: Math.round(next.x * 100) / 100 - position.x, y: Math.round(next.y * 100) / 100 - position.y, z: Math.round(next.z * 100) / 100 - position.z };
+    const keys = take.keys!.map(key => ({ ...key, position: clampVector(added(key.position!, rounded)) }));
+    return keys.some(key => separation(key.position, key.target!) <= 0.000001) ? take : normalizePinnedTake({ ...take, keys });
+  }
   const path = take.path?.map(point => ({ x: point.x + shift.x, y: point.y + shift.y, z: point.z + shift.z }));
   return { ...take, frame: { ...frame, position: { x: Math.round(next.x * 100) / 100, y: Math.round(next.y * 100) / 100, z: Math.round(next.z * 100) / 100 } }, ...(path ? { path } : {}) };
 }
