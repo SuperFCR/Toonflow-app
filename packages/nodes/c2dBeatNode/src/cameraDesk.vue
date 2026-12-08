@@ -1122,6 +1122,7 @@ function requestClose() {
 
 // 开始出片 goes on with the applied cameras only: a draft that was never applied stays in this browser.
 async function startFilm() {
+  settleWheel();
   if (busy.value || !previsReady.value) return;
   if (dirty.value || unsavedPose.value) {
     const ok = await ElMessageBox.confirm(
@@ -1202,6 +1203,8 @@ async function runApply(action: "save" | "clear") {
     busy.value = false;
     busyText.value = "";
     waitAbort = null;
+    // A gesture that ended during the apply (commitEdit waits while busy); a no-op after loadDesk reset live.
+    commitEdit();
   }
 }
 </script>
@@ -1389,9 +1392,10 @@ async function runApply(action: "save" | "clear") {
     display: grid;
     grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
     gap: 10px;
-    // A fixed height: text that comes and goes here must not resize the 3D stage above (a resize clears the canvas).
-    flex: none;
-    height: 110px;
+    // A fixed basis: text that comes and goes here must not resize the 3D stage above (a resize clears the canvas);
+    // it may still shrink on a short window so the timeline and buttons stay visible.
+    flex: 0 1 110px;
+    min-height: 0;
     overflow-y: auto;
 
     .infoTitle {

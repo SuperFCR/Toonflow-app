@@ -141,6 +141,9 @@ export class DeskScene {
     sun.shadow.camera.far = 120;
     sun.shadow.bias = -0.0005;
     sun.shadow.normalBias = 0.02;
+    // three's PCF turns its sample disk by screen-space noise, so with a radius the penumbra swims while the camera
+    // moves; radius 0 keeps every tap on the same (texel-snapped, world-locked) spot.
+    sun.shadow.radius = 0;
     scene.add(sun, sun.target);
     this.buildLocation(location);
   }

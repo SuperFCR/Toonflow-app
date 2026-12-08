@@ -584,6 +584,8 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
   Object.assign(sun.shadow.camera, { left: -35, right: 35, top: 35, bottom: -35, near: 0.5, far: 90 });
   sun.shadow.normalBias = 0.04;
   sun.shadow.bias = -0.0001;
+  // C2D: three的PCF按屏幕空间噪声旋转采样盘，带半径时阴影边缘的抖动会随机位移动而游走；半径0让采样固定在世界坐标上。
+  sun.shadow.radius = 0;
   sun.shadow.camera.updateProjectionMatrix();
   scene.add(sky, ambient, sun, sun.target);
   const terrainEnvSky = new Color(), terrainEnvGround = new Color(), terrainEnvSun = new Color();
@@ -1553,14 +1555,15 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
     const y = locked ? event.movementY : event.clientY - look.y;
     look.x = event.clientX;
     look.y = event.clientY;
-    // 间隔最多按100毫秒算：锁定时鼠标不动就没有事件，停顿后的第一次事件不能因为空闲时间长就放宽限额。
-    const elapsed = look.moveAt === undefined ? 16 : Math.min(100, Math.max(1, event.timeStamp - look.moveAt));
+    // 间隔最多按约两帧（33毫秒）算：锁定时鼠标不动就没有事件，停顿后的第一次事件不能因为空闲时间长就放宽限额。
+    const elapsed = look.moveAt === undefined ? 16 : Math.min(33, Math.max(1, event.timeStamp - look.moveAt));
     look.moveAt = event.timeStamp;
     if (!x && !y) return;
     if (locked && look.skipLocked) { look.skipLocked = false; return; }
-    // C2D: 锁定期间浏览器偶发一次数百像素的假位移（Chrome已知问题），视角会猛地一跳。按两次事件间隔限速（每毫秒15像素，至少150像素）等比缩小，
-    // 不整次丢弃：掉帧时浏览器把几帧的真实位移合并进一次事件，间隔长、限额也随之放宽。
+    // C2D: 锁定期间浏览器偶发一次数百像素的假位移（Chrome已知问题），视角会猛地一跳。按两次事件间隔限速（每毫秒15像素，至少150像素）：
+    // 超过限额两倍视为假位移整次丢弃；介于一倍与两倍之间等比缩小（掉帧时浏览器把几帧的真实位移合并进一次事件）。
     const size = Math.abs(x) + Math.abs(y), limit = Math.max(150, 15 * elapsed);
+    if (locked && size > 2 * limit) return;
     const scale = locked && size > limit ? limit / size : 1;
     look.yaw -= x * scale * 0.002;
     look.pitch = MathUtils.clamp(look.pitch - y * scale * 0.002, -Math.PI / 2 + 0.02, Math.PI / 2 - 0.02);
