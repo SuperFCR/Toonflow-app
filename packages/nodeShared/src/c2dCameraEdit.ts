@@ -87,6 +87,7 @@ export type PrevisDesk = {
   currentCameras: DeskCamera[];
   seedKeyframes: DeskKeyframe[];
   measuredText: string;
+  measuredTextZh?: string | null;
   issues: DeskIssue[];
   allowDraftVideo: boolean | null;
   rendererSceneSha: string;
@@ -116,6 +117,7 @@ export type DeskPreview = {
   cameras: DeskCamera[];
   cutaway: DeskCutaway[];
   measuredText: string;
+  measuredTextZh?: string | null;
   issues: DeskIssue[];
   allowDraftVideo: boolean | null;
   keyframeErrors: DeskKeyframeError[];

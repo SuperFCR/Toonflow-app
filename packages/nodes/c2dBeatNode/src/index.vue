@@ -146,7 +146,7 @@
           </template>
           <template v-if="wb.camera.measuredText">
             <dt>{{ wbTerm("measured") }}</dt>
-            <dd class="wbMeasured">{{ wb.camera.measuredText }}</dd>
+            <dd class="wbMeasured" :title="measuredOriginalTip(wb.camera.measuredText, wb.camera.measuredTextZh)">{{ measuredShown(wb.camera.measuredText, wb.camera.measuredTextZh) }}</dd>
           </template>
           <template v-if="wb.camera.cameraSource">
             <dt>{{ wbTerm("cameraSource") }}</dt>
@@ -234,6 +234,8 @@ import {
   geometryCheckRan,
   issueLabel,
   issueStageLabel,
+  measuredOriginalTip,
+  measuredShown,
   notRenderedLabel,
   rendererLabel,
   resolveBeatMedia,

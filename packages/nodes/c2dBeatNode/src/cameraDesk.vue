@@ -79,7 +79,7 @@
         <div class="infoRow">
           <div class="infoBlock">
             <div class="infoTitle">{{ wbTerm("measured") }}<small v-if="previewLoading">（正在按关键帧算轨迹…）</small></div>
-            <div class="measuredText">{{ shownMeasuredText || "—" }}</div>
+            <div class="measuredText" :title="shownMeasured.tip">{{ shownMeasured.text || "—" }}</div>
             <div v-if="shownAllowDraftVideo === false" class="dangerText">{{ wbTerm("draftVideoDropped") }}</div>
             <div v-if="previewError" class="dangerText">{{ previewError }}</div>
             <div v-for="(err, i) in allKeyframeErrors" :key="`kerr${i}`" class="dangerText">{{ err }}</div>
@@ -166,6 +166,8 @@ import {
   cameraSourceLabel,
   cameraStaleReasonLabel,
   issueLabel,
+  measuredOriginalTip,
+  measuredShown,
   severityLabel,
   wbTerm,
   type CameraEditState,
@@ -299,7 +301,11 @@ const focalMm = computed(() => (currentPose.value ? Math.round(focalFromFov(curr
 const dirty = computed(() => !sameKeyframes(keyframes.value, baseline.value));
 const localErrors = computed(() => (desk.value && keyframes.value.length ? checkKeyframes(keyframes.value, desk.value.times[0]!, desk.value.times.at(-1)!) : []));
 const allKeyframeErrors = computed(() => [...localErrors.value, ...(preview.value?.keyframeErrors ?? []).map(formatKeyframeError)]);
-const shownMeasuredText = computed(() => (keyframes.value.length && preview.value ? preview.value.measuredText : desk.value?.measuredText ?? ""));
+const shownMeasured = computed(() => {
+  const src = keyframes.value.length && preview.value ? preview.value : desk.value;
+  const en = src?.measuredText ?? "";
+  return { text: measuredShown(en, src?.measuredTextZh), tip: measuredOriginalTip(en, src?.measuredTextZh) };
+});
 const shownIssues = computed(() => (keyframes.value.length && preview.value ? preview.value.issues : desk.value?.issues) ?? []);
 const shownAllowDraftVideo = computed(() => (keyframes.value.length && preview.value ? preview.value.allowDraftVideo : desk.value?.allowDraftVideo ?? null));
 const pathUsable = computed(() => keyframes.value.length > 0 && !allKeyframeErrors.value.length && !previewLoading.value && !unsavedPose.value);

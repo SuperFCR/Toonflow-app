@@ -31,6 +31,8 @@ export type WhiteboxCamera = {
   newTerm: boolean;
   note: string;
   measuredText: string;
+  /** Chinese reading of measuredText; null when it does not follow the known templates, missing on older sidecars. */
+  measuredTextZh?: string | null;
   /** Missing on sidecars without hand-set camera paths. */
   cameraSource?: WhiteboxCameraSource;
 };
@@ -128,6 +130,7 @@ export const whiteboxTerms = {
   cameraPrimitives: { zh: "运镜拆解", en: "Camera steps" },
   newTerm: { zh: "自定义运镜", en: "Custom camera move" },
   measured: { zh: "实测运镜", en: "Measured camera" },
+  measuredOriginal: { zh: "写进视频提示词的是这段英文原文：", en: "" },
   note: { zh: "换算说明", en: "Translation note" },
   issues: { zh: "几何问题", en: "Geometry issues" },
   autoCorrected: { zh: "已自动修正", en: "Auto-corrected" },
@@ -341,6 +344,16 @@ function pick(map: Record<string, Term>, key: string, lang: WhiteboxLang) {
 
 export function wbTerm(key: keyof typeof whiteboxTerms, lang: WhiteboxLang = hostLang()) {
   return whiteboxTerms[key][lang];
+}
+
+/** The 「实测运镜」 text to show: the Chinese reading in a Chinese UI, else the English that the video prompt gets. */
+export function measuredShown(text: string, textZh?: string | null, lang: WhiteboxLang = hostLang()) {
+  return lang === "zh" && textZh ? textZh : text;
+}
+
+/** Hover text carrying the English original whenever the Chinese reading is the one shown. */
+export function measuredOriginalTip(text: string, textZh?: string | null, lang: WhiteboxLang = hostLang()) {
+  return lang === "zh" && textZh ? whiteboxTerms.measuredOriginal.zh + text : undefined;
 }
 
 export function rendererLabel(renderer: string, lang: WhiteboxLang = hostLang()) {
