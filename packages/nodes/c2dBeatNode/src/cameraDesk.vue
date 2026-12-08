@@ -1203,8 +1203,9 @@ async function runApply(action: "save" | "clear") {
     busy.value = false;
     busyText.value = "";
     waitAbort = null;
-    // A gesture that ended during the apply (commitEdit waits while busy); a no-op after loadDesk reset live.
-    commitEdit();
+    // A gesture that ended during the apply (commitEdit waits while busy); a no-op after loadDesk reset live,
+    // and nothing once the dialog has closed (closing aborts the apply).
+    if (dialogOpened.value) commitEdit();
   }
 }
 </script>
