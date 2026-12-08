@@ -482,7 +482,8 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
   scene.add(sceneCameras.root);
   const renderer = new WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: false });
   let parallelShaderCompile = renderer.extensions.get("KHR_parallel_shader_compile") as KHR_parallel_shader_compile | null;
-  renderer.setPixelRatio(options.pixelRatio ?? Math.min(window.devicePixelRatio || 1, 2));
+  // C2D: 编辑视窗像素比封顶1.5：2倍高分屏的后台缓冲连同阴影、画中画，移动机位时容易掉帧顿挫；截图与成片导出另设像素比。
+  renderer.setPixelRatio(options.pixelRatio ?? Math.min(window.devicePixelRatio || 1, 1.5));
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.15;
@@ -1553,6 +1554,8 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
     look.x = event.clientX;
     look.y = event.clientY;
     if (!x && !y) return;
+    // C2D: 指针锁定刚生效或系统丢帧时，浏览器偶发一次数百像素的假位移（Chrome已知问题），视角会猛地跳一下；单次超过300像素的锁定位移丢弃。
+    if (locked && Math.abs(x) + Math.abs(y) > 300) return;
     look.yaw -= x * 0.002;
     look.pitch = MathUtils.clamp(look.pitch - y * 0.002, -Math.PI / 2 + 0.02, Math.PI / 2 - 0.02);
     event.preventDefault();

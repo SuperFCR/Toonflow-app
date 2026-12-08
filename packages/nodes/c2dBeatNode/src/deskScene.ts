@@ -21,6 +21,9 @@ export type DeskCameraPose = { pos: Vec3; look: Vec3; fov: number; roll?: number
 
 const xyz = (vector: readonly number[]): Vec3 => [vector[0]!, vector[2]!, vector[1]!];
 
+/** job_scene's sun sits at look target + this offset (Y-up). */
+const SUN_OFFSET = new THREE.Vector3(-12, 35, 18);
+
 // ---- visibility.mjs ----
 
 export function applyComponentVisibility(components: Map<string, THREE.Object3D>, hidden: string[] = [], hiddenParts: Record<string, string[]> = {}) {
@@ -267,8 +270,22 @@ export class DeskScene {
     camera.updateProjectionMatrix();
     camera.lookAt(target);
     camera.rotateZ(-(pose.roll ?? 0) * Math.PI / 180);
-    this.sun.position.copy(target).add(new THREE.Vector3(-12, 35, 18));
-    this.sun.target.position.copy(target);
+    this.aimSun(target);
+  }
+
+  /** job_scene's sun follows the look target. The desk re-renders while the camera moves, so the target is snapped to
+   * whole shadow-map texels in light space: every world point keeps the same shadow texel and shadows stop crawling. */
+  private aimSun(target: THREE.Vector3) {
+    const { sun } = this;
+    const shadow = sun.shadow.camera;
+    const texel = (shadow.right - shadow.left) / sun.shadow.mapSize.x;
+    const z = SUN_OFFSET.clone().normalize();
+    const x = new THREE.Vector3(0, 1, 0).cross(z).normalize();
+    const y = z.clone().cross(x);
+    const snap = (value: number) => Math.round(value / texel) * texel;
+    const snapped = x.multiplyScalar(snap(target.dot(x))).add(y.multiplyScalar(snap(target.dot(y)))).add(z.multiplyScalar(target.dot(z)));
+    sun.position.copy(snapped).add(SUN_OFFSET);
+    sun.target.position.copy(snapped);
   }
 
   dispose() {

@@ -504,7 +504,7 @@ function jumpKeyframe(direction: -1 | 1) {
 /** A finished gesture on a keyframe rewrites that keyframe; elsewhere the pose waits for K. */
 function commitEdit() {
   const pose = live.value;
-  if (!pose || dragKind.value || heldKeys.size || gizmoDragging) return;
+  if (!pose || dragKind.value || heldKeys.size || gizmoDragging || wheelPending) return;
   const at = keyframeAtPlayhead.value;
   if (at < 0) return;
   live.value = null;
@@ -526,6 +526,9 @@ let dragPointer = -1;
 let dragX = 0;
 let dragY = 0;
 let wheelTimer: ReturnType<typeof setTimeout> | undefined;
+let wheelPending = 0;
+let wheelZoom = false;
+let lastWheelTime = 0;
 
 function onViewfinderDown(event: PointerEvent) {
   activePane.value = "viewfinder";
@@ -571,12 +574,31 @@ function onViewfinderWheel(event: WheelEvent) {
   event.stopPropagation();
   const scaleBy = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? viewfinderSize.value.height || 200 : 1;
   const delta = Math.min(240, Math.max(-240, event.deltaY * scaleBy));
-  if (!delta) return;
-  editPose(pose => (event.altKey
+  if (!delta || busy.value) return;
+  if (wheelPending && event.altKey !== wheelZoom) applyWheel(wheelPending);
+  wheelZoom = event.altKey;
+  wheelPending += delta;
+  playing.value = false;
+  clearTimeout(wheelTimer);
+}
+
+function applyWheel(delta: number) {
+  wheelPending -= delta;
+  editPose(pose => (wheelZoom
     ? zoomCamera(pose, Math.exp(-delta * 0.0015), aspect.value)
     : moveCamera(pose, 0, 0, -delta * 0.0015 * Math.min(20, Math.max(1, cameraBasis(pose).distance)))));
-  clearTimeout(wheelTimer);
-  wheelTimer = setTimeout(commitEdit, 220);
+}
+
+/** A wheel notch is eased in over a few frames (same total move) instead of one jump; committed once it settles. */
+function stepWheel(now: number) {
+  if (!wheelPending) {
+    lastWheelTime = now;
+    return;
+  }
+  const ms = Math.min(50, Math.max(0, now - lastWheelTime));
+  lastWheelTime = now;
+  applyWheel(Math.abs(wheelPending) < 1 ? wheelPending : wheelPending * (1 - Math.exp(-ms / 45)));
+  if (!wheelPending) wheelTimer = setTimeout(commitEdit, 160);
 }
 
 // ---- Keys: captured on window while the desk is open, so the canvas host does not see them ----
@@ -825,7 +847,8 @@ function init3D() {
   const overviewPane = overviewEl.value;
   if (renderer || !d || !canvas || !stage || !overviewPane || !dialogOpened.value) return;
   renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  // Two panes with shadows on one canvas: a 2x HiDPI backbuffer drops frames while the camera moves.
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
   renderer.setClearColor(0x1d1f23);
   configureRenderer(renderer);
   deskScene = new DeskScene(d.locationData, d.characters);
@@ -866,9 +889,20 @@ function init3D() {
   setGizmo(gizmoMode.value);
 
   resizeObserver = new ResizeObserver(() => {
-    if (renderer && stage.clientWidth && stage.clientHeight) renderer.setSize(stage.clientWidth, stage.clientHeight, false);
+    if (!renderer) return;
+    // Resizing the canvas clears it: only when the size really changed, and drawn again before the browser paints
+    // (after Vue applies the new viewfinder size), not one blank frame later.
+    const size = renderer.getSize(new THREE.Vector2());
+    if (stage.clientWidth && stage.clientHeight && (size.x !== stage.clientWidth || size.y !== stage.clientHeight)) {
+      renderer.setSize(stage.clientWidth, stage.clientHeight, false);
+    }
     fitViewfinder();
     invalidate();
+    void nextTick(() => {
+      if (!needsRender) return;
+      needsRender = false;
+      renderNow();
+    });
   });
   resizeObserver.observe(stage);
   if (viewfinderWrapEl.value) resizeObserver.observe(viewfinderWrapEl.value);
@@ -942,6 +976,7 @@ function loop(now: number) {
   frameRequest = requestAnimationFrame(loop);
   stepPlayback(now);
   stepKeys(now);
+  stepWheel(now);
   if (!needsRender) return;
   needsRender = false;
   renderNow();
@@ -1019,6 +1054,7 @@ function onClosed() {
   teardown3D();
   clearTimeout(previewTimer);
   clearTimeout(wheelTimer);
+  wheelPending = 0;
   previewAbort?.abort();
   waitAbort?.abort();
   playing.value = false;
@@ -1319,7 +1355,9 @@ async function runApply(action: "save" | "clear") {
     display: grid;
     grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
     gap: 10px;
-    max-height: 110px;
+    // A fixed height: text that comes and goes here must not resize the 3D stage above (a resize clears the canvas).
+    flex: none;
+    height: 110px;
     overflow-y: auto;
 
     .infoTitle {
