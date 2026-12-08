@@ -46,7 +46,8 @@
           <el-tooltip :disabled="!cameraTip" :content="cameraTip" placement="top" :showArrow="false">
             <el-tag size="small" :type="cameraStateTag" effect="plain">{{ cameraEditStateLabel(cameraEdit.state) }}</el-tag>
           </el-tooltip>
-          <el-button size="small" text type="primary" @click.stop="openDesk">{{ wbTerm("cameraDesk") }}</el-button>
+          <el-button size="small" text type="primary" :loading="boardOpening" :title="wbTerm('cameraBoardTip')" @click.stop="openBoard">{{ wbTerm("cameraDesk") }}</el-button>
+          <el-button size="small" text :title="wbTerm('cameraDeskTip')" @click.stop="openDesk">{{ wbTerm("cameraDeskTitle") }}</el-button>
         </template>
         <el-tooltip v-else-if="cameraEdit" :content="cameraEditReasonLabel(cameraEdit.reason ?? '', wb.renderer)" placement="top" :showArrow="false">
           <el-tag size="small" type="info" effect="plain">{{ wbTerm("cameraEditUnavailable") }}</el-tag>
@@ -218,6 +219,7 @@ import { nodeSkeleton, useNode, type NodeHandle } from "@toonflow/nodes-scaffold
 import {
   c2dReadOnlyTip,
   emitC2dOpenPeerCard,
+  emitC2dOpenTrumanMap,
   emitC2dRefresh,
   takeC2dPendingCameraDesk,
   takeC2dPendingRevise,
@@ -249,6 +251,7 @@ import {
 } from "@toonflow/node-shared/c2dWhitebox";
 import { activeSceneReviewJob, startSceneReview, waitC2dJob, type SceneReviewJobResult } from "@toonflow/node-shared/c2dCameraEdit";
 import { callLabel, enumLabel, hasChinese, sceneLabel, shotLabel } from "@toonflow/node-shared/c2dLabels";
+import { loadTrumanMapStatus, readTrumanMapStatus, trumanMapLocationOfShot } from "@toonflow/node-shared/c2dTrumanMap";
 import { useVideoSegment } from "@toonflow/node-shared/useVideoSegment";
 import { beatLabel } from "./beatLabels";
 import cameraDesk from "./cameraDesk.vue";
@@ -359,6 +362,28 @@ function openDesk() {
   deskVisible.value = true;
 }
 
+// 「调机位」: the scene's layout board (TrumanMap) opens on this shot. The stage bar prepares the board exactly as for a
+// story frame's button (notice, version choice) and offers the write-back sheet when it closes. The location comes
+// from a fresh trumanMapStatus (shared with the story frames), read only on click so a page of cards stays light.
+const boardOpening = ref(false);
+async function openBoard() {
+  const { projectId, shotId, sceneId } = beat.value;
+  if (!projectId || !shotId || boardOpening.value) return;
+  boardOpening.value = true;
+  try {
+    await loadTrumanMapStatus(projectId);
+    const entry = readTrumanMapStatus(projectId);
+    const location = trumanMapLocationOfShot(entry, shotId);
+    if (!location) {
+      ElMessage.warning(entry?.error || entry?.status?.unavailableReason || wbTerm("cameraBoardMissing"));
+      return;
+    }
+    emitC2dOpenTrumanMap({ projectId, locationId: location.locationId, sceneId: sceneId || location.sceneIds[0], boardIssue: location.boardIssue, shotId });
+  } finally {
+    boardOpening.value = false;
+  }
+}
+
 function openRevise(startAt: "ask" | "records", source: "fix_dialog" | "cut_panel" = "fix_dialog") {
   reviseSource.value = source;
   reviseStartAt.value = startAt;
@@ -380,7 +405,7 @@ function onOpenReviseEvent(ev: Event) {
   acceptRevise(takeC2dPendingRevise(beat.value.projectId, beat.value.shotId));
 }
 
-// 「在 3D 运镜台里细看」 from the stage bar's write-back sheet: the desk opens on this shot and restores the draft.
+// 「在手控运镜（高级）里细看」 from the stage bar's write-back sheet: the desk opens on this shot and restores the draft.
 function acceptDeskRequest() {
   if (cameraEdit.value?.supported && takeC2dPendingCameraDesk(beat.value.projectId, beat.value.shotId)) openDesk();
 }

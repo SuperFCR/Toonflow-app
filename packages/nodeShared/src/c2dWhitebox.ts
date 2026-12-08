@@ -139,8 +139,21 @@ export const whiteboxTerms = {
   wholeFile: { zh: "整段", en: "whole clip" },
   approx: { zh: "约", en: "about" },
   seconds: { zh: "秒", en: "s" },
+  // 「调机位」 opens the scene's layout board (TrumanMap) on this shot; the desk stays as 「手控运镜（高级）」.
   cameraDesk: { zh: "调机位", en: "Adjust camera" },
-  cameraDeskTitle: { zh: "3D 运镜台", en: "3D camera desk" },
+  cameraBoardTip: {
+    zh: "在场景布局板里打开这一场，选中这个镜头（免费，不调用大模型）；关闭布局板时可以把改过的运镜写回预演",
+    en: "Opens this scene's layout board on this shot (free, no LLM); when you close the board you can write changed camera moves back to the previs",
+  },
+  cameraBoardMissing: {
+    zh: "03 预演里找不到这个镜头所在的场，打不开场景布局板；可以用「手控运镜（高级）」调机位",
+    en: "This shot's scene is not in the 03 previs, so the layout board cannot open; use \"Hand-set camera (advanced)\" instead",
+  },
+  cameraDeskTitle: { zh: "手控运镜（高级）", en: "Hand-set camera (advanced)" },
+  cameraDeskTip: {
+    zh: "逐个关键帧手动设定这一镜的机位路线，应用后重做白模（免费）",
+    en: "Set this shot's camera path keyframe by keyframe; applying redoes the blockout (free)",
+  },
   fixSegment: { zh: "返修本段", en: "Revise segment" },
   cameraEditUnavailable: { zh: "调机位不可用", en: "Camera edit unavailable" },
   cameraSource: { zh: "机位来源", en: "Camera source" },
@@ -181,11 +194,11 @@ export const cameraEditStateTerms: Record<CameraEditState, Term> = {
 };
 
 export const cameraEditReasonTerms: Record<CameraEditReason, Term> = {
-  not_web: { zh: "暂不支持：当前项目的预演由旧版生成，暂不支持在 3D 运镜台调机位", en: "Not supported: this project's previs was made the older way, so the camera can't be edited" },
+  not_web: { zh: "暂不支持：当前项目的预演由旧版生成，暂不支持调机位", en: "Not supported: this project's previs was made the older way, so the camera can't be edited" },
   overlay: { zh: "暂不支持：当前为只读存档，不可直接修改", en: "Not supported: this is a read-only archive" },
   level_l1_l2: { zh: "本镜由文字提示词控制，预演机位不参与视频生成，调整机位无效", en: "This shot is controlled by text only; its previs does not affect video, so camera edit has no effect" },
   no_stage03: { zh: "尚未生成 03 预演", en: "No 03 previs yet" },
-  v4_previs: { zh: "暂不支持：当前项目的预演由新版引擎生成，3D 运镜台暂不支持调机位", en: "Not supported yet: this project's previs was made by the new engine, which the 3D camera desk cannot edit yet" },
+  v4_previs: { zh: "暂不支持：当前项目的预演由新版引擎生成，暂不支持调机位", en: "Not supported yet: this project's previs was made by the new engine, whose camera can't be edited yet" },
 };
 
 // not_web also covers old offline preview projects (written by the removed offline mode), which are not Blender.
@@ -205,7 +218,7 @@ export const cameraStaleReasonTerms: Record<string, Term> = {
 export const cameraSourceTerms: Record<WhiteboxCameraSource | CameraPatchSource, Term> = {
   auto: { zh: "自动机位", en: "Automatic" },
   user_patch: { zh: "手动机位", en: "Manual camera" },
-  desk: { zh: "3D 运镜台", en: "3D camera desk" },
+  desk: { zh: "手控运镜或场景布局板", en: "Hand-set camera or layout board" },
   ai_replan_note: { zh: "AI 重规划", en: "AI re-plan" },
 };
 

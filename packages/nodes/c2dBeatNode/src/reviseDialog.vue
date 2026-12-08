@@ -43,7 +43,7 @@
             <span v-if="options.segment.otherUsableTakes.length">还有 {{ options.segment.otherUsableTakes.length }} 条可免费换用</span>
           </div>
           <div v-if="options.segment.takes.used === 0" class="warnText">
-            本段尚未生成视频版本，无需返修。调整机位请点击本镜的「调机位」并在 3D 运镜台更新预演。
+            本段尚未生成视频版本，无需返修。调整机位请点击本镜的「调机位」，在场景布局板里改好，关闭布局板时写回预演。
           </div>
           <div v-else-if="options.segment.takes.left <= 0" class="warnText">这段已拍满 {{ options.segment.takes.max }} 条，只能换用已有的生成版本或改剪辑。</div>
           <section v-if="options.recommended" class="optionCard recommended">
@@ -547,7 +547,7 @@ function optionButton(opt: FixOption) {
     case "openCutPanel": return "前往剪辑台";
     case "openRollout": return "前往视频卡";
     case "openCard": return "前往资产卡";
-    case "desk": return opt.next.fixMode === "camera" ? "打开 3D 运镜台" : "下一步";
+    case "desk": return opt.next.fixMode === "camera" ? "打开手控运镜（高级）" : "下一步";
     default: return opt.costClass === "free" ? "选择此方案" : "下一步：确认影响";
   }
 }
