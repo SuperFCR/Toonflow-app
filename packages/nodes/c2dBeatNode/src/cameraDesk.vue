@@ -174,20 +174,16 @@ import {
 } from "@toonflow/node-shared/c2dWhitebox";
 import { callLabel, enumLabel, shotLabel } from "@toonflow/node-shared/c2dLabels";
 import {
-  C2dApiError,
-  getFixImpact,
+  applyDeskPath,
   getPrevisDesk,
   previewDeskPath,
   previsApplyErrorLabel,
-  startPrevisApply,
-  waitC2dJob,
   type CameraPatchRecord,
   type DeskCamera,
   type DeskInterpolation,
   type DeskKeyframe,
   type DeskKeyframeError,
   type DeskPreview,
-  type PrevisApplyJobResult,
   type PrevisDeskResponse,
 } from "@toonflow/node-shared/c2dCameraEdit";
 import { DeskScene, PORTED_FROM_SHA, configureRenderer } from "./deskScene";
@@ -1109,55 +1105,26 @@ async function runApply(action: "save" | "clear") {
   waitAbort = new AbortController();
   const path = action === "save" ? { keyframes: cloneKeyframes(keyframes.value), interpolation: interpolation.value } : null;
   try {
-    for (let attempt = 0; ; attempt++) {
-      busyText.value = "正在估算影响…";
-      const impact = await getFixImpact({
-        projectId: props.projectId,
-        shotId: props.shotId,
-        mode: "previs",
-        ...(path ?? { clear: true }),
-      });
-      const marked = impact.impact.calls.filter(call => call.action === "mark_condition_changed").map(call => call.call_id);
-      if (marked.length && !(await confirmMarked(marked))) return;
-      let started;
-      try {
-        started = await startPrevisApply({
-          projectId: props.projectId,
-          shotId: props.shotId,
-          action,
-          ...(path ?? {}),
-          patchFileSha: impact.patchFileSha,
-          impactToken: impact.impactToken,
-        });
-      } catch (err) {
-        if (err instanceof C2dApiError && err.errorCode === "impact_changed" && attempt === 0) {
-          ElMessage.warning(previsApplyErrorLabel("impact_changed"));
-          continue;
-        }
-        throw err;
-      }
-      busyText.value = action === "save" ? "正在应用新机位并更新预演…" : "正在恢复自动机位…";
-      const done = await waitC2dJob<PrevisApplyJobResult>(props.projectId, started.job.jobId, (job) => {
-        if (job.message) busyText.value = job.message;
-      }, { signal: waitAbort.signal });
-      if (done.status !== "succeeded") throw new Error(done.error || done.message || "重做预演失败");
-      const result = done.result;
-      const code = result?.apply?.error_code ?? result?.errorCode ?? null;
-      if (!result?.ok && code !== "render_failed") throw new Error(result?.message || previsApplyErrorLabel(code));
-      const calls = (result?.apply?.affected_calls ?? []).map(id => callLabel(id));
-      const llmCalls = result?.apply?.llm_calls ?? 0;
-      const llmText = llmCalls > 0 ? `调用大模型 ${llmCalls} 次` : "免费";
-      if (!result?.ok) ElMessage.warning(result?.message || previsApplyErrorLabel(code));
-      else if (action === "save") ElMessage.success(`预演已按新轨迹重做${calls.length ? `，重录 ${calls.join("、")} 的白模` : ""}（${llmText}）`);
-      else ElMessage.success(`已回到自动机位${calls.length ? `，重录 ${calls.join("、")}` : ""}（${llmText}）`);
-      clearDeskDraft(props.projectId, props.shotId);
-      emitC2dRefresh(props.projectId);
-      emit("applied");
-      await loadDesk();
-      const firstCall = result?.ok ? result?.apply?.affected_calls?.[0] : undefined;
-      if (firstCall) void offerReshoot(firstCall, calls);
-      return;
-    }
+    const outcome = await applyDeskPath(props.projectId, props.shotId, action, path, {
+      onProgress: (text) => { busyText.value = text; },
+      confirmMarked,
+      onImpactChanged: () => ElMessage.warning(previsApplyErrorLabel("impact_changed")),
+      signal: waitAbort.signal,
+    });
+    if (outcome.status === "declined") return;
+    const { result, code } = outcome;
+    const calls = (result?.apply?.affected_calls ?? []).map(id => callLabel(id));
+    const llmCalls = result?.apply?.llm_calls ?? 0;
+    const llmText = llmCalls > 0 ? `调用大模型 ${llmCalls} 次` : "免费";
+    if (!outcome.ok) ElMessage.warning(result?.message || previsApplyErrorLabel(code));
+    else if (action === "save") ElMessage.success(`预演已按新轨迹重做${calls.length ? `，重录 ${calls.join("、")} 的白模` : ""}（${llmText}）`);
+    else ElMessage.success(`已回到自动机位${calls.length ? `，重录 ${calls.join("、")}` : ""}（${llmText}）`);
+    clearDeskDraft(props.projectId, props.shotId);
+    emitC2dRefresh(props.projectId);
+    emit("applied");
+    await loadDesk();
+    const firstCall = outcome.ok ? result?.apply?.affected_calls?.[0] : undefined;
+    if (firstCall) void offerReshoot(firstCall, calls);
   } catch (err) {
     if (waitAbort?.signal.aborted) ElMessage.info("重做预演仍在后台进行，进度会显示在顶部阶段栏右侧");
     else ElMessage.error(err instanceof Error ? err.message : "重做预演失败");

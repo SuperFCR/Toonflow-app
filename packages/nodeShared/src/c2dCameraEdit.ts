@@ -498,6 +498,99 @@ export async function waitC2dJob<R = unknown>(
   }
 }
 
+// ---- The desk's apply, shared with the stage bar's write-back sheet (TrumanMap board -> 03) ----
+
+export type DeskPath = { keyframes: DeskKeyframe[]; interpolation: DeskInterpolation };
+
+export type DeskApplyHooks = {
+  /** Plain-Chinese progress: the step, then the job's own messages. */
+  onProgress?: (text: string) => void;
+  /** Segments with videos that the apply marks 「条件已变·待人工确认」; false stops before anything is applied. */
+  confirmMarked?: (callIds: string[]) => Promise<boolean>;
+  /** The impact changed between the estimate and the apply (409 impact_changed): it is estimated once more. */
+  onImpactChanged?: () => void;
+  /** Aborts the wait only; the job keeps running in the sidecar. */
+  signal?: AbortSignal;
+  /** Job poll interval (tests). */
+  intervalMs?: number;
+};
+
+export type DeskApplyOutcome =
+  /** confirmMarked said no: nothing was applied. */
+  | { status: "declined" }
+  /** The job ran: `ok` false only for render_failed (cameras saved, white model not recorded). */
+  | { status: "applied"; ok: boolean; result: PrevisApplyJobResult | null; code: string | null; message: string | null };
+
+/**
+ * Free and LLM-free: fixImpact (mode previs) -> previsApply -> wait for the job, the same steps the desk's
+ * 「应用并更新预演」 / 「恢复自动机位」 run. One impact_changed is answered by estimating again; any other refusal
+ * (a busy project, a stale patch file …) and a failed job throw with the sidecar's Chinese message.
+ */
+export async function applyDeskPath(projectId: string, shotId: string, action: "save" | "clear", path: DeskPath | null, hooks: DeskApplyHooks = {}): Promise<DeskApplyOutcome> {
+  const body = action === "save" && path ? { keyframes: path.keyframes, interpolation: path.interpolation } : null;
+  if (action === "save" && !body) throw new Error("没有要应用的机位关键帧");
+  for (let attempt = 0; ; attempt++) {
+    hooks.onProgress?.("正在估算影响…");
+    const impact = await getFixImpact({ projectId, shotId, mode: "previs", ...(body ?? { clear: true }) });
+    const marked = impact.impact.calls.filter(call => call.action === "mark_condition_changed").map(call => call.call_id);
+    if (marked.length && hooks.confirmMarked && !(await hooks.confirmMarked(marked))) return { status: "declined" };
+    let started;
+    try {
+      started = await startPrevisApply({ projectId, shotId, action, ...(body ?? {}), patchFileSha: impact.patchFileSha, impactToken: impact.impactToken });
+    } catch (err) {
+      if (err instanceof C2dApiError && err.errorCode === "impact_changed" && attempt === 0) {
+        hooks.onImpactChanged?.();
+        continue;
+      }
+      throw err;
+    }
+    hooks.onProgress?.(action === "save" ? "正在应用新机位并更新预演…" : "正在恢复自动机位…");
+    const done = await waitC2dJob<PrevisApplyJobResult>(projectId, started.job.jobId, (job) => {
+      if (job.message) hooks.onProgress?.(job.message);
+    }, { signal: hooks.signal, intervalMs: hooks.intervalMs });
+    if (done.status !== "succeeded") throw new Error(done.error || done.message || "重做预演失败");
+    const result = done.result;
+    const code = result?.apply?.error_code ?? result?.errorCode ?? null;
+    if (!result?.ok && code !== "render_failed") throw new Error(result?.message || previsApplyErrorLabel(code));
+    return { status: "applied", ok: Boolean(result?.ok), result, code, message: result?.message ?? null };
+  }
+}
+
+// ---- Unapplied desk draft, kept in this browser (the desk restores it; the write-back sheet saves one) ----
+
+export type DeskDraft = { keyframes: DeskKeyframe[]; interpolation: DeskInterpolation; basePatchSha: string | null; savedAt: string };
+
+export function deskDraftKey(projectId: string, shotId: string) {
+  return `c2dDesk:${projectId}:${shotId}`;
+}
+
+export function loadDeskDraft(projectId: string, shotId: string): DeskDraft | null {
+  try {
+    const raw = window.localStorage.getItem(deskDraftKey(projectId, shotId));
+    const draft = raw ? JSON.parse(raw) as DeskDraft : null;
+    return draft && Array.isArray(draft.keyframes) ? draft : null;
+  } catch {
+    return null;
+  }
+}
+
+/** `basePatchSha`: the shot's desk record the draft was made against (the desk drops a draft made against another). */
+export function saveDeskDraft(projectId: string, shotId: string, draft: Omit<DeskDraft, "savedAt">) {
+  try {
+    window.localStorage.setItem(deskDraftKey(projectId, shotId), JSON.stringify({ ...draft, savedAt: new Date().toISOString() }));
+  } catch {
+    // Storage full or blocked: the draft only lives in memory then.
+  }
+}
+
+export function clearDeskDraft(projectId: string, shotId: string) {
+  try {
+    window.localStorage.removeItem(deskDraftKey(projectId, shotId));
+  } catch {
+    // ignore storage errors
+  }
+}
+
 // ---- Labels (plain Chinese; the fix dialog and the desk use them) ----
 
 export const fixModeLabels: Record<FixMode, string> = {

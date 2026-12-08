@@ -1,4 +1,4 @@
-import type { DeskCamera, DeskInterpolation, DeskKeyframe, Vec3 } from "@toonflow/node-shared/c2dCameraEdit";
+import type { DeskCamera, DeskKeyframe, Vec3 } from "@toonflow/node-shared/c2dCameraEdit";
 
 // Camera gestures and keyframe edits of the previs desk. Y-up world in metres, vertical fov in degrees, roll in degrees
 // (positive = picture tilts right, as job_scene's rotateZ(-roll)). Gesture math adapted from TrumanMap cameraDocument.ts.
@@ -158,35 +158,5 @@ export function seedKeyframesFrom(times: readonly number[], cameras: readonly De
 }
 
 // ---- Unapplied draft, kept in this browser ----
-
-export type DeskDraft = { keyframes: DeskKeyframe[]; interpolation: DeskInterpolation; basePatchSha: string | null; savedAt: string };
-
-export function deskDraftKey(projectId: string, shotId: string) {
-  return `c2dDesk:${projectId}:${shotId}`;
-}
-
-export function loadDeskDraft(projectId: string, shotId: string): DeskDraft | null {
-  try {
-    const raw = window.localStorage.getItem(deskDraftKey(projectId, shotId));
-    const draft = raw ? JSON.parse(raw) as DeskDraft : null;
-    return draft && Array.isArray(draft.keyframes) ? draft : null;
-  } catch {
-    return null;
-  }
-}
-
-export function saveDeskDraft(projectId: string, shotId: string, draft: Omit<DeskDraft, "savedAt">) {
-  try {
-    window.localStorage.setItem(deskDraftKey(projectId, shotId), JSON.stringify({ ...draft, savedAt: new Date().toISOString() }));
-  } catch {
-    // Storage full or blocked: the draft only lives in memory then.
-  }
-}
-
-export function clearDeskDraft(projectId: string, shotId: string) {
-  try {
-    window.localStorage.removeItem(deskDraftKey(projectId, shotId));
-  } catch {
-    // ignore storage errors
-  }
-}
+// Lives in node-shared since the stage bar's write-back sheet (TrumanMap board -> 03) saves drafts for the desk too.
+export { clearDeskDraft, deskDraftKey, loadDeskDraft, saveDeskDraft, type DeskDraft } from "@toonflow/node-shared/c2dCameraEdit";
