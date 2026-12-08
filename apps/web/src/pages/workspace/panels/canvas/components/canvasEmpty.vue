@@ -6,7 +6,7 @@
     </div>
     <div class="emptyActions">
       <button
-        v-for="item in actions"
+        v-for="item in visibleActions"
         :key="item.type"
         class="emptyAction"
         type="button"
@@ -22,10 +22,12 @@
 </template>
 
 <script setup lang="ts">
+import { computed } from "vue";
 import { IconBox, IconClick } from "@tabler/icons-vue";
 import { getNodeIcon } from "../loadNodeComponent";
 
-defineProps<{ availableNodes: { type: string }[] }>();
+// hiddenTypes: left out entirely (a C2D Studio workspace hides 白模预演); a node that is not installed stays greyed out.
+const props = defineProps<{ availableNodes: { type: string }[]; hiddenTypes?: string[] }>();
 const emit = defineEmits<{ create: [type: string] }>();
 const actions = [
   { type: "remote-imageGenerationNode", label: "图片生成" },
@@ -33,6 +35,7 @@ const actions = [
   { type: "remote-audioGenerationNode", label: "音频生成" },
   { type: "remote-trumanMap", label: "白模预演" },
 ];
+const visibleActions = computed(() => actions.filter(item => !props.hiddenTypes?.includes(item.type)));
 </script>
 
 <style scoped lang="scss">
