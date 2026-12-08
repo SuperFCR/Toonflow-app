@@ -77,6 +77,7 @@
     </transition>
     <transition v-bind="panelTransition">
       <cameraKeyEditor v-if="keyEditor" :key="keyEditor.key" :style="keyEditorStyle" :name="keyEditor.name" :color="keyEditor.color" :time="keyEditor.time" :values="keyEditor.values" :disabled="cameraLocked"
+        :pose="keyEditor.pose" @pin="pinKeyShot" @unpin="unpinKeyShot"
         @update="updateShotKey" @remove="removeShotKey" @close="closeShotKey" />
     </transition>
     <transition v-bind="panelTransition">
@@ -370,7 +371,7 @@ import performancePointEditor from "./performancePointEditor.vue";
 import cameraViewfinder, { type ViewfinderDelta } from "./cameraViewfinder.vue";
 import cameraAnchorEditor from "./cameraAnchorEditor.vue";
 import cameraKeyEditor from "./cameraKeyEditor.vue";
-import { cameraTrackSchema, getShotRoutePoints, splitCameraShot, type CameraShot, getShotKeyValues, toFraming, type ShotKeyValues, type CameraTake, type CameraTracking, getTopShotFront, toPathAnchors, trackingDefaults, type PathPoint, createSceneCamera, flyCamera, getCameraBasis, getCameraFocalLength, getCameraFov, getCameraGap, getCameraShot, getCameraShotAt, getPathLength, getProgramCamera, getProgramSegments, numberProgramSegments, filmAspect, getFilmFrameHeight, getFilmSize, setFilmFormat, filmFormats, filmFormatNames, type FilmFormat, insertCameraShot, applyTakeMove, applyTakeSize, applyTakeAngle, cameraAngleKinds, describeCameraAngle, cameraMoveKinds, shotSizeKinds, lookCamera, minFilmSeconds, minShotSeconds, moveCamera, reframeCameraTake, removeCameraShot as withoutCameraShot, rollCamera, sampleSceneCamera, setCameraTakePath, updateCameraTake, zoomCamera, type CameraFraming, type SceneCamera } from "./cameraDocument";
+import { addPinnedKey, applyPinnedKeyGesture, getCameraTake, isPinnedShot, movePinnedKey, normalizePinnedTake, pinShot, removePinnedKey, setPinnedKeyPose, unpinShot, cameraTrackSchema, getShotRoutePoints, splitCameraShot, type CameraShot, getShotKeyValues, toFraming, type ShotKeyValues, type CameraTake, type CameraTracking, getTopShotFront, toPathAnchors, trackingDefaults, type PathPoint, createSceneCamera, flyCamera, getCameraBasis, getCameraFocalLength, getCameraFov, getCameraGap, getCameraShot, getCameraShotAt, getPathLength, getProgramCamera, getProgramSegments, numberProgramSegments, filmAspect, getFilmFrameHeight, getFilmSize, setFilmFormat, filmFormats, filmFormatNames, type FilmFormat, insertCameraShot, applyTakeMove, applyTakeSize, applyTakeAngle, cameraAngleKinds, describeCameraAngle, cameraMoveKinds, shotSizeKinds, lookCamera, minFilmSeconds, minShotSeconds, moveCamera, reframeCameraTake, removeCameraShot as withoutCameraShot, rollCamera, sampleSceneCamera, setCameraTakePath, updateCameraTake, zoomCamera, type CameraFraming, type SceneCamera } from "./cameraDocument";
 import type { TimelineFolder } from "./sceneDocument";
 import { agentTouchedObjectIds, mergeSceneEdits } from "./sceneMerge";
 import performanceTimeline, { type TimelineItem } from "./performanceTimeline.vue";
@@ -583,7 +584,8 @@ const viewfinderFocalLength = computed(() => monitorFraming.value?.focalLength ?
 const monitorRangeLabel = computed(() => { const shot = editTake.value; return shot ? `${shot.start.toFixed(1)}–${shot.end.toFixed(1)}s` : ""; });
 const viewfinderVisible = computed(() => editorPanel.value === "life" && studioCameras.value.length > 0 && !filmPreview.value);
 // 取景窗显示、修改的跟踪：正在编辑的镜头段自己的，没有就是机位的（同一台机位不同镜头段可以盯不同东西）。
-const activeTrack = computed(() => editTake.value?.track ?? monitorCamera.value?.track);
+// C2D: 固定机位的镜头段不跟踪（机位上的跟踪在这段里也不生效），这里不显示跟踪。
+const activeTrack = computed(() => isPinnedShot(editTake.value) ? undefined : editTake.value?.track ?? monitorCamera.value?.track);
 const trackName = computed(() => {
   const track = activeTrack.value;
   if (!track) return "";
@@ -2326,6 +2328,8 @@ function drawCameraPath(id: string, points: Vector3Value[]) {
     next = insertCameraShot(camera, { id: shotId, start, end, frame: toFraming(sampleSceneCamera(camera, start)), front: getTopShotFront(studioCameras.value) + 1 });
   }
   cameraPathDrawing.value = false;
+  // C2D: 固定机位没有轨迹，机位走法由关键点决定。
+  if (isPinnedShot(getCameraShot(next, shotId))) { notice.value = translate("固定机位的镜头段没有轨迹：机位走法由关键点决定。要画轨迹，先在关键点卡片里取消固定机位"); return; }
   if (changeCamera(updateCameraTake(next, shotId, take => setCameraTakePath(take, points)))) focusCamera(id, shotId);
 }
 function removeCamera(id: string) {
@@ -2433,12 +2437,26 @@ function moveCameraGesture(delta: ViewfinderDelta) {
   applyCameraPose();
 }
 // ACT: 手一松就把这次调整整体写进这段镜头（轨迹、注视点、焦距一起挪），不用另按保存。
-/** 选中关键点时，取景窗里的变焦、转向、翻滚改的是这个关键点。 */
-function applyGestureToKey(gesture: NonNullable<typeof cameraGesture.value>) {
+/**
+ * 选中关键点时，取景窗里的变焦、转向、翻滚改的是这个关键点。
+ * C2D: 固定机位的关键点连机位位置、注视点一起改（applyPinnedKeyGesture）；普通镜头段里挪了机位位置时，
+ * 先把这段镜头改成固定机位（pinShot，在开头、每个关键点、结尾取现在的画面），再把这次调整记到选中的关键点上，一次撤销。
+ * 返回true表示已写进关键点；"skip"表示是关键点的调整但没写成（不再整体改这段镜头）；false表示不归关键点管。
+ */
+function applyGestureToKey(gesture: NonNullable<typeof cameraGesture.value>): boolean | "skip" {
   const target = keyTarget();
   if (!target || target.camera.id !== gesture.id || target.shot.id !== gesture.shotId) return false;
   const { start, framing } = gesture;
-  if (Math.hypot(start.position.x - framing.position.x, start.position.y - framing.position.y, start.position.z - framing.position.z) > 0.0001) return false;
+  const moved = Math.hypot(start.position.x - framing.position.x, start.position.y - framing.position.y, start.position.z - framing.position.z) > 0.0001;
+  if (isPinnedShot(target.shot)) return writePinnedShot(target.camera.id, target.shot.id, take => applyPinnedKeyGesture(take, target.key.id, start, framing), "") || "skip";
+  if (moved) {
+    const tracked = !!(target.shot.track ?? target.camera.track);
+    const keyId = target.key.id;
+    if (!writePinnedShot(target.camera.id, target.shot.id, take => applyPinnedKeyGesture(pinShot(take), keyId, start, framing), "")) return "skip";
+    notice.value = tracked ? translate("已把这段镜头改成固定机位：每个关键点都会记住机位位置和朝向，这段镜头不再跟踪。可以撤销，也可以在关键点卡片里取消固定。")
+      : translate("已把这段镜头改成固定机位：每个关键点都会记住机位位置和朝向。可以撤销，也可以在关键点卡片里取消固定。");
+    return true;
+  }
   const angles = (value: CameraFraming) => { const basis = getCameraBasis(value); return { yaw: Math.atan2(basis.forward.x, -basis.forward.z) * 180 / Math.PI, pitch: Math.asin(Math.min(1, Math.max(-1, basis.forward.y))) * 180 / Math.PI }; };
   const before = angles(start), after = angles(framing);
   const wrap = (value: number) => ((value + 180) % 360 + 360) % 360 - 180;
@@ -2453,9 +2471,10 @@ function applyGestureToKey(gesture: NonNullable<typeof cameraGesture.value>) {
 function finishCameraGesture() {
   const gesture = cameraGesture.value;
   if (!gesture || gesture.committed) return;
-  if (!sameFraming(gesture.start, gesture.framing) && applyGestureToKey(gesture)) { cameraGesture.value = { ...gesture, committed: true }; return; }
+  const keyed = !sameFraming(gesture.start, gesture.framing) && applyGestureToKey(gesture);
+  if (keyed === true) { cameraGesture.value = { ...gesture, committed: true }; return; }
   const camera = getStoredCamera(gesture.id);
-  if (camera && !sameFraming(gesture.start, gesture.framing)) {
+  if (camera && !keyed && !sameFraming(gesture.start, gesture.framing)) {
     cameraGesture.value = { ...gesture, committed: true };
     if (reframeCamera(camera, gesture.shotId, gesture.start, gesture.framing)) return;
   }
@@ -2486,6 +2505,8 @@ function writeTracking(update: (track: CameraTracking | undefined) => CameraTrac
   const camera = getStoredCamera(selectedCameraId.value || monitorCamera.value?.id || "");
   if (!camera || cameraLocked.value) return false;
   const shotId = camera.id === monitorCamera.value?.id ? editShotId.value : "";
+  // C2D: 固定机位的镜头段不能跟踪。
+  if (shotId && isPinnedShot(getCameraShot(camera, shotId))) { notice.value = translate("固定机位的镜头段不跟踪：机位位置和朝向由关键点决定。要跟踪，先在关键点卡片里取消固定机位"); return false; }
   if (!shotId) {
     const next = update(camera.track);
     const { track: _track, ...rest } = camera;
@@ -2493,7 +2514,8 @@ function writeTracking(update: (track: CameraTracking | undefined) => CameraTrac
   }
   const { track: inherited, ...base } = camera;
   const shots = (camera.shots ?? []).map(shot => {
-    const own = shot.track ?? inherited;
+    // C2D: 固定机位的镜头段不分到机位上的旧跟踪。
+    const own = isPinnedShot(shot) ? undefined : shot.track ?? inherited;
     const next = shot.id === shotId ? update(own) : own;
     const { track: _track, ...rest } = shot;
     return next ? { ...rest, track: next } : rest;
@@ -2636,7 +2658,9 @@ const keyEditor = computed(() => {
   const target = keyTarget();
   if (!target || editorPanel.value !== "life" || filmPreview.value) return undefined;
   const { camera, shot, key } = target;
-  return { key: camera.id + ":" + shot.id + ":" + key.id, name: camera.name, color: cameraColor(camera.id), time: (shot.start + key.at * (shot.end - shot.start)).toFixed(1) + "s", values: { focal: key.focal, pan: key.pan, tilt: key.tilt, roll: key.roll } };
+  return { key: camera.id + ":" + shot.id + ":" + key.id, name: camera.name, color: cameraColor(camera.id), time: (shot.start + key.at * (shot.end - shot.start)).toFixed(1) + "s", values: { focal: key.focal, pan: key.pan, tilt: key.tilt, roll: key.roll },
+    // C2D: 固定机位关键点另外显示、修改机位位置和看向点。
+    ...(isPinnedShot(shot) && key.position && key.target ? { pose: { position: key.position, target: key.target } } : {}) };
 });
 const keyEditorStyle = computed(() => {
   const x = selectedShotKey.value?.x ?? 0;
@@ -2651,8 +2675,22 @@ function writeShotKeys(cameraId: string, shotId: string, change: (keys: NonNulla
     if (shot.id !== shotId) return shot;
     const keys = change([...(shot.keys ?? [])]).sort((a, b) => a.at - b.at);
     const { keys: _keys, ...rest } = shot;
-    return keys.length ? { ...rest, keys } : rest;
+    // C2D: 固定机位写完关键点再整理一遍（frame同步成开头的画面）。
+    return keys.length ? normalizePinnedTake({ ...rest, keys }) : rest;
   }) }, live);
+}
+/**
+ * C2D: 用固定机位的编辑函数改一段镜头（经updateCameraTake，写完整理、frame同步）。
+ * 编辑函数原样返回表示做不了：不写入，refused非空时显示在提示条里，返回false。
+ */
+function writePinnedShot(cameraId: string, shotId: string, edit: (take: CameraTake) => CameraTake, refused: string, live = false) {
+  const camera = getStoredCamera(cameraId);
+  const shot = camera && getCameraShot(camera, shotId);
+  if (!camera || !shot || cameraLocked.value) return false;
+  const take = getCameraTake(shot);
+  const next = edit(take);
+  if (next === take) { if (refused) notice.value = refused; return false; }
+  return changeCameraLive(updateCameraTake(camera, shotId, () => next), live);
 }
 function roundKey(values: ShotKeyValues): ShotKeyValues {
   return { focal: Math.round(values.focal * 10) / 10, pan: Math.round(values.pan * 10) / 10, tilt: Math.round(values.tilt * 10) / 10, roll: Math.round(values.roll * 10) / 10 };
@@ -2667,6 +2705,8 @@ function addShotKey(cameraId: string, shotId: string, at: number, x?: number) {
   if (existing) { selectShotKey(cameraId, shotId, existing.id, x); return; }
   if ((shot.keys?.length ?? 0) >= 64) { notice.value = translate("一段镜头最多64个关键点"); return; }
   const id = crypto.randomUUID();
+  // C2D: 固定机位加点：这一刻插值出来的机位位置、注视点、焦段、横滚，加上后画面不跳。
+  if (isPinnedShot(shot)) { if (writePinnedShot(cameraId, shotId, take => addPinnedKey(take, time, id), translate("这一刻加不了关键点：离已有的关键点太近，或已经有64个"))) openShotKey(cameraId, shot, id, time, x); return; }
   // 新关键点要等存档回写后才查得到，这里直接按已知的时刻选中它。
   if (writeShotKeys(cameraId, shotId, keys => [...keys, { id, at: time, ...roundKey(getShotKeyValues(shot, time)) }])) openShotKey(cameraId, shot, id, time, x);
 }
@@ -2692,24 +2732,57 @@ function openShotKey(cameraId: string, shot: CameraShot, keyId: string, at: numb
   // 播放头跳到关键点，取景窗里看到的就是这一刻的画面。
   seekFilm(shot.start + at * (shot.end - shot.start));
 }
-function updateShotKey(patch: Partial<ShotKeyValues>, live: boolean) {
+function updateShotKey(patch: Partial<ShotKeyValues> & { position?: Vector3Value; target?: Vector3Value }, live: boolean) {
   const target = keyTarget();
   if (!target) return;
+  // C2D: 固定机位关键点：卡片里改机位位置、看向、焦段、横滚，都写成这一刻的绝对画面。
+  if (isPinnedShot(target.shot)) {
+    const { key } = target;
+    const round = (value: number | undefined) => value === undefined ? undefined : Math.round(value * 10) / 10;
+    writePinnedShot(target.camera.id, target.shot.id, take => setPinnedKeyPose(take, key.id, { position: patch.position ?? key.position!, target: patch.target ?? key.target!, focalLength: round(patch.focal), roll: round(patch.roll) }),
+      translate("机位位置和看向点不能是同一个点"), live);
+    return;
+  }
   writeShotKeys(target.camera.id, target.shot.id, keys => keys.map(key => key.id === target.key.id ? { ...key, ...roundKey({ ...key, ...patch }) } : key), live);
 }
 /** 拖过的关键点同时选中，播放头跟到新时刻，取景窗里看到的就是它。 */
 function moveShotKey(cameraId: string, shotId: string, keyId: string, at: number, x?: number) {
   const time = Math.min(1, Math.max(0, Math.round(at * 10000) / 10000));
-  if (!writeShotKeys(cameraId, shotId, keys => keys.map(key => key.id === keyId ? { ...key, at: time } : key))) return;
+  const stored = getStoredCamera(cameraId), pinned = stored && isPinnedShot(getCameraShot(stored, shotId));
+  // C2D: 固定机位的关键点可以挪到这段镜头里任何时刻，只是不能和别的关键点重在同一时刻。
+  if (pinned ? !writePinnedShot(cameraId, shotId, take => movePinnedKey(take, keyId, time), translate("这个时刻已经有一个关键点了，换个时刻再放"))
+    : !writeShotKeys(cameraId, shotId, keys => keys.map(key => key.id === keyId ? { ...key, at: time } : key))) return;
   const camera = getStoredCamera(cameraId), shot = camera && getCameraShot(camera, shotId);
   if (shot) openShotKey(cameraId, shot, keyId, time, x);
 }
 function removeShotKey() {
   const target = keyTarget();
   if (!target) return;
+  // C2D: 固定机位至少留一个关键点；最后一个不删，提示怎么去掉。
+  if (isPinnedShot(target.shot)) {
+    if (writePinnedShot(target.camera.id, target.shot.id, take => removePinnedKey(take, target.key.id), translate("固定机位至少要留一个关键点。不想固定了，在关键点卡片里点「取消固定机位」"))) closeShotKey();
+    return;
+  }
   if (writeShotKeys(target.camera.id, target.shot.id, keys => keys.filter(key => key.id !== target.key.id))) closeShotKey();
 }
 function closeShotKey() { selectedShotKey.value = undefined; }
+/** C2D: 关键点卡片上的「固定机位」：把选中关键点所在的镜头段改成固定机位（在开头、每个关键点、结尾取现在的画面），一次撤销。 */
+function pinKeyShot() {
+  const target = keyTarget();
+  if (!target || isPinnedShot(target.shot)) return;
+  const tracked = !!(target.shot.track ?? target.camera.track);
+  if (!writePinnedShot(target.camera.id, target.shot.id, take => pinShot(take), translate("这段镜头没法改成固定机位：机位和注视点重合了"))) return;
+  notice.value = tracked ? translate("已把这段镜头改成固定机位：每个关键点都会记住机位位置和朝向，这段镜头不再跟踪。可以撤销，也可以在关键点卡片里取消固定。")
+    : translate("已把这段镜头改成固定机位：每个关键点都会记住机位位置和朝向。可以撤销，也可以在关键点卡片里取消固定。");
+}
+/** C2D: 关键点卡片上的「取消固定机位」：变回按轨迹移动的普通镜头段（unpinShot，会丢掉中间关键点的机位位置和看向点）。 */
+function unpinKeyShot() {
+  const target = keyTarget();
+  if (!target || !isPinnedShot(target.shot)) return;
+  if (!writePinnedShot(target.camera.id, target.shot.id, take => unpinShot(take), "")) return;
+  notice.value = translate("已取消固定机位：机位改回按轨迹移动，关键点不再记位置，动作可能略有变化。");
+  if (!keyTarget()) closeShotKey();
+}
 // 成片行里选了重叠处播哪个机位：把那台机位的这段镜头提到最前。
 function pickProgramCamera(id: string, time: number) {
   const camera = getStoredCamera(id);

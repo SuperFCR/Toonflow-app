@@ -44,3 +44,14 @@
   - `src/cameraDocument.ts`：`getPinnedShotIssues` 去掉“开头必须有关键点”；`normalizePinnedTake` 不再在开头补关键点，第一个关键点之前保持它的画面，frame 每次写入都同步成 at=0 的画面（即第一个关键点的画面）；`removePinnedKey` 只拒绝删最后剩下的那一个；`movePinnedKey` 可以挪任何关键点（含第一个）到镜头段内任意时刻，之后按时间重新排好，只拒绝撞上别的关键点的时刻。
   - `src/holodeckAgent.ts`：AI 说明文字同步。
   - 测试 `tests/cameraDocument.pinned.test.ts`：镜头段一层的金标准比对扩到“第一个关键点晚于开头”的情况；夹具 `tests/fixtures/pinnedGoldens.json` 重新生成（去掉了 `pinnable` 字段，数值不变）。
+- 2026-12-08：固定机位界面（一）：取景窗手势、关键点增删挪、关键点卡片、时间轴菱形。
+  - `src/cameraDocument.ts`：新增 `applyPinnedKeyGesture`，把取景窗里的一次调整（开始→结束画面的差）记到固定机位的一个关键点上：机位平移同样的距离，视线按同样的左右、上下角度转（注视点到机位的距离不变，平移、飞行时注视点一起平移），焦段同倍率，横滚加同样的角度。
+  - `src/sceneStudio.vue`：
+    - 选中关键点时取景窗的手势：固定机位写进这个关键点（`applyPinnedKeyGesture`）；普通镜头段里只要挪了机位位置，就先 `pinShot`（开头、每个关键点、结尾取现在的画面）再写这个关键点，一次撤销，并在提示条说明（有跟踪时另说明跟踪随之取消）。不移动位置的转向、变焦、横滚照旧；没选关键点时照旧整体改这段镜头。
+    - 加点、删点、拖动/方向键挪点：固定机位走 `addPinnedKey` / `removePinnedKey` / `movePinnedKey`（新函数 `writePinnedShot` 经 `updateCameraTake` 写入），做不了时在提示条说明原因。`writeShotKeys` 写完关键点再 `normalizePinnedTake`。
+    - 关键点卡片的「固定机位」「取消固定机位」（`pinShot` / `unpinShot`，带提示）；卡片里改机位位置、看向、焦段、横滚写成绝对画面（`setPinnedKeyPose`）。
+    - 固定机位的镜头段不能跟踪、不能画轨迹（提示原因）；机位上的跟踪分给各镜头段时跳过固定机位；取景窗里固定机位不显示跟踪。
+  - `src/cameraKeyEditor.vue`：固定机位关键点显示机位位置、看向（x、y、z，米，可直接改数）、焦段、横滚，隐藏转向、俯仰；底部「取消固定机位」按钮；普通关键点底部「固定机位」按钮（悬停说明会做什么）。
+  - `src/performanceTimeline.vue`：固定机位关键点画成中间带圆点的菱形，提示「固定机位关键点：记住这一刻的机位位置、朝向和焦段」。
+  - `i18n/*.json`：新文案的 22 种语言。
+  - 测试 `tests/cameraDocument.pinned.test.ts`：`applyPinnedKeyGesture` 的飞行、转向、变焦、横滚和“普通镜头段先固定再改”。

@@ -531,6 +531,31 @@ export function setPinnedKeyPose<T extends CameraTake>(take: T, keyId: string, p
   return normalizePinnedTake({ ...take, keys });
 }
 /**
+ * C2D: 取景窗里的一次调整（from→to，取景窗看到的画面）记到固定机位的一个关键点上：
+ * 机位平移同样的距离；视线按同样的左右、上下角度转（俯仰最多±88°），注视点离机位的距离不变——平移、飞行时视线方向不变，
+ * 注视点跟着一起平移；焦段乘以同样的倍率；横滚加上同样的角度（关键点上的横滚是绝对角度，可以超过一圈）。
+ * 用差值而不是直接写to，播放头不正好在关键点上、或者画面里有手持晃动时也不会跳。不是固定机位、找不到关键点时原样返回。
+ */
+export function applyPinnedKeyGesture<T extends CameraTake>(take: T, keyId: string, from: CameraFraming, to: CameraFraming): T {
+  const key = getPinnedKeys(take).find(item => item.id === keyId);
+  if (!key) return take;
+  const move = difference(to.position, from.position);
+  const position = added(key.position, move);
+  const angles = (forward: Vector) => ({ yaw: Math.atan2(forward.x, -forward.z), pitch: Math.asin(Math.min(1, Math.max(-1, forward.y))) });
+  const before = angles(getCameraBasis(from).forward), after = angles(getCameraBasis(to).forward);
+  const yaw = Math.atan2(Math.sin(after.yaw - before.yaw), Math.cos(after.yaw - before.yaw)), pitch = after.pitch - before.pitch;
+  let target = added(key.target, move);
+  if (Math.abs(yaw) > 1e-9 || Math.abs(pitch) > 1e-9) {
+    const offset = difference(key.target, key.position), distance = length(offset);
+    const own = angles(normalized(offset));
+    const limit = 88 * Math.PI / 180;
+    const nextYaw = own.yaw + yaw, nextPitch = Math.min(limit, Math.max(-limit, own.pitch + pitch));
+    target = added(position, scaled({ x: Math.cos(nextPitch) * Math.sin(nextYaw), y: Math.sin(nextPitch), z: -Math.cos(nextPitch) * Math.cos(nextYaw) }, distance));
+  }
+  const zoom = to.focalLength / from.focalLength;
+  return setPinnedKeyPose(take, keyId, { position, target, focalLength: key.focal * (Number.isFinite(zoom) && zoom > 0 ? zoom : 1), roll: key.roll + wrapRoll((to.roll ?? 0) - (from.roll ?? 0)) });
+}
+/**
  * 固定机位：在at（0–1）处加一个关键点，画面取这一刻插值出来的位置、注视点、焦段、横滚，加上后这一刻的画面不跳。
  * 注意：单调三次插值的斜率看前后关键点，加点后相邻两段中间的走法可能略有变化（和手控运镜台一样），各关键点上的画面不变。
  * 那一刻已有关键点（相差不到0.0001）或已满64个时原样返回。

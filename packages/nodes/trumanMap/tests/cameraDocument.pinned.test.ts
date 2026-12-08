@@ -4,7 +4,7 @@
 import { describe, expect, test } from "bun:test";
 import goldens from "./fixtures/pinnedGoldens.json";
 import {
-  addPinnedKey, applyTakeAngle, applyTakeMove, applyTakeSize, cameraShotSchema, cameraTrackSchema, getCameraFov, getCameraTrackingAt,
+  addPinnedKey, applyPinnedKeyGesture, applyTakeAngle, flyCamera, lookCamera, rollCamera, zoomCamera, applyTakeMove, applyTakeSize, cameraShotSchema, cameraTrackSchema, getCameraFov, getCameraTrackingAt,
   getPinnedPose, getShotKeyValues, getShotRoutePoints, isPinnedShot, movePinnedKey, pinShot, reframeCameraTake, removePinnedKey,
   sampleCameraTake, samplePinnedPoses, sampleSceneCamera, setFilmFormat, setPinnedKeyPose, splitCameraShot, unpinShot, updateCameraTake,
   type CameraPose, type CameraShot, type FilmFormat, type SceneCamera, type ShotKey,
@@ -365,6 +365,64 @@ describe("editing helpers", () => {
     expectVec(route[0]!, { x: 0, y: 1.6, z: 6 }, "start", 1e-12);
     expectVec(route[8]!, { x: 2.5, y: 2.2, z: 3 }, "end", 1e-12);
     expect(getShotRoutePoints({ frame: pinned().frame })).toBeUndefined();
+  });
+});
+
+describe("viewfinder gestures on a pinned key (applyPinnedKeyGesture)", () => {
+  const view = (shot: CameraShot, at: number) => toFrame(sampleCameraTake(shot, at));
+  const toFrame = (pose: CameraPose) => ({ position: pose.position, target: pose.target, focalLength: pose.focalLength, ...(pose.roll ? { roll: pose.roll } : {}) });
+  test("fly moves position and target together, look direction kept", () => {
+    const shot = pinned();
+    const from = view(shot, 0.3);
+    const to = flyCamera(from, 1.5, -0.5, 0.25);
+    const result = applyPinnedKeyGesture(shot, "k1", from, to);
+    const move = minus(to.position, from.position);
+    const key = result.keys!.find(item => item.id === "k1")!, old = shot.keys![1]!;
+    expectVec(key.position!, { x: old.position!.x + move.x, y: old.position!.y + move.y, z: old.position!.z + move.z }, "position", 1e-9);
+    expectVec(minus(key.target!, key.position!), minus(old.target!, old.position!), "look offset", 1e-9);
+    expect(key.focal).toBe(old.focal);
+    expect(key.roll).toBe(old.roll);
+    expect(result.keys!.filter(item => item.id !== "k1")).toEqual(shot.keys!.filter(item => item.id !== "k1"));
+    expect(cameraShotSchema.safeParse(result).success).toBe(true);
+  });
+  test("turning rotates the target around the position and keeps its distance", () => {
+    const shot = pinned();
+    const from = view(shot, 0.65);
+    const to = lookCamera(from, 20 * Math.PI / 180, -10 * Math.PI / 180);
+    const key = applyPinnedKeyGesture(shot, "k2", from, to).keys!.find(item => item.id === "k2")!, old = shot.keys![2]!;
+    expectVec(key.position!, old.position!, "position", 1e-12);
+    const offset = minus(key.target!, key.position!), before = minus(old.target!, old.position!);
+    expectNear(Math.hypot(offset.x, offset.y, offset.z), Math.hypot(before.x, before.y, before.z), "distance", 1e-9);
+    const yaw = (v: V) => Math.atan2(v.x, -v.z) * 180 / Math.PI, pitch = (v: V) => Math.asin(unit(v).y) * 180 / Math.PI;
+    expectNear(yaw(offset) - yaw(before), 20, "yaw", 1e-6);
+    expectNear(pitch(offset) - pitch(before), -10, "pitch", 1e-6);
+    // 播放头正好在关键点上时，结果就是取景窗里看到的画面。
+    expectVec(unit(offset), unit(minus(to.target, to.position)), "matches the viewfinder", 1e-9);
+  });
+  test("wheel scales the focal, Q/E adds roll (absolute, past a full turn)", () => {
+    const shot = { ...pinned(), keys: pinned().keys!.map(key => key.id === "k3" ? { ...key, roll: 350 } : key) };
+    const from = view(shot, 1);
+    const zoomed = applyPinnedKeyGesture(shot, "k3", from, zoomCamera(from, 1.5)).keys!.find(item => item.id === "k3")!;
+    expectNear(zoomed.focal, 60, "focal", 1e-9);
+    expect(zoomed.position).toEqual(shot.keys![3]!.position!);
+    const rolled = applyPinnedKeyGesture(shot, "k3", from, rollCamera(from, 25)).keys!.find(item => item.id === "k3")!;
+    expectNear(rolled.roll, 375, "roll", 1e-6);
+  });
+  test("a key on a plain shot: pinShot then the gesture, in one edit", () => {
+    const shot = oldShot();
+    const from = view(shot, 0.3);
+    const to = flyCamera(from, 1, 0, 0);
+    const result = applyPinnedKeyGesture(pinShot(shot, { createId: () => crypto.randomUUID() }), "a", from, to);
+    expect(isPinnedShot(result)).toBe(true);
+    expect(cameraShotSchema.safeParse(result).success).toBe(true);
+    expectVec(getPinnedPose(result, 0.3)!.position, to.position, "moved key", 1e-9);
+    expectVec(getPinnedPose(result, 0.8)!.position, sampleCameraTake(shot, 0.8).position, "other key unchanged", 1e-9);
+  });
+  test("not pinned or unknown key: unchanged", () => {
+    const shot = pinned(), from = view(shot, 0), to = flyCamera(from, 1, 0, 0);
+    expect(applyPinnedKeyGesture(shot, "nope", from, to)).toBe(shot);
+    const plain = oldShot();
+    expect(applyPinnedKeyGesture(plain, "a", from, to)).toBe(plain);
   });
 });
 
