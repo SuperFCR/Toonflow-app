@@ -142,3 +142,74 @@ describe("desk draft", () => {
     expect(ce.loadDeskDraft("p1", "B01_S02")).toBeNull();
   });
 });
+
+// 「准备调机位」 of a Stage 03 V4 previs: POST previsSnapshot starts the free job stage03_v4_snapshot; the card and the
+// stage bar wait for it with waitC2dJob and show the sidecar's message.
+describe("preparePrevisSnapshot", () => {
+  const snapJob = (status: string, result: unknown, jobId = "s1") => ({
+    jobId, projectId: "p1", jobType: "stage03_v4_snapshot", targetId: "p1", title: "准备调机位", status, progress: 100, message: "", result, error: null, createdAt: 0, updatedAt: 0,
+  });
+  const ready = {
+    ok: true, stage: "snapshot", errorCode: null, exitCode: 0, message: "已准备好调机位（免费，没有调用 AI）：2/3 个镜头可以调",
+    snapshot: { ok: true, code: null, shots: 3, editable_shots: ["B01_S01", "B01_S02"], mismatched_shots: { B01_S03: "rows differ" } },
+  };
+
+  test("starts the job, waits for it and returns the sidecar's message", async () => {
+    let polls = 0;
+    answerWith(call => {
+      if (routes(call) === "previsSnapshot") return { code: 200, data: { ok: true, job: snapJob("queued", null) } };
+      // The first jobs read looks for a running snapshot job (none), the next ones follow the started job.
+      polls++;
+      return { code: 200, data: { jobs: polls === 1 ? [] : [snapJob(polls < 3 ? "running" : "succeeded", polls < 3 ? null : ready)] } };
+    });
+    const outcome = await ce.preparePrevisSnapshot("p1", { intervalMs: 1 });
+    expect(outcome).toEqual({ editable: 2, shots: 3, message: ready.message });
+    const posts = calls.filter(call => call.method === "POST");
+    expect(posts.map(call => [routes(call), call.body])).toEqual([["previsSnapshot", { projectId: "p1" }]]);
+  });
+
+  test("a snapshot job already running is followed, not started again", async () => {
+    answerWith(() => ({ code: 200, data: { jobs: [snapJob(calls.length > 2 ? "succeeded" : "running", calls.length > 2 ? ready : null, "s9")] } }));
+    expect((await ce.preparePrevisSnapshot("p1", { intervalMs: 1 })).editable).toBe(2);
+    expect(calls.every(call => call.method === "GET" && routes(call) === "jobs")).toBe(true);
+  });
+
+  test("a job that could not prepare and a refused start throw with the sidecar's message", async () => {
+    const unavailable = { ok: false, stage: "snapshot", errorCode: "snapshot_unavailable", exitCode: 16, snapshot: { ok: false, code: "snapshot_unavailable" },
+      message: "没法免费准备调机位：03 预演的缓存不完整，要重新出一次预演（会调用 AI）后才能调机位" };
+    let polls = 0;
+    answerWith(call => routes(call) === "previsSnapshot"
+      ? { code: 200, data: { ok: true, job: snapJob("queued", null) } }
+      : { code: 200, data: { jobs: ++polls === 1 ? [] : [snapJob("succeeded", unavailable)] } });
+    expect((await ce.preparePrevisSnapshot("p1", { intervalMs: 1 }).catch(e => e)).message).toBe(unavailable.message);
+
+    const busy = "03 预演正被别的任务改动，请稍后重试";
+    answerWith(call => routes(call) === "previsSnapshot"
+      ? { code: 409, data: { ok: false, errorCode: "stage03_busy" }, message: busy }
+      : { code: 200, data: { jobs: [] } });
+    const err = await ce.preparePrevisSnapshot("p1", { intervalMs: 1 }).catch(e => e);
+    expect([err.message, err.errorCode]).toEqual([busy, "stage03_busy"]);
+  });
+});
+
+describe("V4 apply refusals", () => {
+  test("every V4 code has a plain Chinese label; unknown codes fall back", () => {
+    expect(ce.previsApplyErrorLabel("v4_replan")).toBe("V4 预演项目暂不支持单镜重排，请改用调机位或重跑 03");
+    expect(ce.previsApplyErrorLabel("fov_out_of_range")).toBe("视角超出 03 支持的范围");
+    for (const code of ["v4_snapshot_missing", "v4_snapshot_stale", "snapshot_mismatch", "camera_gate_failed", "v4_oner_span"]) {
+      expect(ce.previsApplyErrorLabels[code]).toMatch(/[一-鿿]/);
+    }
+    expect(ce.previsApplyErrorLabel("something_new")).toBe("更新预演失败");
+  });
+
+  test("camera_gate_failed shows the sidecar's message, which names the failed check", async () => {
+    const gate = { ok: false, stage: "apply", errorCode: "camera_gate_failed", apply: { error_code: "camera_gate_failed" },
+      message: "新机位没通过 03 预演的硬检查（镜头穿墙：B01_S02），没有写入任何文件" };
+    answerWith(call => ({
+      fixImpact: { code: 200, data: impact("t1") },
+      previsApply: { code: 200, data: { ok: true, job: { jobId: "j1" } } },
+      jobs: { code: 200, data: job("succeeded", gate) },
+    } as Record<string, Envelope>)[routes(call)]!);
+    expect((await ce.applyDeskPath("p1", "B01_S02", "save", PATH, { intervalMs: 1 }).catch(e => e)).message).toBe(gate.message);
+  });
+});

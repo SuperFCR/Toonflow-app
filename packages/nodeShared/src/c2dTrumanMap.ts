@@ -1,6 +1,7 @@
 import { computed, onScopeDispose, shallowRef, toValue, watch, type MaybeRefOrGetter, type WatchSource } from "vue";
 import { c2dErrorText, c2dGet, c2dPost } from "./c2dClient";
 import type { DeskInterpolation, DeskIssue, DeskKeyframe } from "./c2dCameraEdit";
+import { needsCameraPrepare } from "./c2dWhitebox";
 
 // The free TrumanMap scene board of a 03 location (sidecar monitor/studio_sidecar/trumanmap_bridge.py). The sidecar
 // seeds each version (g1, g2 …) once from 03; the stage bar hosts the editor (c2dStageBar.vue, event c2dOpenTrumanMap).
@@ -38,6 +39,11 @@ export type TrumanMapStatus = {
   projectId: string;
   /** Set (Chinese) when no board can be opened for this project at all; `locations` is then empty. */
   unavailableReason: string | null;
+  /**
+   * The same as a code: v4_snapshot_missing / v4_snapshot_stale (a Stage 03 V4 previs needs 「准备调机位」 first, see
+   * needsCameraPrepare), overlay (read-only archive), null otherwise; missing on older sidecars.
+   */
+  unavailableCode?: string | null;
   locations: TrumanMapLocation[];
 };
 
@@ -212,6 +218,15 @@ export function emitC2dTrumanMapChanged(projectId: string) {
 }
 
 /**
+ * A story frame's 「准备调机位」 ({projectId}): the stage bar runs the free snapshot job of a Stage 03 V4 previs
+ * (preparePrevisSnapshot), says how it went and reloads the canvas and this status, so the board buttons turn on.
+ */
+export const CAMERA_PREPARE_EVENT = "c2dPrepareCameraEdit";
+export function emitC2dPrepareCameraEdit(projectId: string) {
+  window.dispatchEvent(new CustomEvent(CAMERA_PREPARE_EVENT, { detail: { projectId } }));
+}
+
+/**
  * Reactive status of one project for a card. Loaded when the card mounts, reloaded when `reloadWhen` changes (a story
  * frame passes its node data, which a canvas sync replaces) and on TRUMANMAP_CHANGED_EVENT; the frames of one canvas
  * share each request.
@@ -261,15 +276,20 @@ export type TrumanMapEntry = {
   parts: number;
   /** Why the button is off (Chinese): no 03 location for the scene, no board possible, status not read yet. */
   disabledReason: string | null;
+  /** The board is off only until a free 「准备调机位」 runs (Stage 03 V4 previs): the button offers that instead. */
+  needsPrepare: boolean;
 };
 
 /** The buttons of a story frame, in the frame's scene order and the status's location (03 time) order. */
 export function trumanMapEntries(entry: TrumanMapStatusEntry | null, sceneIds: readonly string[]): TrumanMapEntry[] {
   const status = entry?.status ?? null;
   const off = status ? status.unavailableReason || NO_STAGE03_ZH : entry?.error || STATUS_LOADING_ZH;
+  const needsPrepare = needsCameraPrepare(status?.unavailableCode);
   return sceneIds.flatMap((sceneId): TrumanMapEntry[] => {
     const found = status?.locations.filter(loc => loc.sceneIds.includes(sceneId)) ?? [];
-    if (!found.length) return [{ key: sceneId, sceneId, location: null, part: 1, parts: 1, disabledReason: off }];
-    return found.map((location, i) => ({ key: `${sceneId}:${location.locationId}`, sceneId, location, part: i + 1, parts: found.length, disabledReason: null }));
+    if (!found.length) return [{ key: sceneId, sceneId, location: null, part: 1, parts: 1, disabledReason: off, needsPrepare }];
+    return found.map((location, i) => ({
+      key: `${sceneId}:${location.locationId}`, sceneId, location, part: i + 1, parts: found.length, disabledReason: null, needsPrepare: false,
+    }));
   });
 }

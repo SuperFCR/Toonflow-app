@@ -205,3 +205,35 @@ describe("frame buttons", () => {
     expect(tm.trumanMapEntries(null, [])).toEqual([]);
   });
 });
+
+// A Stage 03 V4 previs without a usable snapshot: the board buttons offer 「准备调机位」 (the stage bar runs it).
+describe("V4 previs: 准备调机位", () => {
+  const v4 = (unavailableCode: string | null, reason: string | null) => ({
+    status: { projectId: "p1", unavailableReason: reason, unavailableCode, locations: [] }, error: null, loading: false,
+  });
+
+  test("missing or stale snapshot: every scene's button needs the prepare step and says why", () => {
+    const missing = tm.trumanMapEntries(v4("v4_snapshot_missing", "还没准备调机位：先点「准备调机位」（免费，不调用 AI）"), ["S01", "S02"]);
+    expect(missing.map(e => [e.sceneId, e.needsPrepare, e.disabledReason])).toEqual([
+      ["S01", true, "还没准备调机位：先点「准备调机位」（免费，不调用 AI）"],
+      ["S02", true, "还没准备调机位：先点「准备调机位」（免费，不调用 AI）"],
+    ]);
+    expect(tm.trumanMapEntries(v4("v4_snapshot_stale", "03 预演在准备调机位之后又改过"), ["S01"])[0].needsPrepare).toBe(true);
+  });
+
+  test("a read-only archive, an older sidecar (no code) and a ready board do not offer it", () => {
+    expect(tm.trumanMapEntries(v4("overlay", "暂不支持：当前为只读存档"), ["S01"])[0].needsPrepare).toBe(false);
+    expect(tm.trumanMapEntries(v4(null, null), ["S01"])[0].needsPrepare).toBe(false);
+    const ready = { status: { projectId: "p1", unavailableReason: null, unavailableCode: null, locations: [location("S01", ["S01"])] }, error: null, loading: false };
+    expect(tm.trumanMapEntries(ready, ["S01"])[0]).toMatchObject({ needsPrepare: false, disabledReason: null });
+  });
+
+  test("the story frame's click goes to the stage bar as one event", () => {
+    const seen: unknown[] = [];
+    const listener = (ev: Event) => seen.push((ev as CustomEvent).detail);
+    window.addEventListener(tm.CAMERA_PREPARE_EVENT, listener);
+    tm.emitC2dPrepareCameraEdit("p1");
+    window.removeEventListener(tm.CAMERA_PREPARE_EVENT, listener);
+    expect(seen).toEqual([{ projectId: "p1" }]);
+  });
+});

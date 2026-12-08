@@ -40,7 +40,25 @@ export type WhiteboxIssue = { code: string; severity: WhiteboxIssueSeverity; sta
 export type WhiteboxAutoCorrection = { action: string; factor: number | null };
 
 export type CameraEditState = "none" | "pending" | "applied" | "stale";
-export type CameraEditReason = "not_web" | "overlay" | "level_l1_l2" | "no_stage03" | "v4_previs";
+/**
+ * Why a shot's camera cannot be hand-set. v4_previs comes only from sidecars older than the V4 camera edit; newer ones
+ * send the v4_snapshot_* / v4_oner_span codes for a Stage 03 V4 previs instead.
+ */
+export type CameraEditReason =
+  | "not_web"
+  | "overlay"
+  | "level_l1_l2"
+  | "no_stage03"
+  | "v4_previs"
+  | "v4_snapshot_missing"
+  | "v4_snapshot_stale"
+  | "v4_snapshot_mismatch"
+  | "v4_oner_span";
+/** V4 previs reasons a free 「准备调机位」 (POST previsSnapshot) clears; trumanMapStatus.unavailableCode uses them too. */
+export const CAMERA_PREPARE_REASONS: readonly string[] = ["v4_snapshot_missing", "v4_snapshot_stale"];
+export function needsCameraPrepare(reason: string | null | undefined) {
+  return Boolean(reason) && CAMERA_PREPARE_REASONS.includes(reason!);
+}
 export type CameraPatchSource = "desk" | "ai_replan_note";
 /** Hand-set camera path of one shot (Stage 03 patch file vs. the rendered whitebox). */
 export type BeatCameraEdit = {
@@ -156,6 +174,11 @@ export const whiteboxTerms = {
   },
   fixSegment: { zh: "返修本段", en: "Revise segment" },
   cameraEditUnavailable: { zh: "调机位不可用", en: "Camera edit unavailable" },
+  // 「准备调机位」 (POST previsSnapshot): a Stage 03 V4 previs needs it once before its cameras can be edited.
+  cameraPrepare: { zh: "准备调机位（免费，不调用 AI）", en: "Prepare camera editing (free, no AI)" },
+  cameraPrepareRunning: { zh: "正在准备调机位…", en: "Preparing camera editing…" },
+  cameraPrepareDone: { zh: "已准备好调机位，可以调 {n} 个镜头", en: "Camera editing is ready for {n} shots" },
+  cameraPrepareFailed: { zh: "准备调机位没做成", en: "Preparing camera editing failed" },
   cameraSource: { zh: "机位来源", en: "Camera source" },
   applyFree: { zh: "应用并更新预演", en: "Apply & update previs" },
   clearFree: { zh: "恢复自动机位", en: "Reset to auto camera" },
@@ -199,6 +222,16 @@ export const cameraEditReasonTerms: Record<CameraEditReason, Term> = {
   level_l1_l2: { zh: "本镜由文字提示词控制，预演机位不参与视频生成，调整机位无效", en: "This shot is controlled by text only; its previs does not affect video, so camera edit has no effect" },
   no_stage03: { zh: "尚未生成 03 预演", en: "No 03 previs yet" },
   v4_previs: { zh: "暂不支持：当前项目的预演由新版引擎生成，暂不支持调机位", en: "Not supported yet: this project's previs was made by the new engine, whose camera can't be edited yet" },
+  v4_snapshot_missing: {
+    zh: "这个项目的 03 是 V4 预演，调机位前要先准备一次（免费，不调用 AI）",
+    en: "This project's 03 is a V4 previs: prepare it once before editing cameras (free, no AI)",
+  },
+  v4_snapshot_stale: { zh: "03 已重新生成，需要重新准备调机位", en: "03 was made again: prepare camera editing again" },
+  v4_snapshot_mismatch: {
+    zh: "这一镜和已交付的 03 结果对不上，暂不能调机位，重跑 03 后可调",
+    en: "This shot does not match the delivered 03 result, so its camera can't be edited until 03 runs again",
+  },
+  v4_oner_span: { zh: "这一镜属于一镜到底段，暂不支持调机位", en: "This shot is part of a one-take span; its camera can't be edited" },
 };
 
 // not_web also covers old offline preview projects (written by the removed offline mode), which are not Blender.
@@ -213,6 +246,10 @@ export const cameraStaleReasonTerms: Record<string, Term> = {
   shot_missing: { zh: "镜头已不存在", en: "The shot no longer exists" },
   level_not_rendered: { zh: "这一镜已改成只用文字控制，白模不再影响视频", en: "The shot is now controlled by text only; its blockout no longer reaches the video" },
   invalid: { zh: "记录不合法", en: "Invalid record" },
+  // Stage 03 V4 previs (lib/c2d/stage03_previs/v4_camera_common.stale_reason).
+  fov_out_of_range: { zh: "视角超出 03 支持的范围", en: "The field of view is outside what 03 supports" },
+  v4_oner_span: { zh: "这一镜属于一镜到底段", en: "The shot is part of a one-take span" },
+  ai_repaired: { zh: "03 的自动修复改动了这一镜的机位", en: "03's automatic repair changed this shot's camera" },
 };
 
 export const cameraSourceTerms: Record<WhiteboxCameraSource | CameraPatchSource, Term> = {
