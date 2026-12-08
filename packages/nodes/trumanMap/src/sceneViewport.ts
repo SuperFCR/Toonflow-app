@@ -1553,7 +1553,8 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
     const y = locked ? event.movementY : event.clientY - look.y;
     look.x = event.clientX;
     look.y = event.clientY;
-    const elapsed = look.moveAt === undefined ? 16 : Math.max(1, event.timeStamp - look.moveAt);
+    // 间隔最多按100毫秒算：锁定时鼠标不动就没有事件，停顿后的第一次事件不能因为空闲时间长就放宽限额。
+    const elapsed = look.moveAt === undefined ? 16 : Math.min(100, Math.max(1, event.timeStamp - look.moveAt));
     look.moveAt = event.timeStamp;
     if (!x && !y) return;
     if (locked && look.skipLocked) { look.skipLocked = false; return; }

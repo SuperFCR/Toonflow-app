@@ -509,7 +509,7 @@ function jumpKeyframe(direction: -1 | 1) {
 /** A finished gesture on a keyframe rewrites that keyframe; elsewhere the pose waits for K. */
 function commitEdit() {
   const pose = live.value;
-  if (!pose || dragKind.value || heldKeys.size || gizmoDragging || wheelPending) return;
+  if (!pose || busy.value || dragKind.value || heldKeys.size || gizmoDragging || wheelPending) return;
   const at = keyframeAtPlayhead.value;
   if (at < 0) return;
   live.value = null;
@@ -532,6 +532,7 @@ let dragX = 0;
 let dragY = 0;
 let wheelTimer: ReturnType<typeof setTimeout> | undefined;
 let wheelPending = 0;
+let wheelCommitDue = false;
 let wheelZoom = false;
 let lastWheelTime = 0;
 
@@ -603,20 +604,31 @@ function stepWheel(now: number) {
   const ms = Math.min(50, Math.max(0, now - lastWheelTime));
   lastWheelTime = now;
   applyWheel(Math.abs(wheelPending) < 1 ? wheelPending : wheelPending * (1 - Math.exp(-ms / 45)));
-  if (!wheelPending) wheelTimer = setTimeout(commitEdit, 160);
+  if (!wheelPending) {
+    wheelCommitDue = true;
+    wheelTimer = setTimeout(() => {
+      wheelCommitDue = false;
+      commitEdit();
+    }, 160);
+  }
 }
 
 /** Finish an eased wheel move on the frame it started on (committed there) before the playhead or play state changes. */
 function settleWheel() {
-  if (!wheelPending) return;
-  applyWheel(wheelPending);
-  clearTimeout(wheelTimer);
+  if (!wheelPending && !wheelCommitDue) return;
+  if (busy.value) {
+    dropWheel();
+    return;
+  }
+  if (wheelPending) applyWheel(wheelPending);
+  dropWheel();
   commitEdit();
 }
 
 /** Forget an eased wheel move whose keyframes or desk are being replaced. */
 function dropWheel() {
   wheelPending = 0;
+  wheelCommitDue = false;
   clearTimeout(wheelTimer);
 }
 
@@ -1087,6 +1099,7 @@ onBeforeUnmount(() => {
 });
 
 async function beforeClose(done: () => void) {
+  settleWheel();
   const reasons: string[] = [];
   if (busy.value) reasons.push("重做预演还在后台进行，关掉窗口不会停止它，进度会显示在顶部阶段栏右侧。");
   if (dirty.value || unsavedPose.value) reasons.push("有未应用的草稿：关键帧留在本机浏览器里，下次打开本镜会提示恢复（未按 K 记下的机位会丢失）。");
@@ -1123,6 +1136,7 @@ async function startFilm() {
 }
 
 function handBack() {
+  settleWheel();
   if (!canUsePath.value) return;
   emit("next", { keyframes: cloneKeyframes(keyframes.value), interpolation: interpolation.value });
 }
@@ -1154,6 +1168,7 @@ function confirmMarked(callIds: string[]) {
 }
 
 async function runApply(action: "save" | "clear") {
+  settleWheel();
   if (!desk.value || busy.value) return;
   if (action === "save" && !canApply.value) return;
   busy.value = true;
