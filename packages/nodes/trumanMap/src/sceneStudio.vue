@@ -2791,6 +2791,16 @@ function pickProgramCamera(id: string, time: number) {
   const front = getTopShotFront(studioCameras.value) + 1;
   if (changeCamera({ ...camera, shots: camera.shots?.map(item => item.id === shot.id ? { ...item, front } : item) })) focusCamera(id, shot.id);
 }
+/** C2D: 场景里拖了固定机位关键点的圆点：机位挪到position，注视点跟着平移（视线方向不变），并选中这个关键点。 */
+function moveCameraKeyPosition(id: string, shotId: string, keyId: string, position: Vector3Value) {
+  const moved = writePinnedShot(id, shotId, take => {
+    const key = take.keys?.find(item => item.id === keyId);
+    if (!key?.position || !key.target) return take;
+    const target = { x: key.target.x + position.x - key.position.x, y: key.target.y + position.y - key.position.y, z: key.target.z + position.z - key.position.z };
+    return setPinnedKeyPose(take, keyId, { position, target });
+  }, "");
+  if (moved) selectShotKey(id, shotId, keyId);
+}
 /** 拖动轨迹改完形状。 */
 function editCameraPath(id: string, shotId: string, points: Vector3Value[]) {
   const camera = getStoredCamera(id);
@@ -5108,7 +5118,7 @@ function mountViewport() {
     viewport = createSceneViewport(canvas.value, { document: viewportDocument(), loadModel: props.loadModel, showHelpers: false, canSelect: () => !locked.value,
       onWorldTimeChange: time => { if (!disposed) worldTime.value = time; },
       onLifeStatus: status => { if (!disposed) lifeStatus.value = status; },
-      onCameraSelect: pickCamera, onCameraTransform: transformCamera, onCameraPathDraw: drawCameraPath, onCameraPathEdit: editCameraPath, onCameraAnchorSelect: anchor => { cameraAnchor.value = anchor ?? undefined; }, onCameraAnchorScreen: screen => { cameraAnchorScreen.value = screen; },
+      onCameraSelect: pickCamera, onCameraTransform: transformCamera, onCameraPathDraw: drawCameraPath, onCameraPathEdit: editCameraPath, onCameraKeyMove: moveCameraKeyPosition, onCameraKeyPick: (id, shotId, keyId) => selectShotKey(id, shotId, keyId), onCameraAnchorSelect: anchor => { cameraAnchor.value = anchor ?? undefined; }, onCameraAnchorScreen: screen => { cameraAnchorScreen.value = screen; },
       onFilmPreviewChange: active => { if (!disposed) filmPreview.value = active; },
       onPerformanceSelect: selectPerformance,
       onPerformanceMove: movePerformancePoint,

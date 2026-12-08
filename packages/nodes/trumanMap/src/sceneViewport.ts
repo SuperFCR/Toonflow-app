@@ -25,8 +25,8 @@ import { advanceSceneTime, getSceneTime } from "./worldTime";
 import { createWorldCelestials } from "./worldCelestials";
 import { createWorldLife } from "./worldLife";
 import { createSceneCameras, type EditedCameraPath } from "./sceneCameras";
-import { applyHandheld, curveSteps, getCameraTrackingAt, filmAspect, filmFormats, getFilmSize, setFilmFormat, getCameraFov, getCameraShotAt, getCamerasDuration, getPathCurve, getProgramCamera, minFilmSeconds, sampleSceneCamera, smoothStroke, toPathAnchors, trackingDefaults } from "./cameraDocument";
-import type { CameraFraming, CameraPose, CameraTracking, PathPoint, SceneCamera } from "./cameraDocument";
+import { getShotRoutePoints, isPinnedShot, setPinnedKeyPose, applyHandheld, curveSteps, getCameraTrackingAt, filmAspect, filmFormats, getFilmSize, setFilmFormat, getCameraFov, getCameraShotAt, getCamerasDuration, getPathCurve, getProgramCamera, minFilmSeconds, sampleSceneCamera, smoothStroke, toPathAnchors, trackingDefaults } from "./cameraDocument";
+import type { CameraFraming, CameraPose, CameraShot, CameraTracking, PathPoint, SceneCamera } from "./cameraDocument";
 import { encodeCanvas } from "./exportBundle";
 import { createPerformanceOverlay, matchWalkSegments, type PerformanceLabel, type RouteWalk } from "./performanceOverlay";
 import { getClipRoute } from "./performanceClips";
@@ -74,6 +74,10 @@ type ViewportOptions = {
   onCameraPathDraw?: (id: string, points: Vector3Value[]) => void;
   /** 拖动轨迹改形状后的整条新轨迹。 */
   onCameraPathEdit?: (id: string, shotId: string, points: PathPoint[]) => void;
+  /** C2D: 拖动了固定机位关键点的圆点：position是这个关键点新的机位位置（注视点由宿主跟着平移）。 */
+  onCameraKeyMove?: (id: string, shotId: string, keyId: string, position: Vector3Value) => void;
+  /** C2D: 点了固定机位关键点的圆点（没拖动）：选中这个关键点。 */
+  onCameraKeyPick?: (id: string, shotId: string, keyId: string) => void;
   /** 点选了轨迹锚点（null为取消）；screen是选中锚点在画布上的位置，用来摆锚点卡片。 */
   onCameraAnchorSelect?: (anchor: { id: string; shotId: string; index: number } | null) => void;
   onCameraAnchorScreen?: (screen: { x: number; y: number } | null) => void;
@@ -319,7 +323,8 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
   let cameraPathDrawing: string | null = null;
   // ACT: 改轨迹靠锚点：拖锚点挪位置；拖锚点之间的线就在那里加一个锚点并拖动；双击锚点删掉它。
   // lift为true时拖的是空中的锚点，只改高度；否则拖的是地上的点，只改水平位置（离地高度不变）。
-  let pathEdit: { id: string; shotId: string; pointer: number; anchors: PathPoint[]; index: number; origin: PathPoint; plane: Plane; start: Vector3; screen: Vector2; changed: boolean; lift: boolean; preview?: readonly Vector3Value[] } | undefined;
+  // C2D: pinned是在拖固定机位关键点的圆点（anchors是各关键点的机位位置，keyIds与之一一对应）。
+  let pathEdit: { id: string; shotId: string; pointer: number; anchors: PathPoint[]; index: number; origin: PathPoint; plane: Plane; start: Vector3; screen: Vector2; changed: boolean; lift: boolean; preview?: readonly Vector3Value[]; pinned?: { shot: CameraShot; keyIds: string[] } } | undefined;
   let anchorSelected: { id: string; shotId: string; index: number } | undefined;
   let anchorScreen: { x: number; y: number } | null = null;
   let pathHover = false;
@@ -331,6 +336,25 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
     let anchors = anchorCache.get(path);
     if (!anchors) { anchors = toPathAnchors(path); anchorCache.set(path, anchors); }
     return anchors;
+  }
+  // C2D: 固定机位在场景里每个关键点画一个圆点（最多48个，和轨迹锚点共用把手），按时间排好，圆点就是关键点上的机位位置。
+  const pinnedCache = new WeakMap<CameraShot, { anchors: PathPoint[]; keyIds: string[] }>();
+  function pinnedAnchors(shot: CameraShot | undefined) {
+    if (!shot || !isPinnedShot(shot)) return undefined;
+    let entry = pinnedCache.get(shot);
+    if (!entry) {
+      const keys = [...shot.keys!].sort((a, b) => a.at - b.at).slice(0, 48);
+      entry = { anchors: keys.map(key => ({ ...key.position! })), keyIds: keys.map(key => key.id) };
+      pinnedCache.set(shot, entry);
+    }
+    return entry;
+  }
+  /** C2D: 把固定机位的一个关键点挪到position（注视点跟着平移，视线方向不变）后的这段镜头。 */
+  function withPinnedKeyAt(shot: CameraShot, keyId: string, position: Vector3Value): CameraShot {
+    const key = shot.keys?.find(item => item.id === keyId);
+    if (!key?.position || !key.target) return shot;
+    const target = { x: key.target.x + position.x - key.position.x, y: key.target.y + position.y - key.position.y, z: key.target.z + position.z - key.position.z };
+    return setPinnedKeyPose(shot, keyId, { position, target });
   }
   // 云台跟踪的滤波状态（每台机位一份）：yaw/pitch是镜头此刻实际朝向，subject是跟拍时平滑后的目标位置。
   const gimbals = new Map<string, { time: number; key: string; yaw: number; pitch: number; subject: Vector3; center: Vector3; velocity: Vector3; offset: Vector3; out: CameraFraming }>();
@@ -1293,17 +1317,20 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
       const shot = cameraShotSelected?.id === edited.id ? edited.shots?.find(item => item.id === cameraShotSelected!.shotId) : undefined;
       const editing = pathEdit?.id === edited.id ? pathEdit : undefined;
       const drawing = cameraDrag?.id === edited.id ? cameraDrag.smooth : editing?.preview;
-      const anchors = cameraDrag?.stroke ? undefined : editing?.anchors ?? (shot?.path ? pathAnchors(shot.path) : undefined);
+      const pinned = pinnedAnchors(shot);
+      const anchors = cameraDrag?.stroke ? undefined : editing?.anchors ?? (shot?.path ? pathAnchors(shot.path) : pinned?.anchors);
       // 机位高高在上（太空、高空）时不在远处地面上画圈，用取景窗的「画轨迹」。
       const groundY = getTerrainHeight(currentTerrain(), pose.position.x, pose.position.z);
       const ring = getCameraShotAt(edited, clock.time) && pose.position.y - groundY <= strokeGroundReach ? { x: pose.position.x, y: groundY, z: pose.position.z } : undefined;
       const drop = drawing && cameraDrag && !cameraDrag.air ? cameraDrag.height : undefined;
       const tracking = getCameraTrackingAt(edited, clock.time);
       const aim = tracking ? resolveSubject(tracking) : undefined;
-      const selectedIndex = anchorSelected?.id === edited.id && anchorSelected.shotId === shot?.id ? anchorSelected.index : undefined;
+      const selectedIndex = !pinned && anchorSelected?.id === edited.id && anchorSelected.shotId === shot?.id ? anchorSelected.index : undefined;
       const anchorGrounds = anchors?.map(point => getTerrainHeight(currentTerrain(), point.x, point.z));
       // 轨迹在地面上的投影：地上的点拖动改水平位置，空中的点拖动改高度。
-      const floor = anchors ? getPathCurve(anchors).map(point => ({ x: point.x, y: getTerrainHeight(currentTerrain(), point.x, point.z) + 0.03, z: point.z })) : undefined;
+      // C2D: 固定机位的投影按插值走出来的路线（拖动中用预览），不是锚点曲线。
+      const route = pinned && anchors ? editing?.preview ?? (shot && getShotRoutePoints(shot, 120)) ?? anchors : anchors && getPathCurve(anchors);
+      const floor = route ? route.map(point => ({ x: point.x, y: getTerrainHeight(currentTerrain(), point.x, point.z) + 0.03, z: point.z })) : undefined;
       path = { take: shot, ...(drawing ? { draft: drawing } : {}), ...(ring ? { ring } : {}), ...(drop !== undefined ? { drop } : {}), ...(aim ? { aim } : {}), ...(anchors ? { anchors, anchorGrounds, floor, activeAnchor: editing?.index ?? selectedIndex } : {}) };
       publishAnchorScreen(selectedIndex !== undefined ? anchors?.[selectedIndex] : undefined);
     } else publishAnchorScreen(undefined);
@@ -1991,14 +2018,15 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
     if (!camerasVisible || !cameraEditingId || cameraShotSelected?.id !== cameraEditingId) return undefined;
     const value = document.cameras?.find(item => item.id === cameraEditingId);
     const shot = value?.shots?.find(item => item.id === cameraShotSelected!.shotId);
-    if (!value || !shot?.path || shot.path.length < 2) return undefined;
-    const anchors = pathAnchors(shot.path);
+    const pinned = pinnedAnchors(shot);
+    if (!value || !shot || !pinned && (!shot.path || shot.path.length < 2)) return undefined;
+    const anchors = pinned?.anchors ?? pathAnchors(shot.path!);
     const rect = canvas.getBoundingClientRect();
     const view = getRenderCamera();
     const toScreen = (point: Vector3Value) => { const v = toVector(point).project(view); return v.z > 1 ? null : new Vector2(rect.left + (v.x + 1) / 2 * rect.width, rect.top + (1 - v.y) / 2 * rect.height); };
     const ground = (point: Vector3Value) => ({ x: point.x, y: getTerrainHeight(currentTerrain(), point.x, point.z) + 0.03, z: point.z });
     const mouse = new Vector2(clientX, clientY);
-    const base = { id: value.id, shotId: shot.id, anchors };
+    const base = { id: value.id, shotId: shot.id, anchors, pinned: pinned && { shot, keyIds: pinned.keyIds } };
     // 先找点（空中的点优先），再找线。
     let best: { index: number; lift: boolean; distance: number } | undefined;
     anchors.forEach((point, index) => {
@@ -2009,6 +2037,8 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
       }
     });
     if (best) return { ...base, index: best.index as number | undefined, insert: undefined as number | undefined, point: undefined as Vector3Value | undefined, lift: best.lift };
+    // C2D: 固定机位只能拖圆点，不能在线上插点（加关键点在时间轴或取景窗里加）。
+    if (pinned) return undefined;
     const curve = getPathCurve(anchors);
     let line: { distance: number; index: number; t: number; lift: boolean } | undefined;
     for (const lift of [true, false]) {
@@ -2038,10 +2068,10 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
     let index = hit.index ?? -1;
     let changed = false;
     if (index < 0 && hit.point && hit.insert !== undefined) { anchors.splice(hit.insert, 0, hit.point); index = hit.insert; changed = true; }
-    selectCameraAnchor({ id: hit.id, shotId: hit.shotId, index });
+    if (!hit.pinned) selectCameraAnchor({ id: hit.id, shotId: hit.shotId, index });
     // 双击锚点删掉它（至少留首尾两个）。
     const now = performance.now();
-    if (hit.index !== undefined && anchorClick && anchorClick.id === hit.id && anchorClick.shotId === hit.shotId && anchorClick.index === hit.index && now - anchorClick.time < 350) {
+    if (!hit.pinned && hit.index !== undefined && anchorClick && anchorClick.id === hit.id && anchorClick.shotId === hit.shotId && anchorClick.index === hit.index && now - anchorClick.time < 350) {
       anchorClick = undefined;
       if (anchors.length > 2) { anchors.splice(hit.index, 1); selectCameraAnchor(null); options.onCameraPathEdit?.(hit.id, hit.shotId, anchors); }
       return true;
@@ -2050,12 +2080,14 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
     // 空中的点在正对屏幕的竖直面上拖（只取高度）；地上的点在它所在的地面高度上水平拖。
     const origin = anchors[index]!;
     const flat = camera.getWorldDirection(new Vector3()).setY(0);
-    const vertical = hit.lift && flat.lengthSq() > 1e-6;
+    // C2D: 固定机位的圆点：按住 Shift 拖也是升降（空中的圆点本来就是升降，地上的投影点是水平挪）。
+    const lift = hit.lift || !!hit.pinned && event.shiftKey;
+    const vertical = lift && flat.lengthSq() > 1e-6;
     const floorY = getTerrainHeight(currentTerrain(), origin.x, origin.z);
     const plane = vertical ? new Plane().setFromNormalAndCoplanarPoint(flat.normalize(), toVector(origin)) : new Plane(worldUp, -floorY);
     const start = ray.intersectPlane(plane, new Vector3());
     if (!start) return true;
-    pathEdit = { id: hit.id, shotId: hit.shotId, pointer: event.pointerId, anchors, index, origin: { ...origin }, plane, start, screen: new Vector2(event.clientX, event.clientY), changed, lift: hit.lift, preview: changed ? getPathCurve(anchors) : undefined };
+    pathEdit = { id: hit.id, shotId: hit.shotId, pointer: event.pointerId, anchors, index, origin: { ...origin }, plane, start, screen: new Vector2(event.clientX, event.clientY), changed, lift, preview: changed ? getPathCurve(anchors) : undefined, ...(hit.pinned ? { pinned: hit.pinned } : {}) };
     stopNavigation(); cancelFirstPersonLook(); cancelViewTransition();
     try { canvas.setPointerCapture(event.pointerId); } catch { /* 合成事件没有真实指针 */ }
     canvas.focus({ preventScroll: true });
@@ -2084,7 +2116,7 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
     }
     edit.anchors = edit.anchors.map((anchor, index) => index === edit.index ? moved : anchor);
     edit.changed = true;
-    edit.preview = getPathCurve(edit.anchors);
+    edit.preview = edit.pinned ? getShotRoutePoints(withPinnedKeyAt(edit.pinned.shot, edit.pinned.keyIds[edit.index]!, moved), 120) : getPathCurve(edit.anchors);
     invalidate();
   }
   function finishPathEdit(event: PointerEvent) {
@@ -2094,7 +2126,9 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
     pathEdit = undefined;
     if (canvas.hasPointerCapture(edit.pointer)) canvas.releasePointerCapture(edit.pointer);
     updateCursor();
-    if (edit.changed) { anchorClick = undefined; options.onCameraPathEdit?.(edit.id, edit.shotId, edit.anchors); }
+    const keyId = edit.pinned?.keyIds[edit.index];
+    if (keyId) { if (edit.changed) options.onCameraKeyMove?.(edit.id, edit.shotId, keyId, { ...edit.anchors[edit.index]! }); else options.onCameraKeyPick?.(edit.id, edit.shotId, keyId); }
+    else if (edit.changed) { anchorClick = undefined; options.onCameraPathEdit?.(edit.id, edit.shotId, edit.anchors); }
     invalidate();
   }
   function cancelPathEdit() {

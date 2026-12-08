@@ -55,3 +55,7 @@
   - `src/performanceTimeline.vue`：固定机位关键点画成中间带圆点的菱形，提示「固定机位关键点：记住这一刻的机位位置、朝向和焦段」。
   - `i18n/*.json`：新文案的 22 种语言。
   - 测试 `tests/cameraDocument.pinned.test.ts`：`applyPinnedKeyGesture` 的飞行、转向、变焦、横滚和“普通镜头段先固定再改”。
+- 2026-12-08：固定机位界面（二）：场景（3D）里画固定机位的路线和关键点圆点，圆点可以拖。
+  - `src/sceneCameras.ts`：选中镜头段是固定机位时，用 `getShotRoutePoints` 按关键点插值画机位路线（和成片一样的过渡，不改成线性），空中的粗线和地面投影都用这条路线。
+  - `src/sceneViewport.ts`：复用轨迹锚点的把手和拖动代码，每个固定机位关键点画一个圆点（最多 48 个）：拖空中的圆点是升降，拖地上的投影点是水平挪（离地高度不变），按住 Shift 拖也是升降；拖动中预览插值后的路线。固定机位只能拖圆点，不能在线上插点，双击不删点。新回调 `onCameraKeyMove`（拖完）、`onCameraKeyPick`（点了没拖）。
+  - `src/sceneStudio.vue`：拖完圆点用 `setPinnedKeyPose` 把机位挪过去、注视点一起平移（视线方向不变），并选中这个关键点；点圆点选中关键点。

@@ -3,7 +3,7 @@ import type { Raycaster } from "three";
 import { Line2 } from "three/addons/lines/Line2.js";
 import { LineGeometry } from "three/addons/lines/LineGeometry.js";
 import { LineMaterial } from "three/addons/lines/LineMaterial.js";
-import { filmAspect, getCameraFov, maxPathPoints, sampleCameraTake } from "./cameraDocument";
+import { filmAspect, getCameraFov, getShotRoutePoints, isPinnedShot, maxPathPoints, sampleCameraTake } from "./cameraDocument";
 import type { CameraFraming, CameraPose, CameraTake, SceneCamera } from "./cameraDocument";
 import { performanceColor } from "./performanceOverlay";
 
@@ -161,14 +161,16 @@ export function createSceneCameras() {
     // 正在划线时画划出来的线；否则画选中镜头段的运镜轨迹（有轨迹或推拉才有）。
     const draft = edited?.draft && edited.draft.length > 1 ? edited.draft : undefined;
     const take = draft ? undefined : edited?.take;
-    if (!entry || !draft && !take?.path) { path.visible = arrow.visible = false; pathSource = undefined; pathId = ""; return; }
+    // C2D: 固定机位按关键点插值走出来的路线画（和成片一样的过渡，不改成线性）。
+    const route = take && !take.path && isPinnedShot(take) ? routeOf(take) : undefined;
+    if (!entry || !draft && !take?.path && !route) { path.visible = arrow.visible = false; pathSource = undefined; pathId = ""; return; }
     const source = draft ?? take!;
     if (pathSource !== source || pathId !== entry.value.id) {
       pathSource = source; pathId = entry.value.id;
-      const count = draft ? Math.min(draft.length, pathPoints.count) - 1 : pathSegments;
+      const count = draft ? Math.min(draft.length, pathPoints.count) - 1 : route ? route.length - 1 : pathSegments;
       let distance = 0;
       for (let index = 0; index <= count; index++) {
-        const point = draft ? draft[index]! : sampleCameraTake({ ...take!, easing: "linear" }, index / count).position;
+        const point = draft ? draft[index]! : route ? route[index]! : sampleCameraTake({ ...take!, easing: "linear" }, index / count).position;
         eye.set(point.x, point.y, point.z);
         if (index) distance += eye.distanceTo(focus.fromBufferAttribute(pathPoints, index - 1));
         pathPoints.setXYZ(index, eye.x, eye.y, eye.z);
@@ -186,6 +188,13 @@ export function createSceneCameras() {
     path.material.color.copy(entry.base);
     arrow.material.color.copy(entry.base);
     arrow.scale.setScalar(MathUtils.clamp(viewer.distanceTo(arrow.position) * 0.026, 0.6, 2.5));
+  }
+  /** C2D: 固定机位的路线（pathSegments段），按镜头段对象缓存；只有一个关键点（机位不动）时没有路线。 */
+  const routeCache = new WeakMap<CameraTake, readonly { x: number; y: number; z: number }[] | null>();
+  function routeOf(take: CameraTake) {
+    let route = routeCache.get(take);
+    if (route === undefined) { route = getShotRoutePoints(take, pathSegments) ?? null; routeCache.set(take, route); }
+    return route ?? undefined;
   }
   function updateRing(entry: CameraEntry | undefined, edited: EditedCameraPath | undefined, viewer: Vector3) {
     const point = edited?.ring;
@@ -272,7 +281,7 @@ export function createSceneCameras() {
       handle.scale.setScalar(MathUtils.clamp(viewer.distanceTo(handle.position) * 0.06, 0.4, 8) * (index === edited?.activeAnchor ? 1.5 : 1.15));
     }
     // 有锚点时用粗线画空中的线（划线中或拖动中画预览）和地上的投影，细虚线的旧画法收起。
-    const upperPoints = anchors ? edited?.draft ?? (edited?.take?.path ? Array.from({ length: 121 }, (_, index) => sampleCameraTake({ ...edited.take!, easing: "linear" }, index / 120).position) : undefined) : undefined;
+    const upperPoints = anchors ? edited?.draft ?? (edited?.take?.path ? Array.from({ length: 121 }, (_, index) => sampleCameraTake({ ...edited.take!, easing: "linear" }, index / 120).position) : edited?.take && isPinnedShot(edited.take) ? routeOf(edited.take) : undefined) : undefined;
     setLine([upperBorder, upper], upperPoints, edited?.draft ?? edited?.take, upperSource); upperSource = edited?.draft ?? edited?.take;
     setLine([floorBorder, floorLine], anchors ? edited?.floor : undefined, edited?.floor, floorSource); floorSource = edited?.floor;
     if (entry) { upper.material.color.copy(entry.base); floorLine.material.color.copy(entry.base); }
