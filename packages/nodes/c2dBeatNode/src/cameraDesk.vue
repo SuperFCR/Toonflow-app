@@ -160,7 +160,7 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { TransformControls } from "three/addons/controls/TransformControls.js";
 import { ElButton, ElDialog, ElMessage, ElMessageBox, ElTag, ElTooltip } from "element-plus";
-import { c2dReadOnlyTip, emitC2dOpenRunDialog, emitC2dRefresh, useC2dRunState } from "@toonflow/node-shared/c2dClient";
+import { c2dReadOnlyTip, emitC2dOpenPeerCard, emitC2dOpenRunDialog, emitC2dRefresh, useC2dRunState } from "@toonflow/node-shared/c2dClient";
 import {
   cameraEditStateLabel,
   cameraSourceLabel,
@@ -1074,6 +1074,18 @@ function handBack() {
 
 let waitAbort: AbortController | null = null;
 
+// The apply only re-records the white model: the 04 prompt and the takes stay on the old camera until a recompile.
+async function offerReshoot(callId: string, calls: string[]) {
+  const go = await ElMessageBox.confirm(
+    `${calls.join("、")}的视频提示词和已拍的片子还是旧机位。要用新机位，需要在 04 视频卡上「按新机位重新编译并重拍」：先重写提示词（调用大模型），再拍 1 条（付费，确认前会先估价）。`,
+    "白模已按新机位重做",
+    { confirmButtonText: "去 04 视频卡", cancelButtonText: "稍后", type: "info", distinguishCancelAndClose: true },
+  ).then(() => true, () => false);
+  if (!go) return;
+  emit("update:modelValue", false);
+  emitC2dOpenPeerCard("rollout", { projectId: props.projectId, callId });
+}
+
 function confirmMarked(callIds: string[]) {
   return ElMessageBox.confirm(wbTerm("markedCallsHint").replace("{calls}", callIds.map(id => callLabel(id)).join("、")), "这些段会标为『条件已变·待人工确认』", {
     confirmButtonText: "继续重做预演（免费）",
@@ -1130,12 +1142,14 @@ async function runApply(action: "save" | "clear") {
       const llmCalls = result?.apply?.llm_calls ?? 0;
       const llmText = llmCalls > 0 ? `调用大模型 ${llmCalls} 次` : "免费";
       if (!result?.ok) ElMessage.warning(result?.message || previsApplyErrorLabel(code));
-      else if (action === "save") ElMessage.success(`预演已按新轨迹重做${calls.length ? `，重录 ${calls.join("、")}` : ""}（${llmText}）`);
+      else if (action === "save") ElMessage.success(`预演已按新轨迹重做${calls.length ? `，重录 ${calls.join("、")} 的白模` : ""}（${llmText}）`);
       else ElMessage.success(`已回到自动机位${calls.length ? `，重录 ${calls.join("、")}` : ""}（${llmText}）`);
       clearDeskDraft(props.projectId, props.shotId);
       emitC2dRefresh(props.projectId);
       emit("applied");
       await loadDesk();
+      const firstCall = result?.ok ? result?.apply?.affected_calls?.[0] : undefined;
+      if (firstCall) void offerReshoot(firstCall, calls);
       return;
     }
   } catch (err) {

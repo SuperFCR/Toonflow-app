@@ -36,6 +36,10 @@
       <div v-if="callData.dirtyReason" class="dirtyBanner">
         {{ callData.dirtyReason }}
       </div>
+      <div v-if="callData.cameraStale" class="dirtyBanner nodrag nopan" @pointerdown.stop>
+        机位改过了：这一段的提示词{{ callData.takes?.length ? "和已拍的片子" : "" }}还是旧机位。
+        <el-button size="small" type="warning" link :loading="busy" :disabled="readOnly" :title="readOnly ? c2dReadOnlyTip : '先重写这一段的提示词（调用大模型），再拍 1 条；付费，先估价'" @click.stop="recompileAndShoot">按新机位重新编译并{{ shootVerb }}这一段</el-button>
+      </div>
 
       <video
         v-if="activeVideoUrl"
@@ -80,6 +84,7 @@
         <el-input v-model="modelDraft" aria-label="视频模型" placeholder="模型名称" />
       </div>
       <p>每次{{ shootVerb }} 1 条，会调用视频接口并产生费用或消耗额度。每段能拍的条数有上限（默认 2 条），拍满后只能换用已有的生成版本或改剪辑。点「估价并{{ shootVerb }}」会先估价，确认按钮上写着金额，确认后才开始。</p>
+      <p v-if="callData.cameraStale" role="alert">注意：机位改过了，这里{{ shootVerb }}会沿用旧机位的提示词。要用新机位，请关掉这个窗口，点卡片上的「按新机位重新编译并{{ shootVerb }}这一段」。</p>
       <p v-if="switchesWholeFilm" role="alert">注意：视频服务和模型是全片设置，不是这一段的设置。在这里换视频服务或模型会让全片改用新的服务和模型：其它段已有的生成版本会失效、需要重新付费生成，全片的视频提示词也会重写（换视频服务时由大模型重写）。只想重拍这一段，请保持原来的视频服务和模型。</p>
       <div class="formRow">
         <span :title="callData.videoModel || callData.model || ''">当前模型：{{ currentModelLabel }}</span>
@@ -207,6 +212,8 @@ type RolloutData = {
   // The current film's report cannot be read: which take an export would use is unknown.
   exportUnknown?: boolean;
   dirtyReason?: string | null;
+  // A camera desk apply is newer than this call's compiled prompt (sidecar graph calls04).
+  cameraStale?: boolean;
   upstreamBeatNodeIds?: string[];
   upstreamCardIds?: string[];
 };
@@ -486,7 +493,14 @@ async function confirmWholeFilmSwitch(notes: string[]): Promise<boolean> {
   ).then(() => true, () => false);
 }
 
-type RolloutRequest = { promptOverride?: string; promptSlots?: Record<PromptSlotKey, string>; videoProvider?: string; model?: string };
+type RolloutRequest = {
+  promptOverride?: string;
+  promptSlots?: Record<PromptSlotKey, string>;
+  videoProvider?: string;
+  model?: string;
+  // 「按新机位重新编译并重拍」: the sidecar rewrites this call's prompt (LLM) before the take.
+  recompile?: boolean;
+};
 
 /**
  * Estimate → (whole-film switch confirm when the estimate asks for it) → confirm with the amount → rollout with
@@ -510,10 +524,13 @@ async function confirmRollout(req: RolloutRequest, signal?: AbortSignal) {
     estimate = await getC2dEstimate({ projectId, kind: "rollout", params }, signal);
   }
   const outcome = await spendConfirm.value.run({
-    title: `${shootVerb.value}${segmentName.value}`,
-    actionLabel: `${shootVerb.value}这一段`,
+    title: req.recompile ? `按新机位重新编译并${shootVerb.value}${segmentName.value}` : `${shootVerb.value}${segmentName.value}`,
+    actionLabel: req.recompile ? `重写并${shootVerb.value}` : `${shootVerb.value}这一段`,
     estimate,
-    lines: [`${segmentName.value}${shootVerb.value} 1 条：生成后出现在这张卡的生成版本里，要点「设为导出用版本」再导出才会进成片。`],
+    lines: [
+      ...(req.recompile ? ["先按新机位重写这一段的提示词（调用大模型），写不成就停下，不拍、不花视频的钱。"] : []),
+      `${segmentName.value}${shootVerb.value} 1 条：拍好后自动记为这一段的导出用版本（旧版本保留，可以换回）；点「导出成片」后才会进成片。`,
+    ],
     signal,
     exec: estimateToken => c2dPost("rollout", { projectId, ...params, confirmSpend: true, estimateToken }, signal),
   });
@@ -571,10 +588,27 @@ async function chooseTake(takeId: string) {
   }
 }
 
+// From the camera desk or a fix option: a camera-stale call goes straight to the recompile estimate.
 function onOpenRollout(ev: Event) {
   const detail = (ev as CustomEvent<{ projectId?: string; callId?: string }>).detail;
   if (!detail || detail.projectId !== callData.value.projectId || detail.callId !== callData.value.callId) return;
-  openRolloutDialog();
+  if (callData.value.cameraStale && !readOnly.value) void recompileAndShoot();
+  else openRolloutDialog();
+}
+
+async function recompileAndShoot() {
+  if (!callData.value.projectId || !callData.value.callId || busy.value) return;
+  busy.value = true;
+  try {
+    const res = await confirmRollout({ recompile: true });
+    if (!res) return;
+    ElMessage.success(`已提交：先按新机位重写${segmentName.value}的提示词，再${shootVerb.value} 1 条`);
+    emitC2dRefresh(callData.value.projectId);
+  } catch (err) {
+    ElMessage.error(opError(err, "按新机位重拍提交失败"));
+  } finally {
+    busy.value = false;
+  }
 }
 onMounted(() => window.addEventListener("c2dOpenRollout", onOpenRollout));
 onBeforeUnmount(() => window.removeEventListener("c2dOpenRollout", onOpenRollout));
