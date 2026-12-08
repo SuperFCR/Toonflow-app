@@ -37,6 +37,7 @@
     "./c2dLang": "./src/c2dLang.ts",
     "./c2dLabels": "./src/c2dLabels.ts",
     "./c2dCameraEdit": "./src/c2dCameraEdit.ts",
+    "./c2dTrumanMap": "./src/c2dTrumanMap.ts",
     "./useVideoSegment": "./src/useVideoSegment.ts",
     "./c2dCost": "./src/c2dCost.ts",
     "./c2dSpendConfirm": "./src/components/c2dSpendConfirm.vue"

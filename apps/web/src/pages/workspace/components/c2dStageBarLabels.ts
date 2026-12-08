@@ -144,6 +144,38 @@ const TERMS = {
   nextShot: { zh: "下一镜", en: "Next shot" },
   play: { zh: "连播", en: "Play" },
   pause: { zh: "暂停", en: "Pause" },
+  // 白模预演 (TrumanMap) board of a 03 location, opened from a story frame.
+  trumanMapNoticeTitle: { zh: "白模预演（免费）", en: "Blockout board (free)" },
+  trumanMapNoticeFree: {
+    zh: "白模预演是免费的场景板：在这里摆布景、人物和机位不会调用任何模型，也不花钱。",
+    en: "The blockout board is free: arranging the set, figures and cameras here calls no model and costs nothing.",
+  },
+  trumanMapNoticeAi: { zh: "编辑器里的 AI 对话（包括上下文压缩）在 Studio 里已关闭。", en: "The editor's AI chat (context compaction included) is off in the Studio." },
+  trumanMapNoticeKept: {
+    zh: "你在这里改的机位、物体和人物只保存在这块场景板里，暂时不会回到 03 白模和 04 视频；把 c2d_ 开头的机位取回运镜台以后才会有。",
+    en: "Cameras, objects and figures you change here stay on this board and do not flow back into 03 or 04 yet; taking c2d_ cameras back to the camera desk comes later.",
+  },
+  trumanMapNoticeVersions: { zh: "03 白模重新算过以后，可以新建一版（免费），旧版会保留。", en: "After 03 is solved again you can start a new version (free); the old one is kept." },
+  trumanMapNoticeOk: { zh: "知道了，打开", en: "Got it, open" },
+  trumanMapStaleTitle: { zh: "{scene}的 03 白模已经更新", en: "03 changed for {scene}" },
+  trumanMapStale: {
+    zh: "03 白模在第 {n} 版白模预演之后重新算过，第 {n} 版里的布景、人物或机位可能已经过时。旧版会保留，可以打开来参考；新建一版会按现在的 03 重新摆放（免费，不调用模型）。",
+    en: "03 was solved again after board version {n}, so its set, figures or cameras may be out of date. The old version is kept for reference; a new version is laid out from the current 03 (free, no model calls).",
+  },
+  trumanMapBrokenTitle: { zh: "{scene}的白模预演打不开", en: "The board of {scene} cannot be opened" },
+  trumanMapOpenOld: { zh: "打开旧版（仅参考）", en: "Open the old version (reference only)" },
+  trumanMapNew: { zh: "新建第 {n} 版（免费）", en: "New version {n} (free)" },
+  trumanMapCreated: { zh: "已按 03 白模新建第 {n} 版白模预演（免费）", en: "Board version {n} laid out from 03 (free)" },
+  trumanMapOpen: { zh: "打开", en: "Open" },
+  trumanMapApprox: {
+    zh: "近似机位：{list}（这些镜头的运镜在白模预演里只能近似摆放，和 03 有差别）",
+    en: "Approximate cameras: {list} (these moves can only be approximated on the board and differ from 03)",
+  },
+  trumanMapDropped: { zh: "没放进来：{shot}（{reason}）", en: "Left out: {shot} ({reason})" },
+  trumanMapDroppedBare: { zh: "没放进来：{shot}", en: "Left out: {shot}" },
+  listSep: { zh: "、", en: ", " },
+  trumanMapOpenFailed: { zh: "打不开白模预演", en: "Could not open the blockout board" },
+  trumanMapLoadFailed: { zh: "白模预演编辑器没有加载出来，请刷新页面后重试", en: "The blockout editor did not load; refresh the page and try again" },
 } satisfies Record<string, C2dTerm>;
 
 export type StageBarLabelKey = keyof typeof TERMS;

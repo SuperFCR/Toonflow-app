@@ -216,6 +216,20 @@ export function emitC2dOpenRunDialog(detail: C2dOpenRunDialogDetail) {
   window.dispatchEvent(new CustomEvent("c2dOpenRunDialog", { detail }));
 }
 
+/** 「白模预演」 on a story frame: the stage bar opens the free TrumanMap board of this 03 location (c2dTrumanMap.ts). */
+export type C2dOpenTrumanMapDetail = {
+  projectId: string;
+  locationId: string;
+  /** The 02B scene of the button, for the stage bar's wording. */
+  sceneId?: string;
+  /** Why the latest board cannot be read (trumanMapStatus boardIssue): the stage bar offers a new version first. */
+  boardIssue?: string | null;
+};
+
+export function emitC2dOpenTrumanMap(detail: C2dOpenTrumanMapDetail) {
+  window.dispatchEvent(new CustomEvent("c2dOpenTrumanMap", { detail }));
+}
+
 /**
  * 「哪里不满意」 for one segment. The cut panel sends `{projectId, callId}`; the stage bar moves the canvas to the
  * segment's first shot and sends it again with `routedShotId`, and only that shot's card opens the dialog.

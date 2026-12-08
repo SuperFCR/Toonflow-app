@@ -12,6 +12,19 @@
         <span v-for="chip in pendingChips(info.pending)" :key="chip.level" class="chip" :class="chip.level">{{ chip.text }}</span>
         <span v-if="!pendingChips(info.pending).length" class="chip none">{{ L.noPending }}</span>
       </div>
+      <!-- 白模预演: one free TrumanMap board per scene (per 03 location); the stage bar opens it. -->
+      <div v-if="boards.length" class="boards">
+        <div v-for="b in boards" :key="b.key" class="boardRow">
+          <span v-for="chip in b.chips" :key="chip.text" class="chip" :class="chip.level" :title="chip.tip">{{ chip.text }}</span>
+          <button
+            type="button"
+            class="toggle nodrag nopan"
+            :disabled="!!b.disabledReason"
+            :title="b.disabledReason || L.boardTip"
+            @pointerdown.stop
+            @click.stop="openBoard(b)">{{ b.label }}</button>
+        </div>
+      </div>
       <button
         type="button"
         class="toggle nodrag nopan"
@@ -46,6 +59,8 @@ import { computed } from "vue";
 import { Handle, Position, useNode } from "@vue-flow/core";
 import { c2dFormat, c2dLang, type C2dLang, type C2dTerm } from "@toonflow/node-shared/c2dLang";
 import { sceneLabel } from "@toonflow/node-shared/c2dLabels";
+import { emitC2dOpenTrumanMap } from "@toonflow/node-shared/c2dClient";
+import { trumanMapEntries, useTrumanMapStatus, type TrumanMapEntry, type TrumanMapLocation } from "@toonflow/node-shared/c2dTrumanMap";
 
 type Pending = { blocked?: number; decide?: number; stale?: number; running?: number };
 /** Film range of a frame or section (sidecar storyline.span_times). */
@@ -114,6 +129,23 @@ const TERMS = {
   notInFilm: { zh: "{n} 段不在成片里", en: "{n} segments not in the film" },
   extras: { zh: "（{list}）", en: " ({list})" },
   listSep: { zh: "，", en: ", " },
+  // 白模预演 (TrumanMap) board of the scene's 03 location.
+  board: { zh: "白模预演 · {scene}（免费，不调用模型）", en: "Blockout board · {scene} (free, no model calls)" },
+  boardTip: {
+    zh: "在白模预演里打开这一场的 03 白模：免费，不调用模型；在里面的改动只留在白模预演里",
+    en: "Open this scene's 03 blockout on the board: free, no model calls; changes stay on the board",
+  },
+  boardEdited: { zh: "白模预演改了 {n} 个机位", en: "{n} cameras changed on the board" },
+  boardEditedTip: {
+    zh: "这些改动只保存在白模预演里，还没有回到 03 白模和 04 视频",
+    en: "These changes are kept on the board only; they have not gone back into 03 or 04",
+  },
+  boardStale: { zh: "白模预演已过时", en: "Board out of date" },
+  boardStaleTip: {
+    zh: "03 白模在第 {n} 版白模预演之后重新算过；打开时可以新建一版（免费）",
+    en: "03 was solved again after board version {n}; you can start a new version (free) when opening it",
+  },
+  boardBroken: { zh: "白模预演文件有问题", en: "Board file problem" },
 } satisfies Record<string, C2dTerm>;
 type TermKey = keyof typeof TERMS;
 
@@ -145,6 +177,12 @@ const subtitleText = computed(() => {
     i.multiSection ? c2dFormat(L.value.sections, { n: sections }) : "", i.film ? filmLabel(i.film) : ""]
     .filter(Boolean).join(" · ");
 });
+// One status per project for every frame, reloaded after each canvas sync (the sync replaces the node data).
+const boardStatus = useTrumanMapStatus(() => (info.value.sceneIds?.length ? info.value.projectId : null), () => node.data);
+const boards = computed(() => trumanMapEntries(boardStatus.value, info.value.sceneIds ?? []).map((entry) => {
+  const scene = sceneLabel(entry.sceneId, null, c2dLang.value);
+  return { ...entry, label: c2dFormat(L.value.board, { scene: entry.parts > 1 ? `${scene} · ${entry.part}/${entry.parts}` : scene }), chips: boardChips(entry.location) };
+}));
 const headerH = computed(() => info.value.headerH ?? 76);
 const sectionH = computed(() => info.value.sectionHeaderH ?? 36);
 // Handles sit on the header's middle line, so edges stay put when the frame collapses.
@@ -199,6 +237,22 @@ function sectionText(sec: Section) {
   if (!composed.value || sec.shotCount === undefined) return sec.label;
   return [c2dFormat(L.value.section, { n: sec.index }), c2dFormat(L.value.shots, { n: sec.shotCount }), sec.film ? filmRange(sec.film) : ""]
     .filter(Boolean).join(" · ");
+}
+
+/** Chips of the scene's latest board: cannot be read, 03 changed since, cameras changed on the board. */
+function boardChips(loc: TrumanMapLocation | null) {
+  const chips: { level: "blocked" | "stale" | "decide"; text: string; tip: string }[] = [];
+  if (!loc?.generation) return chips;
+  if (loc.boardIssue) return [{ level: "blocked", text: L.value.boardBroken, tip: loc.boardIssue }];
+  if (loc.stale) chips.push({ level: "stale", text: L.value.boardStale, tip: c2dFormat(L.value.boardStaleTip, { n: loc.generation }) });
+  if (loc.editedShots.length) chips.push({ level: "decide", text: c2dFormat(L.value.boardEdited, { n: loc.editedShots.length }), tip: L.value.boardEditedTip });
+  return chips;
+}
+
+function openBoard(entry: TrumanMapEntry) {
+  const projectId = info.value.projectId;
+  if (!projectId || !entry.location || entry.disabledReason) return;
+  emitC2dOpenTrumanMap({ projectId, locationId: entry.location.locationId, sceneId: entry.sceneId, boardIssue: entry.location.boardIssue });
 }
 
 function pendingChips(pending?: Pending) {
@@ -316,6 +370,23 @@ function toggleSection(sec: Section) {
 .chip.none {
   color: var(--el-text-color-secondary);
   border-color: transparent;
+}
+
+.boards {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+  max-height: 100%;
+  overflow-y: auto;
+  pointer-events: auto;
+}
+
+.boardRow {
+  display: flex;
+  align-items: center;
+  gap: 4px;
 }
 
 .toggle {

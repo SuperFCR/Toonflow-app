@@ -211,6 +211,9 @@
     :callOrder="callOrder"
     @started="onRunStarted" />
 
+  <!-- 白模预演: upstream's TrumanMap project page on a board folder the sidecar seeded; never given a `request`. -->
+  <trumanMapScene v-if="trumanMap" :directory="trumanMap.dir" @close="closeTrumanMap" />
+
   <el-dialog v-model="animaticVisible" :title="stageBarLabel('animaticTitle')" width="740px" appendToBody @closed="stopAnimaticTimer">
     <div v-if="currentAnimaticBeat" class="animaticBody">
       <div class="animaticStage">
@@ -276,7 +279,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onScopeDispose, reactive, ref, useTemplateRef, watch } from "vue";
+import { computed, defineAsyncComponent, h, nextTick, onMounted, onScopeDispose, onUnmounted, reactive, ref, shallowRef, useTemplateRef, watch } from "vue";
 import http from "@/lib/http";
 import {
   C2dApiError,
@@ -318,6 +321,7 @@ import {
   stageName,
 } from "./c2dStageBarLabels";
 import c2dRunDialog from "./c2dRunDialog.vue";
+import { installAiFence } from "./c2dAiFence";
 import { useWorkspaceStore } from "@/stores/workspace";
 import { writeClipboardText } from "@/lib/clipboard";
 import {
@@ -1215,6 +1219,129 @@ function handleOpenReviseEvent(ev: Event) {
   void routeRevise(detail);
 }
 
+// ---- 白模预演: the free TrumanMap board of one 03 location (a story frame's button sends c2dOpenTrumanMap) ----
+// The sidecar seeds each version once from 03 (trumanMapPrepare); upstream's sceneProject.vue edits it on its own
+// private canvas. While it is open the AI fence answers the editor's model calls in the page. Nothing on the board
+// flows back into 03 or 04.
+// Local copies of node-shared's C2dOpenTrumanMapDetail and TrumanMapPrepared (the fields used here): the web app's
+// typecheck resolves @toonflow/node-shared from the runtime checkout.
+type TrumanMapOpenDetail = { projectId?: string; locationId?: string; sceneId?: string; boardIssue?: string | null };
+type TrumanMapBoard = { dir: string; generation: number; created: boolean; stale: boolean; approximate: string[]; dropped: { shotId: string; reason: string | null }[] };
+// Same name as TRUMANMAP_CHANGED_EVENT in @toonflow/node-shared/c2dTrumanMap: the story frames reload the board status.
+const TRUMANMAP_CHANGED_EVENT = "c2dTrumanMapChanged";
+const TRUMANMAP_NOTICE_KEY = "c2d.trumanMapNotice.v1";
+const trumanMapScene = defineAsyncComponent(() => import("@/pages/home/pages/trumanMap/sceneProject.vue").catch((err: unknown) => {
+  ElMessage.error(errorMessage(stageBarLabel("trumanMapLoadFailed"), err));
+  closeTrumanMap();
+  throw err;
+}));
+const trumanMap = shallowRef<{ projectId: string; dir: string } | null>(null);
+let trumanMapOpening = false;
+let liftAiFence: (() => void) | null = null;
+
+function dropAiFence() {
+  liftAiFence?.();
+  liftAiFence = null;
+}
+
+/** The one-time notice of what the board is (free, AI off, nothing flows back yet); false when the user cancels. */
+async function trumanMapNoticeAccepted() {
+  try {
+    if (localStorage.getItem(TRUMANMAP_NOTICE_KEY)) return true;
+  } catch {
+    // no storage: the notice shows every time
+  }
+  const keys = ["trumanMapNoticeFree", "trumanMapNoticeAi", "trumanMapNoticeKept", "trumanMapNoticeVersions"] as const;
+  const ok = await ElMessageBox.confirm(h("div", keys.map(key => h("p", stageBarLabel(key)))), stageBarLabel("trumanMapNoticeTitle"), {
+    confirmButtonText: stageBarLabel("trumanMapNoticeOk"),
+    cancelButtonText: stageBarLabel("cancel"),
+    distinguishCancelAndClose: true,
+  }).then(() => true, () => false);
+  if (ok) {
+    try {
+      localStorage.setItem(TRUMANMAP_NOTICE_KEY, "1");
+    } catch {
+      // shown again next time
+    }
+  }
+  return ok;
+}
+
+/**
+ * A new version with cameras only placed approximately or shots left out says so before the editor opens (a toast
+ * would sit under the fullscreen editor).
+ */
+async function noteTrumanMapSeed(board: TrumanMapBoard) {
+  if (!board.approximate.length && !board.dropped.length) return;
+  const shot = (id: string) => shotLabel(id, beats02b.value);
+  const lines = [stageBarLabel("trumanMapCreated", { n: board.generation })];
+  if (board.approximate.length) lines.push(stageBarLabel("trumanMapApprox", { list: board.approximate.map(shot).join(stageBarLabel("listSep")) }));
+  for (const row of board.dropped) {
+    lines.push(hasChinese(row.reason) ? stageBarLabel("trumanMapDropped", { shot: shot(row.shotId), reason: row.reason! }) : stageBarLabel("trumanMapDroppedBare", { shot: shot(row.shotId) }));
+  }
+  await ElMessageBox.alert(h("div", lines.map(line => h("p", line))), stageBarLabel("trumanMapNoticeTitle"), {
+    confirmButtonText: stageBarLabel("trumanMapOpen"),
+  }).catch(() => undefined);
+}
+
+/** Open the latest version; when 03 changed since (or it cannot be read) the user picks the old one or a new one. */
+async function openTrumanMap(detail: TrumanMapOpenDetail) {
+  const pid = activeProjectId.value;
+  const locationId = detail.locationId;
+  if (!pid || !locationId || (detail.projectId && detail.projectId !== pid) || trumanMap.value || trumanMapOpening) return;
+  trumanMapOpening = true;
+  try {
+    if (!(await trumanMapNoticeAccepted())) return;
+    const prepare = (newGeneration: boolean) => c2dPost<TrumanMapBoard>("trumanMapPrepare", newGeneration
+      ? { projectId: pid, locationId, newGeneration: true }
+      : { projectId: pid, locationId });
+    let board = await prepare(false);
+    const issue = board.created ? "" : detail.boardIssue || "";
+    if (!board.created && (board.stale || issue)) {
+      const scene = sceneLabel(detail.sceneId) || locationId;
+      const choice = await ElMessageBox.confirm(
+        issue || stageBarLabel("trumanMapStale", { n: board.generation }),
+        stageBarLabel(issue ? "trumanMapBrokenTitle" : "trumanMapStaleTitle", { scene }),
+        {
+          confirmButtonText: stageBarLabel("trumanMapNew", { n: board.generation + 1 }),
+          cancelButtonText: stageBarLabel(issue ? "cancel" : "trumanMapOpenOld"),
+          distinguishCancelAndClose: true,
+          type: "warning",
+        },
+      ).then(() => "new" as const, (action: unknown) => (action === "cancel" && !issue ? "old" as const : null));
+      if (!choice) return;
+      if (choice === "new") board = await prepare(true);
+    }
+    if (board.created) {
+      window.dispatchEvent(new CustomEvent(TRUMANMAP_CHANGED_EVENT, { detail: { projectId: pid } }));
+      await noteTrumanMapSeed(board);
+    }
+    if (pid !== activeProjectId.value) return;
+    // The fence goes on before the editor mounts and comes off after it unmounted (watch below, onUnmounted).
+    liftAiFence ??= installAiFence(window);
+    trumanMap.value = { projectId: pid, dir: board.dir };
+  } catch (err) {
+    ElMessage.error(errorMessage(stageBarLabel("trumanMapOpenFailed"), err));
+  } finally {
+    trumanMapOpening = false;
+  }
+}
+
+/** The editor's close (it saved the board first), or a failed load. */
+function closeTrumanMap() {
+  const host = trumanMap.value;
+  trumanMap.value = null;
+  if (host) window.dispatchEvent(new CustomEvent(TRUMANMAP_CHANGED_EVENT, { detail: { projectId: host.projectId } }));
+}
+
+watch(trumanMap, (host) => {
+  if (!host) dropAiFence();
+}, { flush: "post" });
+
+function handleOpenTrumanMapEvent(ev: Event) {
+  void openTrumanMap((ev as CustomEvent<TrumanMapOpenDetail>).detail ?? {});
+}
+
 function clearAnimaticTimer() {
   if (animaticTimer) {
     clearTimeout(animaticTimer);
@@ -1366,6 +1493,7 @@ onMounted(() => {
   window.addEventListener("c2dStorylineView", handleStorylineView);
   window.addEventListener("c2dOpenRunDialog", handleOpenRunDialogEvent);
   window.addEventListener("c2dOpenRevise", handleOpenReviseEvent);
+  window.addEventListener("c2dOpenTrumanMap", handleOpenTrumanMapEvent);
   // A failed load used to leave the picker silently empty; say that the work could not be read.
   void loadProjectList().catch(err => ElMessage.error(errorMessage(stageBarLabel("projectListFailed"), err)));
   runLockTimer = setInterval(() => {
@@ -1381,6 +1509,7 @@ onScopeDispose(() => {
   window.removeEventListener("c2dStorylineView", handleStorylineView);
   window.removeEventListener("c2dOpenRunDialog", handleOpenRunDialogEvent);
   window.removeEventListener("c2dOpenRevise", handleOpenReviseEvent);
+  window.removeEventListener("c2dOpenTrumanMap", handleOpenTrumanMapEvent);
   for (const type of USER_INPUT_EVENTS) window.removeEventListener(type, noteUserInput, { capture: true });
   clearExternalRefresh();
   clearEventsRetry();
@@ -1396,6 +1525,9 @@ onScopeDispose(() => {
     runLockTimer = null;
   }
 });
+
+// After the editor itself (children unmount first): the fence never outlives the stage bar.
+onUnmounted(dropAiFence);
 </script>
 
 <style lang="scss" scoped>
