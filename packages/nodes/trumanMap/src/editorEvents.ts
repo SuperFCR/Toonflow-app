@@ -72,6 +72,8 @@ export const editorEvents = {
       objects: z.array(target).max(200).optional(),
       camera: cameraName.optional(),
       shot: shotNumber.optional(),
+      // C2D: 宿主（Studio 分镜卡）按镜头段id打开某一段：不依赖成片镜号，被别的机位盖住的镜头段也能选中。
+      shotId: z.string().trim().min(1).max(160).optional().describe("和camera一起给：选中这台机位上这个id的镜头段，播放头跳到这段开头；结果里shotSelected说明选没选中"),
       clear: z.boolean().optional(),
       focus: z.boolean().optional(),
     }),

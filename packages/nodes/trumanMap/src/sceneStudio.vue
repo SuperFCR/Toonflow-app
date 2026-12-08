@@ -5445,10 +5445,16 @@ async function hostSelect(args: StudioEventInput<"editorSelect">) {
     if (args.focus) viewport!.focusObjects(ids);
   }
   if (args.shot !== undefined) { const found = hostProgramShot(args.shot); selectCamera(found.camera.id, found.shot.id); }
-  else if (args.camera) selectCamera(hostFindCamera(args.camera).id);
+  else if (args.camera) {
+    // C2D: camera + shotId 选中这台机位上的这一段镜头（不管成片上是不是它），播放头放到这段开头；Studio 分镜卡打开布局板时用。
+    const camera = hostFindCamera(args.camera);
+    const shot = args.shotId ? getCameraShot(camera, args.shotId) : undefined;
+    selectCamera(camera.id, shot?.id);
+    if (shot && selectedShotId.value === shot.id) seekFilm(shot.start);
+  }
   else if (args.focus && !args.objects?.length && subjectId.value) viewport!.focus(subjectId.value);
   await nextTick();
-  return { selection: hostSelection() };
+  return { selection: hostSelection(), ...(args.camera && args.shot === undefined && args.shotId ? { shotSelected: selectedShotId.value === args.shotId } : {}) };
 }
 async function hostObjects(args: StudioEventInput<"editorObjects">): Promise<HostResult | void> {
   const view = viewport!;

@@ -67,3 +67,8 @@
     - 运镜「清除」的提示从“回到固定机位”改成“机位停在这段开头的画面不动”（「固定机位」现在专指固定机位功能）。
   - `src/sceneStudio.vue`：把 `pinned` 传给取景窗。
   - `i18n/*.json`：新文案 22 种语言；删掉改写后不再使用的 4 条旧文案。
+- 2026-12-08：宿主能按镜头段 id 打开某一段（Studio 分镜卡「调机位」打开场景布局板并定位到这个镜头）。
+  - `src/editorEvents.ts`：`editorSelect` 新增可选参数 `shotId`（和 `camera` 一起给）。
+  - `src/sceneStudio.vue`：`hostSelect` 收到 `camera` + `shotId` 时选中这台机位上的这段镜头（`selectCamera`，会打开演绎面板：时间轴和取景窗），播放头放到这段开头（不管成片上是不是这段在放）；返回值多一个 `shotSelected`（找不到这段时为 false，只选中机位）。没有新增界面文案（`collectMessages` 改前改后逐文件比对无差别）。
+  - 宿主一侧（不在本目录）：`apps/web/src/pages/home/pages/trumanMap/sceneProject.vue` 新增可选属性 `focus`（`cameraId`、`shotId`、`start`），编辑器打开后经节点函数调 `editorSelect`，选不中时退回 `editorPanel life` + `editorPlayback seek`。
+  - 测试 `tests/editorEvents.c2dSelect.test.ts`：参数表收 `camera` + `shotId`。
