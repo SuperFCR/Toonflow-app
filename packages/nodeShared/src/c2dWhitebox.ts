@@ -175,7 +175,12 @@ export const whiteboxTerms = {
   fixSegment: { zh: "返修本段", en: "Revise segment" },
   cameraEditUnavailable: { zh: "调机位不可用", en: "Camera edit unavailable" },
   // 「准备调机位」 (POST previsSnapshot): a Stage 03 V4 previs needs it once before its cameras can be edited.
-  cameraPrepare: { zh: "准备调机位（免费，不调用 AI）", en: "Prepare camera editing (free, no AI)" },
+  // Button text stays a short verb + object (glossary rule_names); free / no AI is said in the tooltip.
+  cameraPrepare: { zh: "准备调机位", en: "Prepare camera edit" },
+  cameraPrepareTip: {
+    zh: "从 03 已交付的结果整理出调机位要用的数据：免费，不调用 AI，不重新渲染，只写一个文件",
+    en: "Builds the camera-edit data from the delivered 03 result: free, no AI, no re-render, writes one file",
+  },
   cameraPrepareRunning: { zh: "正在准备调机位…", en: "Preparing camera editing…" },
   cameraPrepareDone: { zh: "已准备好调机位，可以调 {n} 个镜头", en: "Camera editing is ready for {n} shots" },
   cameraPrepareFailed: { zh: "准备调机位没做成", en: "Preparing camera editing failed" },

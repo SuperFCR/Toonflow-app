@@ -1430,7 +1430,7 @@ function handleOpenTrumanMapEvent(ev: Event) {
   void openTrumanMap((ev as CustomEvent<TrumanMapOpenDetail>).detail ?? {});
 }
 
-// 「准备调机位（免费，不调用 AI）」 from a story frame (CAMERA_PREPARE_EVENT): a Stage 03 V4 previs is snapshotted once
+// 「准备调机位」 (free, no AI) from a story frame (CAMERA_PREPARE_EVENT): a Stage 03 V4 previs is snapshotted once
 // (sidecar job stage03_v4_snapshot, no AI, no render) before its layout boards open and its cameras can be edited.
 // A second click while it runs follows the same job (preparePrevisSnapshot looks for a running one first).
 let cameraPreparing = false;

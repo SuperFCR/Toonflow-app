@@ -161,7 +161,8 @@ const TERMS = {
     en: "03 previs updated after board version {n}; you can create a new version when opening",
   },
   boardBroken: { zh: "布局板文件异常", en: "Board file error" },
-  prepare: { zh: "准备调机位（免费，不调用 AI）", en: "Prepare camera editing (free, no AI)" },
+  // Short verb + object (glossary rule_names); the tooltip (the sidecar's reason) says it is free and calls no AI.
+  prepare: { zh: "准备调机位", en: "Prepare camera edit" },
   prepareTip: {
     zh: "这个项目的 03 是 V4 预演，打开场景布局板、调机位前要先准备一次（免费，不调用 AI）",
     en: "This project's 03 is a V4 previs: prepare it once before opening the layout board or editing cameras (free, no AI)",

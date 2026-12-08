@@ -22,11 +22,12 @@ describe("V4 camera edit reasons", () => {
     }
   });
 
-  test("only a missing or stale snapshot offers 「准备调机位（免费，不调用 AI）」", () => {
+  test("only a missing or stale snapshot offers 「准备调机位」 (free and no AI in its tooltip)", () => {
     expect(["v4_snapshot_missing", "v4_snapshot_stale"].map(wb.needsCameraPrepare)).toEqual([true, true]);
     expect(["v4_snapshot_mismatch", "v4_oner_span", "v4_previs", "not_web", "level_l1_l2", null, undefined, ""].map(wb.needsCameraPrepare))
       .toEqual([false, false, false, false, false, false, false, false]);
-    expect(wb.wbTerm("cameraPrepare", "zh")).toBe("准备调机位（免费，不调用 AI）");
+    expect(wb.wbTerm("cameraPrepare", "zh")).toBe("准备调机位");
+    expect(wb.wbTerm("cameraPrepareTip", "zh")).toContain("免费，不调用 AI");
   });
 
   test("V4 stale reasons of a hand-set camera are named", () => {

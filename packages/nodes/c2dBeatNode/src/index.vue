@@ -54,7 +54,7 @@
         </el-tooltip>
         <el-tooltip
           v-if="cameraEdit && !cameraEdit.supported && needsCameraPrepare(cameraEdit.reason)"
-          :content="runReadOnly ? c2dReadOnlyTip : cameraEditReasonLabel(cameraEdit.reason ?? '')"
+          :content="runReadOnly ? c2dReadOnlyTip : `${cameraEditReasonLabel(cameraEdit.reason ?? '')}。${wbTerm('cameraPrepareTip')}`"
           placement="top"
           :showArrow="false">
           <el-button size="small" text type="primary" :loading="preparing" :disabled="preparing || runReadOnly" @click.stop="prepareCameraEdit">
@@ -400,7 +400,7 @@ async function openBoard() {
   }
 }
 
-// 「准备调机位（免费，不调用 AI）」: a Stage 03 V4 previs is snapshotted once (sidecar job stage03_v4_snapshot) before
+// 「准备调机位」 (free, no AI): a Stage 03 V4 previs is snapshotted once (sidecar job stage03_v4_snapshot) before
 // its cameras can be edited. Every card of the project shares the job (a second click follows the running one); when
 // it ends the canvas and the layout board status reload, so the cards show 「调机位」.
 const preparing = ref(false);

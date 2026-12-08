@@ -548,7 +548,7 @@ export async function activePrevisSnapshotJob(projectId: string, signal?: AbortS
 export type PrevisSnapshotOutcome = { editable: number; shots: number; message: string };
 
 /**
- * 「准备调机位（免费，不调用 AI）」: starts the snapshot job (or follows the one already running) and waits for it.
+ * 「准备调机位」 (free, no AI): starts the snapshot job (or follows the one already running) and waits for it.
  * Resolves with the sidecar's Chinese message; a refused start, a failed job or a job that could not prepare throws
  * with the sidecar's message. The caller refreshes the canvas and the layout board status.
  */
