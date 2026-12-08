@@ -32,14 +32,47 @@
 
       <template v-if="storyline">
         <div class="pendingGroup" role="group" :aria-label="stageBarLabel('pendingAria')">
-          <button
+          <!-- Each chip opens its list: every item can be located on the canvas; a 「等你决定」 item that only needs a
+               look can be accepted as it is (free), and an accepted one undone. -->
+          <el-popover
             v-for="lv in pendingChips"
             :key="lv.level"
-            type="button"
-            class="pendingChip"
-            :class="lv.level"
-            :title="stageBarLabel('jumpNext', { label: lv.label })"
-            @click="jumpToPending(lv.level)">{{ lv.label }} {{ lv.count }} ▸</button>
+            trigger="click"
+            placement="bottom-start"
+            :width="420"
+            :showArrow="false">
+            <template #reference>
+              <button type="button" class="pendingChip" :class="lv.level" :title="stageBarLabel('pendingOpen', { label: lv.label })">{{ lv.label }} {{ lv.count }} ▾</button>
+            </template>
+            <div class="pendingPopover">
+              <p class="pendingHint">{{ stageBarLabel(lv.level === "accepted" ? "acceptedHint" : lv.level === "decide" ? "decideHint" : "pendingHint") }}</p>
+              <div v-for="item in pendingItemsOf(lv.level)" :key="item.key || `${item.stage}:${item.id}`" class="pendingRow">
+                <div class="pendingText">
+                  <b>{{ pendingSubject(item) || stageName(item.stage) }}</b>
+                  <span>{{ item.reason }}</span>
+                </div>
+                <div class="pendingActions">
+                  <el-button size="small" text @click="locatePending(item)">{{ stageBarLabel("locate") }}</el-button>
+                  <el-button
+                    v-if="item.level === 'decide' && item.acceptable"
+                    size="small"
+                    type="primary"
+                    plain
+                    :loading="decidingKey === item.key"
+                    :disabled="!!decidingKey"
+                    @click="decidePending(item, 'accept')">{{ stageBarLabel("acceptAsIs") }}</el-button>
+                  <el-button
+                    v-if="item.level === 'accepted'"
+                    size="small"
+                    text
+                    type="warning"
+                    :loading="decidingKey === item.key"
+                    :disabled="!!decidingKey"
+                    @click="decidePending(item, 'undo')">{{ stageBarLabel("undoAccept") }}</el-button>
+                </div>
+              </div>
+            </div>
+          </el-popover>
           <span v-if="storyline.pending.counts.running" class="runningText">{{ stageBarLabel("running") }} {{ storyline.pending.counts.running }}</span>
           <span v-if="!pendingChips.length" class="noPending">{{ stageBarLabel("noPending") }}</span>
         </div>
@@ -324,9 +357,13 @@ type BeatSummary = BeatMediaFields & {
   goal: string;
 };
 
-type PendingLevel = "blocked" | "decide" | "stale";
+type PendingLevel = "blocked" | "decide" | "stale" | "accepted";
 type PendingItem = {
   level: PendingLevel | "running";
+  key?: string;
+  fingerprint?: string;
+  acceptable?: boolean;
+  acceptedAt?: string | null;
   stage: string;
   unit: string;
   id: string;
@@ -434,10 +471,10 @@ const callShots = ref<Record<string, string[]>>({});
 const callOrder = ref<string[]>([]);
 // Older sidecars send no story line: the pending chips and collapse buttons stay hidden.
 const storyline = ref<StorylineSummary | null>(null);
-const pendingChips = computed(() => (["blocked", "decide", "stale"] as const)
+const pendingChips = computed(() => (["blocked", "decide", "stale", "accepted"] as const)
   .map(level => ({ level, label: stageBarLabel(level), count: storyline.value?.pending.counts[level] ?? 0 }))
   .filter(chip => chip.count > 0));
-const pendingCursor: Record<PendingLevel, number> = { blocked: 0, decide: 0, stale: 0 };
+const decidingKey = ref("");
 const beats02b = ref<BeatSummary[]>([]);
 const busy = ref(false);
 const createVisible = ref(false);
@@ -940,21 +977,36 @@ function waitForCanvas() {
   return nextTick().then(() => new Promise<void>(resolve => setTimeout(resolve, 160)));
 }
 
-// Each click goes to the next item of that level; a collapsed section is opened first.
-async function jumpToPending(level: PendingLevel) {
-  const items = (storyline.value?.pending.items ?? []).filter(it => it.level === level);
-  if (!items.length) return;
-  const index = pendingCursor[level] % items.length;
-  pendingCursor[level] = index + 1;
-  const item = items[index];
+function pendingItemsOf(level: PendingLevel) {
+  return (storyline.value?.pending.items ?? []).filter(it => it.level === level);
+}
+
+// A collapsed section is opened first, then the canvas moves to the item's cards.
+async function locatePending(item: PendingItem) {
   if (!item.visible && item.sectionId) {
     await queueViewOp({ op: "reveal", sectionId: item.sectionId });
     await waitForCanvas();
   }
   if (item.nodeIds.length) props.focusStage?.(`ids:${item.nodeIds.join(",")}`);
   else props.focusStage?.(item.stage);
-  const what = [pendingSubject(item), item.reason].filter(Boolean).join(" · ");
-  ElMessage.info({ message: stageBarLabel("pendingToast", { label: stageBarLabel(level), i: index + 1, n: items.length, what }), grouping: true });
+}
+
+// Free: only records the decision (artifacts/studio_decisions.json). The sidecar refuses an item that changed since
+// the list was drawn, and a new review or take brings the item back as 「等你决定」.
+async function decidePending(item: PendingItem, action: "accept" | "undo") {
+  const pid = activeProjectId.value;
+  if (!pid || !item.key || decidingKey.value) return;
+  decidingKey.value = item.key;
+  try {
+    await c2dPost("pendingDecision", { projectId: pid, key: item.key, fingerprint: item.fingerprint, action });
+    ElMessage.success(stageBarLabel(action === "accept" ? "acceptDone" : "acceptUndone"));
+    await refreshCurrentGraph(pid, true);
+  } catch (err) {
+    ElMessage.error(errorMessage(stageBarLabel(action === "accept" ? "acceptFailed" : "undoFailed"), err));
+    await refreshCurrentGraph(pid, true);
+  } finally {
+    decidingKey.value = "";
+  }
 }
 
 function handleStorylineView(ev: Event) {
@@ -1410,6 +1462,10 @@ onScopeDispose(() => {
       &.stale {
         color: #8e4ec6;
       }
+
+      &.accepted {
+        color: #16a34a;
+      }
     }
 
     .runningText,
@@ -1501,6 +1557,38 @@ onScopeDispose(() => {
 }
 
 // The running tag's hover card (teleported to body; scoped styles still reach it).
+.pendingPopover {
+  max-height: 360px;
+  overflow-y: auto;
+
+  .pendingHint {
+    margin: 0 0 6px;
+    font-size: 12px;
+    color: var(--el-text-color-secondary);
+  }
+
+  .pendingRow {
+    padding: 6px 0;
+    border-top: 1px solid var(--el-border-color-lighter);
+  }
+
+  .pendingText {
+    font-size: 12px;
+    line-height: 1.5;
+
+    b {
+      margin-right: 6px;
+    }
+  }
+
+  .pendingActions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 4px;
+    margin-top: 2px;
+  }
+}
+
 .runPopover {
   display: flex;
   flex-direction: column;
