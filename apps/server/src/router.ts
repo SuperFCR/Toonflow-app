@@ -76,6 +76,7 @@ import route73 from "./routes/c2d/syncCanvas";
 import route268 from "./routes/c2d/pendingDecision";
 import route269 from "./routes/c2d/trumanMapPrepare";
 import route270 from "./routes/c2d/trumanMapStatus";
+import route271 from "./routes/c2d/trumanMapPull";
 import route74 from "./routes/channel/account/getPointsConsumption";
 import route75 from "./routes/channel/account/getPreviewData";
 import route76 from "./routes/channel/account/getTaskRecords";
@@ -348,6 +349,7 @@ export default (app: Express) => {
   app.use("/api/c2d/pendingDecision", route268);
   app.use("/api/c2d/trumanMapPrepare", route269);
   app.use("/api/c2d/trumanMapStatus", route270);
+  app.use("/api/c2d/trumanMapPull", route271);
   app.use("/api/channel/account/getPointsConsumption", route74);
   app.use("/api/channel/account/getPreviewData", route75);
   app.use("/api/channel/account/getTaskRecords", route76);

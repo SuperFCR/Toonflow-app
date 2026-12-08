@@ -60,6 +60,17 @@ describe("requests", () => {
     expect(err.status).toBe(409);
   });
 
+  test("pull is a GET of the location's write-back rows", async () => {
+    const row = { shotId: "B01_S02", changed: true, writable: true, mode: "exact", record: { shotId: "B01_S02", keyframes: [], interpolation: "linear" } };
+    answerWith(() => ({ code: 200, data: { projectId: "p1", locationId: "S01", generation: 1, rows: [row], changedShots: ["B01_S02"] } }));
+    const pull = await tm.getTrumanMapPull("p1", "S01");
+    expect(calls.map(c => [c.url, c.method, c.workspaceHeader, c.body])).toEqual([
+      ["/api/c2d/trumanMapPull?projectId=p1&locationId=S01", "GET", "1", undefined],
+    ]);
+    expect(pull.changedShots).toEqual(["B01_S02"]);
+    expect(pull.rows[0].record?.interpolation).toBe("linear");
+  });
+
   test("the open event carries the location to the stage bar", () => {
     const seen: unknown[] = [];
     const listener = (ev: Event) => seen.push((ev as CustomEvent).detail);

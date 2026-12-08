@@ -1,9 +1,11 @@
 import { computed, onScopeDispose, shallowRef, toValue, watch, type MaybeRefOrGetter, type WatchSource } from "vue";
 import { c2dErrorText, c2dGet, c2dPost } from "./c2dClient";
+import type { DeskInterpolation, DeskIssue, DeskKeyframe } from "./c2dCameraEdit";
 
 // The free TrumanMap scene board of a 03 location (sidecar monitor/studio_sidecar/trumanmap_bridge.py). The sidecar
-// seeds each version (g1, g2 …) once from 03; the stage bar hosts the editor (c2dStageBar.vue, event c2dOpenTrumanMap);
-// nothing on the board flows back into 03 or 04.
+// seeds each version (g1, g2 …) once from 03; the stage bar hosts the editor (c2dStageBar.vue, event c2dOpenTrumanMap).
+// When the board closes, trumanMapPull says which 03 shots it changed; the user picks which camera moves to write
+// back, and each goes through the desk's own apply (applyDeskPath in c2dCameraEdit.ts). Nothing flows back unasked.
 
 /** One 03 location of GET trumanMapStatus, with its latest board (`generation` null: never opened). */
 export type TrumanMapLocation = {
@@ -19,7 +21,10 @@ export type TrumanMapLocation = {
   worldStale: boolean;
   specStaleShots: string[];
   cameraStaleShots: string[];
-  /** Shots whose seeded c2d_<shot> camera was changed or deleted on the board. */
+  /**
+   * Shots the board changed: their seeded camera was changed or deleted, or another camera plays on 成片 over their
+   * window. Renaming a camera or picking it on the 成片 row alone is not a change.
+   */
   editedShots: string[];
   approximateShots: string[];
   droppedShots: string[];
@@ -58,6 +63,68 @@ export function prepareTrumanMap(projectId: string, locationId: string, newGener
 
 export function getTrumanMapStatus(projectId: string, signal?: AbortSignal) {
   return c2dGet<TrumanMapStatus>("trumanMapStatus", { projectId }, signal);
+}
+
+/** Worst gap between a written-back path and what the board plays, per channel (metres, degrees, mm). */
+export type TrumanMapResidual = { pos_m: number; ang_deg: number; roll_deg: number; focal_mm: number; fov_deg: number };
+
+/** One 03 shot of GET trumanMapPull. Only `changed` rows carry a record. Times are 03 seconds. */
+export type TrumanMapPullRow = {
+  shotId: string;
+  beatId: string | null;
+  level: string | null;
+  /** False when 成片 plays the seeded camera, unchanged (name and front aside), over the whole 03 window. */
+  changed: boolean;
+  /** The board was seeded with this shot (false: left out of the board). */
+  seeded: boolean;
+  window: [number, number];
+  writable: boolean;
+  /** Why this change cannot be written back (Chinese), else null. */
+  blockedReason: string | null;
+  /** exact: the board's pinned shot 1:1; approx: a fitted desk path (see residual). */
+  mode: "exact" | "approx" | null;
+  /** The board times this shot differently (`boardWindow`); only the camera move is written back, never the timing. */
+  retimed: boolean;
+  boardWindow: [number, number] | null;
+  keyframeCount: number;
+  residual: TrumanMapResidual | null;
+  withinTolerance: boolean | null;
+  interpolation: DeskInterpolation | null;
+  /** The desk preview of the record (free, no LLM): measured camera text and checks. */
+  measuredText: string;
+  measuredTextZh: string | null;
+  issues: DeskIssue[];
+  keyframeErrors: string[];
+  /** What is not written back (shake, gimbal smoothing, …), Chinese. */
+  notesZh: string[];
+  /** What 成片 plays over the window (cameraId null: black). */
+  program: { cameraId: string | null; cameraName: string | null; start: number; end: number }[];
+  /** The body fixImpact / previsApply take for this shot. */
+  record: { shotId: string; keyframes: DeskKeyframe[]; interpolation: DeskInterpolation } | null;
+  /** sha256 of the shot's current desk record (a desk draft is kept only against the same record), else null. */
+  basePatchSha: string | null;
+};
+
+export type TrumanMapPull = {
+  projectId: string;
+  locationId: string;
+  /** null: the location has no board yet (`rows` is empty). */
+  generation: number | null;
+  nodeId: string | null;
+  boardIssue: string | null;
+  stale: boolean;
+  worldStale: boolean;
+  specStaleShots: string[];
+  cameraStaleShots: string[];
+  filmFormat: string | null;
+  tolerance: TrumanMapResidual | null;
+  rows: TrumanMapPullRow[];
+  changedShots: string[];
+};
+
+/** Read only and free: what the latest board of the location would write back (desk checks run for changed shots). */
+export function getTrumanMapPull(projectId: string, locationId: string, signal?: AbortSignal) {
+  return c2dGet<TrumanMapPull>("trumanMapPull", { projectId, locationId }, signal);
 }
 
 // ---- One status per project, shared by every story frame (and every plugin bundle: kept on window) ----
