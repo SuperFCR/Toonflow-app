@@ -339,7 +339,8 @@ import {
 } from "./c2dStageBarLabels";
 import c2dRunDialog from "./c2dRunDialog.vue";
 import c2dWriteBackSheet from "./c2dWriteBackSheet.vue";
-import { getTrumanMapPull, type TrumanMapPull } from "@toonflow/node-shared/c2dTrumanMap";
+import { CAMERA_PREPARE_EVENT, getTrumanMapPull, type TrumanMapPull } from "@toonflow/node-shared/c2dTrumanMap";
+import { preparePrevisSnapshot } from "@toonflow/node-shared/c2dCameraEdit";
 import { installAiFence } from "./c2dAiFence";
 import { useWorkspaceStore } from "@/stores/workspace";
 import { writeClipboardText } from "@/lib/clipboard";
@@ -1429,6 +1430,32 @@ function handleOpenTrumanMapEvent(ev: Event) {
   void openTrumanMap((ev as CustomEvent<TrumanMapOpenDetail>).detail ?? {});
 }
 
+// 「准备调机位」 (free, no AI) from a story frame (CAMERA_PREPARE_EVENT): a Stage 03 V4 previs is snapshotted once
+// (sidecar job stage03_v4_snapshot, no AI, no render) before its layout boards open and its cameras can be edited.
+// A second click while it runs follows the same job (preparePrevisSnapshot looks for a running one first).
+let cameraPreparing = false;
+async function prepareCameraEdit(projectId: string) {
+  if (!projectId || projectId !== activeProjectId.value || cameraPreparing) return;
+  cameraPreparing = true;
+  const running = ElMessage({ message: stageBarLabel("cameraPrepareRunning"), duration: 0 });
+  try {
+    const outcome = await preparePrevisSnapshot(projectId);
+    ElMessage.success(outcome.message);
+  } catch (err) {
+    ElMessage.error(errorMessage(stageBarLabel("cameraPrepareFailed"), err));
+  } finally {
+    running.close();
+    cameraPreparing = false;
+    window.dispatchEvent(new CustomEvent(TRUMANMAP_CHANGED_EVENT, { detail: { projectId } }));
+    void refreshCurrentGraph(projectId, true);
+  }
+}
+
+function handlePrepareCameraEditEvent(ev: Event) {
+  const pid = (ev as CustomEvent<{ projectId?: string }>).detail?.projectId;
+  if (pid) void prepareCameraEdit(pid);
+}
+
 function clearAnimaticTimer() {
   if (animaticTimer) {
     clearTimeout(animaticTimer);
@@ -1581,6 +1608,7 @@ onMounted(() => {
   window.addEventListener("c2dOpenRunDialog", handleOpenRunDialogEvent);
   window.addEventListener("c2dOpenRevise", handleOpenReviseEvent);
   window.addEventListener("c2dOpenTrumanMap", handleOpenTrumanMapEvent);
+  window.addEventListener(CAMERA_PREPARE_EVENT, handlePrepareCameraEditEvent);
   // A failed load used to leave the picker silently empty; say that the work could not be read.
   void loadProjectList().catch(err => ElMessage.error(errorMessage(stageBarLabel("projectListFailed"), err)));
   runLockTimer = setInterval(() => {
@@ -1597,6 +1625,7 @@ onScopeDispose(() => {
   window.removeEventListener("c2dOpenRunDialog", handleOpenRunDialogEvent);
   window.removeEventListener("c2dOpenRevise", handleOpenReviseEvent);
   window.removeEventListener("c2dOpenTrumanMap", handleOpenTrumanMapEvent);
+  window.removeEventListener(CAMERA_PREPARE_EVENT, handlePrepareCameraEditEvent);
   for (const type of USER_INPUT_EVENTS) window.removeEventListener(type, noteUserInput, { capture: true });
   clearExternalRefresh();
   clearEventsRetry();

@@ -52,6 +52,15 @@
         <el-tooltip v-else-if="cameraEdit" :content="cameraEditReasonLabel(cameraEdit.reason ?? '', wb.renderer)" placement="top" :showArrow="false">
           <el-tag size="small" type="info" effect="plain">{{ wbTerm("cameraEditUnavailable") }}</el-tag>
         </el-tooltip>
+        <el-tooltip
+          v-if="cameraEdit && !cameraEdit.supported && needsCameraPrepare(cameraEdit.reason)"
+          :content="runReadOnly ? c2dReadOnlyTip : `${cameraEditReasonLabel(cameraEdit.reason ?? '')}。${wbTerm('cameraPrepareTip')}`"
+          placement="top"
+          :showArrow="false">
+          <el-button size="small" text type="primary" :loading="preparing" :disabled="preparing || runReadOnly" @click.stop="prepareCameraEdit">
+            {{ preparing ? wbTerm("cameraPrepareRunning") : wbTerm("cameraPrepare") }}
+          </el-button>
+        </el-tooltip>
         <template v-if="wb.callId">
           <el-tooltip :content="runReadOnly ? c2dReadOnlyTip : beatLabel('reviseTip')" placement="top" :showArrow="false">
             <el-button size="small" text type="warning" :disabled="runReadOnly" @click.stop="openRevise('ask')">{{ wbTerm("fixSegment") }}</el-button>
@@ -239,6 +248,7 @@ import {
   issueStageLabel,
   measuredOriginalTip,
   measuredShown,
+  needsCameraPrepare,
   notRenderedLabel,
   rendererLabel,
   resolveBeatMedia,
@@ -249,9 +259,15 @@ import {
   whiteboxNotice,
   type BeatMediaFields,
 } from "@toonflow/node-shared/c2dWhitebox";
-import { activeSceneReviewJob, startSceneReview, waitC2dJob, type SceneReviewJobResult } from "@toonflow/node-shared/c2dCameraEdit";
+import {
+  activeSceneReviewJob,
+  preparePrevisSnapshot,
+  startSceneReview,
+  waitC2dJob,
+  type SceneReviewJobResult,
+} from "@toonflow/node-shared/c2dCameraEdit";
 import { callLabel, enumLabel, hasChinese, sceneLabel, shotLabel } from "@toonflow/node-shared/c2dLabels";
-import { loadTrumanMapStatus, readTrumanMapStatus, trumanMapLocationOfShot } from "@toonflow/node-shared/c2dTrumanMap";
+import { emitC2dTrumanMapChanged, loadTrumanMapStatus, readTrumanMapStatus, trumanMapLocationOfShot } from "@toonflow/node-shared/c2dTrumanMap";
 import { useVideoSegment } from "@toonflow/node-shared/useVideoSegment";
 import { beatLabel } from "./beatLabels";
 import cameraDesk from "./cameraDesk.vue";
@@ -383,6 +399,35 @@ async function openBoard() {
     boardOpening.value = false;
   }
 }
+
+// 「准备调机位」 (free, no AI): a Stage 03 V4 previs is snapshotted once (sidecar job stage03_v4_snapshot) before
+// its cameras can be edited. Every card of the project shares the job (a second click follows the running one); when
+// it ends the canvas and the layout board status reload, so the cards show 「调机位」.
+const preparing = ref(false);
+let prepareAbort: AbortController | null = null;
+async function prepareCameraEdit() {
+  const projectId = beat.value.projectId;
+  if (!projectId || preparing.value || runReadOnly.value) return;
+  const abort = new AbortController();
+  prepareAbort = abort;
+  preparing.value = true;
+  try {
+    const outcome = await preparePrevisSnapshot(projectId, { signal: abort.signal });
+    ElMessage.success(outcome.message);
+  } catch (err) {
+    if (!abort.signal.aborted) ElMessage.error(err instanceof Error && err.message ? err.message : wbTerm("cameraPrepareFailed"));
+  } finally {
+    if (prepareAbort === abort) {
+      preparing.value = false;
+      prepareAbort = null;
+    }
+    if (!abort.signal.aborted) {
+      emitC2dRefresh(projectId);
+      emitC2dTrumanMapChanged(projectId);
+    }
+  }
+}
+onBeforeUnmount(() => prepareAbort?.abort());
 
 function openRevise(startAt: "ask" | "records", source: "fix_dialog" | "cut_panel" = "fix_dialog") {
   reviseSource.value = source;

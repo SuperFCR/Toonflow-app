@@ -185,6 +185,9 @@ const TERMS = {
   listSep: { zh: "、", en: ", " },
   trumanMapOpenFailed: { zh: "无法打开场景布局板", en: "Could not open layout board" },
   trumanMapLoadFailed: { zh: "场景布局板编辑器加载失败，请刷新重试", en: "Layout board editor failed to load; refresh and try again" },
+  // 「准备调机位」 of a Stage 03 V4 previs (a story frame's button; free, no AI, no render).
+  cameraPrepareRunning: { zh: "正在准备调机位（免费，不调用 AI）…", en: "Preparing camera editing (free, no AI)…" },
+  cameraPrepareFailed: { zh: "准备调机位没做成", en: "Preparing camera editing failed" },
   // Write-back sheet: the board's camera moves of 03 shots, applied one by one through the desk's own apply.
   writeBackChecking: { zh: "正在查看布局板改了哪些镜头的运镜…", en: "Checking which shots' camera moves the board changed…" },
   writeBackPullFailed: { zh: "没能查看布局板改了哪些镜头，布局板已保存", en: "Could not check what the board changed; the board is saved" },

@@ -90,7 +90,12 @@ export type PrevisDesk = {
   measuredTextZh?: string | null;
   issues: DeskIssue[];
   allowDraftVideo: boolean | null;
-  rendererSceneSha: string;
+  /** null on a Stage 03 V4 previs (no web renderer scene to drift from). */
+  rendererSceneSha: string | null;
+  /** "v4" for a Stage 03 V4 previs; missing on V3. */
+  engine?: string;
+  /** V4 only: what the desk draws more simply than 03 (Chinese), e.g. an arch as two posts and a lintel. */
+  lossy?: string[];
 };
 
 export type CameraPatchRecord = {
@@ -121,6 +126,10 @@ export type DeskPreview = {
   issues: DeskIssue[];
   allowDraftVideo: boolean | null;
   keyframeErrors: DeskKeyframeError[];
+  /** V4 only: notes under the preview (Chinese), e.g. how the padded tail of a short shot moves. */
+  notesZh?: string[];
+  /** V4 only: seconds 03 adds after the shot so the video clip is long enough; null or missing: not padded. */
+  paddedTailS?: number | null;
 };
 
 /** swap = use another usable take (free, re-exports the film); reedit = re-cut the whole film (LLM, may re-shoot). */
@@ -350,6 +359,8 @@ export type FixOption = {
   paidSteps: string[];
   available: boolean;
   unavailable_zh?: string | null;
+  /** Why the option is off as a code (e.g. v4_replan, v4_snapshot_missing); null when available, missing on older sidecars. */
+  unavailable_code?: string | null;
   next: FixOptionNext;
 };
 export type FixTake = { takeId: string; videoUrl?: string | null; status_zh?: string | null };
@@ -496,6 +507,67 @@ export async function waitC2dJob<R = unknown>(
     }
     await sleep(intervalMs, signal);
   }
+}
+
+// ---- 「准备调机位」: a Stage 03 V4 previs needs one free snapshot before its cameras can be edited ----
+
+export const PREVIS_SNAPSHOT_JOB_TYPE = "stage03_v4_snapshot";
+/** The `SNAPSHOT_RESULT` line of Code2Verse scripts/c2d_v4_snapshot.py. */
+export type PrevisSnapshotResult = {
+  ok?: boolean;
+  code?: string | null;
+  message?: string;
+  llm_calls?: number;
+  shots?: number;
+  editable_shots?: string[];
+  mismatched_shots?: Record<string, string>;
+  blocking_reasons?: string[];
+  missing_units?: string[];
+};
+export type PrevisSnapshotJobResult = {
+  ok: boolean;
+  stage: "snapshot";
+  snapshot?: PrevisSnapshotResult | null;
+  message?: string;
+  errorCode?: string | null;
+  exitCode?: number;
+  detail?: string;
+};
+
+/** Free and LLM-free (job stage03_v4_snapshot). 400 not_v4, 403 overlay, 409 project_busy / stage03_busy. */
+export function startPrevisSnapshot(projectId: string) {
+  return c2dRequest<{ ok: boolean; job: C2dJob<PrevisSnapshotJobResult>; message?: string }>("previsSnapshot", { body: { projectId } });
+}
+
+/** The queued or running 「准备调机位」 job of this project, if any (started from another card or before a reload). */
+export async function activePrevisSnapshotJob(projectId: string, signal?: AbortSignal) {
+  const { jobs } = await c2dGet<{ jobs: C2dJob<PrevisSnapshotJobResult>[] }>("jobs", { projectId }, signal);
+  return jobs.find(job => job.jobType === PREVIS_SNAPSHOT_JOB_TYPE && !finishedStatuses.has(job.status)) ?? null;
+}
+
+export type PrevisSnapshotOutcome = { editable: number; shots: number; message: string };
+
+/**
+ * 「准备调机位」 (free, no AI): starts the snapshot job (or follows the one already running) and waits for it.
+ * Resolves with the sidecar's Chinese message; a refused start, a failed job or a job that could not prepare throws
+ * with the sidecar's message. The caller refreshes the canvas and the layout board status.
+ */
+export async function preparePrevisSnapshot(
+  projectId: string,
+  hooks: { onProgress?: (text: string) => void; signal?: AbortSignal; intervalMs?: number } = {},
+): Promise<PrevisSnapshotOutcome> {
+  const running = await activePrevisSnapshotJob(projectId, hooks.signal).catch(() => null);
+  const jobId = running?.jobId ?? (await startPrevisSnapshot(projectId)).job.jobId;
+  const done = await waitC2dJob<PrevisSnapshotJobResult>(projectId, jobId, (job) => {
+    if (job.message) hooks.onProgress?.(job.message);
+  }, { signal: hooks.signal, intervalMs: hooks.intervalMs });
+  const result = done.result;
+  if (done.status !== "succeeded" || !result?.ok) {
+    throw new Error(result?.message || done.error || done.message || "准备调机位没做成（没有调用 AI）");
+  }
+  const snap = result.snapshot ?? {};
+  const editable = snap.editable_shots?.length ?? 0;
+  return { editable, shots: snap.shots ?? editable, message: result.message || snap.message || `已准备好调机位：${editable} 个镜头可以调` };
 }
 
 // ---- The desk's apply, shared with the stage bar's write-back sheet (TrumanMap board -> 03) ----
@@ -667,6 +739,16 @@ export const previsApplyErrorLabels: Record<string, string> = {
   render_failed: "机位已保存，预演渲染失败，可重试",
   impact_changed: "影响范围已变更，请重新确认",
   project_busy: "项目有任务正在运行，请等待结束",
+  // Stage 03 V4 previs (Code2Verse v4_camera_apply; c2d_previs_apply.py exit codes 9-15). The sidecar's own message
+  // goes first wherever one is shown (`result.message || previsApplyErrorLabel(code)`): camera_gate_failed names the
+  // failed check there, so its label here is only the fallback.
+  v4_snapshot_missing: "这个项目的 03 是 V4 预演，调机位前要先准备一次（免费，不调用 AI）",
+  v4_snapshot_stale: "03 已重新生成，需要重新准备调机位",
+  snapshot_mismatch: "这一镜和已交付的 03 结果对不上，暂不能调机位，重跑 03 后可调",
+  camera_gate_failed: "新机位没通过 03 预演的硬检查，没有写入任何文件",
+  fov_out_of_range: "视角超出 03 支持的范围",
+  v4_oner_span: "这一镜属于一镜到底段，暂不支持调机位",
+  v4_replan: "V4 预演项目暂不支持单镜重排，请改用调机位或重跑 03",
 };
 
 export function previsApplyErrorLabel(code: string | null | undefined, fallback = "更新预演失败") {

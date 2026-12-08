@@ -16,7 +16,16 @@
       <div v-if="boards.length" class="boards">
         <div v-for="b in boards" :key="b.key" class="boardRow">
           <span v-for="chip in b.chips" :key="chip.text" class="chip" :class="chip.level" :title="chip.tip">{{ chip.text }}</span>
+          <!-- A Stage 03 V4 previs: the board is off until the free 「准备调机位」 ran; the stage bar runs it. -->
           <button
+            v-if="b.needsPrepare"
+            type="button"
+            class="toggle nodrag nopan"
+            :title="b.disabledReason || L.prepareTip"
+            @pointerdown.stop
+            @click.stop="prepareBoards">{{ L.prepare }}</button>
+          <button
+            v-else
             type="button"
             class="toggle nodrag nopan"
             :disabled="!!b.disabledReason"
@@ -60,7 +69,13 @@ import { Handle, Position, useNode } from "@vue-flow/core";
 import { c2dFormat, c2dLang, type C2dLang, type C2dTerm } from "@toonflow/node-shared/c2dLang";
 import { sceneLabel } from "@toonflow/node-shared/c2dLabels";
 import { emitC2dOpenTrumanMap } from "@toonflow/node-shared/c2dClient";
-import { trumanMapEntries, useTrumanMapStatus, type TrumanMapEntry, type TrumanMapLocation } from "@toonflow/node-shared/c2dTrumanMap";
+import {
+  emitC2dPrepareCameraEdit,
+  trumanMapEntries,
+  useTrumanMapStatus,
+  type TrumanMapEntry,
+  type TrumanMapLocation,
+} from "@toonflow/node-shared/c2dTrumanMap";
 
 type Pending = { blocked?: number; decide?: number; stale?: number; running?: number };
 /** Film range of a frame or section (sidecar storyline.span_times). */
@@ -146,6 +161,12 @@ const TERMS = {
     en: "03 previs updated after board version {n}; you can create a new version when opening",
   },
   boardBroken: { zh: "布局板文件异常", en: "Board file error" },
+  // Short verb + object (glossary rule_names); the tooltip (the sidecar's reason) says it is free and calls no AI.
+  prepare: { zh: "准备调机位", en: "Prepare camera edit" },
+  prepareTip: {
+    zh: "这个项目的 03 是 V4 预演，打开场景布局板、调机位前要先准备一次（免费，不调用 AI）",
+    en: "This project's 03 is a V4 previs: prepare it once before opening the layout board or editing cameras (free, no AI)",
+  },
 } satisfies Record<string, C2dTerm>;
 type TermKey = keyof typeof TERMS;
 
@@ -253,6 +274,11 @@ function openBoard(entry: TrumanMapEntry) {
   const projectId = info.value.projectId;
   if (!projectId || !entry.location || entry.disabledReason) return;
   emitC2dOpenTrumanMap({ projectId, locationId: entry.location.locationId, sceneId: entry.sceneId, boardIssue: entry.location.boardIssue });
+}
+
+function prepareBoards() {
+  const projectId = info.value.projectId;
+  if (projectId) emitC2dPrepareCameraEdit(projectId);
 }
 
 function pendingChips(pending?: Pending) {
