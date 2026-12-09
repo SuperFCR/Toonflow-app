@@ -53,7 +53,8 @@ export type CameraEditReason =
   | "v4_snapshot_missing"
   | "v4_snapshot_stale"
   | "v4_snapshot_mismatch"
-  | "v4_oner_span";
+  | "v4_oner_span"
+  | "v4_unit_not_cached";
 /** V4 previs reasons a free 「准备调机位」 (POST previsSnapshot) clears; trumanMapStatus.unavailableCode uses them too. */
 export const CAMERA_PREPARE_REASONS: readonly string[] = ["v4_snapshot_missing", "v4_snapshot_stale"];
 export function needsCameraPrepare(reason: string | null | undefined) {
@@ -88,6 +89,9 @@ export type BeatSceneReview = {
   lastReason: string;
   message: string;
   canRequest: boolean;
+  engine?: string;
+  unavailableCode?: string | null;
+  unavailableReason?: string | null;
 };
 
 export type BeatWhitebox = {
@@ -237,6 +241,10 @@ export const cameraEditReasonTerms: Record<CameraEditReason, Term> = {
     en: "This shot does not match the delivered 03 result, so its camera can't be edited until 03 runs again",
   },
   v4_oner_span: { zh: "这一镜属于一镜到底段，暂不支持调机位", en: "This shot is part of a one-take span; its camera can't be edited" },
+  v4_unit_not_cached: {
+    zh: "03 交付时这一段没通过审查、AI 方案没有存下来，要重出这一段的 03 才能调机位",
+    en: "This unit did not pass review on 03 delivery so its AI plan was not cached; re-run 03 for this unit to edit its camera",
+  },
 };
 
 // not_web also covers old offline preview projects (written by the removed offline mode), which are not Blender.

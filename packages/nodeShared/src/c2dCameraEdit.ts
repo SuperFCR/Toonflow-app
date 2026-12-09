@@ -748,6 +748,7 @@ export const previsApplyErrorLabels: Record<string, string> = {
   camera_gate_failed: "新机位没通过 03 预演的硬检查，没有写入任何文件",
   fov_out_of_range: "视角超出 03 支持的范围",
   v4_oner_span: "这一镜属于一镜到底段，暂不支持调机位",
+  v4_unit_not_cached: "03 交付时这一段没通过审查、AI 方案没有存下来，要重出这一段的 03 才能调机位",
   v4_replan: "V4 预演项目暂不支持单镜重排，请改用调机位或重跑 03",
 };
 
