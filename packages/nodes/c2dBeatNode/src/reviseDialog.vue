@@ -56,7 +56,15 @@
             <p v-if="options.recommended.desc_zh" class="descText">{{ options.recommended.desc_zh }}</p>
             <div class="stepsLine">调用大模型：{{ options.recommended.llmSteps.join("、") || "无" }}；花钱：{{ options.recommended.paidSteps.join("、") || "无" }}</div>
             <div v-if="!options.recommended.available" class="dangerText">{{ options.recommended.unavailable_zh || "暂不支持" }}</div>
-            <el-button size="small" type="primary" :disabled="!options.recommended.available" @click="chooseOption(options.recommended)">{{ optionButton(options.recommended) }}</el-button>
+            <el-button
+              v-if="!options.recommended.available && needsCameraPrepare(options.recommended.unavailable_code)"
+              size="small"
+              type="primary"
+              :loading="preparingCamera"
+              :disabled="readOnly || preparingCamera"
+              :title="readOnly ? c2dReadOnlyTip : wbTerm('cameraPrepareTip')"
+              @click="prepareCameraAndReload">{{ preparingCamera ? wbTerm("cameraPrepareRunning") : wbTerm("cameraPrepare") }}</el-button>
+            <el-button v-else size="small" type="primary" :disabled="!options.recommended.available" @click="chooseOption(options.recommended)">{{ optionButton(options.recommended) }}</el-button>
           </section>
           <div v-else class="mutedText">这类问题没有可推荐的修法。</div>
 
@@ -71,7 +79,16 @@
               <p v-if="opt.desc_zh" class="descText">{{ opt.desc_zh }}</p>
               <div class="stepsLine">调用大模型：{{ opt.llmSteps.join("、") || "无" }}；花钱：{{ opt.paidSteps.join("、") || "无" }}</div>
               <div v-if="!opt.available" class="dangerText">{{ opt.unavailable_zh || "暂不支持" }}</div>
-              <el-button size="small" :disabled="!opt.available" @click="chooseOption(opt)">{{ optionButton(opt) }}</el-button>
+              <el-button
+                v-if="!opt.available && needsCameraPrepare(opt.unavailable_code)"
+                size="small"
+                type="primary"
+                plain
+                :loading="preparingCamera"
+                :disabled="readOnly || preparingCamera"
+                :title="readOnly ? c2dReadOnlyTip : wbTerm('cameraPrepareTip')"
+                @click="prepareCameraAndReload">{{ preparingCamera ? wbTerm("cameraPrepareRunning") : wbTerm("cameraPrepare") }}</el-button>
+              <el-button v-else size="small" :disabled="!opt.available" @click="chooseOption(opt)">{{ optionButton(opt) }}</el-button>
             </section>
           </template>
           <ul v-if="options.notes_zh.length" class="noteList">
@@ -293,7 +310,7 @@
     </template>
   </el-dialog>
 
-  <cameraDesk v-if="shotId" v-model="deskVisible" :projectId="projectId" :shotId="shotId" mode="fix" @next="onDeskPath" />
+  <cameraDesk v-if="activeShotId" v-model="deskVisible" :projectId="projectId" :shotId="activeShotId" mode="fix" @next="onDeskPath" />
 </template>
 
 <script setup lang="ts">
@@ -312,7 +329,7 @@ import {
 } from "element-plus";
 import { c2dReadOnlyTip, emitC2dRefresh, useC2dRunState } from "@toonflow/node-shared/c2dClient";
 import { costClassLabel, formatCost, type C2dCostClass, type C2dCostRange } from "@toonflow/node-shared/c2dCost";
-import { issueLabel, wbTerm } from "@toonflow/node-shared/c2dWhitebox";
+import { issueLabel, needsCameraPrepare, wbTerm } from "@toonflow/node-shared/c2dWhitebox";
 import { callLabel, shotLabel, takeLabel } from "@toonflow/node-shared/c2dLabels";
 import {
   C2dApiError,
@@ -328,6 +345,7 @@ import {
   getFixOptions,
   getRevisions,
   impactNeedsSpend,
+  preparePrevisSnapshot,
   reconfirmImpactOf,
   startFixRun,
   startRevisionUndo,
@@ -381,6 +399,9 @@ const optionsLoading = ref(false);
 const optionsError = ref("");
 const moreOpen = ref(false);
 const chosen = shallowRef<FixOption | null>(null);
+const targetShotId = ref<string | null>(null);
+const activeShotId = computed(() => targetShotId.value || props.shotId);
+const preparingCamera = ref(false);
 const mode = ref<RunMode>("reshoot");
 const swapTakeId = ref("");
 const note = ref("");
@@ -469,7 +490,7 @@ const budgetText = computed(() => {
 
 const planWarnings = computed(() => {
   const plan = impactRes.value?.previsPlan;
-  const shotId = props.shotId;
+  const shotId = activeShotId.value;
   if (!plan || !shotId) return [];
   const lines: string[] = [];
   if (plan.allow_draft_video?.[shotId] === false) lines.push(`本镜：${wbTerm("draftVideoDropped")}`);
@@ -477,6 +498,7 @@ const planWarnings = computed(() => {
   if (errors.length) lines.push(`本镜几何检查有 ${errors.length} 个错误（只报告，不会自动改你的机位）：${[...new Set(errors.map(issue => issueName(issue.code)))].join("、")}`);
   const renamed = Object.keys(plan.plate_renames ?? {});
   if (renamed.length) lines.push(`同机位组的底图跟着变：${renamed.map(id => shotLabel(id)).join("、")}`);
+  for (const w of plan.warnings_zh ?? []) if (w) lines.push(w);
   return lines;
 });
 
@@ -609,6 +631,7 @@ function resetState() {
   optionsError.value = "";
   moreOpen.value = false;
   chosen.value = null;
+  targetShotId.value = null;
   note.value = "";
   reason.value = "";
   failureType.value = "action";
@@ -652,6 +675,21 @@ async function chooseCategory(key: FixCategory) {
   }
 }
 
+async function prepareCameraAndReload() {
+  if (!props.projectId || preparingCamera.value || readOnly.value) return;
+  preparingCamera.value = true;
+  try {
+    const outcome = await preparePrevisSnapshot(props.projectId);
+    ElMessage.success(outcome.message);
+    emitC2dRefresh(props.projectId);
+    await chooseCategory(category.value);
+  } catch (err) {
+    ElMessage.error(err instanceof Error ? err.message : "准备调机位失败");
+  } finally {
+    preparingCamera.value = false;
+  }
+}
+
 function chooseOption(opt: FixOption) {
   chosen.value = opt;
   const next = opt.next;
@@ -670,9 +708,10 @@ function chooseOption(opt: FixOption) {
     return;
   }
   if (next.type === "desk") {
+    targetShotId.value = next.shotId ?? props.shotId ?? null;
     if (next.fixMode === "camera") {
       mode.value = "camera";
-      if (!props.shotId) {
+      if (!activeShotId.value) {
         ElMessage.warning(`「${wbTerm("cameraDesk")}」要在这一段的分镜卡上做`);
         return;
       }
@@ -717,7 +756,7 @@ function impactRequest(): FixImpactRequest {
     projectId: props.projectId,
     mode: mode.value,
     category: category.value,
-    ...(props.shotId ? { shotId: props.shotId } : {}),
+    ...(activeShotId.value ? { shotId: activeShotId.value } : {}),
     ...(props.callId ? { callId: props.callId } : {}),
   };
   if (mode.value === "camera") return { ...base, keyframes: path.value?.keyframes ?? [], interpolation: path.value?.interpolation ?? "monotone_cubic" };
@@ -752,7 +791,7 @@ async function confirmRun() {
   try {
     const started = await startFixRun({
       projectId: props.projectId,
-      ...(props.shotId ? { shotId: props.shotId } : {}),
+      ...(activeShotId.value ? { shotId: activeShotId.value } : {}),
       ...(props.callId ? { callId: props.callId } : {}),
       mode: mode.value,
       category: category.value,
@@ -785,7 +824,11 @@ async function confirmRun() {
       impactRes.value = fresh;
       return;
     }
-    if (result?.ok && mode.value === "camera" && props.shotId) clearDeskDraft(props.projectId, props.shotId);
+    if (result?.ok && mode.value === "camera" && activeShotId.value) clearDeskDraft(props.projectId, activeShotId.value);
+    const notices = (result?.steps ?? [])
+      .map(s => (typeof s.message === "string" ? s.message : ""))
+      .filter(m => m.includes("一镜到底接缝") || m.includes("只用了这一镜的新机位"));
+    if (result?.ok && notices.length) ElMessage.warning({ message: notices.join("；"), duration: 7000 });
     if (result?.ok && result.revisionId) {
       running.value = false;
       await showCompareById(result.revisionId);

@@ -184,7 +184,12 @@ async function writeBack() {
         }
         clearDeskDraft(props.projectId, sid);
         applied.push(sid);
-        state[sid] = { kind: "done", text: stageBarLabel("writeBackDone") };
+        const warnings = (outcome.result?.apply?.warnings_zh ?? []).filter(Boolean);
+        state[sid] = {
+          kind: "done",
+          text: warnings.length ? `${stageBarLabel("writeBackDone")}（${warnings.join("；")}）` : stageBarLabel("writeBackDone"),
+        };
+        if (warnings.length) ElMessage.warning({ message: warnings.join("；"), duration: 7000 });
       } catch (err) {
         const reason = readableError(err);
         state[sid] = { kind: "failed", text: reason || "" };

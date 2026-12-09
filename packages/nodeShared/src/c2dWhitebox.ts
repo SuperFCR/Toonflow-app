@@ -385,6 +385,13 @@ export const issueCodeTerms: Record<string, Term> = {
   reverse_motion: { zh: "运动反向", en: "Moves the wrong way" },
   unmeasurable_subject: { zh: "主体无法测量", en: "Subject can't be measured" },
   blank_frame: { zh: "空白帧", en: "Blank frame" },
+  // Stage 03 V4 Tier-1 hard gates (lib/c2d/previs/v4_camera_apply.py GATE_LABELS).
+  camera_in_wall: { zh: "机位穿墙或穿进物体里", en: "Camera inside wall or object" },
+  camera_flicker_yaw_snap: { zh: "镜头朝向瞬间跳变", en: "Camera yaw snap flicker" },
+  camera_whip: { zh: "摇镜过快甩镜头", en: "Camera whip too fast" },
+  fov_jump: { zh: "视角突变", en: "FOV jump" },
+  non_finite_value: { zh: "机位参数异常", en: "Non-finite camera value" },
+  merged_actor_penetration: { zh: "人物穿模", en: "Merged actor penetration" },
   shot_size: { zh: "景别偏差", en: "Shot size off" },
   push_size_change: { zh: "推镜幅度偏差", en: "Push-in amount off" },
   pull_size_change: { zh: "拉镜幅度偏差", en: "Pull-out amount off" },

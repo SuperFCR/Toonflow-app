@@ -6,6 +6,8 @@ import type { DeskCamera, DeskKeyframe, Vec3 } from "@toonflow/node-shared/c2dCa
 export type Framing = { position: Vec3; target: Vec3; fov: number; roll: number };
 
 export const deskLimits = { minFov: 5, maxFov: 120, maxRoll: 180, minTargetDistance: 0.05, maxKeyframes: 60 };
+// Stage 03 V4 previs: 24 mm vertical sensor, focal 14–240 mm -> vertical FOV ≈ 5.73°–81.20° (v4_camera_common.py).
+export const v4DeskLimits = { minFov: 5.73, maxFov: 81.2 };
 
 const sub = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const add = (a: Vec3, b: Vec3): Vec3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
@@ -19,12 +21,14 @@ const unit = (a: Vec3): Vec3 => {
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 const round4 = (v: number) => Math.round(v * 1e4) / 1e4;
 
-/** Long edge = 36 mm, as camera_moves.vfov and the patch record. */
-export function focalFromFov(fov: number, aspect: number) {
+/** Long edge = 36 mm, as camera_moves.vfov and the patch record (or 24 mm vertical sensor when `v4` is true). */
+export function focalFromFov(fov: number, aspect: number, v4 = false) {
+  if (v4) return 24 / (2 * Math.tan(fov * Math.PI / 360));
   return 36 / (2 * Math.max(aspect, 1) * Math.tan(fov * Math.PI / 360));
 }
 
-export function fovFromFocal(focal: number, aspect: number) {
+export function fovFromFocal(focal: number, aspect: number, v4 = false) {
+  if (v4) return 2 * Math.atan(24 / (2 * focal)) * 180 / Math.PI;
   return 2 * Math.atan(36 / (2 * focal * Math.max(aspect, 1))) * 180 / Math.PI;
 }
 
@@ -96,9 +100,11 @@ export function rollCamera(framing: Framing, degrees: number): Framing {
 }
 
 /** Zoom keeps the position: the focal length is multiplied by `factor`, then held inside the patch's fov range. */
-export function zoomCamera(framing: Framing, factor: number, aspect: number): Framing {
-  const focal = focalFromFov(framing.fov, aspect) * (Number.isFinite(factor) && factor > 0 ? factor : 1);
-  return { ...framing, fov: clamp(fovFromFocal(focal, aspect), deskLimits.minFov, deskLimits.maxFov) };
+export function zoomCamera(framing: Framing, factor: number, aspect: number, v4 = false): Framing {
+  const focal = focalFromFov(framing.fov, aspect, v4) * (Number.isFinite(factor) && factor > 0 ? factor : 1);
+  const lo = v4 ? v4DeskLimits.minFov : deskLimits.minFov;
+  const hi = v4 ? v4DeskLimits.maxFov : deskLimits.maxFov;
+  return { ...framing, fov: clamp(fovFromFocal(focal, aspect, v4), lo, hi) };
 }
 
 // ---- Keyframes (always kept sorted by t) ----
@@ -128,8 +134,10 @@ export function sameKeyframes(a: readonly DeskKeyframe[], b: readonly DeskKeyfra
 }
 
 /** Early, readable copy of the record rules; the sidecar's keyframeErrors stay authoritative. */
-export function checkKeyframes(keyframes: readonly DeskKeyframe[], tMin: number, tMax: number) {
+export function checkKeyframes(keyframes: readonly DeskKeyframe[], tMin: number, tMax: number, v4 = false) {
   const errors: string[] = [];
+  const minFov = v4 ? v4DeskLimits.minFov : deskLimits.minFov;
+  const maxFov = v4 ? v4DeskLimits.maxFov : deskLimits.maxFov;
   if (keyframes.length > deskLimits.maxKeyframes) errors.push(`关键帧最多 ${deskLimits.maxKeyframes} 个，现在有 ${keyframes.length} 个`);
   keyframes.forEach((key, i) => {
     const label = `第 ${i + 1} 个关键帧`;
@@ -138,7 +146,7 @@ export function checkKeyframes(keyframes: readonly DeskKeyframe[], tMin: number,
     if (i > 0 && key.t <= keyframes[i - 1]!.t) errors.push(`${label}的时间没有晚于上一个`);
     if (key.t < tMin - 1e-4 || key.t > tMax + 1e-4) errors.push(`${label}不在本镜时间范围内`);
     if (norm(sub(key.target, key.position)) < deskLimits.minTargetDistance) errors.push(`${label}的注视点离机位太近（不到 5 厘米）`);
-    if (key.fov < deskLimits.minFov || key.fov > deskLimits.maxFov) errors.push(`${label}的视角超出 ${deskLimits.minFov}–${deskLimits.maxFov} 度`);
+    if (key.fov < minFov - 0.01 || key.fov > maxFov + 0.01) errors.push(`${label}的视角超出 ${minFov}–${maxFov} 度`);
     if (Math.abs(key.roll) > deskLimits.maxRoll) errors.push(`${label}的横滚超出 ±180 度`);
   });
   return errors;
