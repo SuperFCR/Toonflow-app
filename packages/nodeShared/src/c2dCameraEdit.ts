@@ -203,6 +203,8 @@ export type PrevisApplyResult = {
   render_fake?: boolean;
   render_wall_s?: number;
   approximate?: boolean;
+  warnings_zh?: string[];
+  seam_gaps?: Record<string, unknown[]>;
 };
 
 export type FixImpactResponse = {
@@ -345,7 +347,7 @@ export function impactNeedsSpend(impact: Pick<FixImpact, "costClass"> | null | u
 export type FixOptionAction = "swap" | "camera" | "replan" | "reshoot" | "trim" | "reedit" | "rollout_prompt" | "switch_model" | "card_redo";
 export type FixOptionNext =
   | { type: "fixImpact"; mode: Exclude<FixMode, "previs">; takeId?: string }
-  | { type: "desk"; fixMode: "camera" | "replan" }
+  | { type: "desk"; fixMode: "camera" | "replan"; shotId?: string | null }
   | { type: "openCutPanel"; callId: string }
   | { type: "openRollout"; callId: string }
   | { type: "openCard"; nodeId: string; cardId?: string };
@@ -745,10 +747,12 @@ export const previsApplyErrorLabels: Record<string, string> = {
   v4_snapshot_missing: "这个项目的 03 是 V4 预演，调机位前要先准备一次（免费，不调用 AI）",
   v4_snapshot_stale: "03 已重新生成，需要重新准备调机位",
   snapshot_mismatch: "这一镜和已交付的 03 结果对不上，暂不能调机位，重跑 03 后可调",
+  v4_snapshot_mismatch: "这一镜和已交付的 03 结果对不上，暂不能调机位，重跑 03 后可调",
   camera_gate_failed: "新机位没通过 03 预演的硬检查，没有写入任何文件",
   fov_out_of_range: "视角超出 03 支持的范围",
   v4_oner_span: "这一镜属于一镜到底段，暂不支持调机位",
   v4_unit_not_cached: "03 交付时这一段没通过审查、AI 方案没有存下来，要重出这一段的 03 才能调机位",
+  replan_failed: "AI 重规划失败，未改动文件",
   v4_replan: "V4 预演项目暂不支持单镜重排，请改用调机位或重跑 03",
 };
 

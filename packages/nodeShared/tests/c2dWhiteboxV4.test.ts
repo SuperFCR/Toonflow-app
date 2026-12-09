@@ -35,4 +35,12 @@ describe("V4 camera edit reasons", () => {
     expect(wb.cameraStaleReasonLabel("ai_repaired", "zh")).toContain("自动修复");
     expect(wb.cameraStaleReasonLabel("v4_oner_span", "zh")).toContain("一镜到底");
   });
+
+  test("V4 Tier-1 hard-gate issue codes have Chinese labels", () => {
+    for (const code of ["camera_in_wall", "camera_flicker_yaw_snap", "camera_whip", "fov_jump", "non_finite_value", "merged_actor_penetration"]) {
+      const label = wb.issueLabel(code, "zh");
+      expect(label).not.toBe(code);
+      expect(/[\u4e00-\u9fff]/.test(label)).toBe(true);
+    }
+  });
 });

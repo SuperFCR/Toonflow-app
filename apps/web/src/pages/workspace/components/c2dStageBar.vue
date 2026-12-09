@@ -1433,19 +1433,19 @@ function handleOpenTrumanMapEvent(ev: Event) {
 // 「准备调机位」 (free, no AI) from a story frame (CAMERA_PREPARE_EVENT): a Stage 03 V4 previs is snapshotted once
 // (sidecar job stage03_v4_snapshot, no AI, no render) before its layout boards open and its cameras can be edited.
 // A second click while it runs follows the same job (preparePrevisSnapshot looks for a running one first).
-let cameraPreparing = false;
+const cameraPreparingIds = new Set<string>();
 async function prepareCameraEdit(projectId: string) {
-  if (!projectId || projectId !== activeProjectId.value || cameraPreparing) return;
-  cameraPreparing = true;
+  if (!projectId || projectId !== activeProjectId.value || cameraPreparingIds.has(projectId)) return;
+  cameraPreparingIds.add(projectId);
   const running = ElMessage({ message: stageBarLabel("cameraPrepareRunning"), duration: 0 });
   try {
     const outcome = await preparePrevisSnapshot(projectId);
-    ElMessage.success(outcome.message);
+    if (projectId === activeProjectId.value) ElMessage.success(outcome.message);
   } catch (err) {
-    ElMessage.error(errorMessage(stageBarLabel("cameraPrepareFailed"), err));
+    if (projectId === activeProjectId.value) ElMessage.error(errorMessage(stageBarLabel("cameraPrepareFailed"), err));
   } finally {
     running.close();
-    cameraPreparing = false;
+    cameraPreparingIds.delete(projectId);
     window.dispatchEvent(new CustomEvent(TRUMANMAP_CHANGED_EVENT, { detail: { projectId } }));
     void refreshCurrentGraph(projectId, true);
   }

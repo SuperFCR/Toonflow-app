@@ -21,7 +21,8 @@
             v-if="b.needsPrepare"
             type="button"
             class="toggle nodrag nopan"
-            :title="b.disabledReason || L.prepareTip"
+            :disabled="runReadOnly"
+            :title="runReadOnly ? c2dReadOnlyTip : (b.disabledReason || L.prepareTip)"
             @pointerdown.stop
             @click.stop="prepareBoards">{{ L.prepare }}</button>
           <button
@@ -68,7 +69,7 @@ import { computed } from "vue";
 import { Handle, Position, useNode } from "@vue-flow/core";
 import { c2dFormat, c2dLang, type C2dLang, type C2dTerm } from "@toonflow/node-shared/c2dLang";
 import { sceneLabel } from "@toonflow/node-shared/c2dLabels";
-import { emitC2dOpenTrumanMap } from "@toonflow/node-shared/c2dClient";
+import { c2dReadOnlyTip, emitC2dOpenTrumanMap, useC2dRunState } from "@toonflow/node-shared/c2dClient";
 import {
   emitC2dPrepareCameraEdit,
   trumanMapEntries,
@@ -198,12 +199,18 @@ const subtitleText = computed(() => {
     i.multiSection ? c2dFormat(L.value.sections, { n: sections }) : "", i.film ? filmLabel(i.film) : ""]
     .filter(Boolean).join(" · ");
 });
+const { readOnly: runReadOnly } = useC2dRunState(() => info.value.projectId);
 // One status per project for every frame, reloaded after each canvas sync (the sync replaces the node data).
 const boardStatus = useTrumanMapStatus(() => (info.value.sceneIds?.length ? info.value.projectId : null), () => node.data);
-const boards = computed(() => trumanMapEntries(boardStatus.value, info.value.sceneIds ?? []).map((entry) => {
-  const scene = sceneLabel(entry.sceneId, null, c2dLang.value);
-  return { ...entry, label: c2dFormat(L.value.board, { scene: entry.parts > 1 ? `${scene} · ${entry.part}/${entry.parts}` : scene }), chips: boardChips(entry.location) };
-}));
+const boards = computed(() => {
+  const entries = trumanMapEntries(boardStatus.value, info.value.sceneIds ?? []);
+  // 「准备调机位」 is project-wide: on a cross-cut frame show one prepare button instead of N identical ones.
+  const list = entries.length > 1 && entries.every(e => e.needsPrepare) ? [entries[0]!] : entries;
+  return list.map((entry) => {
+    const scene = sceneLabel(entry.sceneId, null, c2dLang.value);
+    return { ...entry, label: c2dFormat(L.value.board, { scene: entry.parts > 1 ? `${scene} · ${entry.part}/${entry.parts}` : scene }), chips: boardChips(entry.location) };
+  });
+});
 const headerH = computed(() => info.value.headerH ?? 76);
 const sectionH = computed(() => info.value.sectionHeaderH ?? 36);
 // Handles sit on the header's middle line, so edges stay put when the frame collapses.
@@ -278,7 +285,7 @@ function openBoard(entry: TrumanMapEntry) {
 
 function prepareBoards() {
   const projectId = info.value.projectId;
-  if (projectId) emitC2dPrepareCameraEdit(projectId);
+  if (projectId && !runReadOnly.value) emitC2dPrepareCameraEdit(projectId);
 }
 
 function pendingChips(pending?: Pending) {

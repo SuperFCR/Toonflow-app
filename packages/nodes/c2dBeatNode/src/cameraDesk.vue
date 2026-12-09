@@ -87,11 +87,11 @@
             <div v-for="(err, i) in allKeyframeErrors" :key="`kerr${i}`" class="dangerText">{{ err }}</div>
           </div>
           <div class="infoBlock">
-            <div class="infoTitle">{{ wbTerm("issues") }}（只报告，不会自动改你的机位）</div>
+            <div class="infoTitle">{{ wbTerm("issues") }}（{{ isV4 ? "新增错误会拦截保存，不会自动改你的机位" : "只报告，不会自动改你的机位" }}）</div>
             <div v-if="!shownIssues.length" class="mutedText">{{ wbTerm("noIssues") }}</div>
             <div v-for="(issue, i) in shownIssues" :key="`iss${i}`" class="issueLine">
               <el-tag size="small" :type="issue.severity === 'error' ? 'danger' : 'warning'">{{ severityLabel(issue.severity) }}</el-tag>
-              <span :title="[issue.code, issue.entity].filter(Boolean).join(' · ')">{{ issueName(issue.code) }}</span>
+              <span :title="[issue.code, issue.entity].filter(Boolean).join(' · ')">{{ issueText(issue) }}</span>
             </div>
           </div>
         </div>
@@ -293,11 +293,12 @@ function poseAt(index: number): Framing | null {
   const camera = pathCameras.value[index];
   return camera ? framingOfCamera(camera) : null;
 }
+const isV4 = computed(() => desk.value?.engine === "v4");
 const currentPose = computed(() => live.value ?? poseAt(frameIndex.value));
-const focalMm = computed(() => (currentPose.value ? Math.round(focalFromFov(currentPose.value.fov, aspect.value)) : 0));
+const focalMm = computed(() => (currentPose.value ? Math.round(focalFromFov(currentPose.value.fov, aspect.value, isV4.value)) : 0));
 
 const dirty = computed(() => !sameKeyframes(keyframes.value, baseline.value));
-const localErrors = computed(() => (desk.value && keyframes.value.length ? checkKeyframes(keyframes.value, desk.value.times[0]!, desk.value.times.at(-1)!) : []));
+const localErrors = computed(() => (desk.value && keyframes.value.length ? checkKeyframes(keyframes.value, desk.value.times[0]!, desk.value.times.at(-1)!, isV4.value) : []));
 const allKeyframeErrors = computed(() => [...localErrors.value, ...(preview.value?.keyframeErrors ?? []).map(formatKeyframeError)]);
 const shownMeasured = computed(() => {
   const src = keyframes.value.length && preview.value ? preview.value : desk.value;
@@ -340,6 +341,14 @@ function formatSeconds(value: number) {
 function issueName(code: string) {
   const label = issueLabel(code);
   return label !== code ? label : "其他几何问题";
+}
+
+function issueText(issue: { code: string; detail?: string | null }) {
+  const name = issueName(issue.code);
+  const detail = (issue.detail || "").trim();
+  // Show Chinese explanation (e.g. V4 padded-tail note) when it adds context beyond the code label.
+  if (detail && /[\u4e00-\u9fff]/.test(detail) && detail !== name) return detail.includes(name) ? detail : `${name}：${detail}`;
+  return name;
 }
 
 function formatKeyframeError(err: DeskKeyframeError) {
@@ -579,7 +588,7 @@ function onViewfinderWheel(event: WheelEvent) {
   const delta = Math.min(240, Math.max(-240, event.deltaY * scaleBy));
   if (!delta) return;
   editPose(pose => (event.altKey
-    ? zoomCamera(pose, Math.exp(-delta * 0.0015), aspect.value)
+    ? zoomCamera(pose, Math.exp(-delta * 0.0015), aspect.value, isV4.value)
     : moveCamera(pose, 0, 0, -delta * 0.0015 * Math.min(20, Math.max(1, cameraBasis(pose).distance)))));
   clearTimeout(wheelTimer);
   wheelTimer = setTimeout(commitEdit, 220);
@@ -1125,6 +1134,8 @@ async function runApply(action: "save" | "clear") {
     if (!outcome.ok) ElMessage.warning(result?.message || previsApplyErrorLabel(code));
     else if (action === "save") ElMessage.success(`预演已按新轨迹重做${calls.length ? `，重录 ${calls.join("、")} 的白模` : ""}（${llmText}）`);
     else ElMessage.success(`已回到自动机位${calls.length ? `，重录 ${calls.join("、")}` : ""}（${llmText}）`);
+    const warnings = (result?.apply?.warnings_zh ?? []).filter(Boolean);
+    if (outcome.ok && warnings.length) ElMessage.warning({ message: warnings.join("；"), duration: 7000 });
     clearDeskDraft(props.projectId, props.shotId);
     emitC2dRefresh(props.projectId);
     emit("applied");
