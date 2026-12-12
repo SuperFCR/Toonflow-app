@@ -14,32 +14,6 @@
   </a>
 </p>
 
-<p align="center">
-  <strong>简体中文</strong> |
-  <a href="./docs/readme/readmeZhTw.md">繁體中文</a> |
-  <a href="./docs/readme/readmeEn.md">English</a> |
-  <a href="./docs/readme/readmeJa.md">日本語</a> |
-  <a href="./docs/readme/readmeRu.md">Русский</a> |
-  <a href="./docs/readme/readmeVi.md">Tiếng Việt</a> |
-  <a href="./docs/readme/readmeTh.md">ไทย</a>
-  <br />
-  <a href="./docs/readme/readmeKo.md">한국어</a> |
-  <a href="./docs/readme/readmeHi.md">हिन्दी</a> |
-  <a href="./docs/readme/readmeId.md">Bahasa Indonesia</a> |
-  <a href="./docs/readme/readmeMs.md">Bahasa Melayu</a> |
-  <a href="./docs/readme/readmeFil.md">Filipino</a> |
-  <a href="./docs/readme/readmeBn.md">বাংলা</a> |
-  <a href="./docs/readme/readmeUr.md">اردو</a>
-  <br />
-  <a href="./docs/readme/readmeTa.md">தமிழ்</a> |
-  <a href="./docs/readme/readmeTe.md">తెలుగు</a> |
-  <a href="./docs/readme/readmeMr.md">मराठी</a> |
-  <a href="./docs/readme/readmePa.md">ਪੰਜਾਬੀ</a> |
-  <a href="./docs/readme/readmeAr.md">العربية</a> |
-  <a href="./docs/readme/readmeFa.md">فارسی</a> |
-  <a href="./docs/readme/readmeTr.md">Türkçe</a>
-</p>
-
 > 🌐 **支持 22 种界面语言** · [查看支持的语言](#languages)
 
 <div align="center">
