@@ -86,18 +86,6 @@
         "@types/morgan": "^1.9.10",
       },
     },
-    "apps/updateServer": {
-      "name": "@toonflow/updateServer",
-      "dependencies": {
-        "@toonflow/file": "workspace:*",
-        "express": "^5.2.1",
-      },
-      "devDependencies": {
-        "@types/bun": "^1.4.5",
-        "@types/express": "^5.0.6",
-        "typescript": "^7.0.2",
-      },
-    },
     "apps/web": {
       "name": "@toonflow/web",
       "dependencies": {
@@ -1912,8 +1900,6 @@
     "@toonflow/tool-workspace": ["@toonflow/tool-workspace@workspace:packages/tools/workspace"],
 
     "@toonflow/tools-scaffold": ["@toonflow/tools-scaffold@workspace:packages/toolScaffold"],
-
-    "@toonflow/updateServer": ["@toonflow/updateServer@workspace:apps/updateServer"],
 
     "@toonflow/web": ["@toonflow/web@workspace:apps/web"],
 
