@@ -1,6 +1,6 @@
 # Contributing · 贡献指南
 
-欢迎参与 Toonflow。无论是反馈问题、改进文档、开发插件，还是修复代码，都可以帮助创作者更顺畅地完成作品。
+欢迎参与 Code2Verse Studio。无论是反馈问题、改进文档、开发插件，还是修复代码，都可以帮助创作者更顺畅地完成作品。
 
 参与讨论和协作前，请阅读 [社区行为准则](./CODE_OF_CONDUCT.md)。项目介绍和使用方法见 [README](./README.md)，完整开发说明见 [开发与扩展指南](./docs/development.md)，代码修改以 [开发规范](./AGENTS.md) 为准。
 
@@ -18,7 +18,7 @@
 
 一个 Issue 尽量只描述一个问题，标题直接说明出错位置或期望行为。请提供：
 
-1. Toonflow 版本；从源码运行时附上相关提交或分支信息。
+1. Code2Verse Studio 版本；从源码运行时附上相关提交或分支信息。
 2. 操作系统、处理器架构，以及桌面端或浏览器运行方式。
 3. 从初始状态开始的最短复现步骤，注明是否每次都出现。
 4. 期望结果与实际结果，必要时附截图或短视频。
@@ -65,8 +65,6 @@ bun run dev
 | `bun run dev:server` | 只启动业务 Server，使用 Bun 监听源码变化。 |
 | `bun run dev:plugins` | 一次性构建节点、工具并同步到 `data/`，不是持续监听命令。 |
 | `bun run dev:desktop` | 完成下方平台准备后，构建并启动桌面应用。 |
-
-更新服务与业务 Server 相互独立，普通开发无需启动。涉及更新功能时再按 [更新服务说明](./apps/updateServer/readme.md) 使用 `bun run dev:updateServer`。
 
 ### 桌面开发（按需）
 

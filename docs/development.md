@@ -1,8 +1,8 @@
 # 开发与扩展指南
 
-[返回 Toonflow 首页](../README.md) · [文档目录](./readme.md) · [贡献指南](../CONTRIBUTING.md) · [开发规范](../AGENTS.md)
+[返回项目首页](../README.md) · [文档目录](./readme.md) · [贡献指南](../CONTRIBUTING.md) · [开发规范](../AGENTS.md)
 
-本文收录插件开发、源码运行、桌面打包和更新发布的详细说明。首次参与开发，可先阅读贡献指南。
+本文收录插件开发、源码运行、桌面打包和本机发布的详细说明。首次参与开发，可先阅读贡献指南。
 
 ## 🧩 插件与模型扩展
 
@@ -19,7 +19,7 @@
 
 媒体接口包含图片、视频和音频的扩展类型，实际能力由各提供方实现。技能既可以全局安装，也可以放在当前工作区的 `skill/` 目录，同名时优先使用工作区版本。
 
-需要从外部 Coding 工具操作 Toonflow 时，在“设置 → MCP”开启服务并复制客户端配置，支持 HTTP 与 stdio 连接。画布和节点等界面操作需要保持 Toonflow 窗口或网页打开，详见 [MCP 接入说明](../packages/mcp/README.md)。
+需要从外部 Coding 工具操作 Code2Verse Studio 时，在“设置 → MCP”开启服务并复制客户端配置，支持 HTTP 与 stdio 连接。画布和节点等界面操作需要保持 Code2Verse Studio 窗口或网页打开，详见 [MCP 接入说明](../packages/mcp/README.md)。
 
 <details>
 <summary><strong>通过网页唤起桌面安装插件</strong></summary>
@@ -65,11 +65,9 @@ Windows 安装器负责注册协议；macOS 需要将应用放入 `/Applications
 
 ### 本地开发
 
-先安装 Git 和项目指定版本的 [Bun](https://bun.sh/)，然后执行：
+先安装 Git 和项目指定版本的 [Bun](https://bun.sh/)，克隆本仓库后在仓库根目录执行：
 
 ```sh
-git clone https://github.com/HBAI-Ltd/Toonflow-app.git
-cd Toonflow-app
 bun install
 
 # 首次开发或修改插件后，构建节点和工具并同步到 data/
@@ -129,15 +127,7 @@ const app = await createApp({ webRoot: "build/web", resolveModelRunner });
 
 ### 云端渠道
 
-账号、插件市场、余额统计、探索、首页广告和供应商 TS 的调用链为：页面直接请求本地 `/api/channel/*` → 后端 `Channel` 接口 → `Toonflow` 实现。前端只保留通用 HTTP 工具，不维护渠道抽象。外网地址、响应转换和供应商 TS 临时实现统一放在 `apps/server/src/utils/channel/toonflow.ts`，前后端共享的纯类型通过 `@toonflow/server/channel` 导出。
-
-首页广告请求 `GET /api/channel/community/getAdvertisements`，经渠道转发至正式接口 `POST https://api.toonflow.net/web/toonflow/home/getAdvertisements`（`/web` 是部署代理前缀）。配置入口位于 API 管理后台侧栏“首页广告设置”（`/homeAdvertisement`），读取和保存分别使用管理员服务的 `POST /homeAdvertisement/getSettings`、`POST /homeAdvertisement/saveSettings`，图片通过 `POST /homeAdvertisement/getUploadSignature` 获取直传签名。客户端渠道仅公开读取广告，不转发管理员写入接口。服务端过滤停用和到期广告，返回 `banners`、`bannerMode`（`carousel` 轮换或 `stack` 叠加）、`bannerInterval`（2–60 秒，默认 5）及 `sidebar`；旧 `banner` 字段保留首条可见横幅。旧接口缺少 `banners` 时客户端兼容单条配置，明确的空数组不回退。首次部署按 API 管理员服务的迁移文档初始化广告表；构建不会自动执行数据库迁移。
-
-顶部最多配置 10 条横幅，沿用现有广告表的 `banner.items` JSON 保存 `{ items, mode, interval }`，并镜像首条到旧字段；已有单横幅配置自动兼容，无需增加数据库字段。文字横幅最低 44px，正文支持行内 Markdown、回车换行和自动折行，高度随内容撑开；轮换跟随当前条目高度，叠加按顺序显示，每条可独立关闭。后台保存配置后刷新 Toonflow 首页即可读取；正常使用不要添加 `advertisementPreview` 参数。
-
-本地 API 联调可直接请求管理服务 `62487` 和主服务 `62477`；主 API 设置 `ENABLE_BACKGROUND_JOBS=false`，关闭定时任务及视频、图片回调消费。Toonflow 广告读取统一使用正式地址，已移除临时本地接口覆盖，避免开发配置遮蔽线上已保存的广告。
-
-开发环境仍可通过 `/#/home?advertisementPreview=text`、`image`、`web`、`carousel` 或 `stack` 显式查看临时示例；普通首页与生产构建均使用真实接口，接口失败时不回退到示例。
+账号、插件市场、余额统计和供应商 TS 的调用链为：页面直接请求本地 `/api/channel/*` → 后端 `Channel` 接口 → `Toonflow` 实现。前端只保留通用 HTTP 工具，不维护渠道抽象。外网地址、响应转换和供应商 TS 临时实现统一放在 `apps/server/src/utils/channel/toonflow.ts`，前后端共享的纯类型通过 `@toonflow/server/channel` 导出。
 
 后端环境变量 `TOONFLOW_CHANNEL` 选择渠道，默认 `toonflow`。新增渠道时，实现 `utils/channel/types.ts` 中的 `Channel`，在 `utils/channel/index.ts` 注册实例，然后设置对应的渠道名称并重启后端；前端和业务路由无需修改。未注册的渠道会明确报错，不会回退到其他渠道。
 
@@ -209,13 +199,13 @@ TOONFLOW_EXTERNAL_RUNTIME=1 bun run package:desktop
 
 打包入口使用 `apps/desktop/scripts/packageMacPkg.ts`。签名需要 Developer ID Application 和 Developer ID Installer 两种证书及各自匹配的私钥，分别用于应用和 PKG。
 
-GitHub Debug 与 Release 构建均启用 `TOONFLOW_EXTERNAL_RUNTIME=1`；本机精简打包也需按上面的命令显式设置，未设置时仍内置 Bun。精简 PKG 只包含原生运行时启动器，在安装阶段以当前桌面用户身份下载、解压并校验 Bun，完成后才继续安装；缓存有效时直接复用，启动应用时静默校验，不再弹出准备窗口。必要时仍显示下载、暂停、切换来源和重试界面。完整热更新归档仍保留 Bun。外置 Bun 改变了可执行文件路径，麦克风权限、协议链接及应用身份仍需在 Intel、Apple Silicon Mac 上分别回归验证。
+本机精简打包需按上面的命令显式设置 `TOONFLOW_EXTERNAL_RUNTIME=1`，未设置时仍内置 Bun。精简 PKG 只包含原生运行时启动器，在安装阶段以当前桌面用户身份下载、解压并校验 Bun，完成后才继续安装；缓存有效时直接复用，启动应用时静默校验，不再弹出准备窗口。必要时仍显示下载、暂停、切换来源和重试界面。完整热更新归档仍保留 Bun。外置 Bun 改变了可执行文件路径，麦克风权限、协议链接及应用身份仍需在 Intel、Apple Silicon Mac 上分别回归验证。
 
-macOS 的更新清单通过 `pkg.file`、`pkg.size` 和 `pkg.sha256` 标识最终安装包。发布构建在完成签名和公证票据装订后计算摘要。PKG 内的 `Resources/updateIdentity.json` 随安装包一起签名，记录应用标识、渠道、版本、构建 hash、平台和架构。GitHub 和独立更新服务器使用安装包原名，官网使用 `stable-macos-<架构>-<hash>.pkg` 别名指向同一份文件。远程自定义源使用 HTTPS，本机回环地址也支持 HTTP。
+macOS 的更新清单通过 `pkg.file`、`pkg.size` 和 `pkg.sha256` 标识最终安装包。发布构建在完成签名和公证票据装订后计算摘要。PKG 内的 `Resources/updateIdentity.json` 随安装包一起签名，记录应用标识、渠道、版本、构建 hash、平台和架构。GitHub Releases 使用安装包原名，官网使用 `stable-macos-<架构>-<hash>.pkg` 别名指向同一份文件。远程自定义源使用 HTTPS，本机回环地址也支持 HTTP。
 
 新版 Mac 客户端从选中的源下载完整 PKG，检查包的摘要、签名团队、公证和构建信息。点击“打开系统安装器”后，用户可以保存工作、退出 Toonflow 并按向导完成更新，也可以取消后从关于页再次打开安装器。旧客户端继续使用已有 TAR 和补丁。
 
-本机默认生成未做 Developer ID 签名与公证的开发包；GitHub Actions 的两种 Mac 包都会按下方配置自动签名并公证。旧版 Intel 客户端首次迁移到统一 SDK 版本时，须下载完整 PKG 覆盖安装，不能通过旧版增量更新直接迁移；安装前退出应用并备份原数据目录。对于自己构建且确认来源的开发应用，若被隔离属性拦截，可仅移除该应用的隔离属性，路径按实际位置调整：
+本机默认生成未做 Developer ID 签名与公证的开发包。旧版 Intel 客户端首次迁移到统一 SDK 版本时，须下载完整 PKG 覆盖安装，不能通过旧版增量更新直接迁移；安装前退出应用并备份原数据目录。对于自己构建且确认来源的开发应用，若被隔离属性拦截，可仅移除该应用的隔离属性，路径按实际位置调整：
 
 ```sh
 xattr -dr com.apple.quarantine "/Applications/toonflow.app"
@@ -245,48 +235,23 @@ DEB 不内置 Bun 二进制。`preinst` 在首次安装、重装或升级的解�
 </details>
 
 <details>
-<summary><strong>发布、更新与插件同步</strong></summary>
+<summary><strong>本机打包、签名与插件同步</strong></summary>
 
-**通过版本标签自动发布**
+仓库里已经没有 GitHub Actions 的发布与调试工作流，也没有独立更新服务和 Android 客户端；桌面安装包只在对应系统的本机构建，命令见上方“桌面构建准备”。
 
-发布直接使用现有提交上的 `vX.Y.Z` 标签，无需 Git Flow 或 release 分支。
-
-1. 提交要发布的代码，在 SourceTree 中选中该提交，点击 **标签**。
-2. 填写完整标签名，例如 `v2.0.0`，确认标签指向要发布的提交。
-3. 在左侧标签列表右键这个新标签，选择 **推送标签**，目标选择正式仓库 `origin`。只推送本次标签，不勾选“推送所有标签”。
-
-推送标签会一并上传它所引用的提交，无需创建或推送发布分支。GitHub Actions 会自动运行 **Release Toonflow**，构建六种桌面目标与 Android ARM64，全部成功后创建对应 GitHub Release。
-
-也可在仓库终端执行下面两条命令（将 `2.0.0` 换成本次版本）：
+**本机生成发布目录**
 
 ```sh
-git tag -a v2.0.0 -m "Release v2.0.0"
-git push --no-follow-tags origin refs/tags/v2.0.0:refs/tags/v2.0.0
+# 本机仅构建当前系统与架构；自动判断更新源中是否已有上一版
+bun run release:desktop 2.0.0 --auto
+
+# 更新源已有上一版时，构建下一版本并生成 patch
+bun run release:desktop 2.0.1
 ```
 
-版本格式为小写 `v` 加 `X.Y.Z`；轻量标签和附注标签均支持。使用新的版本号，不覆盖已有标签。构建失败时，在 Actions 中查看日志；代码不变可重跑任务，修改代码后使用新版本号。
+Windows x64 发布目录为 `build/desktop/releases/<版本>/`；其他目标分别增加 `windowsArm64/`、`macX64/`、`macArm64/`、`linuxX64/` 或 `linuxArm64/`，例如 `build/desktop/releases/macArm64/2.0.1`。所有 release 模式都会生成安装包；`--auto` 自动判断基线，不带选项要求已有上一版，`--initial` 跳过基线检查且不生成 patch。同一平台、架构和版本不能重复生成快照。普通 `build:desktop`、`package:desktop` 不访问更新源。
 
-**一次构建全部平台**
-
-在 GitHub 仓库打开 **Actions → Release Toonflow → Run workflow**，选择要发布的可信分支，填写版本号（例如 `2.0.1`），将 `ref` 留空后运行。推送 `vX.Y.Z` 标签同样会触发发布。包含任一种 Mac 的签名构建要求 `ref` 与触发工作流的分支或标签指向同一提交，不允许借此切换到其他提交；在 Debug 工作流仅构建 Windows、Linux 或 Android 时可指定其他 `ref`。
-
-工作流使用各系统与架构的原生运行器构建，全部成功后统一上传到对应 GitHub Release：
-
-| 平台 | 安装包 | 更新文件 |
-| --- | --- | --- |
-| Windows x64 | `toonflow-<版本号>-Setup.exe` | `stable-win-x64-*` |
-| Windows ARM64 | `toonflow-<版本号>-win-arm64-Setup.exe` | `stable-win-arm64-*` |
-| macOS Intel | `toonflow-<版本号>-macos-x64.pkg` | `stable-macos-x64-*` |
-| macOS Apple Silicon | `toonflow-<版本号>-macos-arm64.pkg` | `stable-macos-arm64-*` |
-| Linux x64 | `toonflow-<版本号>-linux-x64.deb` | `stable-linux-x64-*` |
-| Linux ARM64 | `toonflow-<版本号>-linux-arm64.deb` | `stable-linux-arm64-*` |
-| Android ARM64 | `toonflow-<版本号>-android-arm64.apk` | APK 随 Release 发布，不使用桌面更新清单 |
-
-各桌面目标包含完整更新包 `.tar.zst`、更新清单 `*-update.json` 和归档校验清单 `*-checksum.json`。找到上一版基线时还会生成**GitHub 最新发布版 → 当前版本**的 `<平台前缀>-<旧 hash>.patch`。首次发布找不到该目标清单（HTTP 404）及 Intel Mac 首次遇到旧 SDK 清单时均跳过补丁。其他网络错误、无效清单或缺失预期补丁会中止构建。版本号必须高于更新源中的上一版。
-
-构建固定使用 GitHub Releases 的 `releases/latest/download` 读取上一版清单及完整包，用于生成补丁。GitHub Actions 使用当前工作流仓库（`GITHUB_SERVER_URL` / `GITHUB_REPOSITORY`），本机构建默认使用 `HBAI-Ltd/Toonflow-app`。此地址写入 SDK 的构建配置，不受客户端设置影响；客户端运行时在“设置 → 关于”选择更新源，默认使用官方源 `https://api.toonflow.net/version/desktopUpdates`，也可切换到 GitHub Releases。开发者选项可保存一个自定义更新文件目录地址，保存后会出现在“关于”的更新源下拉框。Release 工作流会上传安装包和更新文件到 GitHub Release，再通过配置的托管接口登记六个桌面目标；使用独立更新服务时按下方命令单独同步。
-
-[Debug 工作流](../.github/workflows/debug.yml) 可单独选择平台或全部平台，产物保留 7 天，不创建 Release。默认只打完整包，勾选 `generatePatch` 可验证增量构建。CI 构建和归档检查不等于已验证真实安装、GUI 启动或 macOS Gatekeeper。
+生成 patch 时固定从 GitHub Releases 的 `releases/latest/download` 读取上一版清单及完整包，本机构建默认使用 `HBAI-Ltd/Toonflow-app`。此地址写入 SDK 的构建配置，不受客户端设置影响；客户端运行时在“设置 → 关于”选择更新源。
 
 **Windows 代码签名**
 
@@ -302,67 +267,15 @@ bun run package:desktop
 
 SignTool 已在 PATH 时可省略 `windowsSignToolPath`；指定路径时必须使用绝对路径，避免不同构建阶段的工作目录影响工具选择。未设置 `windowsSigningThumbprint` 才会跳过签名，显式空字符串、空白或无效指纹均报错。签名采用 SHA-256 与 RFC 3161 时间戳，默认使用 `http://timestamp.digicert.com`，可通过 `windowsSigningTimestampUrl` 指定证书服务商的时间戳地址。私钥保留在证书库或提供商的硬件中，不向脚本传递证书密码。
 
-四个自有启动、协议、保存与更新辅助程序在 SDK 生成更新归档、Hash 和补丁前完成签名；安装检测程序、NSIS 内嵌卸载器和最终安装包也会签名并验证。NSIS 打包使用归档中的更新助手，并校验归档内四个辅助程序的版本；启用签名时还校验其签名、证书指纹和时间戳，不能用未签名旧归档只重签外壳。第三方文件保留其原有签名。配置了证书指纹后，证书、时间戳或签名验证失败均中止打包，不回退为未签名产物；最终 EXE 在暂存目录完成签名后才替换产物，失败不覆盖已有安装包。当前 GitHub 托管 Windows 运行器尚未配置证书，仍输出未签名包；启用 CI 签名需要先提供可用的签名身份。
+四个自有启动、协议、保存与更新辅助程序在 SDK 生成更新归档、Hash 和补丁前完成签名；安装检测程序、NSIS 内嵌卸载器和最终安装包也会签名并验证。NSIS 打包使用归档中的更新助手，并校验归档内四个辅助程序的版本；启用签名时还校验其签名、证书指纹和时间戳，不能用未签名旧归档只重签外壳。第三方文件保留其原有签名。配置了证书指纹后，证书、时间戳或签名验证失败均中止打包，不回退为未签名产物；最终 EXE 在暂存目录完成签名后才替换产物，失败不覆盖已有安装包。
 
 签名接入与编译通过不等于误报已解除。Defender 已检测的原始文件需结合保护历史记录复核，必要时通过 [Microsoft Security Intelligence](https://www.microsoft.com/en-us/wdsi/filesubmission) 以软件开发者身份提交分析。
 
-**macOS 自动签名与公证：首次配置**
+**macOS 签名与公证**
 
-在 GitHub 仓库的 **Settings → Secrets and variables → Actions → New repository secret** 添加：
+应用需要 `Developer ID Application`，PKG 需要 `Developer ID Installer`，两者不能互相替代，`Apple Development`、`Apple Distribution` 也不能替代这些身份。本机打包默认不签名、不公证；签名相关的环境变量见 `apps/desktop/scripts/packageMacPkg.ts`。公证无需上架 App Store，首次打开仍可能出现确认打开互联网下载应用的提示，参见 [Apple 安全打开应用说明](https://support.apple.com/en-us/102445)。
 
-| Secret | 内容 |
-| --- | --- |
-| `MACOS_CERTIFICATE_BASE64` | `.p12` 文件，包含唯一有效的 **Developer ID Application** 证书及匹配的私钥，编码为 Base64。 |
-| `MACOS_CERTIFICATE_PASSWORD` | 导出该 `.p12` 时设置的非空密码。 |
-| `MACOS_INSTALLER_CERTIFICATE_BASE64` | `.p12` 文件，包含唯一有效的 **Developer ID Installer** 证书及匹配的私钥，编码为 Base64。 |
-| `MACOS_INSTALLER_CERTIFICATE_PASSWORD` | 导出 Installer `.p12` 时设置的非空密码。 |
-| `MACOS_NOTARIZATION_KEY_ID` | App Store Connect 团队 API 密钥的 Key ID。 |
-| `MACOS_NOTARIZATION_ISSUER_ID` | 该团队 API 密钥的完整 Issuer ID，不是 Team ID。 |
-| `MACOS_NOTARIZATION_KEY_BASE64` | 对应 API 密钥的 `.p8` 私钥文件，编码为 Base64。 |
-
-在 Windows PowerShell 中执行以下命令，把路径替换为本机证书路径。命令只复制到剪贴板，不打印证书内容，也不生成文件；随后粘贴到 `MACOS_CERTIFICATE_BASE64` 的 Secret 输入框：
-
-```powershell
-[Convert]::ToBase64String([IO.File]::ReadAllBytes('C:\证书目录\signing.p12')) | Set-Clipboard
-```
-
-然后单独执行下面的命令，把 `.p8` 路径替换为本机文件路径，将剪贴板内容保存到 `MACOS_NOTARIZATION_KEY_BASE64`：
-
-```powershell
-[Convert]::ToBase64String([IO.File]::ReadAllBytes('C:\证书目录\AuthKey_你的KeyID.p8')) | Set-Clipboard
-```
-
-粘贴保存后可执行 `Set-Clipboard -Value ''` 清空剪贴板。密码直接填写到 `MACOS_CERTIFICATE_PASSWORD`，不写进命令、源码或聊天记录。Base64 只是编码，不是加密；P12、P8、Base64、密码均不得提交到公开仓库或上传为构建产物。
-
-公证使用 App Store Connect **团队 API 密钥**，Key ID、Issuer ID 与 P8 必须对应同一把有权限的密钥。应用与 PKG 复用这把公证密钥，更换签名 P12 不要求同时更换仍有效且有权限的公证 API 密钥。这种认证方式不需要 Apple ID 密码或 Team ID；两份 P12 及各自密码分别用于应用和 PKG 签名。
-
-配置后，Debug 与 Release 的两种 Mac 构建都会自动导入临时钥匙串，使用 Developer ID Application 签署应用与原生代码、Developer ID Installer 签署 PKG，并对应用与 PKG 分别提交 Apple 公证、等待通过、附加并验证公证票据。完整更新归档在应用公证后生成；上传前会验证更新归档中应用的签名和公证票据，并核对是否使用本次导入的 Developer ID Application 证书；PKG 会校验签名、公证票据与 Gatekeeper 安装评估，再展开检查应用签名及版本一致性。
-
-缺少 Secret、没有唯一有效的 Developer ID Application 或 Developer ID Installer 身份、Apple 拒绝公证或验收失败都会中止构建，不回退为未签名或未公证包。临时 P12 在导入步骤结束后删除；P8 与钥匙串在构建成功、失败或取消后的清理步骤中删除，均放在运行器临时目录。证书 Base64、密码和 P8 Base64 只注入凭据准备步骤，公证 API 标识只额外传给 Mac 构建步骤。公证等待计入工作流现有的 90 分钟超时，超时不会发布。
-
-公开仓库只从可信的手动操作或 `v*` 标签触发签名，不接入 `pull_request` / `pull_request_target`。请用 GitHub Rulesets 保护发布分支及 `v*` 标签，并限制仓库写权限；签名构建会执行所选提交的代码，有权修改发布代码或工作流的人也处于 Secrets 的信任边界内。证书导入方式参见 [GitHub 官方说明](https://docs.github.com/en/actions/how-tos/deploy/deploy-to-third-party-platforms/sign-xcode-applications)。
-
-两种 Mac 的 CI 构建强制同时签名与公证，本机构建默认不启用。公证无需上架 App Store，首次打开仍可能出现确认打开互联网下载应用的提示。CI 验收不代替实际 Mac 上从浏览器下载、安装、启动及升级的验证，参见 [Apple 安全打开应用说明](https://support.apple.com/en-us/102445)。
-
-若凭据准备步骤提示未找到唯一有效的签名身份，查看该步骤后续输出的证书类别、有效期和系统诊断。应用需要 `Developer ID Application`，PKG 需要 `Developer ID Installer`，两者不能互相替代，`Apple Development`、`Apple Distribution` 也不能替代这些身份。若类别正确，仍需检查是否含匹配私钥、是否过期，以及证书信任链；成功导入 P12 不等于存在有效的签名身份。诊断不会打印私钥、密码或证书姓名。
-
-**本机打包与独立更新服务**
-
-独立更新服务与业务 Server 分开运行，默认地址为 `http://127.0.0.1:8091`。其配置、部署与发布规则见 [更新服务说明](../apps/updateServer/readme.md)。
-
-```sh
-bun run start:updateServer
-
-# 本机仅构建当前系统与架构；自动判断是否已有上一版
-bun run release:desktop 2.0.0 --auto
-bun run publish:update build/desktop/releases/2.0.0
-
-# 服务器保留上一版时，构建并发布下一版本
-bun run release:desktop 2.0.1
-bun run publish:update build/desktop/releases/2.0.1
-```
-
-Windows x64 发布目录保留 `build/desktop/releases/<版本>/`；其他目标分别增加 `windowsArm64/`、`macX64/`、`macArm64/`、`linuxX64/` 或 `linuxArm64/`，例如 `build/desktop/releases/macArm64/2.0.1`。所有 release 模式都会生成安装包；`--auto` 自动判断基线，不带选项要求已有上一版，`--initial` 跳过基线检查且不生成 patch。同一平台、架构和版本不能重复生成快照。普通 `build:desktop`、`package:desktop` 不访问更新服务器。
+**更新与插件同步**
 
 桌面用户可在“设置 → 关于”检查更新、下载并重启应用。Windows 更新交换程序目录，保留 `data/` 和 `WebView2/`；卸载时也默认保留这些数据，选择“同时删除用户数据”才会一并清理。
 
@@ -377,7 +290,6 @@ apps/
   web/                 Vue 页面、设置、工作区与画布
   server/              业务接口与 Agent 运行时，桌面共享此服务
   desktop/             Electrobun 入口、构建脚本与安装器
-  updateServer/        独立更新文件服务器与发布脚本
 packages/
   assets/              共享图片与图标
   i18n/                多语言字典、运行时与文案抽取
@@ -390,7 +302,7 @@ packages/
   mcp/                 MCP 服务与协议适配
   ffmpeg/              FFmpeg 能力
   startup/             原生启动窗口与动画
-docs/                  项目介绍译版、开发文档与图片
+docs/                  开发文档与图片
 build/                 构建产物
 data/                  本机运行数据，不提交到仓库
 ```

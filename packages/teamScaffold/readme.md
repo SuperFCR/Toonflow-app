@@ -4,7 +4,7 @@
 
 ## 开发团队
 
-团队放在 `packages/teams/<teamName>`，可参考 `storyboardTeam`：
+团队放在 `packages/teams/<teamName>`（仓库里目前没有内置团队），目录结构示例：
 
 ```text
 package.json
@@ -51,12 +51,12 @@ await createTeamConfig(import.meta.url, {
 
 ## A2A
 
-在 Toonflow 的「设置 → 插件市场 → Agent」中安装 `.agent.zip`，可以启用、禁用、导出、卸载或编辑成员说明、技能、知识与 `team.json`。团队安装在 `data/agents/<name>`；更新发现本地修改时会要求明确覆盖，开发构建也不会默认覆盖它们。团队资料工具允许成员在清单授予的范围内读写文本，不能借此修改工具代码或扩大成员授权。
+在 Code2Verse Studio 的「设置 → 插件市场 → Agent」中安装 `.agent.zip`，可以启用、禁用、导出、卸载或编辑成员说明、技能、知识与 `team.json`。团队安装在 `data/agents/<name>`；更新发现本地修改时会要求明确覆盖，开发构建也不会默认覆盖它们。团队资料工具允许成员在清单授予的范围内读写文本，不能借此修改工具代码或扩大成员授权。
 
 主 Agent 使用现有 `subAgent` 工具调用团队，例如：
 
 ```json
-{"tasks":[{"name":"分镜方案","team":"storyboardTeam","task":"根据工作区 story.md 整理文字分镜，先读取原文，不执行消耗算力的媒体生成。"}]}
+{"tasks":[{"name":"分镜方案","team":"exampleTeam","task":"根据工作区 story.md 整理文字分镜，先读取原文，不执行消耗算力的媒体生成。"}]}
 ```
 
 不传 `team` 仍是临时子 Agent，无须安装团队，自动继承父 Agent 的全部工具，包括提问与继续委派，无需指定 `tools`。团队使用主 Agent 当前选定的模型和本轮工具，成员可用范围仍由团队清单决定，成员上下文独立。同批任务直接并行执行，不设并发名额或等待队列。任务数量、执行轮次、累计成员调用和总时长不设固定上限，团队委派关系仍须通过清单的无环校验。成员与工具在任务开始时加载，编辑用于后续任务；知识和 Skill 正文使用时读取。当前运行不因禁用插件而自动终止，应通过调用方取消任务。
@@ -101,4 +101,4 @@ const card = await client.getAgentCard();
 
 ## 验证
 
-脚手架修改后运行 `bun run --cwd packages/teamScaffold typecheck`，示例执行 `bun run --cwd packages/teams/storyboardTeam build`。构建本身会检查所有成员引用、资源限制和发布内容；实际成员执行、授权和模型调用仍需由宿主联调。
+脚手架修改后运行 `bun run --cwd packages/teamScaffold typecheck`，团队包在自己的目录执行 `bun run --cwd packages/teams/<teamName> build`。构建本身会检查所有成员引用、资源限制和发布内容；实际成员执行、授权和模型调用仍需由宿主联调。
