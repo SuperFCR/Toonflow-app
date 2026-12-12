@@ -912,13 +912,6 @@
         "express": "^5.2.1",
       },
     },
-    "packages/teams/storyboardTeam": {
-      "name": "@toonflow/team-storyboard",
-      "version": "2.0.0",
-      "devDependencies": {
-        "@toonflow/teams-scaffold": "workspace:*",
-      },
-    },
     "packages/toolScaffold": {
       "name": "@toonflow/tools-scaffold",
       "version": "0.0.0",
@@ -1854,8 +1847,6 @@
     "@toonflow/server": ["@toonflow/server@workspace:apps/server"],
 
     "@toonflow/startup": ["@toonflow/startup@workspace:packages/startup"],
-
-    "@toonflow/team-storyboard": ["@toonflow/team-storyboard@workspace:packages/teams/storyboardTeam"],
 
     "@toonflow/teams-scaffold": ["@toonflow/teams-scaffold@workspace:packages/teamScaffold"],
 
