@@ -27,18 +27,6 @@
         "electrobun": "2.0.7",
       },
     },
-    "apps/mobile": {
-      "name": "@toonflow/mobile",
-      "dependencies": {
-        "@toonflow/file": "workspace:*",
-        "@toonflow/server": "workspace:*",
-        "@toonflow/web": "workspace:*",
-        "express": "^5.2.1",
-      },
-      "devDependencies": {
-        "@types/express": "^5.0.6",
-      },
-    },
     "apps/server": {
       "name": "@toonflow/server",
       "dependencies": {
@@ -1802,8 +1790,6 @@
     "@toonflow/i18n": ["@toonflow/i18n@workspace:packages/i18n"],
 
     "@toonflow/mcp": ["@toonflow/mcp@workspace:packages/mcp"],
-
-    "@toonflow/mobile": ["@toonflow/mobile@workspace:apps/mobile"],
 
     "@toonflow/model-icons": ["@toonflow/model-icons@workspace:packages/modelIcons"],
 
