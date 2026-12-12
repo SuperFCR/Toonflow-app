@@ -400,7 +400,7 @@
   "正在安装插件…": [
     "apps/web/src/lib/desktopProtocol.ts"
   ],
-  "安装接口返回的响应无效，无法确认安装结果。请先检查插件列表，若未安装，请重启或更新 Toonflow 后重试。": [
+  "安装接口返回的响应无效，无法确认安装结果。请先检查插件列表，若未安装，请重启或更新 Code2Verse Studio 后重试。": [
     "apps/web/src/lib/desktopProtocol.ts"
   ],
   "安装接口未返回有效的插件名称，请先检查插件列表，确认插件是否已安装。": [
@@ -417,10 +417,10 @@
   "安装请求等待超时，请先查看插件是否已安装，再重试": [
     "apps/web/src/lib/desktopProtocol.ts"
   ],
-  "无法连接 Toonflow 本机服务，请确认应用已正常运行后重试。": [
+  "无法连接 Code2Verse Studio 本机服务，请确认应用已正常运行后重试。": [
     "apps/web/src/lib/desktopProtocol.ts"
   ],
-  "安装接口返回异常（HTTP {0}），请重启或更新 Toonflow 后重试。": [
+  "安装接口返回异常（HTTP {0}），请重启或更新 Code2Verse Studio 后重试。": [
     "apps/web/src/lib/desktopProtocol.ts"
   ],
   "{0}“{1}”安装失败：{2}": [
@@ -618,7 +618,7 @@
     "apps/web/src/lib/mobile.ts",
     "apps/desktop/src/connection.ts"
   ],
-  "请使用 Toonflow 桌面端或移动客户端连接其他设备": [
+  "请使用 Code2Verse Studio 桌面端或移动客户端连接其他设备": [
     "apps/web/src/lib/mobile.ts"
   ],
   "设备未返回有效的切换方式，请重试": [
@@ -2947,7 +2947,7 @@
   "稍后配置": [
     "apps/web/src/pages/hello/index.vue"
   ],
-  "© {0} Toonflow · 保留所有权利。": [
+  "© {0} Code2Verse Studio · 保留所有权利。": [
     "apps/web/src/pages/hello/index.vue"
   ],
   "保存引导状态失败，请重试": [
@@ -2984,10 +2984,10 @@
   "通知桌面就绪失败（{0}）": [
     "apps/web/src/main.ts"
   ],
-  "当前 Microsoft Edge WebView2 Runtime 版本过旧。请以管理员身份运行微软最新版安装器；若仍提示已安装，请修复 WebView2 或联系管理员检查更新服务。更新完成后，请完全退出 Toonflow 再重新打开。": [
+  "当前 Microsoft Edge WebView2 Runtime 版本过旧。请以管理员身份运行微软最新版安装器；若仍提示已安装，请修复 WebView2 或联系管理员检查更新服务。更新完成后，请完全退出 Code2Verse Studio 再重新打开。": [
     "apps/web/src/main.ts"
   ],
-  "当前移动端浏览器内核缺少 Toonflow 所需能力。请更新 Toonflow 和系统浏览器内核；部分系统需要通过系统更新升级。更新完成后，请完全退出并重新打开 Toonflow。": [
+  "当前移动端浏览器内核缺少 Code2Verse Studio 所需能力。请更新 Code2Verse Studio 和系统浏览器内核；部分系统需要通过系统更新升级。更新完成后，请完全退出并重新打开 Code2Verse Studio。": [
     "apps/web/src/main.ts"
   ],
   "切回本机失败，请重试": [
@@ -4112,9 +4112,8 @@
   "类 {0} 布局": [
     "apps/web/src/components/canvasLayoutOptions.vue"
   ],
-  "退出 Toonflow": [
-    "apps/web/src/components/desktopQuit.vue",
-    "apps/desktop/src/index.ts"
+  "退出 Code2Verse Studio": [
+    "apps/web/src/components/desktopQuit.vue"
   ],
   "退出后，正在运行的任务将被中断。确定要退出吗？": [
     "apps/web/src/components/desktopQuit.vue",
@@ -4147,7 +4146,7 @@
   "设备互联说明": [
     "apps/web/src/components/mobileConnect.vue"
   ],
-  "请使用 Toonflow 桌面端或 Android 客户端连接其他设备。": [
+  "请使用 Code2Verse Studio 桌面端或 Android 客户端连接其他设备。": [
     "apps/web/src/components/mobileConnect.vue"
   ],
   "本机共享可在“设置 → 设备互联”中管理。": [
@@ -4249,7 +4248,7 @@
   "手动输入": [
     "apps/web/src/components/mobileConnect.vue"
   ],
-  "请扫描 Toonflow 的设备互联二维码": [
+  "请扫描 Code2Verse Studio 的设备互联二维码": [
     "apps/web/src/components/mobileConnect.vue"
   ],
   "请输入局域网地址或公网 HTTPS 地址，不能包含路径、账号或参数": [
@@ -4621,19 +4620,19 @@
   "Provider ID 已存在": [
     "apps/web/src/components/settings/panels/languageModel/addCustomProviderDialog.vue"
   ],
-  "Toonflow 说明": [
+  "Code2Verse Studio 说明": [
     "apps/web/src/components/settings/panels/personalization/index.vue"
   ],
   "为所有聊天提供额外说明和上下文。支持 Markdown，保存后下一次发送消息时生效。": [
     "apps/web/src/components/settings/panels/personalization/index.vue"
   ],
-  "Toonflow 说明内容": [
+  "Code2Verse Studio 说明内容": [
     "apps/web/src/components/settings/panels/personalization/index.vue"
   ],
   "有未保存的修改": [
     "apps/web/src/components/settings/panels/personalization/index.vue"
   ],
-  "重新加载 Toonflow 说明": [
+  "重新加载 Code2Verse Studio 说明": [
     "apps/web/src/components/settings/panels/personalization/index.vue"
   ],
   "重新加载": [
@@ -4645,7 +4644,7 @@
     "packages/multiTenant/adminWeb/pages/sourceMapping.vue",
     "packages/providerWeb/providerEditor.vue"
   ],
-  "保存 Toonflow 说明": [
+  "保存 Code2Verse Studio 说明": [
     "apps/web/src/components/settings/panels/personalization/index.vue"
   ],
   "启用本地记忆": [
@@ -4660,7 +4659,7 @@
   "查看本地记忆": [
     "apps/web/src/components/settings/panels/personalization/index.vue"
   ],
-  "Toonflow 记忆": [
+  "Code2Verse Studio 记忆": [
     "apps/web/src/components/settings/panels/personalization/index.vue"
   ],
   "本地记忆内容": [
@@ -4716,7 +4715,7 @@
   "读取本地记忆失败，请重试": [
     "apps/web/src/components/settings/panels/personalization/index.vue"
   ],
-  "将删除所有工作区共用的本地记忆及未保存的记忆修改，此操作无法撤销。Toonflow 说明会保留。": [
+  "将删除所有工作区共用的本地记忆及未保存的记忆修改，此操作无法撤销。Code2Verse Studio 说明会保留。": [
     "apps/web/src/components/settings/panels/personalization/index.vue"
   ],
   "本地记忆已更新，未删除任何内容。请重新查看后重试。": [
@@ -5329,7 +5328,7 @@
   "圆润": [
     "apps/web/src/components/settings/panels/general/ui.vue"
   ],
-  "Toonflow 每一个灵感，都值得被看见": [
+  "Code2Verse Studio 每一个灵感，都值得被看见": [
     "apps/web/src/components/settings/panels/general/ui.vue"
   ],
   "这是当前颜色、字体与圆角的实际效果。": [
@@ -5692,7 +5691,7 @@
   "允许其他设备连接": [
     "apps/web/src/components/settings/panels/deviceLink/index.vue"
   ],
-  "其他电脑、安卓设备可使用这里的项目与配置。连接时请保持 Toonflow 运行。": [
+  "其他电脑、安卓设备可使用这里的项目与配置。连接时请保持 Code2Verse Studio 运行。": [
     "apps/web/src/components/settings/panels/deviceLink/index.vue"
   ],
   "连接新设备": [
@@ -5765,7 +5764,7 @@
   "局域网地址": [
     "apps/web/src/components/settings/panels/deviceLink/index.vue"
   ],
-  "无法连接时可尝试其他地址，并检查电脑防火墙是否允许 Toonflow 联网。": [
+  "无法连接时可尝试其他地址，并检查电脑防火墙是否允许 Code2Verse Studio 联网。": [
     "apps/web/src/components/settings/panels/deviceLink/index.vue"
   ],
   "公网 HTTPS 地址": [
@@ -5822,7 +5821,7 @@
   "生成二维码失败": [
     "apps/web/src/components/settings/panels/deviceLink/index.vue"
   ],
-  "撤销后，这个设备将无法继续访问当前 Toonflow。": [
+  "撤销后，这个设备将无法继续访问当前 Code2Verse Studio。": [
     "apps/web/src/components/settings/panels/deviceLink/index.vue"
   ],
   "撤销设备授权": [
@@ -6001,7 +6000,7 @@
   "启动命令": [
     "apps/web/src/components/settings/panels/pluginMarket/mcpServers.vue"
   ],
-  "命令在运行 Toonflow 的电脑或服务端执行。": [
+  "命令在运行 Code2Verse Studio 的电脑或服务端执行。": [
     "apps/web/src/components/settings/panels/pluginMarket/mcpServers.vue"
   ],
   "当前平台不支持本地 MCP，请改用远程连接。": [
@@ -6286,7 +6285,7 @@
   "下载版本：{0} · {1}": [
     "apps/web/src/components/settings/panels/pluginMarket/ffmpeg.vue"
   ],
-  "保存在当前 Toonflow 服务的数据目录，下载后自动复用。": [
+  "保存在当前 Code2Verse Studio 服务的数据目录，下载后自动复用。": [
     "apps/web/src/components/settings/panels/pluginMarket/ffmpeg.vue"
   ],
   "下载版": [
@@ -6295,13 +6294,13 @@
   "系统安装版": [
     "apps/web/src/components/settings/panels/pluginMarket/ffmpeg.vue"
   ],
-  "优先使用已下载的版本；未下载时，从当前 Toonflow 服务的系统 PATH 查找。": [
+  "优先使用已下载的版本；未下载时，从当前 Code2Verse Studio 服务的系统 PATH 查找。": [
     "apps/web/src/components/settings/panels/pluginMarket/ffmpeg.vue"
   ],
   "仅使用此页面下载的版本。": [
     "apps/web/src/components/settings/panels/pluginMarket/ffmpeg.vue"
   ],
-  "仅从当前 Toonflow 服务的系统 PATH 查找 FFmpeg 与 ffprobe。": [
+  "仅从当前 Code2Verse Studio 服务的系统 PATH 查找 FFmpeg 与 ffprobe。": [
     "apps/web/src/components/settings/panels/pluginMarket/ffmpeg.vue"
   ],
   "等待下载": [
@@ -8038,7 +8037,7 @@
   "开启 MCP": [
     "apps/web/src/components/settings/panels/mcp/index.vue"
   ],
-  "允许外部 Coding 工具和 Agent 操作 Toonflow。开启后，将客户端配置添加到对应工具中。": [
+  "允许外部 Coding 工具和 Agent 操作 Code2Verse Studio。开启后，将客户端配置添加到对应工具中。": [
     "apps/web/src/components/settings/panels/mcp/index.vue"
   ],
   "连接状态": [
@@ -8053,7 +8052,7 @@
   "首页": [
     "apps/web/src/components/settings/panels/mcp/index.vue"
   ],
-  "画布与节点操作需要 Toonflow 界面保持打开。": [
+  "画布与节点操作需要 Code2Verse Studio 界面保持打开。": [
     "apps/web/src/components/settings/panels/mcp/index.vue"
   ],
   "首选本地端口": [
@@ -8080,7 +8079,7 @@
   "HTTP 配置包含访问凭证，请仅提供给可信的客户端。": [
     "apps/web/src/components/settings/panels/mcp/index.vue"
   ],
-  "教外部 Agent 组合使用 Toonflow 工具。将 SKILL.md 安装到对应 Coding 工具的技能目录。": [
+  "教外部 Agent 组合使用 Code2Verse Studio 工具。将 SKILL.md 安装到对应 Coding 工具的技能目录。": [
     "apps/web/src/components/settings/panels/mcp/index.vue"
   ],
   "查看 Skill": [
@@ -9160,7 +9159,7 @@
   "项目包": [
     "apps/server/src/routes/workspaces/clone.ts"
   ],
-  "项目包必须包含有效的 Toonflow 画布 JSON 文件": [
+  "项目包必须包含有效的 Code2Verse Studio 画布 JSON 文件": [
     "apps/server/src/routes/workspaces/clone.ts"
   ],
   "项目下载目录超出所选位置": [
@@ -9949,7 +9948,7 @@
   "插件服务尚未初始化": [
     "apps/server/src/utils/pluginServer/index.ts"
   ],
-  "请先登录 Toonflow": [
+  "请先登录 Code2Verse Studio": [
     "apps/server/src/utils/pluginServer/index.ts",
     "apps/server/src/utils/media/tasks.ts",
     "apps/server/src/utils/workspace/index.ts",
@@ -10005,7 +10004,7 @@
   "设备互联尚未初始化": [
     "apps/server/src/utils/mobileLink/index.ts"
   ],
-  "只允许本机 Toonflow 页面管理设备互联": [
+  "只允许本机 Code2Verse Studio 页面管理设备互联": [
     "apps/server/src/utils/mobileLink/index.ts"
   ],
   "当前运行环境不支持共享后端": [
@@ -10284,7 +10283,7 @@
   "供应商 TypeScript 语法错误：{0}": [
     "apps/server/src/utils/media/provider.ts"
   ],
-  "检测到旧版 Toonflow 供应商 TS，无法在 Toonflow 2.0 中使用。请在「添加自定义媒体供应商」中点击「一键复制提示词」，结合旧代码和接口资料重新生成新版代码后再导入。": [
+  "检测到旧版 Toonflow 供应商 TS，无法在 Code2Verse Studio 中使用。请在「添加自定义媒体供应商」中点击「一键复制提示词」，结合旧代码和接口资料重新生成新版代码后再导入。": [
     "apps/server/src/utils/media/provider.ts"
   ],
   "供应商须通过 export default 导出对象": [
@@ -10744,7 +10743,7 @@
   "只有已安装的全局工具或节点配套服务可以修改自己的本地模型": [
     "apps/server/src/utils/plugins/modelContext.ts"
   ],
-  "请先打开 Toonflow 桌面或网页": [
+  "请先打开 Code2Verse Studio 桌面或网页": [
     "apps/server/src/utils/plugins/development.ts",
     "apps/server/src/utils/mcp/tools.ts"
   ],
@@ -10825,7 +10824,7 @@
   "节点文件实际是 HTML 网页，不是节点脚本，请重新上传构建生成的 .umd.js 文件": [
     "apps/server/src/utils/plugins/install.ts"
   ],
-  "文件不是兼容的 Toonflow 节点，请使用节点脚手架构建生成的 .umd.js 文件": [
+  "文件不是兼容的 Code2Verse Studio 节点，请使用节点脚手架构建生成的 .umd.js 文件": [
     "apps/server/src/utils/plugins/install.ts"
   ],
   "文件名与节点导出名不一致：{0} 需要导出 toonflowNodes.{1}，请按实际节点名修改文件名": [
@@ -11092,7 +11091,7 @@
   "文件扩展脚本语法无效，请重新构建完整的 .ext.js 文件": [
     "apps/server/src/utils/plugins/ext.ts"
   ],
-  "文件不是兼容的 Toonflow 文件扩展，请使用扩展脚手架构建并保留原文件名": [
+  "文件不是兼容的 Code2Verse Studio 文件扩展，请使用扩展脚手架构建并保留原文件名": [
     "apps/server/src/utils/plugins/ext.ts"
   ],
   "文件扩展必须是普通文件": [
@@ -11777,7 +11776,7 @@
     "apps/server/src/utils/multiTenant/index.ts",
     "apps/server/src/utils/multiTenant/runtime.ts"
   ],
-  "只允许 Toonflow 页面访问账号接口": [
+  "只允许 Code2Verse Studio 页面访问账号接口": [
     "apps/server/src/utils/multiTenant/index.ts"
   ],
   "创作入口不能访问主机管理接口": [
@@ -11957,7 +11956,7 @@
   "不能通过 MCP 修改连接凭证或项目列表": [
     "apps/server/src/utils/mcp/tools.ts"
   ],
-  "在目标 Toonflow 页面打开已有工作目录，并等待工作区就绪；操作前获取 getAppState 的 connectionId。": [
+  "在目标 Code2Verse Studio 页面打开已有工作目录，并等待工作区就绪；操作前获取 getAppState 的 connectionId。": [
     "apps/server/src/utils/mcp/tools.ts"
   ],
   "切换工作区的 canvas 画布或 document 文档面板，先保存当前编辑。": [
@@ -11978,16 +11977,16 @@
   "合并保存指定顶层设置项，同时更新页面；不修改 mcp 凭证与 stores 项目列表，嵌套设置应先读取再合并。": [
     "apps/server/src/utils/mcp/tools.ts"
   ],
-  "文件正在 Toonflow 中打开，请使用画布或文档工具修改，关闭后再执行文件操作": [
+  "文件正在 Code2Verse Studio 中打开，请使用画布或文档工具修改，关闭后再执行文件操作": [
     "apps/server/src/utils/mcp/tools.ts"
   ],
-  "列出连接的 Toonflow 页面及其 connectionId、工作目录、当前画布、已加载画布 canvasIds、项目列表和节点能力。控制多个页面时用 target.connectionId 明确操作对象；画布工具通过 canvasId 指定目标，可并行操作不同画布且不切换界面。市场搜索无需连接页面，服务端工作区工具可显式指定 target.directory。": [
+  "列出连接的 Code2Verse Studio 页面及其 connectionId、工作目录、当前画布、已加载画布 canvasIds、项目列表和节点能力。控制多个页面时用 target.connectionId 明确操作对象；画布工具通过 canvasId 指定目标，可并行操作不同画布且不切换界面。市场搜索无需连接页面，服务端工作区工具可显式指定 target.directory。": [
     "apps/server/src/utils/mcp/tools.ts"
   ],
   "搜索 Toonflow 插件市场，返回可用于申请安装的插件 ID。": [
     "apps/server/src/utils/mcp/tools.ts"
   ],
-  "按市场插件 ID 向目标 Toonflow 页面请求安装，用户允许后下载并安装。": [
+  "按市场插件 ID 向目标 Code2Verse Studio 页面请求安装，用户允许后下载并安装。": [
     "apps/server/src/utils/mcp/tools.ts"
   ],
   "尚未绑定画布": [
@@ -11999,7 +11998,7 @@
   "target.canvasId 与 args.canvasId 必须指向同一画布": [
     "apps/server/src/utils/mcp/tools.ts"
   ],
-  "工具已禁用，或所需 Toonflow 页面未连接，请重新读取工具列表": [
+  "工具已禁用，或所需 Code2Verse Studio 页面未连接，请重新读取工具列表": [
     "apps/server/src/utils/mcp/tools.ts"
   ],
   "MCP 不提供内置 Agent 会话能力：{0}": [
@@ -12035,7 +12034,7 @@
   "应用操作不存在，请查询 listAppOperations": [
     "apps/server/src/utils/mcp/tools.ts"
   ],
-  "按用户请求调用 Toonflow 内置 Agent，等待本轮完成并返回对话文件与回复；会使用配置的模型。外部 Agent 可直接操作其他工具，仅需要委托内置 Agent 时调用。支持 MCP 取消，历史保存到工作区。": [
+  "按用户请求调用 Code2Verse Studio 内置 Agent，等待本轮完成并返回对话文件与回复；会使用配置的模型。外部 Agent 可直接操作其他工具，仅需要委托内置 Agent 时调用。支持 MCP 取消，历史保存到工作区。": [
     "apps/server/src/utils/mcp/tools.ts"
   ],
   "只允许 Toonflow 页面访问控制连接": [
@@ -12246,7 +12245,7 @@
   "未知应用操作：{0}": [
     "apps/server/src/utils/mcp/operations.ts"
   ],
-  "Toonflow 服务尚未就绪": [
+  "Code2Verse Studio 服务尚未就绪": [
     "apps/server/src/utils/mcp/operations.ts"
   ],
   "素材文件不能超过 20 MB": [
@@ -12886,7 +12885,7 @@
   "正在切换连接，请稍候": [
     "apps/server/src/remoteConnection.ts"
   ],
-  "请扫描 Toonflow 的互联二维码": [
+  "请扫描 Code2Verse Studio 的互联二维码": [
     "apps/server/src/remoteConnection.ts"
   ],
   "请输入 12 位数字配对码": [
@@ -13055,6 +13054,9 @@
     "apps/desktop/src/index.ts"
   ],
   "应用内退出弹窗显示失败：": [
+    "apps/desktop/src/index.ts"
+  ],
+  "退出 Toonflow": [
     "apps/desktop/src/index.ts"
   ],
   "退出确认失败：": [
@@ -13338,7 +13340,7 @@
   "远程 MCP 必须使用 HTTPS；本机连接允许 HTTP": [
     "packages/mcp/src/stdio.ts"
   ],
-  "运行信息文件只允许指向本机 Toonflow": [
+  "运行信息文件只允许指向本机 Code2Verse Studio": [
     "packages/mcp/src/stdio.ts"
   ],
   "MCP URL 不允许包含账号或密码": [
@@ -13983,7 +13985,7 @@
   "前往配置": [
     "packages/multiTenant/adminWeb/pages/overview.vue"
   ],
-  "通过此地址登录或注册 Toonflow。": [
+  "通过此地址登录或注册 Code2Verse Studio。": [
     "packages/multiTenant/adminWeb/pages/overview.vue"
   ],
   "账号与数据": [
