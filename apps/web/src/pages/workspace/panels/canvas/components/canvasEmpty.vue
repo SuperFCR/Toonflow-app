@@ -26,7 +26,7 @@ import { computed } from "vue";
 import { IconBox, IconClick } from "@tabler/icons-vue";
 import { getNodeIcon } from "../loadNodeComponent";
 
-// hiddenTypes: left out entirely (a C2D Studio workspace hides 白模预演); a node that is not installed stays greyed out.
+// hiddenTypes: left out entirely (a Code2Verse Studio workspace hides 白模预演); a node that is not installed stays greyed out.
 const props = defineProps<{ availableNodes: { type: string }[]; hiddenTypes?: string[] }>();
 const emit = defineEmits<{ create: [type: string] }>();
 const actions = [

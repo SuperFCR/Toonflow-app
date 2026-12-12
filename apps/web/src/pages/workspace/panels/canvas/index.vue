@@ -235,7 +235,7 @@ const nodeReloads = new Set<string>();
 const handledPluginEvents = new WeakSet<Event>();
 const nodeErrors = ref<Record<string, string>>({});
 const availableNodes = computed(() => nodeOptions.value.filter(node => nodeTypes.value[node.type] && !nodeErrors.value[node.type]));
-// C2D Studio: the sidecar writes the story canvas c2dCanvas.json into every Studio workspace (canvasMenu calls it
+// Code2Verse Studio: the sidecar writes the story canvas c2dCanvas.json into every Studio workspace (canvasMenu calls it
 // 故事主线画布). There TrumanMap opens only from the 03 scene board, so the empty-canvas quick-add and the add-node
 // menu leave it out; other workspaces keep both.
 const canvasList = inject<ShallowRef<{ id: string }[]>>("canvasList", shallowRef<{ id: string }[]>([]));

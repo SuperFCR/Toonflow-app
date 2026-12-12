@@ -182,7 +182,7 @@ export function createModelGateway<Upstreams extends ModelMap, Catalogs extends 
   async function reserve<K extends ModelType>(execution: ModelExecution<Upstreams[K]>, context: ModelRequestContext) {
     if (!options.enabled()) fail("多租户模型路由尚未开启", 403);
     const input = contextSchema.parse(context);
-    if (!input.actor) fail("请先登录 Toonflow", 401);
+    if (!input.actor) fail("请先登录 Code2Verse Studio", 401);
     const route = modelRouteSchema.parse(execution.route);
     const revision = revisionSchema.parse(execution.revision);
     const adapter = options.adapters[route.type];
