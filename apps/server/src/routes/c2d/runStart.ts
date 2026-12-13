@@ -10,6 +10,7 @@ const router = Router();
 export default router.post("/", validateFields({
   projectId: z.string().min(1).max(128),
   target: z.enum(["full", "previs", "continue"]),
+  runMode: z.enum(["default", "auto"]).optional(),
   fromStage: z.literal("upstream_01").optional(),
   confirmSpend: z.boolean().optional(),
   estimateToken: z.string().max(256).optional(),
