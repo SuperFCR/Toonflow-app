@@ -18,7 +18,7 @@
 
 工具可在自身目录的 `i18n/` 维护多语言字典，构建时同时并入服务端代码与客户端组件。组件写法与宿主 Web 相同；服务端 `import { t } from "@toonflow/i18n"` 按当前请求语言翻译，构建时转为宿主提供的 `toonflow:tool-i18n`。详见 [插件多语言](../i18n/readme.md#插件多语言)。
 
-在仓库根目录运行 `bun run build:tools` 会清空 `build/tools` 后构建默认工具，不改动 `data/tools`；`dev:desktop` 会先执行 `dev:plugins` 同步开发产物。插件开发工具位于 `packages/tools/pluginDeveloper`，随默认工具构建和内置。在“设置 → 插件市场”中安装 `.tool.js`、启停、卸载或编辑配置；配置写入 `data/settings.json` 的 `toolConfigs`，下一次发送消息时生效。桌面构建会携带默认工具，首次启动初始化后，用户卸载的工具不会因普通重启而自动恢复。
+在仓库根目录运行 `bun run build:tools` 会清空 `build/tools` 后构建默认工具，不改动 `data/tools`。插件开发工具位于 `packages/tools/pluginDeveloper`，随默认工具构建和内置。在“设置 → 插件管理”中安装 `.tool.js`、启停、卸载或编辑配置；配置写入 `data/settings.json` 的 `toolConfigs`，下一次发送消息时生效。首次启动初始化后，用户卸载的工具不会因普通重启而自动恢复。
 
 文件首行 `/*! toonflowTool:<JSON> */` 包含 `ToolMetadata`，其中 `version` 为工具版本，随单个 `.tool.js` 文件安装和分享。服务端可以读取这段数据而不执行插件；旧工具没有版本时仍可加载，列表返回空字符串表示未知版本，不推断或补造版本号。
 

@@ -1,26 +1,22 @@
 words:
-  - Authenticode
   - axios
   - bootstrapper
+  - code2verse
   - Dagre
   - deepseek
   - doubao
   - Doutput
   - Dweb
   - earendil
-  - electrobun
   - graphlib
-  - HBAI
   - INPUTCHARSET
   - mainview
-  - makensis
   - modelcontextprotocol
   - nodrag
   - nologo
   - nopan
   - notmatch
   - nowheel
-  - NSIS
   - nums
   - osascript
   - popconfirm
@@ -33,8 +29,6 @@ words:
   - tabler
   - tdesign
   - toolcall
-  - toonflow
   - txtcolor
-  - wechat
   - WGPU
   - WINDIR

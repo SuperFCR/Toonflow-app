@@ -11,8 +11,6 @@ const projectDir = resolve(import.meta.dirname, "../../..");
 const outputDirectory = resolve(projectDir, "build/server");
 const agentDirectory = dirname(await realpath(Bun.resolveSync("@earendil-works/pi-coding-agent", resolve(projectDir, "apps/server"))));
 const photonDirectory = dirname(Bun.resolveSync("@silvia-odwyer/photon-node", agentDirectory));
-// ACT: 团队暂不打包，恢复时取消注释。
-// await $`${process.execPath} run build:teams`.cwd(projectDir);
 await $`${process.execPath} run build`.cwd(resolve(projectDir, "packages/mcp"));
 await mkdir(outputDirectory, { recursive: true });
 // ACT: 移除旧版构建遗留的宿主 SDK，避免增量构建继续把它带入发布目录。

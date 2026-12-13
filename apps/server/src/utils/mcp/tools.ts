@@ -58,8 +58,8 @@ async function resolveTarget(target: z.infer<typeof targetSchema> = {}, requireD
 
 async function getInstallTarget(target: z.infer<typeof targetSchema>, signal: AbortSignal) {
   const { connection } = await resolveTarget(target, false);
-  if (!connection) throw new Error("请先打开 Code2Verse Studio 桌面或网页");
-  if (!isLocalWorkspaceRequest(connection.response.req)) throw new Error(t`请在桌面端或服务器本机确认安装插件`);
+  if (!connection) throw new Error("请先打开 Code2Verse Studio 网页");
+  if (!isLocalWorkspaceRequest(connection.response.req)) throw new Error(t`请在服务器本机确认安装插件`);
   const directory = target.directory ? connection.state.directory ?? undefined : undefined;
   const installSignal = AbortSignal.any([signal, connection.signal]);
   installSignal.throwIfAborted();

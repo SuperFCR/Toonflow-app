@@ -88,7 +88,7 @@ const props = defineProps<{ context: ExtContext }>();
 | `saveConfig(config)` | 保存当前扩展声明的配置并更新宿主状态，失败抛出异常。市场设置使用同一持久化入口。 |
 | `updateText(text)` | 更新当前标签文本，由宿主管理保存队列，不另起一份自动保存。 |
 | `flushSave()` | 等待当前标签的修改保存完成，失败抛出异常。 |
-| `writeClipboardText(text)` | 通过宿主的桌面或浏览器剪贴板能力复制文本。 |
+| `writeClipboardText(text)` | 通过宿主的浏览器剪贴板能力复制文本。 |
 | `openFile(path)` | 打开同一工作区的相对路径，由宿主管理文件关联、节点映射和标签去重。 |
 | `location` | 可选的当前视图定位请求，包含从 1 开始的 `line`、`column`、待选中 `query` 和变化标记 `revision`。扩展监听后定位自身编辑器；不参与正文保存。 |
 | `mountNode(element)` | 仅画布节点提供。将原节点界面展示到元素，返回释放展示的方法；卸载时须调用。 |
@@ -99,7 +99,7 @@ const props = defineProps<{ context: ExtContext }>();
 
 二进制预览通过 `context.files.acquireUrl(path)` 取得 `{ url: Promise<string>, release() }`。无论加载完成与否，资源切换或组件卸载时都要调用 `release()`。不要自行撤销共享 URL。文件操作失败须交给界面呈现，路径必须为当前工作区内的相对路径。
 
-`files.copy(path, target)` 只在此工作区内复制，目标已存在时拒绝覆盖；目录复制禁止符号链接，失败可能保留部分目标内容，错误数据中的 `partial` 与 `target` 会说明。`files.reveal(path)` 只支持桌面客户端或本机 Windows/macOS 开发页面，远程访问会被拒绝。
+`files.copy(path, target)` 只在此工作区内复制，目标已存在时拒绝覆盖；目录复制禁止符号链接，失败可能保留部分目标内容，错误数据中的 `partial` 与 `target` 会说明。`files.reveal(path)` 只支持本机 Windows/macOS 开发页面，远程访问会被拒绝。
 
 ## 共享 Markdown 编辑依赖
 

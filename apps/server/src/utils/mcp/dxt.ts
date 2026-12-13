@@ -89,7 +89,7 @@ function defaultValue(value: UserValue | undefined, variables: Variables) {
 }
 
 function readDxt(fileName: string, content: string) {
-  if (getRuntimePlatform().mobile) invalid("当前移动端不支持安装本地 DXT，请在桌面端或服务器本机导入");
+  if (getRuntimePlatform().mobile) invalid("当前移动端不支持安装本地 DXT，请在服务器本机导入");
   if (fileName.length > 128 || /[\\/]/.test(fileName) || !/\.(dxt|mcpb)$/i.test(fileName)) invalid("请选择 .dxt 或 .mcpb 文件");
   if (content.length > Math.ceil(maxDxtBytes / 3) * 4) invalid("DXT 压缩包不能超过 50 MB", 413);
   const bytes = Buffer.from(content, "base64");

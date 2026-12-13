@@ -1,35 +1,14 @@
-import axios from "axios";
-import { actualPlatform } from "./platform";
-
-const headers = { "x-toonflow-desktop": "1" };
-
 export async function readClipboardText(): Promise<string> {
-  if (!actualPlatform.isDesktop) return navigator.clipboard.readText();
-  const { data } = await axios.post<{ code: number; data: { text: string }; message: string }>("/api/desktop/clipboard/read", {}, { headers });
-  if (data.code !== 200) throw new Error(data.message || "读取剪贴板失败");
-  return data.data.text;
+  return navigator.clipboard.readText();
 }
 
 export async function readClipboardImage(): Promise<Blob | null> {
-  if (actualPlatform.isDesktop) {
-    const { data } = await axios.post<{ code: number; data: { image: string | null }; message: string }>("/api/desktop/clipboard/read", { format: "image" }, { headers });
-    if (data.code !== 200) throw new Error(data.message || "读取剪贴板图片失败");
-    if (!data.data.image) return null;
-    const binary = atob(data.data.image);
-    return new Blob([Uint8Array.from(binary, (char) => char.charCodeAt(0))], { type: "image/png" });
-  }
   if (!navigator.clipboard?.read) throw new Error("当前环境不支持读取剪贴板图片");
   for (const item of await navigator.clipboard.read()) {
     const imageType = item.types.find((type) => type.startsWith("image/"));
     if (imageType) return item.getType(imageType);
   }
   return null;
-}
-
-function clipboardFile(type: string, base64: string, name: string) {
-  const binary = atob(base64);
-  const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
-  return new File([bytes], name, { type });
 }
 
 export function getClipboardFiles(event: ClipboardEvent, textToFile?: (text: string) => File | undefined): Promise<File[]> | undefined {
@@ -46,22 +25,10 @@ export function getClipboardFiles(event: ClipboardEvent, textToFile?: (text: str
   if (text) {
     const file = textToFile?.(text);
     if (file) return Promise.resolve([file]);
-  } else if (event.isTrusted && actualPlatform.isDesktop) {
-    // 部分桌面 WebView 不在粘贴事件中提供图片，交给原生剪贴板读取。
-    return readClipboardFiles();
   }
 }
 
 export async function readClipboardFiles(): Promise<File[]> {
-  if (actualPlatform.isDesktop) {
-    const { data } = await axios.post<{ code: number; data: { files: { name: string; mimeType: string; data: string }[] }; message: string }>(
-      "/api/desktop/clipboard/read",
-      { format: "files" },
-      { headers }
-    );
-    if (data.code !== 200) throw new Error(data.message || "读取剪贴板文件失败");
-    return data.data.files.map(file => clipboardFile(file.mimeType, file.data, file.name));
-  }
   if (!navigator.clipboard?.read) throw new Error("当前环境不支持读取剪贴板文件");
   const files: File[] = [];
   for (const item of await navigator.clipboard.read()) {
@@ -71,15 +38,6 @@ export async function readClipboardFiles(): Promise<File[]> {
     }
   }
   return files;
-}
-
-function blobBase64(blob: Blob) {
-  return new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result).split(",")[1] ?? "");
-    reader.onerror = () => reject(reader.error ?? new Error("图片读取失败"));
-    reader.readAsDataURL(blob);
-  });
 }
 
 async function imagePngBlob(image: Blob) {
@@ -98,19 +56,9 @@ async function imagePngBlob(image: Blob) {
   }
 }
 export async function writeClipboardImage(image: Blob): Promise<void> {
-  if (actualPlatform.isDesktop) {
-    const { data } = await axios.post<{ code: number; message: string }>("/api/desktop/clipboard/write", {
-      format: "image",
-      image: await blobBase64(image),
-    }, { headers });
-    if (data.code !== 200) throw new Error(data.message || "写入剪贴板图片失败");
-    return;
-  }
   if (!navigator.clipboard?.write) throw new Error("当前环境不支持写入剪贴板图片");
   await navigator.clipboard.write([new ClipboardItem({ "image/png": await imagePngBlob(image) })]);
 }
 export async function writeClipboardText(text: string): Promise<void> {
-  if (!actualPlatform.isDesktop) return navigator.clipboard.writeText(text);
-  const { data } = await axios.post<{ code: number; message: string }>("/api/desktop/clipboard/write", { text }, { headers });
-  if (data.code !== 200) throw new Error(data.message || "写入剪贴板失败");
+  return navigator.clipboard.writeText(text);
 }

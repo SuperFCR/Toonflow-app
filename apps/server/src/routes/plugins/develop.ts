@@ -14,9 +14,9 @@ export default router.post("/", validateFields({
   ...pluginDevelopmentSchema.shape,
   action: z.union([pluginDevelopmentSchema.shape.action, z.literal("previewInstall")]),
 }), async (req, res) => {
-  if (!u.workspace.isLocalWorkspaceRequest(req)) return res.status(403).json(error("请在桌面端或服务器本机管理工具", null, 403));
+  if (!u.workspace.isLocalWorkspaceRequest(req)) return res.status(403).json(error("请在服务器本机管理工具", null, 403));
   const { directory, installDigest, action, ...args } = req.body;
-  if (action === "install" && !installDigest) return res.status(400).json(error("请在桌面端或服务器本机确认安装插件"));
+  if (action === "install" && !installDigest) return res.status(400).json(error("请在服务器本机确认安装插件"));
   const input = pluginDevelopmentSchema.parse({ ...args, action: action === "previewInstall" ? "install" : action });
   const controller = new AbortController();
   const cancel = () => { if (!res.writableEnded) controller.abort(new Error("画布操作已取消")); };

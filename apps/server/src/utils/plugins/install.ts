@@ -4,9 +4,10 @@ import { dirname, join, resolve } from "node:path";
 import { createRequire } from "node:module";
 import { crc32, inflateRawSync } from "node:zlib";
 import { parseFrontmatter } from "@earendil-works/pi-coding-agent";
-import type { PluginInstallType } from "@/types/desktop";
 import conf from "@/utils/conf";
 import { notifyModelCatalogChange } from "@/utils/localModel/events";
+
+export type PluginInstallType = "node" | "tool" | "skill" | "provider" | "agent" | "ext";
 import { parseTool, toolsDirectory } from "@/utils/plugins/tools";
 import { parseNodeModels, parseNodeServerTool } from "@/utils/plugins/nodes";
 import { assertNodeNotPinned } from "@/utils/plugins/pinnedNodes";

@@ -1212,7 +1212,7 @@ async function pasteNode(event: ClipboardEvent) {
   const canvasSignal = canvasController.signal;
   let files = getClipboardMediaFiles(event);
   if (files.length || text.trim()) event.preventDefault();
-  // ACT: 部分 WebView 不向 paste 事件暴露剪贴板文件，桌面端回退到原生剪贴板读取。
+  // ACT: 部分浏览器环境不向 paste 事件暴露剪贴板文件，回退到剪贴板读取。
   if (!files.length && actualPlatform.isDesktop) files = await readClipboardFiles().catch(() => []);
   if (canvasSignal.aborted) return;
   if (!files.length && text.trim()) files = [new File([text], "粘贴文本.txt", { type: "text/plain" })];

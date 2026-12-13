@@ -22,7 +22,6 @@ declare module 'vue' {
     CanvasShortcuts: typeof import('./../components/settings/panels/general/canvasShortcuts.vue')['default']
     ContextUsage: typeof import('./../components/agent/conversation/contextUsage.vue')['default']
     Conversation: typeof import('./../components/agent/conversation.vue')['default']
-    DesktopQuit: typeof import('./../components/desktopQuit.vue')['default']
     Developer: typeof import('./../components/settings/panels/developer/index.vue')['default']
     DeviceLink: typeof import('./../components/settings/panels/deviceLink/index.vue')['default']
     ElAlert: typeof import('element-plus/es')['ElAlert']

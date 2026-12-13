@@ -20,7 +20,7 @@ const pending = new Map<string, PendingRequest>();
 
 function getWorker() {
   if (worker) return worker;
-  // ACT: 源码直接运行 TS；server 和桌面构建将独立 JS 入口放在主 bundle 同目录。
+  // ACT: 源码直接运行 TS；构建产物将独立 JS 入口放在主 bundle 同目录。
   const path = new URL(import.meta.url.endsWith(".ts") ? "./ffmpegWorker.ts" : "./ffmpegWorker.js", import.meta.url);
   const current = worker = new Worker(path);
   current.on("message", (message: FfmpegWorkerResponse) => {

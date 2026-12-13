@@ -15,7 +15,7 @@
       </section>
       <section v-else-if="!deviceConnectionSupported" class="connectionInfo" aria-label="设备互联说明">
         <icon-device-desktop :size="40" aria-hidden="true" />
-        <p class="description">请使用 Code2Verse Studio 桌面端或 Android 客户端连接其他设备。<br />本机共享可在“设置 → 设备互联”中管理。</p>
+        <p class="description">当前浏览器访问不支持直接切换到其他设备后端。<br />本机共享可在“设置 → 设备互联”中管理。</p>
       </section>
       <section v-else-if="view === 'current'" class="connectionInfo" aria-label="当前连接">
         <icon-device-desktop :size="40" aria-hidden="true" />

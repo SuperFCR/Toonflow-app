@@ -21,4 +21,4 @@ Bun 文件方法从 `@toonflow/file/bun` 导入 `file`、`write`。返回值保�
 
 `write` 和 `file(...).write` 只接受非流数据；`Response`、`Request`、`ReadableStream` 使用标准 `pipeline` 配合 `createWriteStream`，并向流和 `pipeline` 同时传入取消信号。Bun 1.3.14 的部分异常输入流会使原生 `Bun.write` 永不结束，本包直接拒绝这些输入，避免占住文件队列。
 
-本包不接管第三方库内部文件系统、外部进程、C#/NSIS 或操作系统的文件锁；SDK 持久化、配置、HTTP、FFmpeg 和安装器保持各自模块边界。不在这里引入业务 SDK，也不全局修改 `node:fs`。
+本包不接管第三方库内部文件系统、外部进程或操作系统的文件锁；SDK 持久化、配置、HTTP、FFmpeg 和安装器保持各自模块边界。不在这里引入业务 SDK，也不全局修改 `node:fs`。

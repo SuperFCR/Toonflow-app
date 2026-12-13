@@ -71,7 +71,7 @@ export function answerQuestion(cwd: string, callId: string, response: { answer?:
     if (!parsed.success) throw Object.assign(new Error("请按要求填写表单"), { status: 400 });
     const values = parsed.data as NonNullable<QuestionAnswer["values"]>;
     if (pending.request.requiresLocalApproval && values.approved === true && !local) {
-      throw Object.assign(new Error("请在桌面端或服务器本机确认安装插件"), { status: 403 });
+      throw Object.assign(new Error("请在服务器本机确认安装插件"), { status: 403 });
     }
     const answer = fields.filter(field => values[field.field] !== undefined).map(field => {
       const value = values[field.field];

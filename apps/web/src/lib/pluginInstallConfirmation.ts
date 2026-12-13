@@ -4,6 +4,13 @@ import { ElMessageBox } from "element-plus";
 import { translate } from "@toonflow/i18n/vue";
 
 export const pluginTypeLabels = { node: "节点", ext: "文件扩展", tool: "工具", skill: "技能", provider: "供应商", agent: "Agent" };
+export type PluginInstallType = keyof typeof pluginTypeLabels;
+
+declare global {
+  interface WindowEventMap {
+    "toonflow:plugin-installed": CustomEvent<{ type: PluginInstallType; name: string }>;
+  }
+}
 
 type InstallDetails = { name: string; type?: string; version?: string; source?: string; overwrite?: boolean; terminal?: boolean };
 

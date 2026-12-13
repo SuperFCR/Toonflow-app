@@ -104,7 +104,7 @@ async function listen(app: Application, port: number) {
       return app(req, res, next);
     }
     const heartbeat = req.method === "GET" && path.replace(/\/$/, "") === "/api/mobilelink/heartbeat";
-    if (path === "/api/desktop" || path.startsWith("/api/desktop/") || (!heartbeat && (path === "/api/mobilelink" || path.startsWith("/api/mobilelink/")))) {
+    if (!heartbeat && (path === "/api/mobilelink" || path.startsWith("/api/mobilelink/"))) {
       throw Object.assign(new Error("共享连接不能访问本机管理接口"), { status: 403 });
     }
     const token = req.get("x-toonflow-device-token") ?? "";

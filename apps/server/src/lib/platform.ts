@@ -20,7 +20,7 @@ export function getRuntimePlatform() {
     os, development, desktop, mobile, local,
     nativeDevelopment,
     browserSupported: desktop || development,
-    // 独立 Linux 服务仍保留服务器工作区边界；桌面宿主始终限制 Host。
+    // 独立 Linux 服务仍保留服务器工作区边界；本机开发模式始终限制 Host。
     requiresLocalHost: desktop || nativeDevelopment,
   };
 }

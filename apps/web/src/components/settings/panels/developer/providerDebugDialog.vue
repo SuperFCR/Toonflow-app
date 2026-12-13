@@ -25,7 +25,6 @@ import axios from "axios";
 import { ElMessage } from "element-plus";
 import { IconFolderOpen, IconRefresh, IconDownload } from "@tabler/icons-vue";
 import { invalidateNodeModels } from "@toonflow/nodes-scaffold/nodeAi";
-import { actualPlatform } from "@/lib/platform";
 import { withTerminalConfirm } from "@/lib/pluginInstallConfirmation";
 import providerTestPanel from "../mediaModel/providerTestPanel.vue";
 import type { MediaProvider } from "@toonflow/provider-web/types";
@@ -37,7 +36,6 @@ const visible = defineModel<boolean>({ default: false });
 const provider = shallowRef<DebugProvider>();
 const testPanel = ref<InstanceType<typeof providerTestPanel>>();
 const handle = shallowRef<FileHandle>();
-const desktopToken = ref("");
 const fileName = ref("");
 const modifiedAt = ref("");
 const source = ref("");
@@ -45,18 +43,13 @@ const action = ref<"" | "select" | "refresh" | "install">("");
 const testing = ref(false);
 const busy = computed(() => !!action.value || testing.value);
 const errorMessage = ref("");
-const desktopHeaders = { "x-toonflow-desktop": "1" };
 let controller: AbortController | undefined;
 
 function showError(error: unknown) {
   errorMessage.value = axios.isAxiosError(error) ? error.response?.data?.message || error.message : error instanceof Error ? error.message : String(error);
 }
 
-async function readSource(signal: AbortSignal): Promise<SourceFile> {
-  if (actualPlatform.isDesktop) {
-    const { data } = await axios.post<{ data: SourceFile }>("/api/desktop/providerFile/read", { token: desktopToken.value }, { headers: desktopHeaders, signal });
-    return data.data;
-  }
+async function readSource(_signal: AbortSignal): Promise<SourceFile> {
   if (!handle.value) throw new Error("请先选择供应商文件");
   if (handle.value.requestPermission && await handle.value.requestPermission({ mode: "read" }) !== "granted") throw new Error("请允许读取供应商文件");
   const file = await handle.value.getFile();
@@ -86,22 +79,14 @@ async function selectFile() {
   controller = owner;
   const signal = owner.signal;
   try {
-    if (actualPlatform.isDesktop) {
-      const { data } = await axios.post<{ data: { token: string; name: string } | null }>("/api/desktop/providerFile/select", {}, { headers: desktopHeaders, signal });
-      signal.throwIfAborted();
-      if (!data.data) return;
-      desktopToken.value = data.data.token;
-      fileName.value = data.data.name;
-    } else {
-      const picker = (window as Window & { showOpenFilePicker?: (options: unknown) => Promise<FileHandle[]> }).showOpenFilePicker;
-      if (!picker) throw new Error("当前环境不支持文件授权，请使用 HTTPS／localhost 下的 Chrome、Edge 或桌面端");
-      const [selected] = await picker.call(window, { multiple: false, types: [{ description: "TypeScript 供应商", accept: { "text/plain": [".ts"] } }] });
-      if (!selected) return;
-      const file = await selected.getFile();
-      signal.throwIfAborted();
-      handle.value = selected;
-      fileName.value = file.name;
-    }
+    const picker = (window as Window & { showOpenFilePicker?: (options: unknown) => Promise<FileHandle[]> }).showOpenFilePicker;
+    if (!picker) throw new Error("当前环境不支持文件授权，请使用 HTTPS／localhost 下的 Chrome 或 Edge");
+    const [selected] = await picker.call(window, { multiple: false, types: [{ description: "TypeScript 供应商", accept: { "text/plain": [".ts"] } }] });
+    if (!selected) return;
+    const file = await selected.getFile();
+    signal.throwIfAborted();
+    handle.value = selected;
+    fileName.value = file.name;
     provider.value = undefined;
     source.value = modifiedAt.value = "";
   } catch (error) { if (!signal.aborted && !(error instanceof DOMException && error.name === "AbortError")) showError(error); }
@@ -140,7 +125,7 @@ function reset() {
   testPanel.value?.reset();
   provider.value = undefined;
   handle.value = undefined;
-  desktopToken.value = fileName.value = modifiedAt.value = source.value = errorMessage.value = action.value = "";
+  fileName.value = modifiedAt.value = source.value = errorMessage.value = action.value = "";
   testing.value = false;
 }
 watch(visible, value => { if (!value) { controller?.abort(); testPanel.value?.stop(); } });

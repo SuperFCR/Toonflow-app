@@ -70,10 +70,10 @@ export async function changeDeviceConnection(action: "connect" | "disconnect", b
     await refreshMobileConnection();
     if (deviceHubEnabled.value) throw new Error("请先在设置 → 设备互联中关闭“允许其他设备连接”");
   }
-  if (!deviceConnectionSupported.value) throw new Error("请使用 Code2Verse Studio 桌面端或移动客户端连接其他设备");
+  if (!deviceConnectionSupported.value) throw new Error("当前浏览器环境不支持切换到其他设备后端");
   const { data } = await axios.post<{ restart: "mobile" | "host"; message?: string }>(`/api/connection/${action}`, body ?? {}, { headers: { "x-toonflow-workspace": "1" } });
   if (data?.restart !== "mobile" && data?.restart !== "host") throw new Error(data?.message || "设备未返回有效的切换方式，请重试");
-  if (data.restart === "mobile") window.location.href = "toonflow://restart";
+  window.location.reload();
 }
 
 if (actualPlatform.isMobile || actualPlatform.isDesktop) {

@@ -7,7 +7,6 @@ dist/
 .playwright-mcp/
 playwright-report/
 test-results/
-/.hutch/
 /.cottontail-tmp/
 coverage/
 *.tsbuildinfo

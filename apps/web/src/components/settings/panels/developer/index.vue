@@ -3,15 +3,6 @@
     <div class="developer" :class="{ blurred: developerLocked }" :inert="developerLocked">
       <div class="developerRow">
         <div class="toolDescription">
-          <h3>开发者工具</h3>
-          <p>查看页面结构、控制台与网络请求。</p>
-        </div>
-        <el-button type="primary" :icon="IconTerminal2" :loading="opening" :disabled="!actualPlatform.isDesktop" @click="openDevTools">打开 DevTools</el-button>
-      </div>
-      <el-text v-if="!actualPlatform.isDesktop" type="info">浏览器模式请从浏览器菜单打开开发者工具。</el-text>
-      <el-text v-if="requestError" type="danger" role="alert">{{ requestError }}</el-text>
-      <div class="developerRow">
-        <div class="toolDescription">
           <h3>模拟平台</h3>
           <p>切换会重新加载当前页面。仅模拟前端分支，原生能力与服务端权限仍以实际环境为准。</p>
         </div>
@@ -121,11 +112,11 @@ import { useRouter } from "vue-router";
 import { useDeveloperStore } from "@/stores/developer";
 import { useHelloStore } from "@/stores/hello";
 import saveFile from "@/lib/saveFile";
-import { actualPlatform, isRemoteConnection, platformSimulation, setPlatformSimulation } from "@/lib/platform";
+import { isRemoteConnection, platformSimulation, setPlatformSimulation } from "@/lib/platform";
 import { installPluginFile } from "../../installPluginFile";
 import { ElMessage } from "element-plus";
 import axios from "axios";
-import { IconCode, IconTerminal2, IconFileUpload, IconDownload, IconRefresh, IconEdit, IconTrash } from "@tabler/icons-vue";
+import { IconCode, IconFileUpload, IconDownload, IconRefresh, IconEdit, IconTrash } from "@tabler/icons-vue";
 
 const developerStore = useDeveloperStore();
 const hello = useHelloStore();
@@ -309,23 +300,6 @@ async function installPlugin(sourceType: "file" | "url", file?: File) {
     installError.value = axios.isAxiosError<{ message?: string }>(err) ? err.response?.data.message || "安装失败，请检查网络后重试" : err instanceof Error ? err.message : "安装失败";
   } finally {
     installing.value = "";
-  }
-}
-
-const opening = ref(false);
-const requestError = ref("");
-
-async function openDevTools() {
-  if (!actualPlatform.isDesktop || opening.value) return;
-  opening.value = true;
-  requestError.value = "";
-  try {
-    const response = await fetch("/api/desktop/devtools", { method: "POST", headers: { "x-toonflow-desktop": "1", "Accept-Language": locale.value } });
-    if (!response.ok) throw new Error((await response.json()).message || "打开开发者工具失败，请重试。");
-  } catch (error) {
-    requestError.value = error instanceof Error ? error.message : "打开开发者工具失败，请重试。";
-  } finally {
-    opening.value = false;
   }
 }
 </script>

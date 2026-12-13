@@ -5,7 +5,6 @@
   "exports": {
     "./app": "./src/app.ts",
     "./remoteConnection": "./src/remoteConnection.ts",
-    "./desktop": "./src/types/desktop.ts",
     "./pluginDevelopment": "./src/lib/pluginDevelopment.ts",
     "./platform": "./src/lib/platform.ts",
     "./documentFormats": "./src/lib/documentFormats.ts",
