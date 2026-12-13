@@ -52,7 +52,7 @@ export async function readNodeModels<T>(type: ModelType, signal?: AbortSignal, f
     const expired = !!entry && entry.expires <= Date.now();
     const next: CatalogEntry = { models: previous, expires: Infinity };
     catalog.entries.set(type, next);
-    next.pending = fetch(type === "language" ? "/api/ai/models" : "/api/ai/media/models", {
+    next.pending = fetch(type === "language" ? "api/ai/models" : "api/ai/media/models", {
       cache: "no-store", headers: { "x-toonflow-workspace": "1" }, signal: AbortSignal.timeout(15000),
     }).then(async response => {
       const result = await response.json();

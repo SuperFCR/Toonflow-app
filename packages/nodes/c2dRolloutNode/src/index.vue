@@ -122,7 +122,7 @@
   <el-dialog v-model="compareVisible" :title="`并排对比生成版本 · ${segmentName}`" width="840px" appendToBody>
     <div class="compareGrid">
       <div v-for="tk in callData.takes" :key="tk.takeId" class="compareCell" :class="{ selectedCell: tk.takeId === committedTakeId }">
-        <video v-if="tk.videoUrl" :src="tk.videoUrl" controls preload="metadata" class="compareVid" />
+        <video v-if="tk.videoUrl" :src="toRelativeApiUrl(tk.videoUrl) ?? tk.videoUrl" controls preload="metadata" class="compareVid" />
         <div class="compareFooter">
           <div>
             <strong :title="tk.takeId">{{ takeName(tk) }}</strong>
@@ -152,7 +152,7 @@ import { useVueFlow } from "@vue-flow/core";
 import { IconMovie } from "@tabler/icons-vue";
 import { ElButton, ElDialog, ElInput, ElMessage, ElMessageBox, ElOption, ElSelect, ElTag } from "element-plus";
 import { nodeSkeleton, nodeTools, useNode, z, type NodeHandle } from "@toonflow/nodes-scaffold/runtime";
-import { c2dPost, c2dReadOnlyTip, emitC2dRefresh, isProjectRunningError, useC2dRunState } from "@toonflow/node-shared/c2dClient";
+import { c2dPost, c2dReadOnlyTip, emitC2dRefresh, isProjectRunningError, toRelativeApiUrl, useC2dRunState } from "@toonflow/node-shared/c2dClient";
 import { getC2dEstimate, type C2dEstimateResponse } from "@toonflow/node-shared/c2dCost";
 import c2dSpendConfirm from "@toonflow/node-shared/c2dSpendConfirm";
 import { callLabel, enumLabel, hasChinese, sceneLabel, shotLabel, takeLabel as c2dTakeLabel } from "@toonflow/node-shared/c2dLabels";
@@ -418,8 +418,8 @@ function takePillText(tk: TakeItem): string {
 }
 const activeVideoUrl = computed(() => {
   const hit = callData.value.takes?.find(t => t.takeId === activeTakeId.value);
-  if (hit?.videoUrl) return hit.videoUrl;
-  return callData.value.exportOffListUrl ?? callData.value.selectedVideoUrl ?? null;
+  if (hit?.videoUrl) return toRelativeApiUrl(hit.videoUrl);
+  return toRelativeApiUrl(callData.value.exportOffListUrl ?? callData.value.selectedVideoUrl ?? null);
 });
 
 watchEffect(() => {

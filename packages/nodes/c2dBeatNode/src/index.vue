@@ -132,12 +132,12 @@
 
       <section v-if="wb.video" class="wbSection">
         <h4>{{ wbTerm("segment") }} <small :title="wb.video.callId || ''">{{ segmentCaption({ ...wb.video, callId: callLabel(wb.video.callId) }) }}</small></h4>
-        <video ref="detailVideo" :src="wb.video.url" controls preload="metadata" class="wbVideo" />
+        <video ref="detailVideo" :src="toRelativeApiUrl(wb.video.url) ?? wb.video.url" controls preload="metadata" class="wbVideo" />
       </section>
 
       <section v-if="detailImages.length" class="wbImages">
         <figure v-for="img in detailImages" :key="img.key">
-          <el-image :src="img.url" :previewSrcList="[img.url]" previewTeleported fit="contain" />
+          <el-image :src="toRelativeApiUrl(img.url) ?? img.url" :previewSrcList="[toRelativeApiUrl(img.url) ?? img.url]" previewTeleported fit="contain" />
           <figcaption>{{ img.label }}</figcaption>
         </figure>
       </section>
@@ -200,7 +200,7 @@
 
       <section v-if="wb.godview?.url" class="wbSection">
         <h4>{{ wbTerm("godview") }} <small :title="wb.godview.location || ''">{{ sceneLabel(wb.godview.location) }}</small></h4>
-        <el-image :src="wb.godview.url" :previewSrcList="[wb.godview.url]" previewTeleported fit="contain" class="wbGodview" />
+        <el-image :src="toRelativeApiUrl(wb.godview.url) ?? wb.godview.url" :previewSrcList="[toRelativeApiUrl(wb.godview.url) ?? wb.godview.url]" previewTeleported fit="contain" class="wbGodview" />
       </section>
     </div>
   </el-dialog>
@@ -232,6 +232,7 @@ import {
   emitC2dRefresh,
   takeC2dPendingCameraDesk,
   takeC2dPendingRevise,
+  toRelativeApiUrl,
   useC2dRunState,
   type C2dOpenReviseDetail,
 } from "@toonflow/node-shared/c2dClient";

@@ -1,3 +1,4 @@
+import { toRelativeApiUrl } from "./c2dClient";
 import { currentC2dLang } from "./c2dLang";
 import { callLabel, type C2dOrder } from "./c2dLabels";
 import type { VideoSegment } from "./useVideoSegment";
@@ -548,14 +549,15 @@ const VIDEO_PATH = /\.(?:mp4|webm|mov)(?:[?&#]|$)/i;
  */
 export function resolveBeatMedia(beat: BeatMediaFields): BeatMedia {
   const wb = beat.whitebox;
-  const none: BeatMedia = { kind: "none", reason: wb?.notRenderedReason ?? null, plateUrl: wb?.plate?.url ?? null };
+  const rel = (u: string | null | undefined) => toRelativeApiUrl(u ?? null);
+  const none: BeatMedia = { kind: "none", reason: wb?.notRenderedReason ?? null, plateUrl: rel(wb?.plate?.url) };
   if (wb && !wb.rendered) return none;
   if (wb?.video?.url) {
     const v = wb.video;
-    return { kind: "video", url: v.url, segment: v.wholeFile ? null : { t0: v.t0, t1: v.t1 }, callId: v.callId, approx: v.approx };
+    return { kind: "video", url: rel(v.url) ?? v.url, segment: v.wholeFile ? null : { t0: v.t0, t1: v.t1 }, callId: v.callId, approx: v.approx };
   }
-  if (wb?.still?.url) return { kind: "image", url: wb.still.url };
-  const draft = beat.draftMediaUrl;
+  if (wb?.still?.url) return { kind: "image", url: rel(wb.still.url) ?? wb.still.url };
+  const draft = rel(beat.draftMediaUrl);
   if (!draft) return none;
   if (!VIDEO_PATH.test(beat.draftMediaRel || draft)) return { kind: "image", url: draft };
   const seg = beat.draftMediaSegment;

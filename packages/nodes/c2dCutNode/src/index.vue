@@ -123,8 +123,8 @@
         <div class="audioBusCard">
           <strong>声音和字幕按剪辑决策表</strong>
           <small>导出时声音（跟歌曲节拍对齐、声音延后切或提前进）和字幕都按剪辑决策表处理，这里不调音量、不静音，只改切点（在上方调整）。导出后需要重新终审。</small>
-          <audio v-if="cut.tracks?.roomToneUrl" :src="cut.tracks.roomToneUrl" controls preload="none" class="busAudio" />
-          <div v-for="track in cut.tracks?.masterTracks || []" :key="track.trackId"><span>{{ track.title }}</span><audio v-if="track.mediaUrl" :src="track.mediaUrl" controls preload="none" class="busAudio" /></div>
+          <audio v-if="cut.tracks?.roomToneUrl" :src="toRelativeApiUrl(cut.tracks.roomToneUrl) ?? cut.tracks.roomToneUrl" controls preload="none" class="busAudio" />
+          <div v-for="track in cut.tracks?.masterTracks || []" :key="track.trackId"><span>{{ track.title }}</span><audio v-if="track.mediaUrl" :src="toRelativeApiUrl(track.mediaUrl) ?? track.mediaUrl" controls preload="none" class="busAudio" /></div>
         </div>
       </div>
     </div>
@@ -142,7 +142,7 @@ import { useVueFlow } from "@vue-flow/core";
 import { IconScissors } from "@tabler/icons-vue";
 import { ElButton, ElDialog, ElMessage, ElMessageBox, ElTag } from "element-plus";
 import { nodeSkeleton, nodeTools, useNode, z, type NodeHandle } from "@toonflow/nodes-scaffold/runtime";
-import { c2dPost, c2dReadOnlyTip, emitC2dOpenRevise, emitC2dRefresh, isProjectRunningError, useC2dRunState } from "@toonflow/node-shared/c2dClient";
+import { c2dPost, c2dReadOnlyTip, emitC2dOpenRevise, emitC2dRefresh, isProjectRunningError, toRelativeApiUrl, useC2dRunState } from "@toonflow/node-shared/c2dClient";
 import { takeLabel } from "@toonflow/node-shared/c2dLabels";
 import CutDesk from "./CutDesk.vue";
 import {
@@ -227,7 +227,7 @@ function highlightClip(clip: TimelineClip) {
 watch(() => cut.value.finalMp4Url, () => {
   selectedVerUrl.value = null;
 });
-const previewMp4Url = computed(() => previewClean.value ? cut.value.cleanMp4Url : selectedVerUrl.value ?? cut.value.finalMp4Url ?? null);
+const previewMp4Url = computed(() => toRelativeApiUrl((previewClean.value ? cut.value.cleanMp4Url : selectedVerUrl.value ?? cut.value.finalMp4Url) ?? null));
 
 watchEffect(() => {
   const st = typeof node.style === "object" && node.style ? (node.style as Record<string, unknown>) : {};

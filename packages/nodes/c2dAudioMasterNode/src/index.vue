@@ -49,7 +49,7 @@
       <audio
         v-if="card.mediaUrl"
         ref="audioEl"
-        :src="card.mediaUrl"
+        :src="toRelativeApiUrl(card.mediaUrl) ?? card.mediaUrl"
         controls
         preload="metadata"
         class="audioPlayer nodrag nopan"
@@ -96,7 +96,7 @@
     <div class="audioHistList">
       <div v-for="ver in historyVersions" :key="ver.versionId" class="audioHistRow">
         <span :title="[ver.versionId, ver.sourceType].filter(Boolean).join(' · ')"><strong>{{ cardVersionLabel(ver.versionId) }}</strong><template v-if="ver.sourceType"> · {{ enumLabel("cardSource", ver.sourceType) }}</template></span>
-        <audio v-if="ver.mediaUrl" :src="ver.mediaUrl" controls preload="none" class="miniAudio" />
+        <audio v-if="ver.mediaUrl" :src="toRelativeApiUrl(ver.mediaUrl) ?? ver.mediaUrl" controls preload="none" class="miniAudio" />
         <el-button size="small" type="primary" :disabled="ver.active || readOnly" :title="readOnly ? c2dReadOnlyTip : ''" :loading="busy" @click="revertVersion(ver.versionId)">
           {{ ver.active ? "当前使用" : "启用此版" }}
         </el-button>
@@ -155,6 +155,7 @@ import {
   emitC2dRefresh,
   isProjectRunningError,
   readFileAsDataUrl,
+  toRelativeApiUrl,
   useC2dRunState,
 } from "@toonflow/node-shared/c2dClient";
 import c2dSpendConfirm from "@toonflow/node-shared/c2dSpendConfirm";

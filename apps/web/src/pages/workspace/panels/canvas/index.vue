@@ -1497,7 +1497,7 @@ provide("workspaceDirectory", () => {
 provide("reloadRemoteNode", (type: string) => {
   const name = type.replace(/^remote-/, "");
   if (!type.startsWith("remote-") || !/^[a-z][a-zA-Z0-9]*$/.test(name)) throw new Error("节点类型无效");
-  return loadNode(name, `/api/nodes/files?name=${name}`, true);
+  return loadNode(name, `api/nodes/files?name=${name}`, true);
 });
 
 async function loadNode(name: string, url: string, force = false): Promise<void> {
@@ -1527,7 +1527,8 @@ async function loadNode(name: string, url: string, force = false): Promise<void>
     if (loading) return loading;
   }
   delete nodeErrors.value[nodeType];
-  const nodeLoad = loadNodeComponent(name, url, force)
+  const relUrl = url.startsWith("/api/") ? url.slice(1) : url;
+  const nodeLoad = loadNodeComponent(name, relUrl, force)
     .then((remoteNode) => {
       // 同类型节点共享组件，运行错误由每个节点自己的边界显示。
       nodeTypes.value = { ...nodeTypes.value, [nodeType]: markRaw(remoteNode) };
@@ -1548,7 +1549,7 @@ async function loadRemoteNodes(reloadName?: string, requireReload = false) {
   nodeListLoading.value = true;
   try {
     const { data } = await axios.get<{ code: number; data: { name: string; displayName: string; url: string; enabled?: boolean; config?: Record<string, unknown> }[] }>(
-      "/api/nodes/get",
+      "api/nodes/get",
       { headers: { "Cache-Control": "no-cache", "x-toonflow-workspace": "1" } }
     );
     if (requestId !== loadRequest) {

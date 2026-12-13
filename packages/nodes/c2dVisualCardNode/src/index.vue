@@ -134,7 +134,7 @@
   <el-dialog v-model="historyVisible" :title="`卡片版本 · ${cardName}`" width="620px" appendToBody>
     <div class="historyGrid">
       <div v-for="ver in historyVersions" :key="ver.versionId" class="historyItem" :class="{ activeVer: ver.active }">
-        <img v-if="ver.mediaUrl" :src="ver.mediaUrl" class="histThumb" />
+        <img v-if="ver.mediaUrl" :src="toRelativeApiUrl(ver.mediaUrl) ?? ver.mediaUrl" class="histThumb" />
         <div class="histMeta" :title="[ver.versionId, ver.sourceType, ver.model].filter(Boolean).join(' · ')">
           <strong>{{ cardVersionLabel(ver.versionId) }}<template v-if="ver.sourceType"> · {{ enumLabel("cardSource", ver.sourceType) }}</template></strong>
           <small v-if="ver.model && ver.sourceType !== 'user_ref'">{{ enumLabel("mediaModel", ver.model) }}</small>
@@ -161,6 +161,7 @@ import {
   emitC2dRefresh,
   isProjectRunningError,
   readFileAsDataUrl,
+  toRelativeApiUrl,
   useC2dRunState,
 } from "@toonflow/node-shared/c2dClient";
 import c2dSpendConfirm from "@toonflow/node-shared/c2dSpendConfirm";
@@ -224,7 +225,7 @@ watch(() => (node.data as { c2d?: VisualCardData }).c2d, () => {
 });
 const card = computed<VisualCardData>(() => localCardOverride.value ?? ((node.data as { c2d?: VisualCardData }).c2d ?? {}));
 
-const shownMediaUrl = computed(() => card.value.mediaUrl || card.value.writeback?.mediaUrl || "");
+const shownMediaUrl = computed(() => toRelativeApiUrl(card.value.mediaUrl || card.value.writeback?.mediaUrl || null) || "");
 // The card's name in dialogs and toasts; the card id is never shown.
 const cardName = computed(() => card.value.title || (card.value.category ? enumLabel("cardCategory", card.value.category) : "这张卡"));
 // Model display name (raw provider / model keys stay in the title).
