@@ -11,7 +11,7 @@ mkdirSync(dataDirectory, { recursive: true });
 const configDirectory = realpathSync(dataDirectory);
 process.env.TOONFLOW_DATA_DIR = configDirectory;
 
-const config = new conf<{ settings: Record<string, unknown>; pluginInstalledAt: Record<string, number>; pluginMarketIdentifiers: Record<string, string[]>; mediaGenerationDisabledOnce: boolean; disabledSkills: string[]; mcpServers: SavedMcpServer[]; mcpBundles: Record<string, string>; toolConfigs: Record<string, Record<string, unknown>>; nodeConfigs: Record<string, Record<string, unknown>>; extConfigs: Record<string, Record<string, unknown>>; remoteConnections: Record<string, RemoteTeam>; a2a: A2aSettings }>({
+const config = new conf<{ settings: Record<string, unknown>; pluginInstalledAt: Record<string, number>; mediaGenerationDisabledOnce: boolean; disabledSkills: string[]; mcpServers: SavedMcpServer[]; mcpBundles: Record<string, string>; toolConfigs: Record<string, Record<string, unknown>>; nodeConfigs: Record<string, Record<string, unknown>>; extConfigs: Record<string, Record<string, unknown>>; remoteConnections: Record<string, RemoteTeam>; a2a: A2aSettings }>({
   cwd: configDirectory,
   configName: "settings",
   configFileMode: 0o600,
@@ -21,7 +21,20 @@ const config = new conf<{ settings: Record<string, unknown>; pluginInstalledAt: 
 export function removeLegacySettings(settings: Record<string, unknown>) {
   let changed = false;
   // ACT: 只清理已废弃字段，保留其他设置和插件配置。
-  for (const [record, key] of [[settings, "developerConfirmed"], [settings, "network"], [settings.general, "systemPrompt"], [settings.stores, "toonflow.developer"], [settings.stores, "code2verse.developer"]] as const) {
+  for (const [record, key] of [
+    [settings, "developerConfirmed"],
+    [settings, "network"],
+    [settings, "multiTenantEnabled"],
+    [settings, "privacy"],
+    [settings, "toonflowProvider"],
+    [settings, "toonflowAccount"],
+    [settings, "pluginMarketIdentifiers"],
+    [settings.general, "systemPrompt"],
+    [settings.ui, "startupAnimation"],
+    [settings.ui, "mobileScale"],
+    [settings.stores, "toonflow.developer"],
+    [settings.stores, "code2verse.developer"],
+  ] as const) {
     if (record && typeof record === "object" && !Array.isArray(record) && Object.hasOwn(record, key)) {
       Reflect.deleteProperty(record, key);
       changed = true;
@@ -70,6 +83,9 @@ export function cleanNodeMenuSettings(settings: Record<string, unknown>) {
 
 const settings = config.get("settings", {});
 if (removeLegacySettings(settings)) config.set("settings", settings);
+for (const key of ["pluginMarketIdentifiers", "mobileLink"] as const) {
+  if (config.has(key as never)) config.delete(key as never);
+}
 
 if (!config.get("mediaGenerationDisabledOnce", false)) {
   const toolsDirectory = resolve(configDirectory, "tools");

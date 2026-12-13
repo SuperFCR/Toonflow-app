@@ -3,7 +3,7 @@ import { isNodeOutput } from "@toonflow/nodes-scaffold/values";
 import { writeClipboardText } from "@/lib/clipboard";
 import { clipboardDbName, legacyClipboardDbName } from "@/lib/storageMigration";
 
-export const nodeClipboardCommand = /^toonflow:paste-node:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+export const nodeClipboardCommand = /^(?:code2verse|toonflow):paste-node:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 type ClipboardNode = { type: string; data: Record<string, unknown> };
 type ClipboardEntry = { command: string; directory: string; node?: ClipboardNode; nodes?: Node[]; edges?: Edge[] };
@@ -73,7 +73,7 @@ export function copyNodeToClipboard(node: Pick<Node, "type" | "data">, directory
 export async function copyNodesToClipboard(nodes: Node[], edges: Edge[], directory: string) {
   if (!directory) throw new Error("请先打开项目");
   if (!nodes.length || nodes.some(node => !node.type)) throw new Error("节点类型无效");
-  const command = `toonflow:paste-node:${crypto.randomUUID()}`;
+  const command = `code2verse:paste-node:${crypto.randomUUID()}`;
   const ids = new Set(nodes.map(node => node.id));
   // ACT: 与画布序列化一样移除运行态字段，保留分组、尺寸及节点自定义持久配置。
   const snapshot = JSON.parse(JSON.stringify({

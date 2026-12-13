@@ -161,10 +161,10 @@ export async function runAppOperation(name: string, parameters: Record<string, u
     const force = args.force === true;
     const installSignal = await confirmInstall({ name: displayName, type, version: provider?.version, source: url ? url.origin + url.pathname : "MCP", overwrite: force, terminal: provider?.terminal });
     installSignal.throwIfAborted();
-    if (url) return installRemotePlugin(type, url.href, fileName, force, undefined, installSignal);
-    if (type === "node") return installNode(displayName, source, force, undefined, installSignal);
-    if (type === "tool") return installTool(displayName, source, force, undefined, installSignal);
-    if (type === "skill") return installSkill(displayName, Buffer.from(args.base64 as string, "base64"), force, undefined, installSignal);
+    if (url) return installRemotePlugin(type, url.href, fileName, force, installSignal);
+    if (type === "node") return installNode(displayName, source, force, installSignal);
+    if (type === "tool") return installTool(displayName, source, force, installSignal);
+    if (type === "skill") return installSkill(displayName, Buffer.from(args.base64 as string, "base64"), force, installSignal);
     return addMediaProvider(source, installSignal, provider?.terminal);
   }
   const origin = getMcpRuntime().appOrigin;

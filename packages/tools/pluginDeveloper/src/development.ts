@@ -2,13 +2,12 @@ import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, relative } from "node:path";
-import { lstat, mkdir, mkdtemp, readFile, readdir, rm, symlink, unlink, writeAtomic } from "@toonflow/file";
+import { lstat, mkdir, mkdtemp, readFile, readdir, rm, symlink, writeAtomic } from "@toonflow/file";
 import { z } from "zod";
 import nodeGuide from "@toonflow/nodes-scaffold/readme.md" with { type: "text" };
 import toolGuide from "@toonflow/tools-scaffold/readme.md" with { type: "text" };
 import instructions from "../readme.md" with { type: "text" };
 import { pluginDevelopmentSchema, pluginManifestSchema, type PluginManifest, type PluginDevelopmentHost } from "./runtime";
-import { ensureSdk } from "./sdk";
 import { ensureBundledSdk } from "./bundledSdk";
 
 type BuildReceipt = Pick<PluginManifest, "type" | "name" | "displayName" | "description"> & {
@@ -112,20 +111,7 @@ async function compileProject(projectFile: (path: string) => Promise<string>, ma
     const readmeInfo = await lstat(readme).catch((error: NodeJS.ErrnoException) => { if (error.code !== "ENOENT") throw error; });
     if (readmeInfo) await writeAtomic(join(sourceRoot, "readme.md"), await readBounded(readme, 200000), { exclusive: true });
     const request = { root: sourceRoot, outDir: output, manifest };
-    try {
-      await runBuild(sdkDirectory, request, signal);
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "SDK_DEPENDENCY_MISSING") throw error;
-      signal?.throwIfAborted();
-      const fullDirectory = await ensureSdk(signal).catch(cause => {
-        signal?.throwIfAborted();
-        throw new Error(`${(error as Error).message}\n完整 SDK 不可用：${cause instanceof Error ? cause.message : cause}`, { cause });
-      });
-      const modules = join(sourceRoot, "node_modules");
-      await unlink(modules);
-      await symlink(join(fullDirectory, "node_modules"), modules, "junction");
-      await runBuild(fullDirectory, request, signal);
-    }
+    await runBuild(sdkDirectory, request, signal);
     signal?.throwIfAborted();
     const fileName = `${manifest.name}.${manifest.type === "node" ? "umd" : "tool"}.js`;
     const bytes = await readBounded(join(output, fileName), maxArtifactBytes);
@@ -143,8 +129,7 @@ function runBuild(sdkDirectory: string, request: { root: string; outDir: string;
     }, (error, stdout, stderr) => {
       if (signal?.aborted) reject(signal.reason);
       else if (error || inputError) {
-        const failure = new Error(`插件构建失败：${stderr.trim() || stdout.trim() || (error ?? inputError)!.message}`);
-        reject(error?.code === 75 ? Object.assign(failure, { code: "SDK_DEPENDENCY_MISSING" }) : failure);
+        reject(new Error(`插件构建失败：${stderr.trim() || stdout.trim() || (error ?? inputError)!.message}`));
       }
       else resolveBuild();
     });

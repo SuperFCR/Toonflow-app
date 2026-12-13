@@ -42,7 +42,7 @@ export default async function initializeExt(targetDirectory: string, sourceDirec
         let newer = false;
         try { requireNewerVersion(version, incoming.version, name); newer = true; }
         catch (error) { if ((error as { status?: number }).status !== 409) throw error; }
-        // 同版本只更新仍与上次内置包一致的文件，市场安装或本地修改的包保留。
+        // 同版本只更新仍与上次内置包一致的文件，手动安装或本地修改的包保留。
         const bundled = state[name];
         if (!newer && !(version === incoming.version && bundled?.hash === Bun.hash(previous).toString(16) && bundled.revision !== revision)) continue;
       }

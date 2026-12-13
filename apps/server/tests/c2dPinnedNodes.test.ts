@@ -17,7 +17,7 @@ const nodeSource = (name: string, version: string, body = "") =>
   `/*! toonflowNode:${JSON.stringify({ name, version })} */\nconst host = globalThis.toonflowNodeHost;\nglobalThis.toonflowNodes = { ...globalThis.toonflowNodes };\ntoonflowNodes.${name} = { host${body ? `, ${body}` : ""} };\n`;
 
 beforeAll(async () => {
-  scratch = realpathSync(mkdtempSync(join(tmpdir(), "tf-c2d-pinned-")));
+  scratch = realpathSync(mkdtempSync(join(tmpdir(), "c2d-pinned-")));
   process.env.TOONFLOW_DATA_DIR = join(scratch, "data");
   nodes = join(scratch, "data", "nodes");
   install = await import("../src/utils/plugins/install");
@@ -55,8 +55,7 @@ describe("startup copy and install guard", () => {
     expect(readFileSync(join(nodes, "trumanMap.umd.js"), "utf8")).toBe(ours);
 
     const upstream = nodeSource("trumanMap", "9.9.9");
-    // 市场更新（带市场版本）、普通安装、开发者设置里的强制安装都走 installNode。
-    await expect(install.installNode("trumanMap.umd.js", upstream, false, "9.9.9")).rejects.toThrow(pinned.pinnedNodeMessage);
+    // 普通安装、开发者设置里的强制安装都走 installNode。
     await expect(install.installNode("trumanMap.umd.js", upstream)).rejects.toThrow(pinned.pinnedNodeMessage);
     await expect(install.installNode("trumanMap.umd.js", upstream, true)).rejects.toMatchObject({ status: 409 });
     expect(readFileSync(join(nodes, "trumanMap.umd.js"), "utf8")).toBe(ours);

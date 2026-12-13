@@ -35,8 +35,8 @@ export default router.post("/", validateFields({
         return { name: fileName };
       }
       if (digest !== installDigest) throw Object.assign(new Error("构建产物已被修改，请重新构建"), { status: 409 });
-      return type === "node" ? u.pluginInstall.installNode(fileName, source, false, undefined, controller.signal)
-        : u.pluginInstall.installTool(fileName, source, false, undefined, controller.signal);
+      return type === "node" ? u.pluginInstall.installNode(fileName, source, false, controller.signal)
+        : u.pluginInstall.installTool(fileName, source, false, controller.signal);
     }
     const result = await u.pluginDevelopment.runPluginDevelopment(workspace, input, controller.signal, {
       installNode: (fileName, source) => install("node", fileName, source),

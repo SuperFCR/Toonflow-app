@@ -59,8 +59,7 @@
   ],
   "撤销": [
     "apps/web/src/lib/canvasShortcuts.ts",
-    "apps/web/src/pages/workspace/panels/canvas/components/nodeMenu.vue",
-    "apps/web/src/components/settings/panels/deviceLink/index.vue"
+    "apps/web/src/pages/workspace/panels/canvas/components/nodeMenu.vue"
   ],
   "重做": [
     "apps/web/src/lib/canvasShortcuts.ts",
@@ -218,7 +217,6 @@
     "apps/web/src/components/settings/panels/mediaModel/providerCostSettings.vue",
     "apps/web/src/components/settings/panels/mediaModel/index.vue",
     "apps/web/src/components/settings/panels/mediaModel/addCustomProviderDialog.vue",
-    "apps/web/src/components/settings/panels/deviceLink/index.vue",
     "apps/web/src/components/settings/panels/pluginManagement/pluginConfigDialog.vue",
     "apps/web/src/components/settings/panels/pluginManagement/mcpServers.vue",
     "apps/web/src/components/settings/panels/pluginManagement/skillEditorDialog.vue",
@@ -340,12 +338,6 @@
   "读取字节数必须为正整数": [
     "apps/web/src/lib/workspaceFiles.ts"
   ],
-  "远程项目文件无法在本机文件管理器中定位，请下载或导出后查看。": [
-    "apps/web/src/lib/workspaceFiles.ts"
-  ],
-  "移动端暂不支持在文件管理器中定位项目文件，请使用下载或导出保存文件。": [
-    "apps/web/src/lib/workspaceFiles.ts"
-  ],
   "重置缩放": [
     "apps/web/src/lib/i18n.ts"
   ],
@@ -363,13 +355,11 @@
   "复制": [
     "apps/web/src/lib/i18n.ts",
     "apps/web/src/pages/workspace/panels/document/components/fileTree.vue",
-    "apps/web/src/components/settings/panels/deviceLink/index.vue",
     "apps/web/src/components/settings/panels/mcp/index.vue"
   ],
   "已复制": [
     "apps/web/src/lib/i18n.ts",
-    "apps/web/src/components/agent/conversation.vue",
-    "apps/web/src/components/settings/panels/deviceLink/index.vue"
+    "apps/web/src/components/agent/conversation.vue"
   ],
   "下载": [
     "apps/web/src/lib/i18n.ts",
@@ -487,60 +477,6 @@
   "分享": [
     "apps/web/src/lib/i18n.ts"
   ],
-  "无法确认设备版本（本机：{0}，对方：{1}），建议双方升级到同一版本。": [
-    "apps/web/src/lib/mobile.ts"
-  ],
-  "未知": [
-    "apps/web/src/lib/mobile.ts"
-  ],
-  "设备版本不一致（本机：{0}，对方：{1}），可能影响部分功能，建议双方升级到同一版本。": [
-    "apps/web/src/lib/mobile.ts"
-  ],
-  "设备互联 · 共享中": [
-    "apps/web/src/lib/mobile.ts"
-  ],
-  "设备互联": [
-    "apps/web/src/lib/mobile.ts",
-    "apps/web/src/components/mobileConnect.vue",
-    "apps/web/src/components/settings/index.vue"
-  ],
-  "已连接设备 · 版本不一致": [
-    "apps/web/src/lib/mobile.ts"
-  ],
-  "已连接设备 · 版本待确认": [
-    "apps/web/src/lib/mobile.ts"
-  ],
-  "已连接设备": [
-    "apps/web/src/lib/mobile.ts"
-  ],
-  "连接已断开": [
-    "apps/web/src/lib/mobile.ts"
-  ],
-  "正在连接设备": [
-    "apps/web/src/lib/mobile.ts"
-  ],
-  "无法读取设备连接状态，请重试": [
-    "apps/web/src/lib/mobile.ts"
-  ],
-  "设备连接状态无效，请重试": [
-    "apps/web/src/lib/mobile.ts"
-  ],
-  "无法读取共享状态，请重试": [
-    "apps/web/src/lib/mobile.ts"
-  ],
-  "请先在设置 → 设备互联中关闭“允许其他设备连接”": [
-    "apps/web/src/lib/mobile.ts"
-  ],
-  "当前浏览器环境不支持切换到其他设备后端": [
-    "apps/web/src/lib/mobile.ts"
-  ],
-  "设备未返回有效的切换方式，请重试": [
-    "apps/web/src/lib/mobile.ts"
-  ],
-  "保存文件失败": [
-    "apps/web/src/lib/saveFile.ts",
-    "apps/web/src/components/settings/panels/pluginManagement/skillEditorDialog.vue"
-  ],
   "当前环境不支持读取剪贴板图片": [
     "apps/web/src/lib/clipboard.ts"
   ],
@@ -555,9 +491,6 @@
   ],
   "当前环境不支持写入剪贴板图片": [
     "apps/web/src/lib/clipboard.ts"
-  ],
-  "不支持的模拟平台": [
-    "apps/web/src/lib/platform.ts"
   ],
   "默认": [
     "apps/web/src/lib/canvasLayouts.ts",
@@ -621,19 +554,13 @@
   "工作目录": [
     "apps/web/src/pages/home/workspacePicker.vue"
   ],
-  "选择手机工作目录": [
-    "apps/web/src/pages/home/workspacePicker.vue"
-  ],
   "选择服务器工作目录": [
     "apps/web/src/pages/home/workspacePicker.vue"
   ],
   "上一级目录": [
     "apps/web/src/pages/home/workspacePicker.vue"
   ],
-  "手机工作区": [
-    "apps/web/src/pages/home/workspacePicker.vue"
-  ],
-  "服务器工作区": [
+  "服务器工作区{0}": [
     "apps/web/src/pages/home/workspacePicker.vue"
   ],
   "新建文件夹": [
@@ -734,9 +661,7 @@
   "操作失败，请重试": [
     "apps/web/src/pages/home/workspacePicker.vue",
     "apps/web/src/pages/home/pages/trumanMap/sceneProject.vue",
-    "apps/web/src/components/mobileConnect.vue",
-    "apps/web/src/components/settings/panels/personalization/index.vue",
-    "apps/web/src/components/settings/panels/deviceLink/index.vue"
+    "apps/web/src/components/settings/panels/personalization/index.vue"
   ],
   "我的项目": [
     "apps/web/src/pages/home/c2dHomeHub.vue"
@@ -1119,7 +1044,6 @@
     "apps/web/src/components/settings/panels/pluginManagement/skillEditorDialog.vue",
     "apps/web/src/components/settings/panels/pluginManagement/agentEditorDialog.vue",
     "apps/web/src/components/settings/panels/pluginManagement/a2aSettingsDialog.vue",
-    "apps/web/src/components/settings/panels/pluginManagement/index.vue",
     "apps/web/src/components/settings/panels/pluginManagement/modelInstallDialog.vue",
     "apps/web/src/components/videoPlayer.vue",
     "apps/web/src/components/languageSelect.vue"
@@ -1271,7 +1195,6 @@
     "apps/web/src/components/settings/panels/general/nodeMenuSettings.vue",
     "apps/web/src/components/settings/panels/pluginManagement/mcpServers.vue",
     "apps/web/src/components/settings/panels/developer/systemPromptDialog.vue",
-    "apps/server/src/remoteConnection.ts",
     "packages/providerWeb/providerEditor.vue"
   ],
   "扩展已更新，关闭该扩展的所有标签后重新打开，以应用新版本。": [
@@ -2937,25 +2860,10 @@
   "保存引导状态失败，请重试": [
     "apps/web/src/pages/hello/index.vue"
   ],
-  "当前移动端浏览器内核缺少 Code2Verse Studio 所需能力。请更新 Code2Verse Studio 和系统浏览器内核；部分系统需要通过系统更新升级。更新完成后，请完全退出并重新打开 Code2Verse Studio。": [
-    "apps/web/src/main.ts"
-  ],
-  "切回本机失败，请重试": [
-    "apps/web/src/main.ts"
-  ],
-  "需要更新系统浏览器内核": [
+  "启动失败": [
     "apps/web/src/main.ts"
   ],
   "无法加载应用，请重试。": [
-    "apps/web/src/main.ts"
-  ],
-  "断开并独立运行": [
-    "apps/web/src/main.ts",
-    "apps/web/src/components/mobileConnect.vue",
-    "apps/web/src/components/settings/panels/deviceLink/index.vue",
-    "apps/server/src/remoteConnection.ts"
-  ],
-  "启动失败": [
     "apps/web/src/main.ts"
   ],
   "模型与思考强度设置": [
@@ -3594,7 +3502,6 @@
     "apps/web/src/components/settings/panels/mediaModel/editProviderDialog.vue",
     "apps/web/src/components/settings/panels/general/nodeMenuSettings.vue",
     "apps/web/src/components/settings/panels/pluginManagement/mcpServers.vue",
-    "apps/web/src/components/settings/panels/pluginManagement/index.vue",
     "apps/web/src/components/generationCostDialog.vue",
     "packages/providerWeb/providerEditor.vue"
   ],
@@ -3646,7 +3553,6 @@
   ],
   "刷新": [
     "apps/web/src/components/agent/automationDialog.vue",
-    "apps/web/src/components/settings/panels/deviceLink/index.vue",
     "apps/web/src/components/settings/panels/mcp/index.vue"
   ],
   "新建任务": [
@@ -4052,157 +3958,6 @@
   "移除历史对话失败": [
     "apps/web/src/components/agent/index.vue"
   ],
-  "连接方式": [
-    "apps/web/src/components/mobileConnect.vue",
-    "apps/web/src/components/settings/panels/deviceLink/index.vue",
-    "apps/web/src/components/settings/panels/pluginManagement/mcpServers.vue"
-  ],
-  "本机共享状态": [
-    "apps/web/src/components/mobileConnect.vue"
-  ],
-  "共享中": [
-    "apps/web/src/components/mobileConnect.vue"
-  ],
-  "本机已开启共享": [
-    "apps/web/src/components/mobileConnect.vue"
-  ],
-  "其他设备可使用本机的项目与配置。": [
-    "apps/web/src/components/mobileConnect.vue"
-  ],
-  "如需连接其他设备，请先在“设置 → 设备互联”中关闭共享。": [
-    "apps/web/src/components/mobileConnect.vue"
-  ],
-  "设备互联说明": [
-    "apps/web/src/components/mobileConnect.vue"
-  ],
-  "当前浏览器访问不支持直接切换到其他设备后端。": [
-    "apps/web/src/components/mobileConnect.vue"
-  ],
-  "本机共享可在“设置 → 设备互联”中管理。": [
-    "apps/web/src/components/mobileConnect.vue"
-  ],
-  "当前连接": [
-    "apps/web/src/components/mobileConnect.vue"
-  ],
-  "正在使用这个设备的项目与配置。": [
-    "apps/web/src/components/mobileConnect.vue"
-  ],
-  "暂时无法连接这个设备，请检查对方是否运行以及网络连接。": [
-    "apps/web/src/components/mobileConnect.vue"
-  ],
-  "正在确认这个设备是否可以连接…": [
-    "apps/web/src/components/mobileConnect.vue"
-  ],
-  "连接其他设备": [
-    "apps/web/src/components/mobileConnect.vue"
-  ],
-  "连接目标": [
-    "apps/web/src/components/mobileConnect.vue"
-  ],
-  "已识别设备": [
-    "apps/web/src/components/mobileConnect.vue"
-  ],
-  "连接后将使用对方的项目与配置。请确认这是你要连接的设备。": [
-    "apps/web/src/components/mobileConnect.vue"
-  ],
-  "连接这个设备": [
-    "apps/web/src/components/mobileConnect.vue"
-  ],
-  "重新扫描": [
-    "apps/web/src/components/mobileConnect.vue"
-  ],
-  "手动连接": [
-    "apps/web/src/components/mobileConnect.vue"
-  ],
-  "在对方“设备互联”中展开“手动连接信息”，查看地址和配对码。": [
-    "apps/web/src/components/mobileConnect.vue"
-  ],
-  "服务器地址": [
-    "apps/web/src/components/mobileConnect.vue"
-  ],
-  "192.168.1.10:43123 或 https://example.com": [
-    "apps/web/src/components/mobileConnect.vue"
-  ],
-  "12 位配对码": [
-    "apps/web/src/components/mobileConnect.vue",
-    "apps/web/src/components/settings/panels/deviceLink/index.vue"
-  ],
-  "连接后使用对方的项目与配置。": [
-    "apps/web/src/components/mobileConnect.vue"
-  ],
-  "连接": [
-    "apps/web/src/components/mobileConnect.vue",
-    "apps/web/src/components/settings/panels/pluginManagement/agentConnectDialog.vue"
-  ],
-  "返回当前连接": [
-    "apps/web/src/components/mobileConnect.vue"
-  ],
-  "扫描二维码": [
-    "apps/web/src/components/mobileConnect.vue"
-  ],
-  "扫描另一台设备上的二维码": [
-    "apps/web/src/components/mobileConnect.vue"
-  ],
-  "在对方“设置 → 设备互联”中开启共享。": [
-    "apps/web/src/components/mobileConnect.vue"
-  ],
-  "局域网连接时，请使用同一 Wi-Fi。": [
-    "apps/web/src/components/mobileConnect.vue"
-  ],
-  "扫码摄像头预览": [
-    "apps/web/src/components/mobileConnect.vue"
-  ],
-  "正在开启摄像头…": [
-    "apps/web/src/components/mobileConnect.vue"
-  ],
-  "将二维码放入框内": [
-    "apps/web/src/components/mobileConnect.vue"
-  ],
-  "开启摄像头": [
-    "apps/web/src/components/mobileConnect.vue"
-  ],
-  "选择二维码图片": [
-    "apps/web/src/components/mobileConnect.vue"
-  ],
-  "从相册选择": [
-    "apps/web/src/components/mobileConnect.vue"
-  ],
-  "正在切换连接…": [
-    "apps/web/src/components/mobileConnect.vue"
-  ],
-  "扫码连接": [
-    "apps/web/src/components/mobileConnect.vue"
-  ],
-  "手动输入": [
-    "apps/web/src/components/mobileConnect.vue"
-  ],
-  "请扫描 Code2Verse Studio 的设备互联二维码": [
-    "apps/web/src/components/mobileConnect.vue"
-  ],
-  "请输入局域网地址或公网 HTTPS 地址，不能包含路径、账号或参数": [
-    "apps/web/src/components/mobileConnect.vue"
-  ],
-  "当前环境无法使用摄像头，请选择二维码图片或手动输入": [
-    "apps/web/src/components/mobileConnect.vue"
-  ],
-  "无法开启扫码预览，请重试": [
-    "apps/web/src/components/mobileConnect.vue"
-  ],
-  "请允许摄像头访问，或选择二维码图片": [
-    "apps/web/src/components/mobileConnect.vue"
-  ],
-  "暂时无法开启摄像头，可选择二维码图片": [
-    "apps/web/src/components/mobileConnect.vue"
-  ],
-  "无法读取图片，请选择包含二维码的图片": [
-    "apps/web/src/components/mobileConnect.vue"
-  ],
-  "图片中未识别到二维码，请选择更清晰的图片": [
-    "apps/web/src/components/mobileConnect.vue"
-  ],
-  "请输入对方显示的 12 位数字配对码": [
-    "apps/web/src/components/mobileConnect.vue"
-  ],
   "图片保存或读取失败": [
     "apps/web/src/components/markdownImage.vue"
   ],
@@ -4210,9 +3965,6 @@
     "apps/web/src/components/settings/installPluginFile.ts"
   ],
   "安装完成后，请重新发起刚才的操作。": [
-    "apps/web/src/components/settings/ffmpegRequired.vue"
-  ],
-  "未检测到可用的 FFmpeg，无法继续这项音视频处理。当前移动端版本暂不支持在应用内安装 FFmpeg。": [
     "apps/web/src/components/settings/ffmpegRequired.vue"
   ],
   "这项音视频处理需要 FFmpeg，但尚未检测到可用版本。现在下载并安装吗？": [
@@ -4368,8 +4120,7 @@
   ],
   "保存修改": [
     "apps/web/src/components/settings/panels/languageModel/addCustomProviderDialog.vue",
-    "apps/web/src/components/settings/panels/mediaModel/addCustomProviderDialog.vue",
-    "apps/web/src/components/settings/panels/deviceLink/index.vue"
+    "apps/web/src/components/settings/panels/mediaModel/addCustomProviderDialog.vue"
   ],
   "选择要添加的模型": [
     "apps/web/src/components/settings/panels/languageModel/addCustomProviderDialog.vue"
@@ -4456,7 +4207,6 @@
   ],
   "重新加载": [
     "apps/web/src/components/settings/panels/personalization/index.vue",
-    "apps/web/src/components/settings/panels/deviceLink/index.vue",
     "packages/providerWeb/providerEditor.vue"
   ],
   "保存 Code2Verse Studio 说明": [
@@ -4679,8 +4429,7 @@
     "apps/web/src/components/settings/panels/mediaModel/providerAgentDialog.vue"
   ],
   "浏览器": [
-    "apps/web/src/components/settings/panels/mediaModel/providerAgentDialog.vue",
-    "apps/web/src/components/settings/panels/developer/index.vue"
+    "apps/web/src/components/settings/panels/mediaModel/providerAgentDialog.vue"
   ],
   "正在浏览…": [
     "apps/web/src/components/settings/panels/mediaModel/providerAgentDialog.vue"
@@ -5080,15 +4829,6 @@
   "让创作空间更合你的习惯，修改会自动保存。": [
     "apps/web/src/components/settings/panels/general/ui.vue"
   ],
-  "界面缩放": [
-    "apps/web/src/components/settings/panels/general/ui.vue"
-  ],
-  "缩小后可显示更多内容，字体大小仍可单独调整。": [
-    "apps/web/src/components/settings/panels/general/ui.vue"
-  ],
-  "75%（默认）": [
-    "apps/web/src/components/settings/panels/general/ui.vue"
-  ],
   "语言": [
     "apps/web/src/components/settings/panels/general/ui.vue",
     "apps/web/src/components/languageSelect.vue"
@@ -5246,12 +4986,6 @@
     "apps/web/src/components/settings/panels/general/index.vue"
   ],
   "设置默认打开方式": [
-    "apps/web/src/components/settings/panels/general/index.vue"
-  ],
-  "启动动画": [
-    "apps/web/src/components/settings/panels/general/index.vue"
-  ],
-  "启动时播放动画。关闭可加快启动速度，可能出现闪屏，下次启动生效。": [
     "apps/web/src/components/settings/panels/general/index.vue"
   ],
   "Agent 通知": [
@@ -5484,156 +5218,6 @@
   "节点列表读取失败，请重试。已保存的菜单配置仍会保留。": [
     "apps/web/src/components/settings/panels/general/nodeMenuSettings.vue"
   ],
-  "当前连接设备": [
-    "apps/web/src/components/settings/panels/deviceLink/index.vue"
-  ],
-  "当前使用这个设备的项目与配置。断开后恢复独立运行，才可以允许其他设备连接。": [
-    "apps/web/src/components/settings/panels/deviceLink/index.vue"
-  ],
-  "允许其他设备连接": [
-    "apps/web/src/components/settings/panels/deviceLink/index.vue"
-  ],
-  "其他电脑、安卓设备可使用这里的项目与配置。连接时请保持 Code2Verse Studio 运行。": [
-    "apps/web/src/components/settings/panels/deviceLink/index.vue"
-  ],
-  "连接新设备": [
-    "apps/web/src/components/settings/panels/deviceLink/index.vue"
-  ],
-  "刷新二维码": [
-    "apps/web/src/components/settings/panels/deviceLink/index.vue"
-  ],
-  "连接另一个设备": [
-    "apps/web/src/components/settings/panels/deviceLink/index.vue"
-  ],
-  "生成二维码": [
-    "apps/web/src/components/settings/panels/deviceLink/index.vue"
-  ],
-  "在同一 Wi-Fi 下，打开另一台设备的“设备互联”，扫码或手动输入。": [
-    "apps/web/src/components/settings/panels/deviceLink/index.vue"
-  ],
-  "打开另一台设备的“设备互联”，扫码或手动输入，即可通过公网连接。": [
-    "apps/web/src/components/settings/panels/deviceLink/index.vue"
-  ],
-  "正在准备二维码…": [
-    "apps/web/src/components/settings/panels/deviceLink/index.vue"
-  ],
-  "没有找到可用的 Wi-Fi 地址，请检查电脑网络，或在高级选项中选择其他连接方式。": [
-    "apps/web/src/components/settings/panels/deviceLink/index.vue"
-  ],
-  "请在高级选项中填写并保存公网连接地址。": [
-    "apps/web/src/components/settings/panels/deviceLink/index.vue"
-  ],
-  "连接地址": [
-    "apps/web/src/components/settings/panels/deviceLink/index.vue"
-  ],
-  "复制地址": [
-    "apps/web/src/components/settings/panels/deviceLink/index.vue"
-  ],
-  "复制配对码": [
-    "apps/web/src/components/settings/panels/deviceLink/index.vue"
-  ],
-  "设备连接状态": [
-    "apps/web/src/components/settings/panels/deviceLink/index.vue"
-  ],
-  "刷新设备连接状态": [
-    "apps/web/src/components/settings/panels/deviceLink/index.vue"
-  ],
-  "已连接": [
-    "apps/web/src/components/settings/panels/deviceLink/index.vue"
-  ],
-  "离线": [
-    "apps/web/src/components/settings/panels/deviceLink/index.vue"
-  ],
-  "等待设备连接": [
-    "apps/web/src/components/settings/panels/deviceLink/index.vue"
-  ],
-  "高级选项": [
-    "apps/web/src/components/settings/panels/deviceLink/index.vue"
-  ],
-  "连接设置": [
-    "apps/web/src/components/settings/panels/deviceLink/index.vue"
-  ],
-  "同一 Wi-Fi": [
-    "apps/web/src/components/settings/panels/deviceLink/index.vue"
-  ],
-  "公网连接": [
-    "apps/web/src/components/settings/panels/deviceLink/index.vue"
-  ],
-  "电脑地址": [
-    "apps/web/src/components/settings/panels/deviceLink/index.vue"
-  ],
-  "局域网地址": [
-    "apps/web/src/components/settings/panels/deviceLink/index.vue"
-  ],
-  "无法连接时可尝试其他地址，并检查电脑防火墙是否允许 Code2Verse Studio 联网。": [
-    "apps/web/src/components/settings/panels/deviceLink/index.vue"
-  ],
-  "公网 HTTPS 地址": [
-    "apps/web/src/components/settings/panels/deviceLink/index.vue"
-  ],
-  "请将这个 HTTPS 地址转发到下方互联端口，保留请求路径。保存后生效。": [
-    "apps/web/src/components/settings/panels/deviceLink/index.vue"
-  ],
-  "互联端口": [
-    "apps/web/src/components/settings/panels/deviceLink/index.vue"
-  ],
-  "通常无需修改。": [
-    "apps/web/src/components/settings/panels/deviceLink/index.vue"
-  ],
-  "共享工作目录": [
-    "apps/web/src/components/settings/panels/deviceLink/index.vue"
-  ],
-  "添加目录": [
-    "apps/web/src/components/settings/panels/deviceLink/index.vue"
-  ],
-  "这些工作目录允许连接设备访问；服务器自带工作区也可使用。首次开启会使用已有项目的工作目录。": [
-    "apps/web/src/components/settings/panels/deviceLink/index.vue"
-  ],
-  "设备已连接": [
-    "apps/web/src/components/settings/panels/deviceLink/index.vue"
-  ],
-  "设备连接已断开": [
-    "apps/web/src/components/settings/panels/deviceLink/index.vue"
-  ],
-  "配对成功，等待设备连接": [
-    "apps/web/src/components/settings/panels/deviceLink/index.vue"
-  ],
-  "复制失败，请手动选择并复制": [
-    "apps/web/src/components/settings/panels/deviceLink/index.vue"
-  ],
-  "读取互联状态失败": [
-    "apps/web/src/components/settings/panels/deviceLink/index.vue"
-  ],
-  "二维码已更新，请重新生成。": [
-    "apps/web/src/components/settings/panels/deviceLink/index.vue"
-  ],
-  "设备授权已撤销，可重新生成二维码。": [
-    "apps/web/src/components/settings/panels/deviceLink/index.vue"
-  ],
-  "请输入 1–65535 之间的端口": [
-    "apps/web/src/components/settings/panels/deviceLink/index.vue"
-  ],
-  "保存配置失败": [
-    "apps/web/src/components/settings/panels/deviceLink/index.vue"
-  ],
-  "互联配置已保存": [
-    "apps/web/src/components/settings/panels/deviceLink/index.vue"
-  ],
-  "生成二维码失败": [
-    "apps/web/src/components/settings/panels/deviceLink/index.vue"
-  ],
-  "撤销后，这个设备将无法继续访问当前 Code2Verse Studio。": [
-    "apps/web/src/components/settings/panels/deviceLink/index.vue"
-  ],
-  "撤销设备授权": [
-    "apps/web/src/components/settings/panels/deviceLink/index.vue"
-  ],
-  "撤销授权": [
-    "apps/web/src/components/settings/panels/deviceLink/index.vue"
-  ],
-  "撤销授权失败": [
-    "apps/web/src/components/settings/panels/deviceLink/index.vue"
-  ],
   "{0}配置": [
     "apps/web/src/components/settings/panels/pluginManagement/pluginConfigDialog.vue"
   ],
@@ -5785,6 +5369,9 @@
     "apps/web/src/components/settings/panels/pluginManagement/mcpServers.vue"
   ],
   "添加 MCP 的方式": [
+    "apps/web/src/components/settings/panels/pluginManagement/mcpServers.vue"
+  ],
+  "连接方式": [
     "apps/web/src/components/settings/panels/pluginManagement/mcpServers.vue"
   ],
   "MCP 连接方式": [
@@ -5997,6 +5584,9 @@
     "apps/web/src/components/settings/panels/pluginManagement/skillEditorDialog.vue",
     "apps/web/src/components/settings/panels/pluginManagement/agentEditorDialog.vue"
   ],
+  "保存文件失败": [
+    "apps/web/src/components/settings/panels/pluginManagement/skillEditorDialog.vue"
+  ],
   "已保存": [
     "apps/web/src/components/settings/panels/pluginManagement/skillEditorDialog.vue",
     "apps/web/src/components/settings/panels/pluginManagement/agentEditorDialog.vue",
@@ -6043,9 +5633,6 @@
     "apps/web/src/components/settings/panels/pluginManagement/ffmpeg.vue"
   ],
   "下载后自动完成安装，无需手动解压或配置。": [
-    "apps/web/src/components/settings/panels/pluginManagement/ffmpeg.vue"
-  ],
-  "移动端暂不提供 FFmpeg 下载，未配置 FFmpeg 时无法执行依赖它的音视频处理。": [
     "apps/web/src/components/settings/panels/pluginManagement/ffmpeg.vue"
   ],
   "当前平台暂不提供下载，请在高级设置中使用系统安装版。": [
@@ -6123,8 +5710,7 @@
     "apps/web/src/components/settings/panels/pluginManagement/ffmpeg.vue"
   ],
   "连接远程 Agent": [
-    "apps/web/src/components/settings/panels/pluginManagement/agentConnectDialog.vue",
-    "apps/web/src/components/settings/panels/pluginManagement/index.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/agentConnectDialog.vue"
   ],
   "标识": [
     "apps/web/src/components/settings/panels/pluginManagement/agentConnectDialog.vue"
@@ -6133,6 +5719,9 @@
     "apps/web/src/components/settings/panels/pluginManagement/agentConnectDialog.vue"
   ],
   "访问令牌（可选）": [
+    "apps/web/src/components/settings/panels/pluginManagement/agentConnectDialog.vue"
+  ],
+  "连接": [
     "apps/web/src/components/settings/panels/pluginManagement/agentConnectDialog.vue"
   ],
   "标识须以小写字母开头，仅包含字母和数字": [
@@ -6163,8 +5752,7 @@
     "apps/web/src/components/settings/panels/pluginManagement/agentEditorDialog.vue"
   ],
   "A2A 服务": [
-    "apps/web/src/components/settings/panels/pluginManagement/a2aSettingsDialog.vue",
-    "apps/web/src/components/settings/panels/pluginManagement/index.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/a2aSettingsDialog.vue"
   ],
   "允许外部 Agent 调用本地团队": [
     "apps/web/src/components/settings/panels/pluginManagement/a2aSettingsDialog.vue"
@@ -6213,9 +5801,6 @@
     "apps/web/src/components/settings/panels/pluginManagement/index.vue"
   ],
   "插件类型": [
-    "apps/web/src/components/settings/panels/pluginManagement/index.vue"
-  ],
-  "测试阶段，暂未开放": [
     "apps/web/src/components/settings/panels/pluginManagement/index.vue"
   ],
   "隐藏内置插件": [
@@ -6279,16 +5864,7 @@
   "加载{0}失败，请重新打开列表重试": [
     "apps/web/src/components/settings/panels/pluginManagement/index.vue"
   ],
-  "Agent Card 地址已复制": [
-    "apps/web/src/components/settings/panels/pluginManagement/index.vue"
-  ],
-  "Agent Card 地址": [
-    "apps/web/src/components/settings/panels/pluginManagement/index.vue"
-  ],
-  "不支持这个安装文件。支持的格式：文件扩展 .ext.js；Agent .agent.zip；节点 .umd.js；工具 .tool.js；技能 .zip、.md、.tar、.tar.gz、.tgz。": [
-    "apps/web/src/components/settings/panels/pluginManagement/index.vue"
-  ],
-  "Agent 功能处于测试阶段，暂未开放安装": [
+  "不支持这个安装文件。支持的格式：文件扩展 .ext.js；节点 .umd.js；工具 .tool.js；技能 .zip、.md、.tar、.tar.gz、.tgz。": [
     "apps/web/src/components/settings/panels/pluginManagement/index.vue"
   ],
   "{0}已安装": [
@@ -6401,24 +5977,6 @@
   "保存失败，请重试；当前内容已保留": [
     "apps/web/src/components/settings/panels/developer/systemPromptDialog.vue"
   ],
-  "模拟平台": [
-    "apps/web/src/components/settings/panels/developer/index.vue"
-  ],
-  "切换会重新加载当前页面。仅模拟前端分支，原生能力与服务端权限仍以实际环境为准。": [
-    "apps/web/src/components/settings/panels/developer/index.vue"
-  ],
-  "实际平台": [
-    "apps/web/src/components/settings/panels/developer/index.vue"
-  ],
-  "Windows 桌面": [
-    "apps/web/src/components/settings/panels/developer/index.vue"
-  ],
-  "macOS 桌面": [
-    "apps/web/src/components/settings/panels/developer/index.vue"
-  ],
-  "移动端": [
-    "apps/web/src/components/settings/panels/developer/index.vue"
-  ],
   "首次使用引导": [
     "apps/web/src/components/settings/panels/developer/index.vue"
   ],
@@ -6447,9 +6005,6 @@
     "apps/web/src/components/settings/panels/developer/index.vue"
   ],
   "安装插件类型": [
-    "apps/web/src/components/settings/panels/developer/index.vue"
-  ],
-  "Agent（暂未开放）": [
     "apps/web/src/components/settings/panels/developer/index.vue"
   ],
   "{0}支持本地文件或文件直链，安装后可在插件管理查看。": [
@@ -6941,9 +6496,6 @@
   "Agent 运行失败": [
     "apps/server/src/routes/agent.ts"
   ],
-  "心跳仅允许已配对的共享连接访问": [
-    "apps/server/src/routes/mobileLink/heartbeat.ts"
-  ],
   "预览媒体须为不超过 100 MB 的非空二进制文件": [
     "apps/server/src/routes/media/preview.ts"
   ],
@@ -7398,10 +6950,6 @@
   "插件服务连接已关闭": [
     "apps/server/src/utils/pluginServer/index.ts"
   ],
-  "设备未配对或授权已撤销": [
-    "apps/server/src/utils/pluginServer/index.ts",
-    "apps/server/src/utils/mobileLink/index.ts"
-  ],
   "插件服务连接缓冲已满": [
     "apps/server/src/utils/pluginServer/index.ts"
   ],
@@ -7431,48 +6979,6 @@
   ],
   "插件服务连接已关闭或缓冲已满": [
     "apps/server/src/utils/pluginServer/index.ts"
-  ],
-  "设备互联尚未初始化": [
-    "apps/server/src/utils/mobileLink/index.ts"
-  ],
-  "只允许本机 Code2Verse Studio 页面管理设备互联": [
-    "apps/server/src/utils/mobileLink/index.ts"
-  ],
-  "当前运行环境不支持共享后端": [
-    "apps/server/src/utils/mobileLink/index.ts"
-  ],
-  "共享连接不能访问本机管理接口": [
-    "apps/server/src/utils/mobileLink/index.ts"
-  ],
-  "设备互联配置正在保存，请稍后重试": [
-    "apps/server/src/utils/mobileLink/index.ts"
-  ],
-  "公网地址必须是 HTTPS 根地址，不能包含路径、账号或参数": [
-    "apps/server/src/utils/mobileLink/index.ts"
-  ],
-  "共享目录必须是绝对路径": [
-    "apps/server/src/utils/mobileLink/index.ts"
-  ],
-  "共享路径必须是文件夹": [
-    "apps/server/src/utils/mobileLink/index.ts"
-  ],
-  "设备互联已停止": [
-    "apps/server/src/utils/mobileLink/index.ts"
-  ],
-  "请先开启设备互联": [
-    "apps/server/src/utils/mobileLink/index.ts"
-  ],
-  "请选择当前共享地址生成配对码": [
-    "apps/server/src/utils/mobileLink/index.ts"
-  ],
-  "请连接设备互联共享端口进行配对": [
-    "apps/server/src/utils/mobileLink/index.ts"
-  ],
-  "配对码尝试过于频繁，请稍后重试或扫描二维码": [
-    "apps/server/src/utils/mobileLink/index.ts"
-  ],
-  "配对码无效或已使用，请重新获取": [
-    "apps/server/src/utils/mobileLink/index.ts"
   ],
   "音频输入必须是 Uint8Array": [
     "apps/server/src/utils/media/audioProcessor.ts"
@@ -8018,7 +7524,7 @@
   "工作区目录必须是普通目录": [
     "apps/server/src/utils/workspace/index.ts"
   ],
-  "只能访问当前账号的工作区": [
+  "只能访问工作区目录内的路径": [
     "apps/server/src/utils/workspace/index.ts"
   ],
   "工作目录必须是绝对路径": [
@@ -8028,9 +7534,6 @@
     "apps/server/src/utils/workspace/index.ts"
   ],
   "工作目录不是文件夹，请重新选择": [
-    "apps/server/src/utils/workspace/index.ts"
-  ],
-  "不能使用应用安装目录作为工作目录，请选择其他文件夹": [
     "apps/server/src/utils/workspace/index.ts"
   ],
   "服务器部署只能使用服务器工作区": [
@@ -8095,7 +7598,7 @@
   "只有已安装的全局工具或节点配套服务可以修改自己的本地模型": [
     "apps/server/src/utils/plugins/modelContext.ts"
   ],
-  "请先打开 Code2Verse Studio 桌面或网页": [
+  "请先打开 Code2Verse Studio 网页": [
     "apps/server/src/utils/plugins/development.ts",
     "apps/server/src/utils/mcp/tools.ts"
   ],
@@ -9086,9 +8589,6 @@
   "DXT 多值配置只能作为独立启动参数使用：{0}": [
     "apps/server/src/utils/mcp/dxt.ts"
   ],
-  "当前移动端不支持安装本地 DXT，请在服务器本机导入": [
-    "apps/server/src/utils/mcp/dxt.ts"
-  ],
   "请选择 .dxt 或 .mcpb 文件": [
     "apps/server/src/utils/mcp/dxt.ts"
   ],
@@ -9171,9 +8671,6 @@
     "apps/server/src/utils/mcp/tools.ts"
   ],
   "目标画布已切换，请重新获取 getAppState": [
-    "apps/server/src/utils/mcp/tools.ts"
-  ],
-  "请先打开 Code2Verse Studio 网页": [
     "apps/server/src/utils/mcp/tools.ts"
   ],
   "不能通过 MCP 修改连接凭证或项目列表": [
@@ -9296,9 +8793,6 @@
   ],
   "MCP 设置已修改，控制命令已取消": [
     "apps/server/src/utils/mcp/control.ts"
-  ],
-  "当前移动端不支持启动本地 MCP，请添加远程 MCP": [
-    "apps/server/src/utils/mcp/servers.ts"
   ],
   "MCP 工作目录必须是绝对路径": [
     "apps/server/src/utils/mcp/servers.ts"
@@ -10084,64 +9578,7 @@
   "只能读取本次已授权的素材快照": [
     "apps/server/src/agent/assets.ts"
   ],
-  "连接地址无效": [
-    "apps/server/src/remoteConnection.ts"
-  ],
-  "请使用局域网 HTTP 地址或公网 HTTPS 地址，且不包含路径": [
-    "apps/server/src/remoteConnection.ts"
-  ],
-  "设备连接配置无效": [
-    "apps/server/src/remoteConnection.ts"
-  ],
-  "当前模式不允许切换设备连接": [
-    "apps/server/src/remoteConnection.ts"
-  ],
-  "正在切换连接，请稍候": [
-    "apps/server/src/remoteConnection.ts"
-  ],
-  "请扫描 Code2Verse Studio 的互联二维码": [
-    "apps/server/src/remoteConnection.ts"
-  ],
-  "请输入 12 位数字配对码": [
-    "apps/server/src/remoteConnection.ts"
-  ],
-  "二维码无效": [
-    "apps/server/src/remoteConnection.ts"
-  ],
-  "连接失败，请刷新二维码重试": [
-    "apps/server/src/remoteConnection.ts"
-  ],
-  "服务器返回了无效的连接凭据": [
-    "apps/server/src/remoteConnection.ts"
-  ],
-  "无法连接服务器": [
-    "apps/server/src/remoteConnection.ts"
-  ],
-  "连接已失效，请切回本机后重新扫码。": [
-    "apps/server/src/remoteConnection.ts"
-  ],
-  "服务器暂时不可用。": [
-    "apps/server/src/remoteConnection.ts"
-  ],
-  "服务器返回了其他地址，请重新扫码连接。": [
-    "apps/server/src/remoteConnection.ts"
-  ],
-  "连接服务器超时": [
-    "apps/server/src/remoteConnection.ts"
-  ],
-  "无法连接服务器，请检查电脑是否运行、网络和防火墙设置。": [
-    "apps/server/src/remoteConnection.ts"
-  ],
-  "连接未完成": [
-    "apps/server/src/remoteConnection.ts"
-  ],
-  "切换失败，请重试": [
-    "apps/server/src/remoteConnection.ts"
-  ],
   "TOONFLOW_SERVER_PORT 必须是 1–65535 之间的整数": [
-    "apps/server/src/index.ts"
-  ],
-  "设备互联启动失败：": [
     "apps/server/src/index.ts"
   ],
   "不能包含空字符": [

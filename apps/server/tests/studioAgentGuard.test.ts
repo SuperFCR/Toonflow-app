@@ -11,7 +11,7 @@ let scratch: string;
 let data: string;
 
 beforeAll(async () => {
-  scratch = realpathSync(mkdtempSync(join(tmpdir(), "tf-studio-guard-")));
+  scratch = realpathSync(mkdtempSync(join(tmpdir(), "c2d-studio-guard-")));
   data = join(scratch, "data");
   mkdirSync(join(data, "workspaces", "pride_web_previs_demo"), { recursive: true });
   symlinkSync(data, join(scratch, "data-link"));

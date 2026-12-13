@@ -27,7 +27,6 @@ export default router.get("/", async (req, res) => {
       return {
         loadError: "",
         ...metadata,
-        marketIdentifiers: u.pluginInstall.getMarketIdentifiers("node", name),
         builtin: req.app.locals.builtinPlugins.node.has(name),
         // C2D: 固定节点不在插件管理提供更新，也不能卸载。
         pinned: isPinnedNode(name),

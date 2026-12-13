@@ -16,12 +16,4 @@ bun run build
 bun run typecheck
 ```
 
-需要维护完整 SDK 时，可单独构建当前系统与架构的归档和校验清单，产物写入本工具目录的 `build/`：
-
-```sh
-bun run build:sdk
-```
-
-工具以单个 `.tool.js` 随应用提供。首次 `build` 校验并解开内置 ZIP，之后复用缓存。使用宿主 Zod 的工具、普通 CSS 的 Vue 界面和使用节点骨架、共享组件的节点可直接离线构建。缓存位于工具文件同级的 `pluginResources/pluginDeveloper/`，卸载时一并清理。`guide` 直接读取内置文档。
-
-项目显式使用仅完整 SDK 提供的依赖时，构建才会尝试复用或下载兼容的 1.2.0 完整 SDK。项目语法和路径校验错误直接返回给调用方。
+工具以单个 `.tool.js` 随应用提供。首次 `build` 校验并解开内置 ZIP，之后复用缓存。使用宿主 Zod 的工具、普通 CSS 的 Vue 界面和使用节点骨架、共享组件的节点可直接离线构建。缓存位于工具文件同级的 `pluginResources/pluginDeveloper/`，卸载时一并清理。`guide` 直接读取内置文档。项目语法和路径校验错误直接返回给调用方。

@@ -25,16 +25,6 @@ export function recordInstalledAt(type: PluginInstallType, name: string) {
   if (type === "node" || type === "tool" || type === "ext") notifyModelCatalogChange();
 }
 
-export function getMarketIdentifiers(type: PluginInstallType, name: string) {
-  return conf.get("pluginMarketIdentifiers", {})[`${type}:${name}`] ?? [];
-}
-
-function recordMarketIdentifier(type: PluginInstallType, name: string, identifier: string) {
-  const identifiers = getMarketIdentifiers(type, name);
-  if (name === identifier || identifiers.includes(identifier)) return;
-  conf.set("pluginMarketIdentifiers", { ...conf.get("pluginMarketIdentifiers", {}), [`${type}:${name}`]: [...identifiers, identifier] });
-}
-
 function invalid(message: string, status = 400): never {
   throw Object.assign(new Error(message), { status });
 }
@@ -133,7 +123,7 @@ export function decodeText(bytes: Uint8Array) {
   catch { return invalid("插件文本内容不是有效的 UTF-8 编码，请检查文件编码后重新上传"); }
 }
 
-export async function installNode(fileName: string, source: string, force = false, marketVersion?: string, signal?: AbortSignal) {
+export async function installNode(fileName: string, source: string, force = false, signal?: AbortSignal) {
   if (!/^[a-z][a-zA-Z0-9]*\.umd\.js$/.test(fileName)) invalid("文件名需为小驼峰格式，例如 imageNode.umd.js");
   if (!source.trim()) invalid("节点文件内容为空，请重新上传节点脚本");
   if (Buffer.byteLength(source, "utf8") > maxBytes) invalid("节点文件不能超过 20 MB", 413);
@@ -158,7 +148,7 @@ export async function installNode(fileName: string, source: string, force = fals
   try {
     const current = await lstat(path).catch((error: NodeJS.ErrnoException) => { if (error.code !== "ENOENT") throw error; });
     if (current && !current.isFile()) invalid("现有节点必须是普通文件", 403);
-    if (current && !force) requireNewerVersion(current.size <= maxBytes ? nodeVersion(await readFile(path, "utf8")) : undefined, marketVersion ?? nodeVersion(source), t`节点“${name}”`);
+    if (current && !force) requireNewerVersion(current.size <= maxBytes ? nodeVersion(await readFile(path, "utf8")) : undefined, nodeVersion(source), t`节点“${name}”`);
     signal?.throwIfAborted();
     await writeWorkspaceFile(path, source, !current);
     recordInstalledAt("node", name);
@@ -166,7 +156,7 @@ export async function installNode(fileName: string, source: string, force = fals
   return { name };
 }
 
-export async function installExt(fileName: string, source: string, force = false, marketVersion?: string, signal?: AbortSignal) {
+export async function installExt(fileName: string, source: string, force = false, signal?: AbortSignal) {
   const name = extNameFromFile(fileName);
   if (!name) invalid("文件名需为小驼峰格式，例如 image.ext.js");
   if (!source.trim()) invalid("文件扩展内容为空，请重新上传扩展脚本");
@@ -188,7 +178,7 @@ export async function installExt(fileName: string, source: string, force = false
       let version: string | undefined;
       try { if (installed.size <= maxBytes) version = parseExt(await readFile(installedPath, "utf8"), name).version; }
       catch { /* 损坏的已安装版本只能由明确的强制安装覆盖。 */ }
-      requireNewerVersion(version, marketVersion ?? metadata.version, t`文件扩展“${name}”`);
+      requireNewerVersion(version, metadata.version, t`文件扩展“${name}”`);
     }
     signal?.throwIfAborted();
     await writeWorkspaceFile(path, source, !current);
@@ -198,7 +188,7 @@ export async function installExt(fileName: string, source: string, force = false
   return { name };
 }
 
-export async function installTool(fileName: string, source: string, force = false, marketVersion?: string, signal?: AbortSignal) {
+export async function installTool(fileName: string, source: string, force = false, signal?: AbortSignal) {
   if (!/^[a-z][a-zA-Z0-9]*\.tool\.js$/.test(fileName)) invalid("工具文件名无效，请选择小驼峰命名的 .tool.js 文件");
   if (!source.trim()) invalid("工具文件内容为空，请重新上传工具脚本");
   if (Buffer.byteLength(source, "utf8") > maxBytes) invalid("工具文件不能超过 20 MB", 413);
@@ -220,7 +210,7 @@ export async function installTool(fileName: string, source: string, force = fals
         const previous = await readFile(path, "utf8");
         try { version = parseTool(previous, name).metadata.version; } catch { /* 损坏元数据没有可比较的版本。 */ }
       }
-      requireNewerVersion(version, marketVersion ?? metadata.version, t`工具“${name}”`);
+      requireNewerVersion(version, metadata.version, t`工具“${name}”`);
     }
     signal?.throwIfAborted();
     await writeWorkspaceFile(path, source, !current);
@@ -382,7 +372,7 @@ async function skillArchive(bytes: Uint8Array) {
   return result;
 }
 
-export async function installSkill(fileName: string, bytes: Uint8Array, force = false, marketVersion?: string, signal?: AbortSignal, marketIdentifier?: string) {
+export async function installSkill(fileName: string, bytes: Uint8Array, force = false, signal?: AbortSignal) {
   if (!fileName || fileName.length > 128 || /[\\/]/.test(fileName) || !/\.(md|zip|tar|tar\.gz|tgz)$/i.test(fileName)) invalid("请选择 .zip、.md、.tar、.tar.gz 或 .tgz 技能文件");
   skillPath(fileName);
   if (!bytes.byteLength) invalid("技能文件不能为空");
@@ -421,22 +411,14 @@ export async function installSkill(fileName: string, bytes: Uint8Array, force = 
       if (entries.some(entry => entry.name.toLowerCase() === "skill.md" && join(entry.parentPath, entry.name) !== join(target, "SKILL.md"))) invalid("目录中包含其他技能，不能整体替换", 409);
       if (!force) {
         let version: unknown;
-        let existingSkillValid = false;
         if (current.size <= maxBytes) {
           const previous = await readFile(join(target, "SKILL.md"), "utf8");
           try {
             const { frontmatter: installed } = parseFrontmatter(previous);
             version = (installed.metadata as Record<string, unknown> | undefined)?.version;
-            existingSkillValid = installed.name === name && typeof installed.description === "string" && !!installed.description.trim();
           } catch { /* 损坏元数据没有可比较的版本。 */ }
         }
-        try { requireNewerVersion(version, marketVersion ?? (frontmatter.metadata as Record<string, unknown> | undefined)?.version, t`技能“${name}”`); }
-        catch (error) {
-          // ACT: 旧安装没有市场关联；包内名称与有效的已安装技能完全一致时补记，不重写同版本技能。
-          signal?.throwIfAborted();
-          if (existingSkillValid && marketIdentifier) recordMarketIdentifier("skill", name, marketIdentifier);
-          throw error;
-        }
+        requireNewerVersion(version, (frontmatter.metadata as Record<string, unknown> | undefined)?.version, t`技能“${name}”`);
       }
     }
     temporary = await mkdtemp(join(root, ".skillInstall"));
@@ -475,9 +457,8 @@ export async function installSkill(fileName: string, bytes: Uint8Array, force = 
   }
 }
 
-export async function installRemotePlugin(type: PluginInstallType, url: string, fileName?: string, force = false, marketVersion?: string, signal?: AbortSignal, marketIdentifier?: string, allowTerminal = false) {
+export async function installRemotePlugin(type: PluginInstallType, url: string, fileName?: string, force = false, signal?: AbortSignal, allowTerminal = false) {
   signal?.throwIfAborted();
-  marketIdentifier = marketIdentifier?.trim();
   const address = remoteAddress(url);
   if (fileName === undefined) {
     try { fileName = decodeURIComponent(address.pathname.split("/").at(-1) ?? ""); }
@@ -491,17 +472,15 @@ export async function installRemotePlugin(type: PluginInstallType, url: string, 
   if (!patterns[type].test(fileName)) invalid(t`下载文件名“${fileName.slice(0, 128)}”不符合 ${type} 类型规范，文件名示例：${examples[type]}；改名后请重新生成下载链接`);
   const bytes = await download(url, type === "provider" ? 2 * 1024 * 1024 : maxBytes, { node: "节点", ext: "文件扩展", tool: "工具", skill: "技能", provider: "供应商", agent: "团队" }[type], signal);
   signal?.throwIfAborted();
-  // ACT: 市场更新以卡片版本比较已安装文件的内部版本；其他入口沿用待安装文件版本。
   let result: { name: string };
-  if (type === "agent") result = await (await import("@/utils/teams/install")).installTeam(fileName, bytes, force, marketVersion);
-  else if (type === "skill") result = await installSkill(fileName, bytes, force, marketVersion, signal, marketIdentifier);
+  if (type === "agent") result = await (await import("@/utils/teams/install")).installTeam(fileName, bytes, force);
+  else if (type === "skill") result = await installSkill(fileName, bytes, force, signal);
   else {
     const source = decodeText(bytes);
-    result = type === "node" ? await installNode(fileName, source, force, marketVersion, signal)
-      : type === "ext" ? await installExt(fileName, source, force, marketVersion, signal)
-      : type === "tool" ? await installTool(fileName, source, force, marketVersion, signal)
+    result = type === "node" ? await installNode(fileName, source, force, signal)
+      : type === "ext" ? await installExt(fileName, source, force, signal)
+      : type === "tool" ? await installTool(fileName, source, force, signal)
       : { name: (await addMediaProvider(source, undefined, allowTerminal)).id };
   }
-  if (marketIdentifier) recordMarketIdentifier(type, result.name, marketIdentifier);
   return result;
 }
