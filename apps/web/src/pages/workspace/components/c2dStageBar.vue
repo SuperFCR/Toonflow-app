@@ -1752,25 +1752,22 @@ onUnmounted(dropAiFence);
   // As wide as its content (no empty stretch on wide screens), never wider than the canvas container.
   max-width: calc(100% - 30px);
   z-index: 6;
-  height: 38px;
+  min-height: 38px;
+  height: auto;
   display: flex;
   align-items: center;
   justify-content: flex-start;
-  gap: 8px;
-  padding: 0 10px;
+  flex-wrap: wrap;
+  row-gap: 6px;
+  column-gap: 8px;
+  padding: 5px 10px;
+  box-sizing: border-box;
   border-radius: 10px;
   background: color-mix(in srgb, var(--el-bg-color-overlay) 92%, transparent);
   backdrop-filter: blur(10px);
   border: 1px solid var(--el-border-color-light);
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
   pointer-events: auto;
-  flex-wrap: nowrap;
-  overflow-x: auto;
-  scrollbar-width: none;
-
-  &::-webkit-scrollbar {
-    display: none;
-  }
 
   // Groups left to right: work, stages + pending, canvas view tools; then run state, spend, 开始制作 and 助手 right
   // after them. Spacing comes from `gap` only (no Element Plus sibling margins).
@@ -1781,16 +1778,12 @@ onUnmounted(dropAiFence);
     display: flex;
     align-items: center;
     gap: 6px;
-    flex-wrap: nowrap;
-    flex-shrink: 0;
+    flex-wrap: wrap;
+    min-width: 0;
 
     > .el-button + .el-button {
       margin-left: 0;
     }
-  }
-
-  .rightCluster {
-    margin-left: 8px;
   }
 
   .projectSelect {

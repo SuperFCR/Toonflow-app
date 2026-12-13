@@ -84,7 +84,7 @@
     "apps/web/src/components/settings/panels/personalization/index.vue",
     "apps/web/src/components/settings/panels/mediaModel/editProviderDialog.vue",
     "apps/web/src/components/settings/panels/mediaModel/index.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/mcpServers.vue",
+    "apps/web/src/components/settings/panels/pluginManagement/mcpServers.vue",
     "apps/web/src/components/settings/panels/developer/index.vue"
   ],
   "复制到剪贴板": [
@@ -150,27 +150,27 @@
   "节点": [
     "apps/web/src/lib/pluginInstallConfirmation.ts",
     "apps/web/src/components/agent/mentionMenu.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue",
+    "apps/web/src/components/settings/panels/pluginManagement/index.vue",
     "apps/web/src/components/settings/panels/developer/index.vue",
     "apps/server/src/utils/plugins/install.ts"
   ],
   "文件扩展": [
     "apps/web/src/lib/pluginInstallConfirmation.ts",
     "apps/web/src/pages/workspace/panels/document/components/openWithDialog.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue",
+    "apps/web/src/components/settings/panels/pluginManagement/index.vue",
     "apps/web/src/components/settings/panels/developer/index.vue",
     "apps/server/src/utils/plugins/install.ts"
   ],
   "工具": [
     "apps/web/src/lib/pluginInstallConfirmation.ts",
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue",
+    "apps/web/src/components/settings/panels/pluginManagement/index.vue",
     "apps/web/src/components/settings/panels/developer/index.vue",
     "apps/server/src/utils/plugins/install.ts"
   ],
   "技能": [
     "apps/web/src/lib/pluginInstallConfirmation.ts",
     "apps/web/src/components/agent/skillMenu.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue",
+    "apps/web/src/components/settings/panels/pluginManagement/index.vue",
     "apps/web/src/components/settings/panels/developer/index.vue",
     "apps/server/src/utils/plugins/install.ts"
   ],
@@ -211,7 +211,6 @@
     "apps/web/src/components/agent/conversation/goalBar.vue",
     "apps/web/src/components/agent/conversation/messageInput.vue",
     "apps/web/src/components/agent/conversation/messageList.vue",
-    "apps/web/src/components/desktopQuit.vue",
     "apps/web/src/components/settings/panels/languageModel/index.vue",
     "apps/web/src/components/settings/panels/languageModel/addCustomProviderDialog.vue",
     "apps/web/src/components/settings/panels/personalization/index.vue",
@@ -220,12 +219,12 @@
     "apps/web/src/components/settings/panels/mediaModel/index.vue",
     "apps/web/src/components/settings/panels/mediaModel/addCustomProviderDialog.vue",
     "apps/web/src/components/settings/panels/deviceLink/index.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/pluginConfigDialog.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/mcpServers.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/skillEditorDialog.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/ffmpeg.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/agentConnectDialog.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue",
+    "apps/web/src/components/settings/panels/pluginManagement/pluginConfigDialog.vue",
+    "apps/web/src/components/settings/panels/pluginManagement/mcpServers.vue",
+    "apps/web/src/components/settings/panels/pluginManagement/skillEditorDialog.vue",
+    "apps/web/src/components/settings/panels/pluginManagement/ffmpeg.vue",
+    "apps/web/src/components/settings/panels/pluginManagement/agentConnectDialog.vue",
+    "apps/web/src/components/settings/panels/pluginManagement/index.vue",
     "apps/web/src/components/settings/panels/developer/systemPromptDialog.vue",
     "apps/web/src/components/settings/panels/developer/index.vue",
     "apps/web/src/components/generationCostDialog.vue",
@@ -245,7 +244,7 @@
   ],
   "安装插件": [
     "apps/web/src/lib/pluginInstallConfirmation.ts",
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue",
+    "apps/web/src/components/settings/panels/pluginManagement/index.vue",
     "apps/server/src/utils/mcp/tools.ts"
   ],
   "确认安装": [
@@ -255,9 +254,6 @@
     "apps/web/src/lib/agentControl.ts",
     "apps/web/src/components/agent/conversation.vue",
     "apps/web/src/components/agent/index.vue"
-  ],
-  "发送系统通知失败": [
-    "apps/web/src/lib/notification.ts"
   ],
   "工作区已切换，本次调用已停止": [
     "apps/web/src/lib/mcpControl.ts",
@@ -271,7 +267,6 @@
   ],
   "安装插件失败": [
     "apps/web/src/lib/mcpControl.ts",
-    "apps/web/src/lib/desktopProtocol.ts",
     "apps/web/src/components/settings/installPluginFile.ts"
   ],
   "工作区已切换，请重新读取应用状态": [
@@ -326,7 +321,7 @@
   ],
   "请求失败，请检查网络连接": [
     "apps/web/src/lib/http.ts",
-    "apps/web/src/components/settings/panels/pluginMarket/modelInstallation.ts"
+    "apps/web/src/components/settings/panels/pluginManagement/modelInstallation.ts"
   ],
   "余额查询失败，请重试": [
     "apps/web/src/lib/providerBilling.ts"
@@ -350,37 +345,6 @@
   ],
   "移动端暂不支持在文件管理器中定位项目文件，请使用下载或导出保存文件。": [
     "apps/web/src/lib/workspaceFiles.ts"
-  ],
-  "待确认的安装请求过多，请稍后重试": [
-    "apps/web/src/lib/desktopProtocol.ts"
-  ],
-  "正在安装插件…": [
-    "apps/web/src/lib/desktopProtocol.ts"
-  ],
-  "安装接口返回的响应无效，无法确认安装结果。请先检查插件列表，若未安装，请重启或更新 Code2Verse Studio 后重试。": [
-    "apps/web/src/lib/desktopProtocol.ts"
-  ],
-  "安装接口未返回有效的插件名称，请先检查插件列表，确认插件是否已安装。": [
-    "apps/web/src/lib/desktopProtocol.ts"
-  ],
-  "{0}已安装": [
-    "apps/web/src/lib/desktopProtocol.ts",
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
-  ],
-  "安装失败，请稍后重试": [
-    "apps/web/src/lib/desktopProtocol.ts"
-  ],
-  "安装请求等待超时，请先查看插件是否已安装，再重试": [
-    "apps/web/src/lib/desktopProtocol.ts"
-  ],
-  "无法连接 Code2Verse Studio 本机服务，请确认应用已正常运行后重试。": [
-    "apps/web/src/lib/desktopProtocol.ts"
-  ],
-  "安装接口返回异常（HTTP {0}），请重启或更新 Code2Verse Studio 后重试。": [
-    "apps/web/src/lib/desktopProtocol.ts"
-  ],
-  "{0}“{1}”安装失败：{2}": [
-    "apps/web/src/lib/desktopProtocol.ts"
   ],
   "重置缩放": [
     "apps/web/src/lib/i18n.ts"
@@ -410,7 +374,7 @@
   "下载": [
     "apps/web/src/lib/i18n.ts",
     "apps/web/src/pages/workspace/panels/canvas/components/assetMenuItems.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/localModels.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/localModels.vue"
   ],
   "最小化": [
     "apps/web/src/lib/i18n.ts"
@@ -567,41 +531,20 @@
   "请先在设置 → 设备互联中关闭“允许其他设备连接”": [
     "apps/web/src/lib/mobile.ts"
   ],
-  "请使用 Code2Verse Studio 桌面端或移动客户端连接其他设备": [
+  "当前浏览器环境不支持切换到其他设备后端": [
     "apps/web/src/lib/mobile.ts"
   ],
   "设备未返回有效的切换方式，请重试": [
     "apps/web/src/lib/mobile.ts"
   ],
-  "导出接口返回了无效的文件地址": [
-    "apps/web/src/lib/saveFile.ts"
-  ],
-  "保存文件返回了无效结果": [
-    "apps/web/src/lib/saveFile.ts"
-  ],
-  "选择保存位置失败": [
-    "apps/web/src/lib/saveFile.ts"
-  ],
   "保存文件失败": [
     "apps/web/src/lib/saveFile.ts",
-    "apps/web/src/components/settings/panels/pluginMarket/skillEditorDialog.vue"
-  ],
-  "读取剪贴板失败": [
-    "apps/web/src/lib/clipboard.ts"
-  ],
-  "读取剪贴板图片失败": [
-    "apps/web/src/lib/clipboard.ts"
+    "apps/web/src/components/settings/panels/pluginManagement/skillEditorDialog.vue"
   ],
   "当前环境不支持读取剪贴板图片": [
     "apps/web/src/lib/clipboard.ts"
   ],
-  "读取剪贴板文件失败": [
-    "apps/web/src/lib/clipboard.ts"
-  ],
   "当前环境不支持读取剪贴板文件": [
-    "apps/web/src/lib/clipboard.ts"
-  ],
-  "图片读取失败": [
     "apps/web/src/lib/clipboard.ts"
   ],
   "当前环境无法处理图片": [
@@ -610,13 +553,7 @@
   "图片转换失败": [
     "apps/web/src/lib/clipboard.ts"
   ],
-  "写入剪贴板图片失败": [
-    "apps/web/src/lib/clipboard.ts"
-  ],
   "当前环境不支持写入剪贴板图片": [
-    "apps/web/src/lib/clipboard.ts"
-  ],
-  "写入剪贴板失败": [
     "apps/web/src/lib/clipboard.ts"
   ],
   "不支持的模拟平台": [
@@ -715,7 +652,7 @@
     "apps/web/src/pages/workspace/panels/document/components/fileTree.vue",
     "apps/web/src/pages/workspace/panels/canvas/components/assetMenu.vue",
     "apps/web/src/components/settings/panels/mediaModel/providerAgentDialog.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/mcpServers.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/mcpServers.vue"
   ],
   "操作": [
     "apps/web/src/pages/home/workspacePicker.vue",
@@ -768,7 +705,7 @@
     "apps/web/src/pages/workspace/panels/document/components/fileTree.vue",
     "apps/web/src/pages/workspace/panels/canvas/components/assetBrowser.vue",
     "apps/web/src/pages/workspace/panels/canvas/components/assetLibrary.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/skillEditorDialog.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/skillEditorDialog.vue"
   ],
   "保存": [
     "apps/web/src/pages/home/workspacePicker.vue",
@@ -785,10 +722,10 @@
     "apps/web/src/components/settings/panels/personalization/index.vue",
     "apps/web/src/components/settings/panels/mediaModel/editProviderDialog.vue",
     "apps/web/src/components/settings/panels/mediaModel/providerCostSettings.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/pluginConfigDialog.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/mcpServers.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/skillEditorDialog.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/a2aSettingsDialog.vue",
+    "apps/web/src/components/settings/panels/pluginManagement/pluginConfigDialog.vue",
+    "apps/web/src/components/settings/panels/pluginManagement/mcpServers.vue",
+    "apps/web/src/components/settings/panels/pluginManagement/skillEditorDialog.vue",
+    "apps/web/src/components/settings/panels/pluginManagement/a2aSettingsDialog.vue",
     "apps/web/src/components/settings/panels/developer/systemPromptDialog.vue",
     "apps/web/src/components/settings/panels/developer/index.vue",
     "apps/web/src/components/settings/panels/mcp/index.vue",
@@ -1047,7 +984,7 @@
   "扩展加载失败：{0}": [
     "apps/web/src/pages/workspace/panels/document/extensions.ts"
   ],
-  "尚未启用支持此文件的扩展，请到插件市场安装或启用：{0}": [
+  "尚未启用支持此文件的扩展，请到“设置 → 插件管理”安装或启用：{0}": [
     "apps/web/src/pages/workspace/panels/document/extensions.ts",
     "apps/web/src/pages/workspace/panels/document/index.vue"
   ],
@@ -1179,11 +1116,11 @@
     "apps/web/src/components/modelPopover.vue",
     "apps/web/src/components/agent/menu.vue",
     "apps/web/src/components/settings/panels/languageModel/addCustomProviderDialog.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/skillEditorDialog.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/agentEditorDialog.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/a2aSettingsDialog.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/modelInstallDialog.vue",
+    "apps/web/src/components/settings/panels/pluginManagement/skillEditorDialog.vue",
+    "apps/web/src/components/settings/panels/pluginManagement/agentEditorDialog.vue",
+    "apps/web/src/components/settings/panels/pluginManagement/a2aSettingsDialog.vue",
+    "apps/web/src/components/settings/panels/pluginManagement/index.vue",
+    "apps/web/src/components/settings/panels/pluginManagement/modelInstallDialog.vue",
     "apps/web/src/components/videoPlayer.vue",
     "apps/web/src/components/languageSelect.vue"
   ],
@@ -1219,7 +1156,7 @@
   ],
   "搜索": [
     "apps/web/src/pages/workspace/panels/document/components/workspaceSearch.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/index.vue"
   ],
   "替换为（留空表示删除）": [
     "apps/web/src/pages/workspace/panels/document/components/workspaceSearch.vue"
@@ -1278,11 +1215,11 @@
   "操作失败": [
     "apps/web/src/pages/workspace/panels/document/components/workspaceSearch.vue",
     "apps/web/src/components/settings/panels/mediaModel/providerAgentDialog.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/localModels.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/mcpServers.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/ffmpeg.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/agentEditorDialog.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/a2aSettingsDialog.vue",
+    "apps/web/src/components/settings/panels/pluginManagement/localModels.vue",
+    "apps/web/src/components/settings/panels/pluginManagement/mcpServers.vue",
+    "apps/web/src/components/settings/panels/pluginManagement/ffmpeg.vue",
+    "apps/web/src/components/settings/panels/pluginManagement/agentEditorDialog.vue",
+    "apps/web/src/components/settings/panels/pluginManagement/a2aSettingsDialog.vue",
     "apps/web/src/components/settings/panels/mcp/index.vue"
   ],
   "工作区根目录": [
@@ -1332,7 +1269,7 @@
     "apps/web/src/components/agent/automationDialog.vue",
     "apps/web/src/components/settings/panels/personalization/index.vue",
     "apps/web/src/components/settings/panels/general/nodeMenuSettings.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/mcpServers.vue",
+    "apps/web/src/components/settings/panels/pluginManagement/mcpServers.vue",
     "apps/web/src/components/settings/panels/developer/systemPromptDialog.vue",
     "apps/server/src/remoteConnection.ts",
     "packages/providerWeb/providerEditor.vue"
@@ -1363,7 +1300,7 @@
   ],
   "新建文件": [
     "apps/web/src/pages/workspace/panels/document/components/fileTree.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/skillEditorDialog.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/skillEditorDialog.vue"
   ],
   "在当前目录新建文件": [
     "apps/web/src/pages/workspace/panels/document/components/fileTree.vue"
@@ -1506,7 +1443,7 @@
   ],
   "创建文件失败": [
     "apps/web/src/pages/workspace/panels/document/components/fileTree.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/skillEditorDialog.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/skillEditorDialog.vue"
   ],
   "不是有效的画布文件": [
     "apps/web/src/pages/workspace/panels/document/components/fileTree.vue"
@@ -1647,9 +1584,6 @@
     "apps/web/src/pages/workspace/panels/canvas/useCanvasTools.ts"
   ],
   "请先选择画布": [
-    "apps/web/src/pages/workspace/panels/canvas/useCanvasTools.ts"
-  ],
-  "线上插件市场已移除，请导出本地插件文件分享": [
     "apps/web/src/pages/workspace/panels/canvas/useCanvasTools.ts"
   ],
   "安装接口未返回有效的插件名称": [
@@ -2000,7 +1934,7 @@
   ],
   "全部": [
     "apps/web/src/pages/workspace/panels/canvas/components/assetBrowser.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/index.vue"
   ],
   "图片": [
     "apps/web/src/pages/workspace/panels/canvas/components/assetBrowser.vue",
@@ -2304,7 +2238,7 @@
   ],
   "名称不能包含斜杠": [
     "apps/web/src/pages/workspace/panels/canvas/components/assetMenu.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/skillEditorDialog.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/skillEditorDialog.vue"
   ],
   "创建并移动": [
     "apps/web/src/pages/workspace/panels/canvas/components/assetMenu.vue",
@@ -2841,7 +2775,7 @@
   "运行方式": [
     "apps/web/src/pages/shell/newProjectChat.vue",
     "apps/web/src/components/agent/conversation/messageInput.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/ffmpeg.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/ffmpeg.vue"
   ],
   "全自动": [
     "apps/web/src/pages/shell/newProjectChat.vue",
@@ -3003,12 +2937,6 @@
   "保存引导状态失败，请重试": [
     "apps/web/src/pages/hello/index.vue"
   ],
-  "通知桌面就绪失败（{0}）": [
-    "apps/web/src/main.ts"
-  ],
-  "当前 Microsoft Edge WebView2 Runtime 版本过旧。请以管理员身份运行微软最新版安装器；若仍提示已安装，请修复 WebView2 或联系管理员检查更新服务。更新完成后，请完全退出 Code2Verse Studio 再重新打开。": [
-    "apps/web/src/main.ts"
-  ],
   "当前移动端浏览器内核缺少 Code2Verse Studio 所需能力。请更新 Code2Verse Studio 和系统浏览器内核；部分系统需要通过系统更新升级。更新完成后，请完全退出并重新打开 Code2Verse Studio。": [
     "apps/web/src/main.ts"
   ],
@@ -3021,17 +2949,11 @@
   "无法加载应用，请重试。": [
     "apps/web/src/main.ts"
   ],
-  "前往微软官网更新": [
-    "apps/web/src/main.ts"
-  ],
   "断开并独立运行": [
     "apps/web/src/main.ts",
     "apps/web/src/components/mobileConnect.vue",
     "apps/web/src/components/settings/panels/deviceLink/index.vue",
     "apps/server/src/remoteConnection.ts"
-  ],
-  "需要更新 WebView2": [
-    "apps/web/src/main.ts"
   ],
   "启动失败": [
     "apps/web/src/main.ts"
@@ -3211,7 +3133,7 @@
   ],
   "高级设置": [
     "apps/web/src/components/agent/nodeToolsDialog.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/ffmpeg.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/ffmpeg.vue"
   ],
   "使用自定义节点时，把它的工具名称加入对应类别，随上方开关一起控制。": [
     "apps/web/src/components/agent/nodeToolsDialog.vue"
@@ -3261,7 +3183,7 @@
   "保存失败，请重试；当前填写的内容已保留": [
     "apps/web/src/components/agent/nodeToolsDialog.vue",
     "apps/web/src/components/settings/panels/languageModel/addCustomProviderDialog.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/pluginConfigDialog.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/pluginConfigDialog.vue"
   ],
   "保存失败，修改内容已保留，请重试": [
     "apps/web/src/components/agent/nodeToolsDialog.vue"
@@ -3584,7 +3506,7 @@
   "已取消": [
     "apps/web/src/components/agent/menu.vue",
     "apps/web/src/components/agent/automationDialog.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/ffmpeg.vue",
+    "apps/web/src/components/settings/panels/pluginManagement/ffmpeg.vue",
     "apps/server/src/utils/mcp/tools.ts",
     "apps/server/src/agent/runtime/automations.ts"
   ],
@@ -3632,7 +3554,7 @@
   ],
   "加载中…": [
     "apps/web/src/components/agent/automationDialog.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/modelInstallDialog.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/modelInstallDialog.vue"
   ],
   "暂无自动化任务": [
     "apps/web/src/components/agent/automationDialog.vue"
@@ -3671,8 +3593,8 @@
     "apps/web/src/components/settings/panels/personalization/index.vue",
     "apps/web/src/components/settings/panels/mediaModel/editProviderDialog.vue",
     "apps/web/src/components/settings/panels/general/nodeMenuSettings.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/mcpServers.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue",
+    "apps/web/src/components/settings/panels/pluginManagement/mcpServers.vue",
+    "apps/web/src/components/settings/panels/pluginManagement/index.vue",
     "apps/web/src/components/generationCostDialog.vue",
     "packages/providerWeb/providerEditor.vue"
   ],
@@ -3683,7 +3605,7 @@
   ],
   "继续": [
     "apps/web/src/components/agent/automationDialog.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/modelInstallDialog.vue",
+    "apps/web/src/components/settings/panels/pluginManagement/modelInstallDialog.vue",
     "apps/web/src/components/singleAgentDialog.vue"
   ],
   "任务名称": [
@@ -4130,19 +4052,10 @@
   "移除历史对话失败": [
     "apps/web/src/components/agent/index.vue"
   ],
-  "退出 Code2Verse Studio": [
-    "apps/web/src/components/desktopQuit.vue"
-  ],
-  "退出后，正在运行的任务将被中断。确定要退出吗？": [
-    "apps/web/src/components/desktopQuit.vue"
-  ],
-  "退出": [
-    "apps/web/src/components/desktopQuit.vue"
-  ],
   "连接方式": [
     "apps/web/src/components/mobileConnect.vue",
     "apps/web/src/components/settings/panels/deviceLink/index.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/mcpServers.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/mcpServers.vue"
   ],
   "本机共享状态": [
     "apps/web/src/components/mobileConnect.vue"
@@ -4162,7 +4075,7 @@
   "设备互联说明": [
     "apps/web/src/components/mobileConnect.vue"
   ],
-  "请使用 Code2Verse Studio 桌面端或 Android 客户端连接其他设备。": [
+  "当前浏览器访问不支持直接切换到其他设备后端。": [
     "apps/web/src/components/mobileConnect.vue"
   ],
   "本机共享可在“设置 → 设备互联”中管理。": [
@@ -4219,7 +4132,7 @@
   ],
   "连接": [
     "apps/web/src/components/mobileConnect.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/agentConnectDialog.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/agentConnectDialog.vue"
   ],
   "返回当前连接": [
     "apps/web/src/components/mobileConnect.vue"
@@ -4310,8 +4223,8 @@
   ],
   "下载并安装": [
     "apps/web/src/components/settings/ffmpegRequired.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/ffmpeg.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/modelInstallDialog.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/ffmpeg.vue",
+    "apps/web/src/components/settings/panels/pluginManagement/modelInstallDialog.vue"
   ],
   "暂不下载": [
     "apps/web/src/components/settings/ffmpegRequired.vue"
@@ -4599,8 +4512,8 @@
   ],
   "继续编辑": [
     "apps/web/src/components/settings/panels/personalization/index.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/skillEditorDialog.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/agentEditorDialog.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/skillEditorDialog.vue",
+    "apps/web/src/components/settings/panels/pluginManagement/agentEditorDialog.vue"
   ],
   "内容不能超过 {0} 个字符": [
     "apps/web/src/components/settings/panels/personalization/index.vue"
@@ -4609,7 +4522,7 @@
     "apps/web/src/components/settings/panels/personalization/index.vue",
     "apps/web/src/components/settings/panels/mediaModel/editProviderDialog.vue",
     "apps/web/src/components/settings/panels/mediaModel/addCustomProviderDialog.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/pluginConfigDialog.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/pluginConfigDialog.vue"
   ],
   "本地记忆": [
     "apps/web/src/components/settings/panels/personalization/index.vue"
@@ -5033,18 +4946,18 @@
   ],
   "添加方式": [
     "apps/web/src/components/settings/panels/mediaModel/addCustomProviderDialog.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/mcpServers.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/mcpServers.vue"
   ],
   "尚未选择文件": [
     "apps/web/src/components/settings/panels/mediaModel/addCustomProviderDialog.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/mcpImportForm.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/mcpImportForm.vue"
   ],
   "已选择的供应商文件": [
     "apps/web/src/components/settings/panels/mediaModel/addCustomProviderDialog.vue"
   ],
   "选择文件": [
     "apps/web/src/components/settings/panels/mediaModel/addCustomProviderDialog.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/mcpImportForm.vue",
+    "apps/web/src/components/settings/panels/pluginManagement/mcpImportForm.vue",
     "apps/web/src/components/settings/panels/developer/providerDebugDialog.vue",
     "packages/providerWeb/providerEditor.vue"
   ],
@@ -5722,705 +5635,708 @@
     "apps/web/src/components/settings/panels/deviceLink/index.vue"
   ],
   "{0}配置": [
-    "apps/web/src/components/settings/panels/pluginMarket/pluginConfigDialog.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/pluginConfigDialog.vue"
   ],
   "保存插件配置失败": [
-    "apps/web/src/components/settings/panels/pluginMarket/pluginConfigDialog.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/pluginConfigDialog.vue"
   ],
   "插件配置已保存": [
-    "apps/web/src/components/settings/panels/pluginMarket/pluginConfigDialog.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/pluginConfigDialog.vue"
   ],
   "本地模型": [
-    "apps/web/src/components/settings/panels/pluginMarket/localModels.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue",
+    "apps/web/src/components/settings/panels/pluginManagement/localModels.vue",
+    "apps/web/src/components/settings/panels/pluginManagement/index.vue",
     "apps/server/src/utils/localModel/index.ts"
   ],
   "按需下载或导入，在本机处理图片、视频和音频。": [
-    "apps/web/src/components/settings/panels/pluginMarket/localModels.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/localModels.vue"
   ],
   "重新检测": [
-    "apps/web/src/components/settings/panels/pluginMarket/localModels.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/ffmpeg.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/modelInstallDialog.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/localModels.vue",
+    "apps/web/src/components/settings/panels/pluginManagement/ffmpeg.vue",
+    "apps/web/src/components/settings/panels/pluginManagement/modelInstallDialog.vue"
   ],
   "服务端已提供": [
-    "apps/web/src/components/settings/panels/pluginMarket/localModels.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/modelInstallDialog.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/localModels.vue",
+    "apps/web/src/components/settings/panels/pluginManagement/modelInstallDialog.vue"
   ],
   "不可用": [
-    "apps/web/src/components/settings/panels/pluginMarket/localModels.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/ffmpeg.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/localModels.vue",
+    "apps/web/src/components/settings/panels/pluginManagement/ffmpeg.vue"
   ],
   "已安装": [
-    "apps/web/src/components/settings/panels/pluginMarket/localModels.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/modelInstallDialog.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/localModels.vue",
+    "apps/web/src/components/settings/panels/pluginManagement/index.vue",
+    "apps/web/src/components/settings/panels/pluginManagement/modelInstallDialog.vue"
   ],
   "未安装": [
-    "apps/web/src/components/settings/panels/pluginMarket/localModels.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/modelInstallDialog.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/localModels.vue",
+    "apps/web/src/components/settings/panels/pluginManagement/modelInstallDialog.vue"
   ],
   "插件": [
-    "apps/web/src/components/settings/panels/pluginMarket/localModels.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/localModels.vue"
   ],
   "需安装依赖": [
-    "apps/web/src/components/settings/panels/pluginMarket/localModels.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/localModels.vue"
   ],
   "当前平台暂不支持安装 ONNX Runtime。": [
-    "apps/web/src/components/settings/panels/pluginMarket/localModels.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/modelInstallDialog.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/localModels.vue",
+    "apps/web/src/components/settings/panels/pluginManagement/modelInstallDialog.vue"
   ],
   "下载线路": [
-    "apps/web/src/components/settings/panels/pluginMarket/localModels.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/ffmpeg.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/modelInstallDialog.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/localModels.vue",
+    "apps/web/src/components/settings/panels/pluginManagement/ffmpeg.vue",
+    "apps/web/src/components/settings/panels/pluginManagement/modelInstallDialog.vue"
   ],
   "选择下载线路": [
-    "apps/web/src/components/settings/panels/pluginMarket/localModels.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/ffmpeg.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/localModels.vue",
+    "apps/web/src/components/settings/panels/pluginManagement/ffmpeg.vue"
   ],
   "导入文件": [
-    "apps/web/src/components/settings/panels/pluginMarket/localModels.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/modelInstallDialog.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/localModels.vue",
+    "apps/web/src/components/settings/panels/pluginManagement/modelInstallDialog.vue"
   ],
   "正在下载": [
-    "apps/web/src/components/settings/panels/pluginMarket/localModels.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/ffmpeg.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/modelInstallation.ts"
+    "apps/web/src/components/settings/panels/pluginManagement/localModels.vue",
+    "apps/web/src/components/settings/panels/pluginManagement/ffmpeg.vue",
+    "apps/web/src/components/settings/panels/pluginManagement/modelInstallation.ts"
   ],
   "重新安装": [
-    "apps/web/src/components/settings/panels/pluginMarket/localModels.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/ffmpeg.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/localModels.vue",
+    "apps/web/src/components/settings/panels/pluginManagement/ffmpeg.vue"
   ],
   "配置文件": [
-    "apps/web/src/components/settings/panels/pluginMarket/mcpImportForm.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/mcpImportForm.vue"
   ],
   "DXT 包": [
-    "apps/web/src/components/settings/panels/pluginMarket/mcpImportForm.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/mcpImportForm.vue"
   ],
   "已选择的 MCP 文件": [
-    "apps/web/src/components/settings/panels/pluginMarket/mcpImportForm.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/mcpImportForm.vue"
   ],
   "JSON 配置": [
-    "apps/web/src/components/settings/panels/pluginMarket/mcpImportForm.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/mcpImportForm.vue"
   ],
   "支持 mcpServers 批量配置、带 name 的单个配置或配置数组，导入后新增服务。": [
-    "apps/web/src/components/settings/panels/pluginMarket/mcpImportForm.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/mcpImportForm.vue"
   ],
   "每行一个路径。": [
-    "apps/web/src/components/settings/panels/pluginMarket/mcpImportForm.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/mcpImportForm.vue"
   ],
   "导入失败": [
-    "apps/web/src/components/settings/panels/pluginMarket/mcpImportForm.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/mcpImportForm.vue"
   ],
   "请选择非空且不超过 {0} MB 的文件": [
-    "apps/web/src/components/settings/panels/pluginMarket/mcpImportForm.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/mcpImportForm.vue"
   ],
   "请选择 .json 配置文件": [
-    "apps/web/src/components/settings/panels/pluginMarket/mcpImportForm.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/mcpImportForm.vue"
   ],
   "当前平台不支持导入本地 MCP 包": [
-    "apps/web/src/components/settings/panels/pluginMarket/mcpImportForm.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/mcpImportForm.vue"
   ],
   "请选择 .dxt 或 .mcpb 包": [
-    "apps/web/src/components/settings/panels/pluginMarket/mcpImportForm.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/mcpImportForm.vue"
   ],
   "文件读取已取消": [
-    "apps/web/src/components/settings/panels/pluginMarket/mcpImportForm.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/mcpImportForm.vue"
   ],
   "读取 DXT 包失败": [
-    "apps/web/src/components/settings/panels/pluginMarket/mcpImportForm.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/mcpImportForm.vue"
   ],
   "DXT 包信息格式错误": [
-    "apps/web/src/components/settings/panels/pluginMarket/mcpImportForm.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/mcpImportForm.vue"
   ],
   "请填写{0}": [
-    "apps/web/src/components/settings/panels/pluginMarket/mcpImportForm.vue",
+    "apps/web/src/components/settings/panels/pluginManagement/mcpImportForm.vue",
     "apps/server/src/utils/plugins/nodes.ts"
   ],
   "导入 MCP 失败": [
-    "apps/web/src/components/settings/panels/pluginMarket/mcpImportForm.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/mcpImportForm.vue"
   ],
   "连接本地或远程 MCP 服务，供 Agent 调用工具。": [
-    "apps/web/src/components/settings/panels/pluginMarket/mcpServers.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/mcpServers.vue"
   ],
   "连接远程 MCP 服务，供 Agent 调用工具。": [
-    "apps/web/src/components/settings/panels/pluginMarket/mcpServers.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/mcpServers.vue"
   ],
   "添加 MCP": [
-    "apps/web/src/components/settings/panels/pluginMarket/mcpServers.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/mcpServers.vue"
   ],
   "当前平台不支持本地 MCP。": [
-    "apps/web/src/components/settings/panels/pluginMarket/mcpServers.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/mcpServers.vue"
   ],
   "已启用": [
-    "apps/web/src/components/settings/panels/pluginMarket/mcpServers.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/mcpServers.vue",
+    "apps/web/src/components/settings/panels/pluginManagement/index.vue"
   ],
   "已禁用": [
-    "apps/web/src/components/settings/panels/pluginMarket/mcpServers.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/mcpServers.vue",
+    "apps/web/src/components/settings/panels/pluginManagement/index.vue"
   ],
   "启用 {0}": [
-    "apps/web/src/components/settings/panels/pluginMarket/mcpServers.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/mcpServers.vue",
+    "apps/web/src/components/settings/panels/pluginManagement/index.vue"
   ],
   "确定删除“{0}”吗？": [
-    "apps/web/src/components/settings/panels/pluginMarket/mcpServers.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/mcpServers.vue"
   ],
   "编辑 MCP": [
-    "apps/web/src/components/settings/panels/pluginMarket/mcpServers.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/mcpServers.vue"
   ],
   "添加 MCP 的方式": [
-    "apps/web/src/components/settings/panels/pluginMarket/mcpServers.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/mcpServers.vue"
   ],
   "MCP 连接方式": [
-    "apps/web/src/components/settings/panels/pluginMarket/mcpServers.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/mcpServers.vue"
   ],
   "启动命令": [
-    "apps/web/src/components/settings/panels/pluginMarket/mcpServers.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/mcpServers.vue"
   ],
   "命令在运行 Code2Verse Studio 的电脑或服务端执行。": [
-    "apps/web/src/components/settings/panels/pluginMarket/mcpServers.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/mcpServers.vue"
   ],
   "当前平台不支持本地 MCP，请改用远程连接。": [
-    "apps/web/src/components/settings/panels/pluginMarket/mcpServers.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/mcpServers.vue"
   ],
   "参数（每行一个）": [
-    "apps/web/src/components/settings/panels/pluginMarket/mcpServers.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/mcpServers.vue"
   ],
   "每行作为一个完整参数，路径含空格时无需加引号。": [
-    "apps/web/src/components/settings/panels/pluginMarket/mcpServers.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/mcpServers.vue"
   ],
   "服务地址": [
-    "apps/web/src/components/settings/panels/pluginMarket/mcpServers.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/a2aSettingsDialog.vue",
+    "apps/web/src/components/settings/panels/pluginManagement/mcpServers.vue",
+    "apps/web/src/components/settings/panels/pluginManagement/a2aSettingsDialog.vue",
     "apps/web/src/components/settings/panels/mcp/index.vue"
   ],
   "更多设置": [
-    "apps/web/src/components/settings/panels/pluginMarket/mcpServers.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/mcpServers.vue"
   ],
   "工作目录（可选）": [
-    "apps/web/src/components/settings/panels/pluginMarket/mcpServers.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/mcpServers.vue"
   ],
   "环境变量（JSON，可选）": [
-    "apps/web/src/components/settings/panels/pluginMarket/mcpServers.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/mcpServers.vue"
   ],
   "请求头（JSON，可选）": [
-    "apps/web/src/components/settings/panels/pluginMarket/mcpServers.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/mcpServers.vue"
   ],
   "启用 MCP 服务": [
-    "apps/web/src/components/settings/panels/pluginMarket/mcpServers.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/mcpServers.vue"
   ],
   "启用此 MCP": [
-    "apps/web/src/components/settings/panels/pluginMarket/mcpServers.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/mcpServers.vue"
   ],
   "保存后在下一轮 Agent 对话生效": [
-    "apps/web/src/components/settings/panels/pluginMarket/mcpServers.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/mcpServers.vue"
   ],
   "正在连接并读取工具…": [
-    "apps/web/src/components/settings/panels/pluginMarket/mcpServers.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/mcpServers.vue"
   ],
   "连接成功": [
-    "apps/web/src/components/settings/panels/pluginMarket/mcpServers.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/mcpServers.vue"
   ],
   "{0} 个工具": [
-    "apps/web/src/components/settings/panels/pluginMarket/mcpServers.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/mcpServers.vue"
   ],
   "查看工具": [
-    "apps/web/src/components/settings/panels/pluginMarket/mcpServers.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/mcpServers.vue"
   ],
   "连接中…": [
-    "apps/web/src/components/settings/panels/pluginMarket/mcpServers.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/mcpServers.vue"
   ],
   "测试连接": [
-    "apps/web/src/components/settings/panels/pluginMarket/mcpServers.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/mcpServers.vue"
   ],
   "导入": [
-    "apps/web/src/components/settings/panels/pluginMarket/mcpServers.vue",
+    "apps/web/src/components/settings/panels/pluginManagement/mcpServers.vue",
     "apps/web/src/components/settings/panels/developer/index.vue"
   ],
   "本地（stdio）": [
-    "apps/web/src/components/settings/panels/pluginMarket/mcpServers.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/mcpServers.vue"
   ],
   "远程（Streamable HTTP）": [
-    "apps/web/src/components/settings/panels/pluginMarket/mcpServers.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/mcpServers.vue"
   ],
   "远程（SSE）": [
-    "apps/web/src/components/settings/panels/pluginMarket/mcpServers.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/mcpServers.vue"
   ],
   "快速创建": [
-    "apps/web/src/components/settings/panels/pluginMarket/mcpServers.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/mcpServers.vue"
   ],
   "从 JSON 导入": [
-    "apps/web/src/components/settings/panels/pluginMarket/mcpServers.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/mcpServers.vue"
   ],
   "导入 DXT 包": [
-    "apps/web/src/components/settings/panels/pluginMarket/mcpServers.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/mcpServers.vue"
   ],
   "已配置工作目录": [
-    "apps/web/src/components/settings/panels/pluginMarket/mcpServers.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/mcpServers.vue"
   ],
   "环境变量": [
-    "apps/web/src/components/settings/panels/pluginMarket/mcpServers.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/mcpServers.vue"
   ],
   "请求头": [
-    "apps/web/src/components/settings/panels/pluginMarket/mcpServers.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/mcpServers.vue"
   ],
   "{0} {1} 项": [
-    "apps/web/src/components/settings/panels/pluginMarket/mcpServers.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/mcpServers.vue"
   ],
   "{0}已填写": [
-    "apps/web/src/components/settings/panels/pluginMarket/mcpServers.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/mcpServers.vue"
   ],
   "读取 MCP 服务失败": [
-    "apps/web/src/components/settings/panels/pluginMarket/mcpServers.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/mcpServers.vue"
   ],
   "MCP 服务列表格式错误": [
-    "apps/web/src/components/settings/panels/pluginMarket/mcpServers.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/mcpServers.vue"
   ],
   "已导入 {0} 个 MCP 服务": [
-    "apps/web/src/components/settings/panels/pluginMarket/mcpServers.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/mcpServers.vue"
   ],
   "{0}必须是有效的 JSON 对象": [
-    "apps/web/src/components/settings/panels/pluginMarket/mcpServers.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/mcpServers.vue"
   ],
   "{0}必须是 JSON 对象，所有值均为字符串": [
-    "apps/web/src/components/settings/panels/pluginMarket/mcpServers.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/mcpServers.vue"
   ],
   "请填写 MCP 名称": [
-    "apps/web/src/components/settings/panels/pluginMarket/mcpServers.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/mcpServers.vue"
   ],
   "当前平台不支持本地 MCP，请改用远程连接": [
-    "apps/web/src/components/settings/panels/pluginMarket/mcpServers.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/mcpServers.vue"
   ],
   "请填写启动命令": [
-    "apps/web/src/components/settings/panels/pluginMarket/mcpServers.vue",
+    "apps/web/src/components/settings/panels/pluginManagement/mcpServers.vue",
     "packages/mcp/src/client.ts"
   ],
   "请输入有效的 HTTP 或 HTTPS 服务地址": [
-    "apps/web/src/components/settings/panels/pluginMarket/mcpServers.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/mcpServers.vue"
   ],
   "保存 MCP 服务失败": [
-    "apps/web/src/components/settings/panels/pluginMarket/mcpServers.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/mcpServers.vue"
   ],
   "MCP 服务已保存": [
-    "apps/web/src/components/settings/panels/pluginMarket/mcpServers.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/mcpServers.vue"
   ],
   "MCP 连接失败": [
-    "apps/web/src/components/settings/panels/pluginMarket/mcpServers.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/mcpServers.vue"
   ],
   "MCP 工具列表格式错误": [
-    "apps/web/src/components/settings/panels/pluginMarket/mcpServers.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/mcpServers.vue"
   ],
   "更新 MCP 状态失败": [
-    "apps/web/src/components/settings/panels/pluginMarket/mcpServers.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/mcpServers.vue"
   ],
   "删除 MCP 服务失败": [
-    "apps/web/src/components/settings/panels/pluginMarket/mcpServers.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/mcpServers.vue"
   ],
   "MCP 服务已删除": [
-    "apps/web/src/components/settings/panels/pluginMarket/mcpServers.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/mcpServers.vue"
   ],
   "编辑技能 · {0}": [
-    "apps/web/src/components/settings/panels/pluginMarket/skillEditorDialog.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/skillEditorDialog.vue"
   ],
   "name 为技能标识，不可修改": [
-    "apps/web/src/components/settings/panels/pluginMarket/skillEditorDialog.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/skillEditorDialog.vue"
   ],
   "{0} 源码": [
-    "apps/web/src/components/settings/panels/pluginMarket/skillEditorDialog.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/skillEditorDialog.vue"
   ],
   "技能文件列表格式错误": [
-    "apps/web/src/components/settings/panels/pluginMarket/skillEditorDialog.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/skillEditorDialog.vue"
   ],
   "读取技能文件列表失败，请重新打开重试": [
-    "apps/web/src/components/settings/panels/pluginMarket/skillEditorDialog.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/skillEditorDialog.vue"
   ],
   "文件不存在": [
-    "apps/web/src/components/settings/panels/pluginMarket/skillEditorDialog.vue",
+    "apps/web/src/components/settings/panels/pluginManagement/skillEditorDialog.vue",
     "apps/server/src/routes/workspaces/files/stream.ts",
     "apps/server/src/utils/skills/files.ts"
   ],
   "技能内容格式错误": [
-    "apps/web/src/components/settings/panels/pluginMarket/skillEditorDialog.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/skillEditorDialog.vue"
   ],
   "读取文件失败，请重新选择重试": [
-    "apps/web/src/components/settings/panels/pluginMarket/skillEditorDialog.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/skillEditorDialog.vue"
   ],
   "移动文件失败": [
-    "apps/web/src/components/settings/panels/pluginMarket/skillEditorDialog.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/skillEditorDialog.vue"
   ],
   "移动文件失败，请重试": [
-    "apps/web/src/components/settings/panels/pluginMarket/skillEditorDialog.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/skillEditorDialog.vue"
   ],
   "保存顺序失败": [
-    "apps/web/src/components/settings/panels/pluginMarket/skillEditorDialog.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/skillEditorDialog.vue"
   ],
   "保存顺序失败，请重试": [
-    "apps/web/src/components/settings/panels/pluginMarket/skillEditorDialog.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/skillEditorDialog.vue"
   ],
   "新文件将创建在“{0}”目录": [
-    "apps/web/src/components/settings/panels/pluginMarket/skillEditorDialog.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/skillEditorDialog.vue"
   ],
   "新文件将创建在技能根目录": [
-    "apps/web/src/components/settings/panels/pluginMarket/skillEditorDialog.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/skillEditorDialog.vue"
   ],
   "请输入文件名称": [
-    "apps/web/src/components/settings/panels/pluginMarket/skillEditorDialog.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/skillEditorDialog.vue"
   ],
   "创建文件失败，请重试": [
-    "apps/web/src/components/settings/panels/pluginMarket/skillEditorDialog.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/skillEditorDialog.vue"
   ],
   "修改尚未保存，确定放弃修改并关闭吗？": [
-    "apps/web/src/components/settings/panels/pluginMarket/skillEditorDialog.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/agentEditorDialog.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/skillEditorDialog.vue",
+    "apps/web/src/components/settings/panels/pluginManagement/agentEditorDialog.vue"
   ],
   "未保存的修改": [
-    "apps/web/src/components/settings/panels/pluginMarket/skillEditorDialog.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/agentEditorDialog.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/skillEditorDialog.vue",
+    "apps/web/src/components/settings/panels/pluginManagement/agentEditorDialog.vue"
   ],
   "放弃修改": [
-    "apps/web/src/components/settings/panels/pluginMarket/skillEditorDialog.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/agentEditorDialog.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/skillEditorDialog.vue",
+    "apps/web/src/components/settings/panels/pluginManagement/agentEditorDialog.vue"
   ],
   "已保存": [
-    "apps/web/src/components/settings/panels/pluginMarket/skillEditorDialog.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/agentEditorDialog.vue",
+    "apps/web/src/components/settings/panels/pluginManagement/skillEditorDialog.vue",
+    "apps/web/src/components/settings/panels/pluginManagement/agentEditorDialog.vue",
     "apps/server/src/routes/settings/personalization/save.ts",
     "apps/server/src/routes/skills/save.ts",
     "apps/server/src/routes/agents/save.ts"
   ],
   "保存文件失败，请重试": [
-    "apps/web/src/components/settings/panels/pluginMarket/skillEditorDialog.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/skillEditorDialog.vue"
   ],
   "检测失败": [
-    "apps/web/src/components/settings/panels/pluginMarket/ffmpeg.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/modelInstallation.ts"
+    "apps/web/src/components/settings/panels/pluginManagement/ffmpeg.vue",
+    "apps/web/src/components/settings/panels/pluginManagement/modelInstallation.ts"
   ],
   "检测中": [
-    "apps/web/src/components/settings/panels/pluginMarket/ffmpeg.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/ffmpeg.vue"
   ],
   "已就绪": [
-    "apps/web/src/components/settings/panels/pluginMarket/ffmpeg.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/modelInstallDialog.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/ffmpeg.vue",
+    "apps/web/src/components/settings/panels/pluginManagement/modelInstallDialog.vue"
   ],
   "待配置": [
-    "apps/web/src/components/settings/panels/pluginMarket/ffmpeg.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/ffmpeg.vue"
   ],
   "Agent和部分节点插件、工具插件、供应商在处理音视频时可能需要 FFmpeg，按需安装即可。": [
-    "apps/web/src/components/settings/panels/pluginMarket/ffmpeg.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/ffmpeg.vue"
   ],
   "{0} 条可用线路": [
-    "apps/web/src/components/settings/panels/pluginMarket/ffmpeg.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/ffmpeg.vue"
   ],
   "FFmpeg 下载源": [
-    "apps/web/src/components/settings/panels/pluginMarket/ffmpeg.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/ffmpeg.vue"
   ],
   "重试安装": [
-    "apps/web/src/components/settings/panels/pluginMarket/ffmpeg.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/ffmpeg.vue"
   ],
   "下载较慢时，可取消后切换线路。": [
-    "apps/web/src/components/settings/panels/pluginMarket/ffmpeg.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/ffmpeg.vue"
   ],
   "来源网站": [
-    "apps/web/src/components/settings/panels/pluginMarket/ffmpeg.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/ffmpeg.vue"
   ],
   "已检测到可用版本，无需重复安装。": [
-    "apps/web/src/components/settings/panels/pluginMarket/ffmpeg.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/ffmpeg.vue"
   ],
   "下载后自动完成安装，无需手动解压或配置。": [
-    "apps/web/src/components/settings/panels/pluginMarket/ffmpeg.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/ffmpeg.vue"
   ],
   "移动端暂不提供 FFmpeg 下载，未配置 FFmpeg 时无法执行依赖它的音视频处理。": [
-    "apps/web/src/components/settings/panels/pluginMarket/ffmpeg.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/ffmpeg.vue"
   ],
   "当前平台暂不提供下载，请在高级设置中使用系统安装版。": [
-    "apps/web/src/components/settings/panels/pluginMarket/ffmpeg.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/ffmpeg.vue"
   ],
   "当前仅使用系统安装版。如需使用下载的版本，请在高级设置中切换运行方式。": [
-    "apps/web/src/components/settings/panels/pluginMarket/ffmpeg.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/ffmpeg.vue"
   ],
   "· 组件 {0}/2": [
-    "apps/web/src/components/settings/panels/pluginMarket/ffmpeg.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/ffmpeg.vue"
   ],
   "FFmpeg 运行方式": [
-    "apps/web/src/components/settings/panels/pluginMarket/ffmpeg.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/ffmpeg.vue"
   ],
   "自动选择": [
-    "apps/web/src/components/settings/panels/pluginMarket/ffmpeg.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/ffmpeg.vue"
   ],
   "使用下载版": [
-    "apps/web/src/components/settings/panels/pluginMarket/ffmpeg.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/ffmpeg.vue"
   ],
   "使用系统安装版": [
-    "apps/web/src/components/settings/panels/pluginMarket/ffmpeg.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/ffmpeg.vue"
   ],
   "运行环境：{0} / {1}": [
-    "apps/web/src/components/settings/panels/pluginMarket/ffmpeg.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/ffmpeg.vue"
   ],
   "下载版本：{0} · {1}": [
-    "apps/web/src/components/settings/panels/pluginMarket/ffmpeg.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/ffmpeg.vue"
   ],
   "保存在当前 Code2Verse Studio 服务的数据目录，下载后自动复用。": [
-    "apps/web/src/components/settings/panels/pluginMarket/ffmpeg.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/ffmpeg.vue"
   ],
   "下载版": [
-    "apps/web/src/components/settings/panels/pluginMarket/ffmpeg.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/ffmpeg.vue"
   ],
   "系统安装版": [
-    "apps/web/src/components/settings/panels/pluginMarket/ffmpeg.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/ffmpeg.vue"
   ],
   "优先使用已下载的版本；未下载时，从当前 Code2Verse Studio 服务的系统 PATH 查找。": [
-    "apps/web/src/components/settings/panels/pluginMarket/ffmpeg.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/ffmpeg.vue"
   ],
   "仅使用此页面下载的版本。": [
-    "apps/web/src/components/settings/panels/pluginMarket/ffmpeg.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/ffmpeg.vue"
   ],
   "仅从当前 Code2Verse Studio 服务的系统 PATH 查找 FFmpeg 与 ffprobe。": [
-    "apps/web/src/components/settings/panels/pluginMarket/ffmpeg.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/ffmpeg.vue"
   ],
   "等待下载": [
-    "apps/web/src/components/settings/panels/pluginMarket/ffmpeg.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/ffmpeg.vue"
   ],
   "正在校验": [
-    "apps/web/src/components/settings/panels/pluginMarket/ffmpeg.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/modelInstallation.ts"
+    "apps/web/src/components/settings/panels/pluginManagement/ffmpeg.vue",
+    "apps/web/src/components/settings/panels/pluginManagement/modelInstallation.ts"
   ],
   "正在安装": [
-    "apps/web/src/components/settings/panels/pluginMarket/ffmpeg.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/modelInstallation.ts"
+    "apps/web/src/components/settings/panels/pluginManagement/ffmpeg.vue",
+    "apps/web/src/components/settings/panels/pluginManagement/modelInstallation.ts"
   ],
   "下载完成": [
-    "apps/web/src/components/settings/panels/pluginMarket/ffmpeg.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/ffmpeg.vue"
   ],
   "下载失败": [
-    "apps/web/src/components/settings/panels/pluginMarket/ffmpeg.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/ffmpeg.vue"
   ],
   "常用线路": [
-    "apps/web/src/components/settings/panels/pluginMarket/ffmpeg.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/ffmpeg.vue"
   ],
   "更多加速线路": [
-    "apps/web/src/components/settings/panels/pluginMarket/ffmpeg.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/ffmpeg.vue"
   ],
   "读取下载进度失败": [
-    "apps/web/src/components/settings/panels/pluginMarket/ffmpeg.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/ffmpeg.vue"
   ],
   "读取 FFmpeg 状态失败": [
-    "apps/web/src/components/settings/panels/pluginMarket/ffmpeg.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/ffmpeg.vue"
   ],
   "连接远程 Agent": [
-    "apps/web/src/components/settings/panels/pluginMarket/agentConnectDialog.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/agentConnectDialog.vue",
+    "apps/web/src/components/settings/panels/pluginManagement/index.vue"
   ],
   "标识": [
-    "apps/web/src/components/settings/panels/pluginMarket/agentConnectDialog.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/agentConnectDialog.vue"
   ],
   "例如 storyAgent": [
-    "apps/web/src/components/settings/panels/pluginMarket/agentConnectDialog.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/agentConnectDialog.vue"
   ],
   "访问令牌（可选）": [
-    "apps/web/src/components/settings/panels/pluginMarket/agentConnectDialog.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/agentConnectDialog.vue"
   ],
   "标识须以小写字母开头，仅包含字母和数字": [
-    "apps/web/src/components/settings/panels/pluginMarket/agentConnectDialog.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/agentConnectDialog.vue"
   ],
   "请输入有效的 HTTP 或 HTTPS Agent Card 地址": [
-    "apps/web/src/components/settings/panels/pluginMarket/agentConnectDialog.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/agentConnectDialog.vue"
   ],
   "连接失败": [
-    "apps/web/src/components/settings/panels/pluginMarket/agentConnectDialog.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/agentConnectDialog.vue"
   ],
   "远程 Agent 已连接": [
-    "apps/web/src/components/settings/panels/pluginMarket/agentConnectDialog.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/agentConnectDialog.vue"
   ],
   "Agent 文件": [
-    "apps/web/src/components/settings/panels/pluginMarket/agentEditorDialog.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/agentEditorDialog.vue"
   ],
   "说明": [
-    "apps/web/src/components/settings/panels/pluginMarket/agentEditorDialog.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/agentEditorDialog.vue"
   ],
   "保存当前文件": [
-    "apps/web/src/components/settings/panels/pluginMarket/agentEditorDialog.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/agentEditorDialog.vue"
   ],
   "Agent 文件列表无效": [
-    "apps/web/src/components/settings/panels/pluginMarket/agentEditorDialog.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/agentEditorDialog.vue"
   ],
   "保存失败": [
-    "apps/web/src/components/settings/panels/pluginMarket/agentEditorDialog.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/agentEditorDialog.vue"
   ],
   "A2A 服务": [
-    "apps/web/src/components/settings/panels/pluginMarket/a2aSettingsDialog.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/a2aSettingsDialog.vue",
+    "apps/web/src/components/settings/panels/pluginManagement/index.vue"
   ],
   "允许外部 Agent 调用本地团队": [
-    "apps/web/src/components/settings/panels/pluginMarket/a2aSettingsDialog.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/a2aSettingsDialog.vue"
   ],
   "开启 A2A 服务": [
-    "apps/web/src/components/settings/panels/pluginMarket/a2aSettingsDialog.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/a2aSettingsDialog.vue"
   ],
   "授权工作区": [
-    "apps/web/src/components/settings/panels/pluginMarket/a2aSettingsDialog.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/a2aSettingsDialog.vue"
   ],
   "选择允许团队操作的工作区": [
-    "apps/web/src/components/settings/panels/pluginMarket/a2aSettingsDialog.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/a2aSettingsDialog.vue"
   ],
   "文本模型": [
-    "apps/web/src/components/settings/panels/pluginMarket/a2aSettingsDialog.vue",
+    "apps/web/src/components/settings/panels/pluginManagement/a2aSettingsDialog.vue",
     "apps/web/src/components/settings/index.vue"
   ],
   "访问令牌": [
-    "apps/web/src/components/settings/panels/pluginMarket/a2aSettingsDialog.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/a2aSettingsDialog.vue"
   ],
   "保存开启后，本地团队卡片可复制各自的 Agent Card 地址。外部调用使用访问令牌，仅操作这里授权的工作区。": [
-    "apps/web/src/components/settings/panels/pluginMarket/a2aSettingsDialog.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/a2aSettingsDialog.vue"
   ],
   "读取 A2A 设置失败": [
-    "apps/web/src/components/settings/panels/pluginMarket/a2aSettingsDialog.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/a2aSettingsDialog.vue"
   ],
   "A2A 设置格式错误": [
-    "apps/web/src/components/settings/panels/pluginMarket/a2aSettingsDialog.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/a2aSettingsDialog.vue"
   ],
   "请选择可用的文本模型": [
-    "apps/web/src/components/settings/panels/pluginMarket/a2aSettingsDialog.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/a2aSettingsDialog.vue"
   ],
   "保存 A2A 设置失败": [
-    "apps/web/src/components/settings/panels/pluginMarket/a2aSettingsDialog.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/a2aSettingsDialog.vue"
   ],
   "A2A 设置已保存": [
-    "apps/web/src/components/settings/panels/pluginMarket/a2aSettingsDialog.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/a2aSettingsDialog.vue"
   ],
   "插件列表": [
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/index.vue"
   ],
   "搜索插件": [
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/index.vue"
   ],
   "安装本地插件": [
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/index.vue"
   ],
   "插件类型": [
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/index.vue"
   ],
   "测试阶段，暂未开放": [
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/index.vue"
   ],
   "隐藏内置插件": [
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/index.vue"
   ],
   "{0}列表": [
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/index.vue"
   ],
   "{0} 的仓库链接": [
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/index.vue"
   ],
   "仓库链接": [
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/index.vue"
   ],
   "内置": [
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/index.vue"
   ],
   "导出分享 {0}": [
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/index.vue"
   ],
   "导出分享": [
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/index.vue"
   ],
   "，有必填配置未填写": [
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/index.vue"
   ],
   "配置 {0}{1}": [
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/index.vue"
   ],
   "配置": [
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue",
+    "apps/web/src/components/settings/panels/pluginManagement/index.vue",
     "apps/server/src/utils/mcp/servers.ts"
   ],
   "及其附属文件": [
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/index.vue"
   ],
   "确定卸载“{0}”{1}吗？": [
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/index.vue"
   ],
   "卸载": [
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/index.vue"
   ],
   "卸载 {0}": [
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/index.vue"
   ],
   "正在加载插件…": [
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/index.vue"
   ],
   "暂无符合条件的已安装插件": [
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/index.vue"
   ],
   "插件详情": [
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/index.vue"
   ],
   "MCP连接器": [
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/index.vue"
   ],
   "{0}列表格式错误": [
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/index.vue"
   ],
   "加载{0}失败，请重新打开列表重试": [
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/index.vue"
   ],
   "Agent Card 地址已复制": [
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/index.vue"
   ],
   "Agent Card 地址": [
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/index.vue"
   ],
   "不支持这个安装文件。支持的格式：文件扩展 .ext.js；Agent .agent.zip；节点 .umd.js；工具 .tool.js；技能 .zip、.md、.tar、.tar.gz、.tgz。": [
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/index.vue"
   ],
   "Agent 功能处于测试阶段，暂未开放安装": [
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/index.vue"
+  ],
+  "{0}已安装": [
+    "apps/web/src/components/settings/panels/pluginManagement/index.vue"
   ],
   "安装插件失败，请重试": [
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/index.vue"
   ],
   "导出插件失败，请重试": [
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/index.vue"
   ],
   "卸载插件": [
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/index.vue"
   ],
   "更新插件状态": [
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/index.vue"
   ],
   "{0}失败": [
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/index.vue"
   ],
   "插件已卸载": [
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/index.vue"
   ],
   "{0}失败，请重试": [
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/index.vue"
   ],
   "安装模型": [
-    "apps/web/src/components/settings/panels/pluginMarket/modelInstallDialog.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/modelInstallDialog.vue"
   ],
   "未找到这个模型。": [
-    "apps/web/src/components/settings/panels/pluginMarket/modelInstallDialog.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/modelInstallDialog.vue"
   ],
   "请安装 whisper.cpp 的 whisper-cli 并加入 PATH": [
-    "apps/web/src/components/settings/panels/pluginMarket/modelInstallDialog.vue",
+    "apps/web/src/components/settings/panels/pluginManagement/modelInstallDialog.vue",
     "apps/server/src/utils/localModel/audio/whisper.ts"
   ],
   "此模型缺少可用的运行方式。": [
-    "apps/web/src/components/settings/panels/pluginMarket/modelInstallDialog.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/modelInstallDialog.vue"
   ],
   "安装失败": [
-    "apps/web/src/components/settings/panels/pluginMarket/modelInstallDialog.vue",
+    "apps/web/src/components/settings/panels/pluginManagement/modelInstallDialog.vue",
     "apps/web/src/components/settings/panels/developer/index.vue"
   ],
   "正在导入": [
-    "apps/web/src/components/settings/panels/pluginMarket/modelInstallation.ts"
+    "apps/web/src/components/settings/panels/pluginManagement/modelInstallation.ts"
   ],
   "正在安装此文件，请稍后再试": [
-    "apps/web/src/components/settings/panels/pluginMarket/modelInstallation.ts",
+    "apps/web/src/components/settings/panels/pluginManagement/modelInstallation.ts",
     "apps/server/src/utils/localModel/index.ts"
   ],
   "开源许可说明": [
@@ -6454,7 +6370,7 @@
   "请选择不超过 2 MB 的 .ts 文件": [
     "apps/web/src/components/settings/panels/developer/providerDebugDialog.vue"
   ],
-  "当前环境不支持文件授权，请使用 HTTPS／localhost 下的 Chrome、Edge 或桌面端": [
+  "当前环境不支持文件授权，请使用 HTTPS／localhost 下的 Chrome 或 Edge": [
     "apps/web/src/components/settings/panels/developer/providerDebugDialog.vue"
   ],
   "供应商已安装，可在媒体模型设置中配置使用": [
@@ -6484,18 +6400,6 @@
   ],
   "保存失败，请重试；当前内容已保留": [
     "apps/web/src/components/settings/panels/developer/systemPromptDialog.vue"
-  ],
-  "开发者工具": [
-    "apps/web/src/components/settings/panels/developer/index.vue"
-  ],
-  "查看页面结构、控制台与网络请求。": [
-    "apps/web/src/components/settings/panels/developer/index.vue"
-  ],
-  "打开 DevTools": [
-    "apps/web/src/components/settings/panels/developer/index.vue"
-  ],
-  "浏览器模式请从浏览器菜单打开开发者工具。": [
-    "apps/web/src/components/settings/panels/developer/index.vue"
   ],
   "模拟平台": [
     "apps/web/src/components/settings/panels/developer/index.vue"
@@ -6639,9 +6543,6 @@
     "apps/web/src/components/settings/panels/developer/index.vue"
   ],
   "安装失败，请检查网络后重试": [
-    "apps/web/src/components/settings/panels/developer/index.vue"
-  ],
-  "打开开发者工具失败，请重试。": [
     "apps/web/src/components/settings/panels/developer/index.vue"
   ],
   "开启 MCP": [
@@ -6960,7 +6861,7 @@
   "guide 必填：SDK 类型": [
     "apps/server/src/lib/pluginDevelopment.ts"
   ],
-  "build、install、upload 必填：同一个工作区相对项目目录，如 plugins/myNode": [
+  "build、install 必填：同一个工作区相对项目目录，如 plugins/myNode": [
     "apps/server/src/lib/pluginDevelopment.ts"
   ],
   "guide 只需 type，其他操作只需项目目录 path": [
@@ -6969,13 +6870,7 @@
   "请求已在执行": [
     "apps/server/src/lib/mediaModelRequest.ts"
   ],
-  "此接口仅在桌面客户端中可用": [
-    "apps/server/src/lib/desktop.ts"
-  ],
-  "仅允许桌面页面发起操作。": [
-    "apps/server/src/lib/desktop.ts"
-  ],
-  "请在桌面端或服务器本机安装文件扩展": [
+  "请在服务器本机安装文件扩展": [
     "apps/server/src/routes/ext/install.ts"
   ],
   "请选择文件或填写远端地址": [
@@ -6989,7 +6884,7 @@
   "文件扩展已安装": [
     "apps/server/src/routes/ext/install.ts"
   ],
-  "请在桌面端或服务器本机管理文件扩展配置": [
+  "请在服务器本机管理文件扩展配置": [
     "apps/server/src/routes/ext/save.ts"
   ],
   "文件扩展配置已保存": [
@@ -7007,7 +6902,7 @@
   "文件扩展无法读取": [
     "apps/server/src/routes/ext/list.ts"
   ],
-  "请在桌面端或服务器本机卸载文件扩展": [
+  "请在服务器本机卸载文件扩展": [
     "apps/server/src/routes/ext/uninstall.ts"
   ],
   "文件扩展状态文件无效": [
@@ -7018,7 +6913,7 @@
   "文件扩展已卸载": [
     "apps/server/src/routes/ext/uninstall.ts"
   ],
-  "请在桌面端或服务器本机管理文件扩展": [
+  "请在服务器本机管理文件扩展": [
     "apps/server/src/routes/ext/setEnabled.ts"
   ],
   "请发送文件原始内容": [
@@ -7100,7 +6995,7 @@
   "文件已被其他编辑器修改，当前修改已保留，请重新载入磁盘版本或另存副本": [
     "apps/server/src/routes/workspaces/files/write.ts"
   ],
-  "仅支持桌面客户端或本机开发页面打开文件所在位置": [
+  "仅支持本机开发页面打开文件所在位置": [
     "apps/server/src/routes/workspaces/files/reveal.ts"
   ],
   "文件超过本次文本读取的大小限制": [
@@ -7142,7 +7037,7 @@
   "没有权限访问此目录": [
     "apps/server/src/routes/workspaces/list.ts"
   ],
-  "请在桌面端或服务器本机导出插件": [
+  "请在服务器本机导出插件": [
     "apps/server/src/routes/plugins/export.ts"
   ],
   "团队 ZIP 文件不能超过 20 MB": [
@@ -7176,14 +7071,14 @@
   "技能 ZIP 文件不能超过 20 MB": [
     "apps/server/src/routes/plugins/export.ts"
   ],
-  "请在桌面端或服务器本机管理工具": [
+  "请在服务器本机管理工具": [
     "apps/server/src/routes/plugins/develop.ts",
     "apps/server/src/routes/tools/install.ts",
     "apps/server/src/routes/tools/save.ts",
     "apps/server/src/routes/tools/uninstall.ts",
     "apps/server/src/routes/tools/setEnabled.ts"
   ],
-  "请在桌面端或服务器本机确认安装插件": [
+  "请在服务器本机确认安装插件": [
     "apps/server/src/routes/plugins/develop.ts",
     "apps/server/src/utils/mcp/tools.ts"
   ],
@@ -7238,13 +7133,13 @@
     "apps/server/src/utils/singleAgent/index.ts",
     "apps/server/src/agent/runtime/index.ts"
   ],
-  "请在桌面端或服务器本机安装节点": [
+  "请在服务器本机安装节点": [
     "apps/server/src/routes/nodes/install.ts"
   ],
   "节点已安装": [
     "apps/server/src/routes/nodes/install.ts"
   ],
-  "请在桌面端或服务器本机管理节点配置": [
+  "请在服务器本机管理节点配置": [
     "apps/server/src/routes/nodes/save.ts"
   ],
   "节点配置已保存": [
@@ -7270,26 +7165,25 @@
     "apps/server/src/routes/nodes/uninstall.ts"
   ],
   "请提供要保存的文件内容": [
-    "apps/server/src/routes/localModels/importFile.ts",
-    "apps/server/src/routes/desktop/saveFile.ts"
+    "apps/server/src/routes/localModels/importFile.ts"
   ],
   "插件服务请求过于频繁": [
     "apps/server/src/routes/localModels/run.ts",
     "apps/server/src/utils/pluginServer/gateway.ts"
   ],
-  "请在桌面端或服务器本机调整技能文件顺序": [
+  "请在服务器本机调整技能文件顺序": [
     "apps/server/src/routes/skills/order.ts"
   ],
   "顺序已保存": [
     "apps/server/src/routes/skills/order.ts"
   ],
-  "请在桌面端或服务器本机安装技能": [
+  "请在服务器本机安装技能": [
     "apps/server/src/routes/skills/install.ts"
   ],
   "技能已安装": [
     "apps/server/src/routes/skills/install.ts"
   ],
-  "请在桌面端或服务器本机编辑技能": [
+  "请在服务器本机编辑技能": [
     "apps/server/src/routes/skills/save.ts"
   ],
   "技能文件不能超过 20 MB": [
@@ -7306,7 +7200,7 @@
   "SKILL.md 必须包含合法 YAML、与原技能相同的字符串 name，以及非空且不超过 1024 字符的 description": [
     "apps/server/src/routes/skills/save.ts"
   ],
-  "请在桌面端或服务器本机读取技能": [
+  "请在服务器本机读取技能": [
     "apps/server/src/routes/skills/read.ts"
   ],
   "该文件不是文本内容，无法在编辑器中打开": [
@@ -7315,7 +7209,7 @@
   "该文件不是有效的 UTF-8 文本，无法在编辑器中打开": [
     "apps/server/src/routes/skills/read.ts"
   ],
-  "请在桌面端或服务器本机移动技能文件": [
+  "请在服务器本机移动技能文件": [
     "apps/server/src/routes/skills/move.ts"
   ],
   "已存在同名文件或目录": [
@@ -7330,55 +7224,55 @@
   "文件已移动": [
     "apps/server/src/routes/skills/move.ts"
   ],
-  "请在桌面端或服务器本机新增技能文件": [
+  "请在服务器本机新增技能文件": [
     "apps/server/src/routes/skills/create.ts"
   ],
   "文件已创建": [
     "apps/server/src/routes/skills/create.ts"
   ],
-  "请在桌面端或服务器本机查看技能文件": [
+  "请在服务器本机查看技能文件": [
     "apps/server/src/routes/skills/list.ts"
   ],
-  "请在桌面端或服务器本机卸载技能": [
+  "请在服务器本机卸载技能": [
     "apps/server/src/routes/skills/uninstall.ts"
   ],
   "技能已卸载": [
     "apps/server/src/routes/skills/uninstall.ts"
   ],
-  "请在桌面端或服务器本机管理技能": [
+  "请在服务器本机管理技能": [
     "apps/server/src/routes/skills/setEnabled.ts"
   ],
-  "请在桌面端或服务器本机安装团队": [
+  "请在服务器本机安装团队": [
     "apps/server/src/routes/agents/install.ts"
   ],
   "团队已安装": [
     "apps/server/src/routes/agents/install.ts"
   ],
-  "请在桌面端或服务器本机连接远端团队": [
+  "请在服务器本机连接远端团队": [
     "apps/server/src/routes/agents/connect.ts"
   ],
   "远端团队已连接": [
     "apps/server/src/routes/agents/connect.ts"
   ],
-  "请在桌面端或服务器本机编辑团队文件": [
+  "请在服务器本机编辑团队文件": [
     "apps/server/src/routes/agents/save.ts"
   ],
-  "请在桌面端或服务器本机读取团队文件": [
+  "请在服务器本机读取团队文件": [
     "apps/server/src/routes/agents/read.ts"
   ],
-  "请在桌面端或服务器本机管理 A2A 设置": [
+  "请在服务器本机管理 A2A 设置": [
     "apps/server/src/routes/agents/a2a/save.ts"
   ],
-  "请在桌面端或服务器本机读取 A2A 设置": [
+  "请在服务器本机读取 A2A 设置": [
     "apps/server/src/routes/agents/a2a/get.ts"
   ],
-  "请在桌面端或服务器本机卸载团队": [
+  "请在服务器本机卸载团队": [
     "apps/server/src/routes/agents/uninstall.ts"
   ],
   "团队已卸载": [
     "apps/server/src/routes/agents/uninstall.ts"
   ],
-  "请在桌面端或服务器本机管理团队": [
+  "请在服务器本机管理团队": [
     "apps/server/src/routes/agents/setEnabled.ts"
   ],
   "必须提供工具结果或错误信息": [
@@ -7402,37 +7296,6 @@
   "FFmpeg 请求已在执行": [
     "apps/server/src/routes/ffmpeg/execute.ts"
   ],
-  "不能包含空字符": [
-    "apps/server/src/routes/desktop/notification.ts",
-    "packages/mcp/src/client.ts"
-  ],
-  "Windows 通知标题不能超过 63 个字符": [
-    "apps/server/src/routes/desktop/notification.ts"
-  ],
-  "Windows 通知内容不能超过 255 个字符": [
-    "apps/server/src/routes/desktop/notification.ts"
-  ],
-  "插件已安装": [
-    "apps/server/src/routes/desktop/plugins/install.ts"
-  ],
-  "缺少图片数据": [
-    "apps/server/src/routes/desktop/clipboard/write.ts"
-  ],
-  "缺少剪贴板内容": [
-    "apps/server/src/routes/desktop/clipboard/write.ts"
-  ],
-  "剪贴板文件“{0}”超过 100 MB": [
-    "apps/server/src/routes/desktop/clipboard/read.ts"
-  ],
-  "剪贴板文件“{0}”不是支持的图片、视频或音频": [
-    "apps/server/src/routes/desktop/clipboard/read.ts"
-  ],
-  "剪贴板图片数据不完整": [
-    "apps/server/src/routes/desktop/clipboard/read.ts"
-  ],
-  "剪贴板图片位深不受支持": [
-    "apps/server/src/routes/desktop/clipboard/read.ts"
-  ],
   "请填写不含查询参数的 HTTP API 基础地址": [
     "apps/server/src/routes/providers/models.ts"
   ],
@@ -7451,7 +7314,7 @@
   "链接返回的内容不是供应商代码，请使用 .ts 文件直链，不要填写中转站地址或 API Base URL": [
     "apps/server/src/routes/providers/media/add.ts"
   ],
-  "请在桌面端或服务器本机管理 MCP": [
+  "请在服务器本机管理 MCP": [
     "apps/server/src/routes/mcp/servers/save.ts",
     "apps/server/src/routes/mcp/servers/remove.ts",
     "apps/server/src/routes/mcp/servers/importJson.ts",
@@ -7460,7 +7323,7 @@
   "MCP 配置已保存": [
     "apps/server/src/routes/mcp/servers/save.ts"
   ],
-  "请在桌面端或服务器本机导入 MCP": [
+  "请在服务器本机导入 MCP": [
     "apps/server/src/routes/mcp/servers/importDxt.ts",
     "apps/server/src/routes/mcp/servers/inspectDxt.ts"
   ],
@@ -7473,7 +7336,7 @@
   "MCP 配置已导入": [
     "apps/server/src/routes/mcp/servers/importJson.ts"
   ],
-  "请在桌面端或服务器本机测试 MCP": [
+  "请在服务器本机测试 MCP": [
     "apps/server/src/routes/mcp/servers/test.ts"
   ],
   "MCP 连接成功": [
@@ -7826,8 +7689,7 @@
     "apps/server/src/utils/media/provider.ts"
   ],
   "供应商文件不能超过 2 MB": [
-    "apps/server/src/utils/media/provider.ts",
-    "apps/server/src/utils/desktop/index.ts"
+    "apps/server/src/utils/media/provider.ts"
   ],
   "供应商 TypeScript 语法错误：{0}": [
     "apps/server/src/utils/media/provider.ts"
@@ -7878,8 +7740,7 @@
     "apps/server/src/utils/media/provider.ts"
   ],
   "供应商目录不能是符号链接或文件": [
-    "apps/server/src/utils/media/provider.ts",
-    "apps/server/src/app.ts"
+    "apps/server/src/utils/media/provider.ts"
   ],
   "供应商文件不能是符号链接或目录": [
     "apps/server/src/utils/media/provider.ts"
@@ -8238,7 +8099,7 @@
     "apps/server/src/utils/plugins/development.ts",
     "apps/server/src/utils/mcp/tools.ts"
   ],
-  "场景布局板 TrumanMap 已固定为 C2D 修改版，不能通过插件市场或手动安装来更新、覆盖或卸载": [
+  "场景布局板 TrumanMap 已固定为 C2D 修改版，不能通过插件管理或手动安装来更新、覆盖或卸载": [
     "apps/server/src/utils/plugins/pinnedNodes.ts"
   ],
   "{0}已安装，但现有或待安装版本缺失或无效，无法判断更新顺序；请在开发者设置中使用强制安装": [
@@ -9207,20 +9068,11 @@
   "Code2Verse Sidecar 事件流连接失败": [
     "apps/server/src/utils/c2d/index.ts"
   ],
-  "当前操作需要 FFmpeg，请在插件市场下载安装或配置可用版本后重试。": [
+  "当前操作需要 FFmpeg，请在“设置 → 插件管理”中下载安装或配置可用版本后重试。": [
     "apps/server/src/utils/ffmpeg/index.ts"
   ],
   "正在下载，请等待完成或取消后再试": [
     "apps/server/src/utils/ffmpeg/index.ts"
-  ],
-  "请选择 .ts 供应商文件": [
-    "apps/server/src/utils/desktop/index.ts"
-  ],
-  "请重新选择并授权供应商文件": [
-    "apps/server/src/utils/desktop/index.ts"
-  ],
-  "供应商文件已被移动或删除，请重新选择": [
-    "apps/server/src/utils/desktop/index.ts"
   ],
   "DXT 启动命令不能为空": [
     "apps/server/src/utils/mcp/dxt.ts"
@@ -9234,7 +9086,7 @@
   "DXT 多值配置只能作为独立启动参数使用：{0}": [
     "apps/server/src/utils/mcp/dxt.ts"
   ],
-  "当前移动端不支持安装本地 DXT，请在桌面端或服务器本机导入": [
+  "当前移动端不支持安装本地 DXT，请在服务器本机导入": [
     "apps/server/src/utils/mcp/dxt.ts"
   ],
   "请选择 .dxt 或 .mcpb 文件": [
@@ -9319,6 +9171,9 @@
     "apps/server/src/utils/mcp/tools.ts"
   ],
   "目标画布已切换，请重新获取 getAppState": [
+    "apps/server/src/utils/mcp/tools.ts"
+  ],
+  "请先打开 Code2Verse Studio 网页": [
     "apps/server/src/utils/mcp/tools.ts"
   ],
   "不能通过 MCP 修改连接凭证或项目列表": [
@@ -10288,6 +10143,9 @@
   ],
   "设备互联启动失败：": [
     "apps/server/src/index.ts"
+  ],
+  "不能包含空字符": [
+    "packages/mcp/src/client.ts"
   ],
   "MCP 地址必须是 HTTP 或 HTTPS，账号和密码请填写到请求头": [
     "packages/mcp/src/client.ts"
