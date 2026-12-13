@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, describe, expect, test } from "bun:test";
 
 // applyDeskPath (the desk's apply, shared with the stage bar's write-back sheet) against a fetch recorder answering
-// like the Toonflow proxy (envelope {code, data, message}), and the desk draft kept in localStorage.
+// like the Studio proxy (envelope {code, data, message}), and the desk draft kept in localStorage.
 type CameraEditModule = typeof import("../src/c2dCameraEdit");
 let ce: CameraEditModule;
 const realFetch = globalThis.fetch;

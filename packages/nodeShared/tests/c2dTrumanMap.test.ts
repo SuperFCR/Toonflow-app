@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, describe, expect, test } from "bun:test";
 
 // The status store lives on `window` (node plugins bundle their own copy); a plain EventTarget stands in, and fetch
-// is replaced per test with a recorder answering like the Toonflow proxy (envelope {code, data, message}).
+// is replaced per test with a recorder answering like the Studio proxy (envelope {code, data, message}).
 type TrumanMapModule = typeof import("../src/c2dTrumanMap");
 type ClientModule = typeof import("../src/c2dClient");
 let tm: TrumanMapModule;

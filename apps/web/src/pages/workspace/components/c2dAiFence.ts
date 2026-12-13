@@ -23,7 +23,7 @@ export function isFencedAiRequest(input: RequestInfo | URL, base = "http://local
 }
 
 /**
- * Put the fence on `host.fetch`: a fenced call gets a 403 answer in Toonflow's envelope ({code, data, message}), so the
+ * Put the fence on `host.fetch`: a fenced call gets a 403 answer in Studio's envelope ({code, data, message}), so the
  * editor shows AI_OFF_ZH; every other call goes through. The returned function lifts it (a second call does nothing);
  * if someone wrapped fetch after us, our wrapper is left in place but lets everything through.
  */

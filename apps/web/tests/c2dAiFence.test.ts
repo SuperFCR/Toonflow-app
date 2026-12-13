@@ -34,7 +34,7 @@ describe("which calls are fenced", () => {
 });
 
 describe("the fence on fetch", () => {
-  test("answers a model call with Toonflow's 403 envelope and never sends it", async () => {
+  test("answers a model call with Studio's 403 envelope and never sends it", async () => {
     const { host, sent } = fakeWindow();
     const lift = installAiFence(host);
     const refused = await host.fetch("/api/ai/generate", { method: "POST", body: "{}" });
