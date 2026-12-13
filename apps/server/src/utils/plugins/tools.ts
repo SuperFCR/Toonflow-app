@@ -6,6 +6,7 @@ import { pathToFileURL } from "node:url";
 import * as zod from "zod";
 import { toolMetadataSchema, toolNameSchema, type ToolMetadata, type ToolPlugin } from "@code2verse/tools-scaffold/runtime";
 import conf from "@/utils/conf";
+import { assertCurrentToolClientCode, assertCurrentToolSource } from "./legacyGuard";
 import type { ModelPlugin } from "./modelContext";
 
 export { toolNameSchema } from "@code2verse/tools-scaffold/runtime";
@@ -18,20 +19,16 @@ Bun.plugin({
   setup(build) {
     build.module("code2verse:tool-zod", () => ({ exports: zod, loader: "object" }));
     build.module("code2verse:tool-i18n", () => ({ exports: { createTranslator }, loader: "object" }));
-    // 兼容旧版手动安装 .tool.js 插件引用的 toonflow:tool-zod 虚拟模块
-    build.module("toonflow:tool-zod", () => ({ exports: zod, loader: "object" }));
-    // 兼容旧版手动安装 .tool.js 插件引用的 toonflow:tool-i18n 虚拟模块
-    build.module("toonflow:tool-i18n", () => ({ exports: { createTranslator }, loader: "object" }));
   },
 });
 
 export const toolsDirectory = resolve(dirname(conf.path), "tools");
 
 export function parseTool(source: string, name: string) {
+  assertCurrentToolSource(source);
   let metadata: zod.infer<typeof toolMetadataSchema>;
   try {
-    // 兼容读取旧版已安装工具文件头的 toonflowTool 元数据标记
-    const header = source.match(/^\/\*! (?:code2verseTool|toonflowTool):([^\r\n]*) \*\/(?:\r?\n|$)/)?.[1];
+    const header = source.match(/^\/\*! code2verseTool:([^\r\n]*) \*\/(?:\r?\n|$)/)?.[1];
     metadata = toolMetadataSchema.parse(JSON.parse(header ?? ""));
     if (metadata.name !== name) throw new Error("name");
   } catch {
@@ -44,17 +41,17 @@ export function parseTool(source: string, name: string) {
 
 function parseToolClient(source: string) {
   const line = source.split(/\r?\n/, 2)[1];
-  // 兼容读取旧版已安装工具客户端文件头的 toonflowToolClient 标记
-  if (!line?.startsWith("/*! code2verseToolClient:") && !line?.startsWith("/*! toonflowToolClient:")) return;
+  if (!line?.startsWith("/*! code2verseToolClient:")) return;
+  let client: { code: string; css: string };
   try {
-    // 兼容解析旧版已安装工具客户端文件头的 toonflowToolClient 内容
-    const data = line.match(/^\/\*! (?:code2verseToolClient|toonflowToolClient):([^\r\n]*) \*\/$/)?.[1];
-    const client = z.strictObject({ code: z.string().min(1).refine(code => !!code.trim()), css: z.string() }).parse(JSON.parse(data ?? ""));
+    const data = line.match(/^\/\*! code2verseToolClient:([^\r\n]*) \*\/$/)?.[1];
+    client = z.strictObject({ code: z.string().min(1).refine(code => !!code.trim()), css: z.string() }).parse(JSON.parse(data ?? ""));
     new Bun.Transpiler({ loader: "js" }).scan(client.code);
-    return client;
   } catch {
     throw Object.assign(new Error("工具客户端界面格式或脚本语法无效"), { status: 400 });
   }
+  assertCurrentToolClientCode(client.code);
+  return client;
 }
 
 export async function readTool(name: string, directory = toolsDirectory) {

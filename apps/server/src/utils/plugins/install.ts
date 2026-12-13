@@ -10,6 +10,7 @@ import { notifyModelCatalogChange } from "@/utils/localModel/events";
 export type PluginInstallType = "node" | "tool" | "skill" | "provider" | "agent" | "ext";
 import { parseTool, toolsDirectory } from "@/utils/plugins/tools";
 import { parseNodeModels, parseNodeServerTool } from "@/utils/plugins/nodes";
+import { assertCurrentNodeSource } from "@/utils/plugins/legacyGuard";
 import { assertNodeNotPinned } from "@/utils/plugins/pinnedNodes";
 import { extDirectory, extFileName, extNameFromFile, extPaths, parseExt, resolveExtPath, validateExtSource } from "@/utils/plugins/ext";
 import { addMediaProvider } from "@/utils/media/provider";
@@ -46,8 +47,7 @@ export function requireNewerVersion(current: unknown, incoming: unknown, label: 
 }
 
 function nodeVersion(source: string) {
-  // 兼容读取旧版已安装节点文件头的 toonflowNode 版本标记
-  try { return JSON.parse(source.match(/^\/\*! (?:code2verseNode|toonflowNode):([^\r\n]*) \*\/(?:\r?\n|$)/)?.[1] ?? "").version; }
+  try { return JSON.parse(source.match(/^\/\*! code2verseNode:([^\r\n]*) \*\/(?:\r?\n|$)/)?.[1] ?? "").version; }
   catch { return undefined; }
 }
 
@@ -135,10 +135,9 @@ export async function installNode(fileName: string, source: string, force = fals
     invalid("节点文件实际是 HTML 网页，不是节点脚本，请重新上传构建生成的 .umd.js 文件");
   }
   // ACT: 仅静态检查脚手架约定和语法，确认安装后由画布加载执行。
-  // 兼容旧版脚手架构建的手动安装节点文件（toonflowNodeHost / toonflowNodes）
-  if (!source.includes("code2verseNodeHost") && !source.includes("toonflowNodeHost")) invalid("文件不是兼容的 Code2Verse Studio 节点，请使用节点脚手架构建生成的 .umd.js 文件");
-  // 兼容旧版脚手架构建的手动安装节点导出名 toonflowNodes.<name>
-  if (!source.includes(`code2verseNodes.${name}`) && !source.includes(`toonflowNodes.${name}`)) invalid(t`文件名与节点导出名不一致：${fileName} 需要导出 code2verseNodes.${name}，请按实际节点名修改文件名`);
+  assertCurrentNodeSource(source, name);
+  if (!source.includes("code2verseNodeHost")) invalid("文件不是兼容的 Code2Verse Studio 节点，请使用节点脚手架构建生成的 .umd.js 文件");
+  if (!source.includes(`code2verseNodes.${name}`)) invalid(t`文件名与节点导出名不一致：${fileName} 需要导出 code2verseNodes.${name}，请按实际节点名修改文件名`);
   try { new Bun.Transpiler({ loader: "js" }).scan(source); }
   catch { invalid("节点脚本语法无效，请重新构建并上传完整的 .umd.js 文件"); }
   parseNodeServerTool(source, name);

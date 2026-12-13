@@ -40,9 +40,9 @@ describe("isStudioWorkspaceDirectory", () => {
   });
 
   test("an explicit data directory is used as given", () => {
-    expect(workspace.isStudioWorkspaceDirectory("/srv/tf/data/workspaces/p1", "/srv/tf/data")).toBe(true);
-    expect(workspace.isStudioWorkspaceDirectory("/srv/tf/data/workspaces/p1", "/srv/tf/data/")).toBe(true);
-    expect(workspace.isStudioWorkspaceDirectory("/srv/tf/database/workspaces/p1", "/srv/tf/data")).toBe(false);
-    expect(workspace.isStudioWorkspaceDirectory("/home/me/projects/film", "/srv/tf/data")).toBe(false);
+    expect(workspace.isStudioWorkspaceDirectory("/srv/c2v/data/workspaces/p1", "/srv/c2v/data")).toBe(true);
+    expect(workspace.isStudioWorkspaceDirectory("/srv/c2v/data/workspaces/p1", "/srv/c2v/data/")).toBe(true);
+    expect(workspace.isStudioWorkspaceDirectory("/srv/c2v/database/workspaces/p1", "/srv/c2v/data")).toBe(false);
+    expect(workspace.isStudioWorkspaceDirectory("/home/me/projects/film", "/srv/c2v/data")).toBe(false);
   });
 });

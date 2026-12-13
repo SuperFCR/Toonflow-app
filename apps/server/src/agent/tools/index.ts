@@ -4,7 +4,6 @@ import { createWorkspaceFfmpeg, executeWorkspaceFfmpeg } from "@/utils/ffmpeg";
 import { createBrowserContext } from "@/utils/browser";
 import { createSandboxContext } from "@code2verse/tool-sandbox/host";
 import { canvasSchemas, isNodeToolAllowed, nodeToolPermissionsSchema } from "@code2verse/tool-canvas/runtime";
-import { getRuntimePlatform } from "@/lib/platform";
 import { importImage } from "@/utils/workspace/chatImages";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { access, constants, copyFile, createReadStream, mkdir, readFile, readdir, stat, withFileAccess } from "@code2verse/file";
@@ -119,8 +118,7 @@ export function createAgentToolContext(cwd: string, config: Record<string, unkno
     model: createPluginModelContext(),
     skills: workspaceAvailable ? createSkillContext(cwd) : undefined, assets: workspaceAvailable ? createAssetContext(cwd) : undefined,
     browser: createBrowserContext(cwd),
-    // ACT: OHOS 使用禁用 WASM 的嵌入式 Node，无法启动当前沙盒子进程。
-    sandbox: workspaceAvailable && getRuntimePlatform().os !== "ohos" ? createSandboxContext({ files, resolvePath }) : undefined,
+    sandbox: workspaceAvailable ? createSandboxContext({ files, resolvePath }) : undefined,
     asr: {
       async transcribe(path, options = {}) {
         requireWorkspace();

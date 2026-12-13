@@ -39,7 +39,7 @@ import { defineAsyncComponent, shallowRef } from "vue";
 import {
   IconSettings,
   IconPhotoVideo,
-  IconBuildingStore,
+  IconPuzzle,
   IconInfoCircle,
   IconCode,
   IconPlugConnected,
@@ -68,7 +68,7 @@ const settingsPanels: SettingsPanelItem[] = [
   {
     id: "pluginManagement",
     label: "插件管理",
-    icon: IconBuildingStore,
+    icon: IconPuzzle,
     groupLabel: "扩展",
     component: defineAsyncComponent(() => import("./panels/pluginManagement/index.vue")),
   },

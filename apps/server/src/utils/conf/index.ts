@@ -25,12 +25,14 @@ export function removeLegacySettings(settings: Record<string, unknown>) {
   for (const [record, key] of [
     [settings, "developerConfirmed"],
     [settings, "network"],
+    // 清理旧版设置文件中遗留的多租户开关字段
     [settings, "multiTenantEnabled"],
     [settings, "privacy"],
     // 兼容清理旧版设置文件中遗留的 toonflowProvider 字段
     [settings, "toonflowProvider"],
     // 兼容清理旧版设置文件中遗留的 toonflowAccount 字段
     [settings, "toonflowAccount"],
+    // 清理旧版设置文件中遗留的线上插件市场标识字段
     [settings, "pluginMarketIdentifiers"],
     [settings.general, "systemPrompt"],
     [settings.ui, "startupAnimation"],
@@ -91,6 +93,7 @@ export function cleanNodeMenuSettings(settings: Record<string, unknown>) {
 
 const settings = config.get("settings", {});
 if (removeLegacySettings(settings)) config.set("settings", settings);
+// 清理旧版顶层配置中遗留的线上插件市场标识与设备互联配对记录
 for (const key of ["pluginMarketIdentifiers", "mobileLink"] as const) {
   if (config.has(key as never)) config.delete(key as never);
 }

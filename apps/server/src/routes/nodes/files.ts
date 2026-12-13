@@ -1,11 +1,12 @@
 import { Router } from "express";
-import { lstat } from "@code2verse/file";
+import { lstat, readFile } from "@code2verse/file";
 import { sendFile } from "@/utils/fileHttp";
 import { dirname, relative, resolve } from "node:path";
 import { z } from "zod";
 import u from "@/utils";
 import { validateFields } from "@/lib/middleware";
 import { error } from "@/lib/responseFormat";
+import { assertCurrentNodeSource } from "@/utils/plugins/legacyGuard";
 
 const router = Router();
 
@@ -24,6 +25,7 @@ export default router.get("/", validateFields({ name: z.string().regex(/^[a-z][a
     throw err;
   });
   if (disabled) return res.status(404).json(error("节点已禁用", null, 404));
+  if (file.size <= 20 * 1024 * 1024) assertCurrentNodeSource(await readFile(filePath, "utf8"), name);
   res.set("Cache-Control", "no-cache");
   // 以数据目录为 root，避免 Linux ~/.local 等隐藏父目录被 send 拒绝。
   await sendFile(res, relative(root, filePath), { root });

@@ -5,6 +5,7 @@ import { localModelDefinitionsSchema } from "@code2verse/plugin-server/localMode
 import { parse } from "@babel/parser";
 import { t } from "@/lib/i18n";
 import conf from "@/utils/conf";
+import { assertCurrentExtSource, throwLegacyPlugin } from "@/utils/plugins/legacyGuard";
 import { configFields, configRulesSchema, declaredConfig, validateNodeConfig } from "@/utils/plugins/nodes";
 
 export const extNameSchema = z.string().max(96).regex(/^ext-[a-z][a-zA-Z0-9]*$/);
@@ -51,9 +52,9 @@ const metadataSchema = z.object({
 
 export function parseExt(source: string, name: string) {
   extNameSchema.parse(name);
+  assertCurrentExtSource(source);
   try {
-    // 兼容读取旧版已安装扩展文件头的 toonflowExt 元数据标记
-    const header = source.match(/^\/\*! (?:code2verseExt|toonflowExt):([^\r\n]*) \*\/(?:\r?\n|$)/)?.[1];
+    const header = source.match(/^\/\*! code2verseExt:([^\r\n]*) \*\/(?:\r?\n|$)/)?.[1];
     const metadata = metadataSchema.parse(JSON.parse(header ?? ""));
     if (metadata.id !== name || (metadata.resourceKind === "file" && !metadata.extensions.length)
       || new Set(metadata.extensions).size !== metadata.extensions.length) throw new Error("metadata");
@@ -92,8 +93,9 @@ export function validateExtSource(source: string, name: string) {
     const node = value as Record<string, unknown>;
     if (node.type === "AssignmentExpression" && node.operator === "=" && propertyName(node.left) === name) {
       const target = node.left as Record<string, unknown>;
-      // 兼容校验旧版已安装扩展导出的 toonflowExts 对象名
-      if (["code2verseExts", "toonflowExts"].includes(propertyName(target.object) ?? "")) return metadata;
+      const targetObject = propertyName(target.object);
+      if (targetObject === "code2verseExts") return metadata;
+      if (targetObject && /^[a-z][a-zA-Z0-9]*Exts$/.test(targetObject)) throwLegacyPlugin();
     }
     // 只识别真实语法节点，注释、字符串或源码中的示例不能冒充导出。
     for (const [key, child] of Object.entries(node)) {

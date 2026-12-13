@@ -46,7 +46,7 @@ describe("pinned node helper", () => {
 });
 
 describe("startup copy and install guard", () => {
-  test("startup copy installs our trumanMap build, then market/manual/forced installs cannot overwrite it", async () => {
+  test("startup copy installs our trumanMap build, then manual or forced installs cannot overwrite it", async () => {
     const build = join(scratch, "build", "nodes");
     mkdirSync(build, { recursive: true });
     const ours = nodeSource("trumanMap", "0.16.47", "c2d: true");
@@ -71,5 +71,16 @@ describe("startup copy and install guard", () => {
     await expect(install.installNode("demoNode.umd.js", nodeSource("demoNode", "1.0.0"))).resolves.toEqual({ name: "demoNode" });
     await expect(install.installNode("demoNode.umd.js", nodeSource("demoNode", "1.0.1"))).resolves.toEqual({ name: "demoNode" });
     expect(readFileSync(join(nodes, "demoNode.umd.js"), "utf8")).toContain("\"1.0.1\"");
+  });
+
+  test("legacy scaffold plugin artifacts are rejected with a clear message", async () => {
+    const legacyMessage = "这个插件是用旧版脚手架构建的，请用当前的脚手架重新构建后再安装";
+    const oldHeaderPrefix = ["toon", "flow"].join("");
+    await expect(install.installNode("oldFakeNode.umd.js", `/*! ${oldHeaderPrefix}Node:{"name":"oldFakeNode","version":"1.0.0"} */\nconsole.log("fake");\n`))
+      .rejects.toThrow(legacyMessage);
+    await expect(install.installTool("oldFakeTool.tool.js", `/*! ${oldHeaderPrefix}Tool:{"name":"oldFakeTool","displayName":"Old","version":"1.0.0","description":"d","components":[],"configRules":[]} */\nexport default {};\n`))
+      .rejects.toThrow(legacyMessage);
+    await expect(install.installExt("oldFake.ext.js", `/*! ${oldHeaderPrefix}Ext:{"id":"ext-oldFake","displayName":"Old","extensions":["foo"],"resourceKind":"file","version":"1.0.0"} */\nglobalThis.${oldHeaderPrefix}Exts = {};\n`))
+      .rejects.toThrow(legacyMessage);
   });
 });

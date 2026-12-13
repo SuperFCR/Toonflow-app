@@ -13,8 +13,6 @@ const agentDirectory = dirname(await realpath(Bun.resolveSync("@earendil-works/p
 const photonDirectory = dirname(Bun.resolveSync("@silvia-odwyer/photon-node", agentDirectory));
 await $`${process.execPath} run build`.cwd(resolve(projectDir, "packages/mcp"));
 await mkdir(outputDirectory, { recursive: true });
-// ACT: 移除旧版构建遗留的宿主 SDK，避免增量构建继续把它带入发布目录。
-await rm(resolve(outputDirectory, "pluginSdk"), { recursive: true, force: true });
 // ACT: Photon、anydoc 与沙盒依赖保留运行时目录，WASM/Worker 不依赖源码目录或启动位置。
 await $`${process.execPath} build src/index.ts --target=bun --minify --external @silvia-odwyer/photon-node --external @firecrawl/anydoc --external @firecrawl/anydoc-wasm --external just-bash --define ${`process.env.appVersion:${JSON.stringify(appVersion)}`} --outdir ${outputDirectory}`.cwd(resolve(projectDir, "apps/server"));
 await $`${process.execPath} build packages/ffmpeg/src/ffmpegWorker.ts --target=bun --minify --outdir ${outputDirectory}`.cwd(projectDir);
@@ -28,5 +26,3 @@ await copySandboxPackages(resolve(projectDir, "build/server/node_modules"));
 const skillsOutput = resolve(projectDir, "build/skills");
 await rm(skillsOutput, { recursive: true, force: true });
 await cp(resolve(projectDir, "packages/skills"), skillsOutput, { recursive: true });
-// ACT: 内置供应商改为在线获取，清除旧构建副本，避免增量发布继续携带静态源码。
-await rm(resolve(projectDir, "build/providers"), { recursive: true, force: true });

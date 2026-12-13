@@ -5,6 +5,7 @@ import { dirname, resolve } from "node:path";
 import { z } from "zod";
 import { mergeLocalModelDeclarations } from "@code2verse/plugin-server/localModels";
 import conf from "@/utils/conf";
+import { assertCurrentNodeSource, assertCurrentToolSource } from "./legacyGuard";
 import { loadToolModule, parseTool, validateToolConfig } from "./tools";
 
 export const nodeNameSchema = z.string().max(96).regex(/^[a-z][a-zA-Z0-9]*$/);
@@ -13,9 +14,9 @@ export const configRulesSchema = z.array(z.record(z.string(), z.json())).max(100
 type ConfigRule = z.infer<typeof configRulesSchema>[number];
 
 function parseNodeMetadata(source: string): Record<string, unknown> {
+  assertCurrentNodeSource(source);
   try {
-    // 兼容读取旧版已安装节点文件头的 toonflowNode 元数据标记
-    const header = source.match(/^\/\*! (?:code2verseNode|toonflowNode):([^\r\n]*) \*\/(?:\r?\n|$)/)?.[1];
+    const header = source.match(/^\/\*! code2verseNode:([^\r\n]*) \*\/(?:\r?\n|$)/)?.[1];
     const parsed = header ? JSON.parse(header) : null;
     return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
   } catch { return {}; }
@@ -33,6 +34,7 @@ async function readNodePackage(name: string) {
   // ACT: 当前整包读取，内存开销随节点总体积增长；节点变多或包变大时改为只读首行。
   const source = await readFile(path, "utf8");
   if (Buffer.byteLength(source, "utf8") > 20 * 1024 * 1024) throw Object.assign(new Error(t`节点文件不能超过 20 MB`), { status: 400 });
+  assertCurrentNodeSource(source, name);
   return { source, metadata: parseNodeMetadata(source), file };
 }
 
@@ -63,8 +65,8 @@ export async function readNode(name: string) {
 
 export function parseNodeModels(source: string) {
   const { localModels, serverTool } = parseNodeMetadata(source);
-  // 兼容读取旧版已安装节点内嵌工具文件头的 toonflowTool 标记
-  const toolHeader = typeof serverTool === "string" ? serverTool.match(/^\/\*! (?:code2verseTool|toonflowTool):([^\r\n]*) \*\/(?:\r?\n|$)/)?.[1] : undefined;
+  if (typeof serverTool === "string") assertCurrentToolSource(serverTool);
+  const toolHeader = typeof serverTool === "string" ? serverTool.match(/^\/\*! code2verseTool:([^\r\n]*) \*\/(?:\r?\n|$)/)?.[1] : undefined;
   try { return mergeLocalModelDeclarations(localModels, toolHeader ? JSON.parse(toolHeader).localModels : undefined); }
   catch (cause) { throw Object.assign(new Error("节点或配套工具的本地模型声明无效或冲突", { cause }), { status: 400 }); }
 }

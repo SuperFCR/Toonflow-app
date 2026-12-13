@@ -10,9 +10,7 @@ export type { Dirent, Stats, PathLike, Dir, ReadStream, WriteStream } from "node
 export type { FileHandle } from "node:fs/promises";
 
 const retryOptions = { timeout: 5000, interval: 100 };
-// 兼容旧环境设置的 TOONFLOW_PLATFORM 环境变量
-const useExclusiveRename = process.platform === "win32" && Boolean(process.versions.bun)
-  || process.platform === "android" || (process.platform === "linux" && (process.env.CODE2VERSE_PLATFORM ?? process.env.TOONFLOW_PLATFORM) === "ohos");
+const useExclusiveRename = (process.platform === "win32" && Boolean(process.versions.bun)) || process.platform === "android";
 
 // 元数据查询不持有长期句柄；保留标准 API 的重载和错误语义。
 export const access = promises.access;

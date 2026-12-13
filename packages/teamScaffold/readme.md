@@ -4,7 +4,7 @@
 
 ## 开发团队
 
-团队放在 `packages/teams/<teamName>`（仓库里目前没有内置团队），目录结构示例：
+独立团队包在自身目录维护（仓库里不内置团队目录），目录结构示例：
 
 ```text
 package.json
@@ -101,4 +101,4 @@ const card = await client.getAgentCard();
 
 ## 验证
 
-脚手架修改后运行 `bun run --cwd packages/teamScaffold typecheck`，团队包在自己的目录执行 `bun run --cwd packages/teams/<teamName> build`。构建本身会检查所有成员引用、资源限制和发布内容；实际成员执行、授权和模型调用仍需由宿主联调。
+脚手架修改后运行 `bun run --cwd packages/teamScaffold typecheck`，团队包在自身目录执行 `bun build.ts`。构建本身会检查所有成员引用、资源限制和发布内容；实际成员执行、授权和模型调用仍需由宿主联调。

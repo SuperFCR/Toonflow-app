@@ -1,10 +1,11 @@
-import { lstat } from "@code2verse/file";
+import { lstat, readFile } from "@code2verse/file";
 import { dirname, relative, resolve } from "node:path";
 import { Router } from "express";
 import u from "@/utils";
 import { sendFile } from "@/utils/fileHttp";
 import { validateFields } from "@/lib/middleware";
 import { error } from "@/lib/responseFormat";
+import { assertCurrentExtSource } from "@/utils/plugins/legacyGuard";
 
 export default Router().get("/", validateFields({ name: u.extPlugins.extNameSchema }, "query"), async (req, res) => {
   const name = req.query.name as string;
@@ -15,6 +16,7 @@ export default Router().get("/", validateFields({ name: u.extPlugins.extNameSche
   if (removed) return res.status(404).json(error("文件扩展不存在", null, 404));
   const disabled = await lstat(resolve(u.extPlugins.extDirectory, `${name}.disabled`)).catch((error: NodeJS.ErrnoException) => { if (error.code !== "ENOENT") throw error; });
   if (disabled) return res.status(404).json(error("文件扩展已禁用", null, 404));
+  if (file.size <= 20 * 1024 * 1024) assertCurrentExtSource(await readFile(path, "utf8"));
   res.set("Cache-Control", "no-cache");
   // 以数据目录为 root，避免 Linux ~/.local 等隐藏父目录被 send 拒绝。
   const root = dirname(u.conf.path);

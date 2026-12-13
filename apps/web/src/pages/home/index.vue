@@ -23,7 +23,7 @@
         </button>
       </nav>
       <div class="sidebarFooter">
-        <homeAccount :collapsed="sidebarCollapsed" @openSettings="settingsVisible = true" />
+        <homeMoreMenu :collapsed="sidebarCollapsed" @openSettings="settingsVisible = true" />
       </div>
     </aside>
     <el-scrollbar v-show="activeSection !== 'assets'" ref="pageScroll" class="pageScroll" @scroll="backgroundScrollTop = $event.scrollTop">
@@ -55,7 +55,7 @@ import { waitForControlValue } from "@/lib/mcpControl";
 import settings from "@/components/settings/index.vue";
 import bg from "./bg.vue";
 import workspacePicker from "./workspacePicker.vue";
-import homeAccount from "./homeAccount.vue";
+import homeMoreMenu from "./homeMoreMenu.vue";
 import c2dHomeHub from "./c2dHomeHub.vue";
 import projectsPage from "./pages/projects/index.vue";
 import assetsPage from "./pages/assets/index.vue";

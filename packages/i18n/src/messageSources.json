@@ -221,7 +221,6 @@
     "apps/web/src/components/settings/panels/pluginManagement/mcpServers.vue",
     "apps/web/src/components/settings/panels/pluginManagement/skillEditorDialog.vue",
     "apps/web/src/components/settings/panels/pluginManagement/ffmpeg.vue",
-    "apps/web/src/components/settings/panels/pluginManagement/agentConnectDialog.vue",
     "apps/web/src/components/settings/panels/pluginManagement/index.vue",
     "apps/web/src/components/settings/panels/developer/systemPromptDialog.vue",
     "apps/web/src/components/settings/panels/developer/index.vue",
@@ -652,7 +651,6 @@
     "apps/web/src/components/settings/panels/pluginManagement/pluginConfigDialog.vue",
     "apps/web/src/components/settings/panels/pluginManagement/mcpServers.vue",
     "apps/web/src/components/settings/panels/pluginManagement/skillEditorDialog.vue",
-    "apps/web/src/components/settings/panels/pluginManagement/a2aSettingsDialog.vue",
     "apps/web/src/components/settings/panels/developer/systemPromptDialog.vue",
     "apps/web/src/components/settings/panels/developer/index.vue",
     "apps/web/src/components/settings/panels/mcp/index.vue",
@@ -724,6 +722,18 @@
   ],
   "打开项目画布失败": [
     "apps/web/src/pages/home/c2dHomeHub.vue"
+  ],
+  "更多": [
+    "apps/web/src/pages/home/homeMoreMenu.vue",
+    "apps/web/src/pages/workspace/panels/canvas/components/assetLibrary.vue",
+    "apps/web/src/pages/workspace/panels/canvas/components/canvasMenu.vue"
+  ],
+  "设置": [
+    "apps/web/src/pages/home/homeMoreMenu.vue",
+    "apps/web/src/pages/workspace/components/workspaceMenu.vue",
+    "apps/web/src/pages/shell/leftNav.vue",
+    "apps/web/src/components/settings/panels/general/index.vue",
+    "apps/web/src/components/settings/index.vue"
   ],
   "选择空文件夹新建，或打开已有项目": [
     "apps/web/src/pages/home/pages/projects/projectLaunchCard.vue"
@@ -869,18 +879,6 @@
   "无法打开或创建项目，请重试": [
     "apps/web/src/pages/home/index.vue",
     "apps/web/src/pages/shell/index.vue"
-  ],
-  "更多": [
-    "apps/web/src/pages/home/homeAccount.vue",
-    "apps/web/src/pages/workspace/panels/canvas/components/assetLibrary.vue",
-    "apps/web/src/pages/workspace/panels/canvas/components/canvasMenu.vue"
-  ],
-  "设置": [
-    "apps/web/src/pages/home/homeAccount.vue",
-    "apps/web/src/pages/workspace/components/workspaceMenu.vue",
-    "apps/web/src/pages/shell/leftNav.vue",
-    "apps/web/src/components/settings/panels/general/index.vue",
-    "apps/web/src/components/settings/index.vue"
   ],
   "文档操作失败": [
     "apps/web/src/pages/workspace/panels/document/documentSession.ts"
@@ -1042,8 +1040,6 @@
     "apps/web/src/components/agent/menu.vue",
     "apps/web/src/components/settings/panels/languageModel/addCustomProviderDialog.vue",
     "apps/web/src/components/settings/panels/pluginManagement/skillEditorDialog.vue",
-    "apps/web/src/components/settings/panels/pluginManagement/agentEditorDialog.vue",
-    "apps/web/src/components/settings/panels/pluginManagement/a2aSettingsDialog.vue",
     "apps/web/src/components/settings/panels/pluginManagement/modelInstallDialog.vue",
     "apps/web/src/components/videoPlayer.vue",
     "apps/web/src/components/languageSelect.vue"
@@ -1142,8 +1138,6 @@
     "apps/web/src/components/settings/panels/pluginManagement/localModels.vue",
     "apps/web/src/components/settings/panels/pluginManagement/mcpServers.vue",
     "apps/web/src/components/settings/panels/pluginManagement/ffmpeg.vue",
-    "apps/web/src/components/settings/panels/pluginManagement/agentEditorDialog.vue",
-    "apps/web/src/components/settings/panels/pluginManagement/a2aSettingsDialog.vue",
     "apps/web/src/components/settings/panels/mcp/index.vue"
   ],
   "工作区根目录": [
@@ -1194,8 +1188,7 @@
     "apps/web/src/components/settings/panels/personalization/index.vue",
     "apps/web/src/components/settings/panels/general/nodeMenuSettings.vue",
     "apps/web/src/components/settings/panels/pluginManagement/mcpServers.vue",
-    "apps/web/src/components/settings/panels/developer/systemPromptDialog.vue",
-    "packages/providerWeb/providerEditor.vue"
+    "apps/web/src/components/settings/panels/developer/systemPromptDialog.vue"
   ],
   "扩展已更新，关闭该扩展的所有标签后重新打开，以应用新版本。": [
     "apps/web/src/pages/workspace/panels/document/components/extView.vue"
@@ -4262,8 +4255,7 @@
   ],
   "继续编辑": [
     "apps/web/src/components/settings/panels/personalization/index.vue",
-    "apps/web/src/components/settings/panels/pluginManagement/skillEditorDialog.vue",
-    "apps/web/src/components/settings/panels/pluginManagement/agentEditorDialog.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/skillEditorDialog.vue"
   ],
   "内容不能超过 {0} 个字符": [
     "apps/web/src/components/settings/panels/personalization/index.vue"
@@ -5394,7 +5386,6 @@
   ],
   "服务地址": [
     "apps/web/src/components/settings/panels/pluginManagement/mcpServers.vue",
-    "apps/web/src/components/settings/panels/pluginManagement/a2aSettingsDialog.vue",
     "apps/web/src/components/settings/panels/mcp/index.vue"
   ],
   "更多设置": [
@@ -5573,23 +5564,19 @@
     "apps/web/src/components/settings/panels/pluginManagement/skillEditorDialog.vue"
   ],
   "修改尚未保存，确定放弃修改并关闭吗？": [
-    "apps/web/src/components/settings/panels/pluginManagement/skillEditorDialog.vue",
-    "apps/web/src/components/settings/panels/pluginManagement/agentEditorDialog.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/skillEditorDialog.vue"
   ],
   "未保存的修改": [
-    "apps/web/src/components/settings/panels/pluginManagement/skillEditorDialog.vue",
-    "apps/web/src/components/settings/panels/pluginManagement/agentEditorDialog.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/skillEditorDialog.vue"
   ],
   "放弃修改": [
-    "apps/web/src/components/settings/panels/pluginManagement/skillEditorDialog.vue",
-    "apps/web/src/components/settings/panels/pluginManagement/agentEditorDialog.vue"
+    "apps/web/src/components/settings/panels/pluginManagement/skillEditorDialog.vue"
   ],
   "保存文件失败": [
     "apps/web/src/components/settings/panels/pluginManagement/skillEditorDialog.vue"
   ],
   "已保存": [
     "apps/web/src/components/settings/panels/pluginManagement/skillEditorDialog.vue",
-    "apps/web/src/components/settings/panels/pluginManagement/agentEditorDialog.vue",
     "apps/server/src/routes/settings/personalization/save.ts",
     "apps/server/src/routes/skills/save.ts",
     "apps/server/src/routes/agents/save.ts"
@@ -5708,88 +5695,6 @@
   ],
   "读取 FFmpeg 状态失败": [
     "apps/web/src/components/settings/panels/pluginManagement/ffmpeg.vue"
-  ],
-  "连接远程 Agent": [
-    "apps/web/src/components/settings/panels/pluginManagement/agentConnectDialog.vue"
-  ],
-  "标识": [
-    "apps/web/src/components/settings/panels/pluginManagement/agentConnectDialog.vue"
-  ],
-  "例如 storyAgent": [
-    "apps/web/src/components/settings/panels/pluginManagement/agentConnectDialog.vue"
-  ],
-  "访问令牌（可选）": [
-    "apps/web/src/components/settings/panels/pluginManagement/agentConnectDialog.vue"
-  ],
-  "连接": [
-    "apps/web/src/components/settings/panels/pluginManagement/agentConnectDialog.vue"
-  ],
-  "标识须以小写字母开头，仅包含字母和数字": [
-    "apps/web/src/components/settings/panels/pluginManagement/agentConnectDialog.vue"
-  ],
-  "请输入有效的 HTTP 或 HTTPS Agent Card 地址": [
-    "apps/web/src/components/settings/panels/pluginManagement/agentConnectDialog.vue"
-  ],
-  "连接失败": [
-    "apps/web/src/components/settings/panels/pluginManagement/agentConnectDialog.vue"
-  ],
-  "远程 Agent 已连接": [
-    "apps/web/src/components/settings/panels/pluginManagement/agentConnectDialog.vue"
-  ],
-  "Agent 文件": [
-    "apps/web/src/components/settings/panels/pluginManagement/agentEditorDialog.vue"
-  ],
-  "说明": [
-    "apps/web/src/components/settings/panels/pluginManagement/agentEditorDialog.vue"
-  ],
-  "保存当前文件": [
-    "apps/web/src/components/settings/panels/pluginManagement/agentEditorDialog.vue"
-  ],
-  "Agent 文件列表无效": [
-    "apps/web/src/components/settings/panels/pluginManagement/agentEditorDialog.vue"
-  ],
-  "保存失败": [
-    "apps/web/src/components/settings/panels/pluginManagement/agentEditorDialog.vue"
-  ],
-  "A2A 服务": [
-    "apps/web/src/components/settings/panels/pluginManagement/a2aSettingsDialog.vue"
-  ],
-  "允许外部 Agent 调用本地团队": [
-    "apps/web/src/components/settings/panels/pluginManagement/a2aSettingsDialog.vue"
-  ],
-  "开启 A2A 服务": [
-    "apps/web/src/components/settings/panels/pluginManagement/a2aSettingsDialog.vue"
-  ],
-  "授权工作区": [
-    "apps/web/src/components/settings/panels/pluginManagement/a2aSettingsDialog.vue"
-  ],
-  "选择允许团队操作的工作区": [
-    "apps/web/src/components/settings/panels/pluginManagement/a2aSettingsDialog.vue"
-  ],
-  "文本模型": [
-    "apps/web/src/components/settings/panels/pluginManagement/a2aSettingsDialog.vue",
-    "apps/web/src/components/settings/index.vue"
-  ],
-  "访问令牌": [
-    "apps/web/src/components/settings/panels/pluginManagement/a2aSettingsDialog.vue"
-  ],
-  "保存开启后，本地团队卡片可复制各自的 Agent Card 地址。外部调用使用访问令牌，仅操作这里授权的工作区。": [
-    "apps/web/src/components/settings/panels/pluginManagement/a2aSettingsDialog.vue"
-  ],
-  "读取 A2A 设置失败": [
-    "apps/web/src/components/settings/panels/pluginManagement/a2aSettingsDialog.vue"
-  ],
-  "A2A 设置格式错误": [
-    "apps/web/src/components/settings/panels/pluginManagement/a2aSettingsDialog.vue"
-  ],
-  "请选择可用的文本模型": [
-    "apps/web/src/components/settings/panels/pluginManagement/a2aSettingsDialog.vue"
-  ],
-  "保存 A2A 设置失败": [
-    "apps/web/src/components/settings/panels/pluginManagement/a2aSettingsDialog.vue"
-  ],
-  "A2A 设置已保存": [
-    "apps/web/src/components/settings/panels/pluginManagement/a2aSettingsDialog.vue"
   ],
   "插件列表": [
     "apps/web/src/components/settings/panels/pluginManagement/index.vue"
@@ -6182,6 +6087,9 @@
     "apps/web/src/components/settings/index.vue"
   ],
   "通用设置": [
+    "apps/web/src/components/settings/index.vue"
+  ],
+  "文本模型": [
     "apps/web/src/components/settings/index.vue"
   ],
   "媒体模型": [
@@ -7601,6 +7509,9 @@
   "请先打开 Code2Verse Studio 网页": [
     "apps/server/src/utils/plugins/development.ts",
     "apps/server/src/utils/mcp/tools.ts"
+  ],
+  "这个插件是用旧版脚手架构建的，请用当前的脚手架重新构建后再安装": [
+    "apps/server/src/utils/plugins/legacyGuard.ts"
   ],
   "场景布局板 TrumanMap 已固定为 C2D 修改版，不能通过插件管理或手动安装来更新、覆盖或卸载": [
     "apps/server/src/utils/plugins/pinnedNodes.ts"
@@ -9749,12 +9660,6 @@
   "配置方式": [
     "packages/providerWeb/providerEditor.vue"
   ],
-  "内置供应商": [
-    "packages/providerWeb/providerEditor.vue"
-  ],
-  "暂无供应商": [
-    "packages/providerWeb/providerEditor.vue"
-  ],
   "复用现有 TypeScript 供应商格式，解析后配置连接与上游模型。": [
     "packages/providerWeb/providerEditor.vue"
   ],
@@ -9784,12 +9689,6 @@
     "packages/providerWeb/providerEditor.vue"
   ],
   "手动配置": [
-    "packages/providerWeb/providerEditor.vue"
-  ],
-  "内置预设": [
-    "packages/providerWeb/providerEditor.vue"
-  ],
-  "读取供应商配置失败": [
     "packages/providerWeb/providerEditor.vue"
   ],
   "请选择不超过 2 MB 的 TypeScript 供应商文件": [

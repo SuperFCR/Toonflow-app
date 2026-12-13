@@ -2,7 +2,7 @@ import { dlopen, FFIType, ptr, read } from "bun:ffi";
 import { resolve, toNamespacedPath } from "node:path";
 import { getSystemErrorName } from "node:util";
 
-// ACT: Windows 部分磁盘及移动端沙箱不支持硬链接，使用系统独占重命名发布完整文件。
+// Windows 部分磁盘及 Android 沙箱不支持硬链接，使用系统独占重命名发布完整文件。
 const windowsLibrary = process.platform === "win32" ? dlopen("kernel32.dll", {
   MoveFileExW: { args: ["ptr", "ptr", "u32"], returns: "i32" },
   GetLastError: { args: [], returns: "u32" },
@@ -12,7 +12,7 @@ const windowsErrorCodes: Record<number, string> = {
   80: "EEXIST", 112: "ENOSPC", 123: "EINVAL", 183: "EEXIST", 206: "ENAMETOOLONG",
 };
 const syscallNumber = process.arch === "arm64" ? 276 : process.arch === "x64" ? 316 : undefined;
-if (syscallNumber === undefined) throw Object.assign(new Error(`不支持的移动端架构：${process.arch}`), { code: "ENOTSUP" });
+if (syscallNumber === undefined) throw Object.assign(new Error(`不支持的系统架构：${process.arch}`), { code: "ENOTSUP" });
 const errnoSymbol = process.platform === "android" ? "__errno" : "__errno_location";
 const library = windowsLibrary ? null : dlopen("libc.so", {
   [errnoSymbol]: { args: [], returns: "ptr" },

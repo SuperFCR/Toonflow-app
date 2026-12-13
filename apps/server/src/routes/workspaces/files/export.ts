@@ -7,7 +7,7 @@ import u from "@/utils";
 import { validateFields } from "@/lib/middleware";
 
 const router = Router();
-// ACT: 当前在内存中打包，与桌面和移动端保存入口统一限制为 1 GB；更大项目需改为流式打包和保存。
+// 当前在内存中打包，项目导出统一限制为 1 GB；更大项目需改为流式打包。
 const maxBytes = 1024 * 1024 * 1024;
 
 export default router.get("/", validateFields({ directory: z.string().min(1).max(4096) }, "query"), async (req, res) => {

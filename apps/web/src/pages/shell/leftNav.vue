@@ -132,7 +132,7 @@
     </nav>
 
     <div class="navFooter">
-      <homeAccount
+      <homeMoreMenu
         :collapsed="studioRunStore.leftCollapsed"
         @openSettings="emit('openSettings')" />
     </div>
@@ -156,7 +156,7 @@ import { formatSpent } from "@code2verse/node-shared/c2dCost";
 import http from "@/lib/http";
 import { useStudioRunStore, type CenterSectionId, type PastRunEntry } from "@/stores/studioRun";
 import { useWorkspaceStore } from "@/stores/workspace";
-import homeAccount from "@/pages/home/homeAccount.vue";
+import homeMoreMenu from "@/pages/home/homeMoreMenu.vue";
 
 type ProjectRunState = {
   running: boolean;
