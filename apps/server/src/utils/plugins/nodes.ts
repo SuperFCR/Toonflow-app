@@ -14,7 +14,8 @@ type ConfigRule = z.infer<typeof configRulesSchema>[number];
 
 function parseNodeMetadata(source: string): Record<string, unknown> {
   try {
-    const header = source.match(/^\/\*! toonflowNode:([^\r\n]*) \*\/(?:\r?\n|$)/)?.[1];
+    // 兼容读取旧版已安装节点文件头的 toonflowNode 元数据标记
+    const header = source.match(/^\/\*! (?:code2verseNode|toonflowNode):([^\r\n]*) \*\/(?:\r?\n|$)/)?.[1];
     const parsed = header ? JSON.parse(header) : null;
     return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
   } catch { return {}; }
@@ -62,7 +63,8 @@ export async function readNode(name: string) {
 
 export function parseNodeModels(source: string) {
   const { localModels, serverTool } = parseNodeMetadata(source);
-  const toolHeader = typeof serverTool === "string" ? serverTool.match(/^\/\*! toonflowTool:([^\r\n]*) \*\/(?:\r?\n|$)/)?.[1] : undefined;
+  // 兼容读取旧版已安装节点内嵌工具文件头的 toonflowTool 标记
+  const toolHeader = typeof serverTool === "string" ? serverTool.match(/^\/\*! (?:code2verseTool|toonflowTool):([^\r\n]*) \*\/(?:\r?\n|$)/)?.[1] : undefined;
   try { return mergeLocalModelDeclarations(localModels, toolHeader ? JSON.parse(toolHeader).localModels : undefined); }
   catch (cause) { throw Object.assign(new Error("节点或配套工具的本地模型声明无效或冲突", { cause }), { status: 400 }); }
 }

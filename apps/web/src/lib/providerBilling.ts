@@ -186,13 +186,13 @@ export function useProviderBalances() {
   watch(() => providerBalances.value.map(entry => entry.accountId).join(","), scheduleSubscribe);
   watch(() => JSON.stringify(settings.value.mediaProviderConfigs), invalidate, { immediate: true, flush: "sync" });
   watch(() => workspaceStore.project?.lastOpenedAt, scheduleRefresh);
-  const refreshProvider = (event: WindowEventMap["toonflow:plugin-installed"]) => {
+  const refreshProvider = (event: WindowEventMap["code2verse:plugin-installed"]) => {
     if (event.detail.type === "provider") invalidate();
   };
   window.addEventListener("pageshow", scheduleRefresh);
   window.addEventListener("focus", scheduleRefresh);
-  window.addEventListener("toonflow:plugin-installed", refreshProvider);
-  window.addEventListener("toonflow:provider-config-changed", invalidate);
+  window.addEventListener("code2verse:plugin-installed", refreshProvider);
+  window.addEventListener("code2verse:provider-config-changed", invalidate);
   document.addEventListener("visibilitychange", scheduleRefresh);
   onScopeDispose(() => {
     disposed = true;
@@ -204,8 +204,8 @@ export function useProviderBalances() {
     connections.clear();
     window.removeEventListener("pageshow", scheduleRefresh);
     window.removeEventListener("focus", scheduleRefresh);
-    window.removeEventListener("toonflow:plugin-installed", refreshProvider);
-    window.removeEventListener("toonflow:provider-config-changed", invalidate);
+    window.removeEventListener("code2verse:plugin-installed", refreshProvider);
+    window.removeEventListener("code2verse:provider-config-changed", invalidate);
     document.removeEventListener("visibilitychange", scheduleRefresh);
   });
 }

@@ -8,23 +8,23 @@ import { localModelDefinitionsSchema } from "@code2verse/plugin-server/localMode
 import { defineExt, type ExtDefinition } from "./src/runtime.ts";
 
 const tiptapGlobals = {
-  "@tiptap/core": "toonflowTiptapHost.core",
-  "@tiptap/vue-3": "toonflowTiptapHost.vue3",
-  "@tiptap/starter-kit": "toonflowTiptapHost.starterKit",
-  "@tiptap/markdown": "toonflowTiptapHost.markdown",
-  "@tiptap/extension-find-and-replace": "toonflowTiptapHost.findAndReplace",
-  "@tiptap/extension-highlight": "toonflowTiptapHost.highlight",
-  "@tiptap/extension-image": "toonflowTiptapHost.image",
-  "@tiptap/extension-list": "toonflowTiptapHost.list",
-  "@tiptap/extension-subscript": "toonflowTiptapHost.subscript",
-  "@tiptap/extension-superscript": "toonflowTiptapHost.superscript",
-  "@tiptap/extension-table": "toonflowTiptapHost.table",
-  "@tiptap/extension-text-align": "toonflowTiptapHost.textAlign",
-  "@tiptap/pm/model": "toonflowTiptapHost.model",
-  "@tiptap/pm/state": "toonflowTiptapHost.state",
-  "@tiptap/pm/view": "toonflowTiptapHost.view",
-  "marked": "toonflowTiptapHost.marked",
-  "dompurify": "toonflowTiptapHost.dompurify",
+  "@tiptap/core": "code2verseTiptapHost.core",
+  "@tiptap/vue-3": "code2verseTiptapHost.vue3",
+  "@tiptap/starter-kit": "code2verseTiptapHost.starterKit",
+  "@tiptap/markdown": "code2verseTiptapHost.markdown",
+  "@tiptap/extension-find-and-replace": "code2verseTiptapHost.findAndReplace",
+  "@tiptap/extension-highlight": "code2verseTiptapHost.highlight",
+  "@tiptap/extension-image": "code2verseTiptapHost.image",
+  "@tiptap/extension-list": "code2verseTiptapHost.list",
+  "@tiptap/extension-subscript": "code2verseTiptapHost.subscript",
+  "@tiptap/extension-superscript": "code2verseTiptapHost.superscript",
+  "@tiptap/extension-table": "code2verseTiptapHost.table",
+  "@tiptap/extension-text-align": "code2verseTiptapHost.textAlign",
+  "@tiptap/pm/model": "code2verseTiptapHost.model",
+  "@tiptap/pm/state": "code2verseTiptapHost.state",
+  "@tiptap/pm/view": "code2verseTiptapHost.view",
+  "marked": "code2verseTiptapHost.marked",
+  "dompurify": "code2verseTiptapHost.dompurify",
 };
 
 export type ExtMetadata = Omit<ExtDefinition, "load">;
@@ -77,10 +77,10 @@ export function createExtConfig(config: ExtMetadata, configUrl: string) {
             css += typeof asset.source === "string" ? asset.source : new TextDecoder().decode(asset.source);
             delete bundle[name];
           }
-          const styleId = JSON.stringify(`toonflowExt-${config.id}`);
+          const styleId = JSON.stringify(`code2verseExt-${config.id}`);
           const injectStyle = css ? `if(typeof document!=="undefined"){let style=document.getElementById(${styleId});if(!style){style=document.createElement("style");style.id=${styleId};document.head.appendChild(style)}style.textContent=${JSON.stringify(css)}}\n` : "";
           // 压缩完成后加入元数据和样式，单个 JS 即可供扩展加载器使用。
-          chunk.code = `/*! toonflowExt:${JSON.stringify({ ...metadata, configRules, version, readme }).replaceAll("/", "\\u002f")} */\n${injectStyle}${chunk.code}`;
+          chunk.code = `/*! code2verseExt:${JSON.stringify({ ...metadata, configRules, version, readme }).replaceAll("/", "\\u002f")} */\n${injectStyle}${chunk.code}`;
           if (Buffer.byteLength(chunk.code, "utf8") > 20 * 1024 * 1024) throw new Error(`扩展文件不能超过 20 MB：${config.id}`);
         },
         async writeBundle() {
@@ -106,7 +106,7 @@ export function createExtConfig(config: ExtMetadata, configUrl: string) {
       cssCodeSplit: false,
       lib: {
         entry: resolve(root, "src/index.ts"),
-        name: `toonflowExts.${config.id}`,
+        name: `code2verseExts.${config.id}`,
         formats: ["umd"],
         fileName: () => fileName,
       },
@@ -117,11 +117,11 @@ export function createExtConfig(config: ExtMetadata, configUrl: string) {
           codeSplitting: false,
           globals: {
             ...tiptapGlobals,
-            vue: "toonflowExtHost.vue",
-            "@vue/runtime-core": "toonflowExtHost.vue",
-            "@vue/runtime-dom": "toonflowExtHost.vue",
-            "element-plus": "toonflowExtHost.elementPlus",
-            "@code2verse/i18n/vue": "toonflowExtHost.i18n",
+            vue: "code2verseExtHost.vue",
+            "@vue/runtime-core": "code2verseExtHost.vue",
+            "@vue/runtime-dom": "code2verseExtHost.vue",
+            "element-plus": "code2verseExtHost.elementPlus",
+            "@code2verse/i18n/vue": "code2verseExtHost.i18n",
           },
         },
       },

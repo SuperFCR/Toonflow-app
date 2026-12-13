@@ -222,7 +222,7 @@ export function saveSettings(update?: (current: Record<string, unknown>) => Reco
     }
     if (Object.hasOwn(savedPatch, "customProviders")) invalidateNodeModels("language");
     if (Object.hasOwn(savedPatch, "mediaProviderConfigs")) {
-      window.dispatchEvent(new Event("toonflow:provider-config-changed"));
+      window.dispatchEvent(new Event("code2verse:provider-config-changed"));
     }
     return true;
   });

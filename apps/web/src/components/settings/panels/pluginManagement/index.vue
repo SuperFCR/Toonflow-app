@@ -221,8 +221,8 @@ const refreshKey = ref(0);
 const refreshInstalled = () => {
   refreshKey.value++;
 };
-onMounted(() => window.addEventListener("toonflow:plugin-installed", refreshInstalled));
-onBeforeUnmount(() => window.removeEventListener("toonflow:plugin-installed", refreshInstalled));
+onMounted(() => window.addEventListener("code2verse:plugin-installed", refreshInstalled));
+onBeforeUnmount(() => window.removeEventListener("code2verse:plugin-installed", refreshInstalled));
 watch(
   () => [visible, activeTab.value],
   () => {
@@ -448,8 +448,8 @@ async function updatePlugin(plugin: ManagedPlugin, action: "setEnabled" | "unins
       ElMessage.success("插件已卸载");
     } else plugin.enabled = enabled;
     if (plugin.type === "node")
-      window.dispatchEvent(new CustomEvent("toonflow:plugin-installed", { detail: { type: plugin.type, name: plugin.name } }));
-    if (plugin.type === "ext") window.dispatchEvent(new CustomEvent("toonflow:ext-updated", { detail: { name: plugin.name } }));
+      window.dispatchEvent(new CustomEvent("code2verse:plugin-installed", { detail: { type: plugin.type, name: plugin.name } }));
+    if (plugin.type === "ext") window.dispatchEvent(new CustomEvent("code2verse:ext-updated", { detail: { name: plugin.name } }));
   } catch (error) {
     ElMessage.error(errorMessage(error, `${actionLabel}失败，请重试`));
   } finally {

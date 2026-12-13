@@ -14,7 +14,7 @@ let scratch: string;
 let nodes: string;
 
 const nodeSource = (name: string, version: string, body = "") =>
-  `/*! toonflowNode:${JSON.stringify({ name, version })} */\nconst host = globalThis.toonflowNodeHost;\nglobalThis.toonflowNodes = { ...globalThis.toonflowNodes };\ntoonflowNodes.${name} = { host${body ? `, ${body}` : ""} };\n`;
+  `/*! code2verseNode:${JSON.stringify({ name, version })} */\nconst host = globalThis.code2verseNodeHost;\nglobalThis.code2verseNodes = { ...globalThis.code2verseNodes };\ncode2verseNodes.${name} = { host${body ? `, ${body}` : ""} };\n`;
 
 beforeAll(async () => {
   scratch = realpathSync(mkdtempSync(join(tmpdir(), "c2d-pinned-")));

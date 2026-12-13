@@ -63,16 +63,16 @@ const fetchingFile = ref("");
 const busy = computed(() => !!fetchingFile.value || !!deletingFile.value);
 let loadRequest = 0;
 
-function refreshInstalled(event: WindowEventMap["toonflow:plugin-installed"]) {
+function refreshInstalled(event: WindowEventMap["code2verse:plugin-installed"]) {
   if (event.detail.type === "provider") void loadProviders();
 }
 onMounted(() => {
   void loadProviders();
-  window.addEventListener("toonflow:plugin-installed", refreshInstalled);
+  window.addEventListener("code2verse:plugin-installed", refreshInstalled);
 });
 onBeforeUnmount(() => {
   loadRequest++;
-  window.removeEventListener("toonflow:plugin-installed", refreshInstalled);
+  window.removeEventListener("code2verse:plugin-installed", refreshInstalled);
 });
 
 async function loadProviders() {

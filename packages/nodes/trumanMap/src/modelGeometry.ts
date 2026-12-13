@@ -190,7 +190,7 @@ export function createModelGroup(definition: ModelDefinition, signal?: AbortSign
       const batch = new InstancedMesh(first.geometry, first.material, parts.length);
       modelPartBatches.add(batch);
       batch.name = first.name;
-      batch.userData.toonflowPartNames = parts.map(part => part.name);
+      batch.userData.code2versePartNames = parts.map(part => part.name);
       parts.forEach((part, index) => batch.setMatrixAt(index, part.matrix));
       batch.instanceMatrix.needsUpdate = true;
       group.remove(...parts);

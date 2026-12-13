@@ -6,8 +6,8 @@ import { saveSettings, settings } from "@/stores/settings";
 import { defineExt, type ExtDefinition, type ExtResource } from "@code2verse/ext-scaffold/runtime";
 
 export type InstalledExtension = Omit<ExtDefinition, "load"> & { name: string; enabled: boolean; url: string; version: string; revision?: string; loadError?: string; config?: Record<string, unknown> };
-const host = window as typeof window & { toonflowExts?: Record<string, ExtDefinition> };
-Object.assign(host, { toonflowExtHost: { vue, elementPlus, i18n } });
+const host = window as typeof window & { code2verseExts?: Record<string, ExtDefinition> };
+Object.assign(host, { code2verseExtHost: { vue, elementPlus, i18n } });
 const requests = new Map<string, Promise<ExtDefinition>>();
 const scriptQueues = new Map<string, Promise<unknown>>();
 const configSaves = new Map<string, Promise<void>>();
@@ -84,7 +84,7 @@ function loadExtension(extension: InstalledExtension) {
       const response = await fetch(url.href);
       if (!response.ok) throw new Error(`扩展加载失败：${extension.displayName}（HTTP ${response.status}）`);
       const code = await response.text();
-      if (code.includes("toonflowTiptapHost")) await import("@/lib/tiptapHost");
+      if (code.includes("code2verseTiptapHost")) await import("@/lib/tiptapHost");
       if (requestedRevision !== revision) throw new Error("文件扩展已更新，请重新打开");
       return new Promise<ExtDefinition>((resolve, reject) => {
         const script = document.createElement("script");
@@ -93,13 +93,13 @@ function loadExtension(extension: InstalledExtension) {
           script.remove();
           try {
             if (requestedRevision !== revision) throw new Error("文件扩展已更新，请重新打开");
-            const definition = host.toonflowExts?.[extension.id];
+            const definition = host.code2verseExts?.[extension.id];
             if (!definition || definition.id !== extension.id) throw new Error("扩展没有导出对应组件");
             resolve(defineExt(definition));
           } catch (error) { reject(error); }
         };
         script.onerror = () => { script.remove(); reject(new Error(`扩展加载失败：${extension.displayName}`)); };
-        delete host.toonflowExts?.[extension.id];
+        delete host.code2verseExts?.[extension.id];
         document.head.append(script);
       });
     }).catch(error => { requests.delete(key); throw error; });
@@ -144,7 +144,7 @@ export function saveExtensionConfig(name: string, config: Record<string, unknown
   const snapshot = structuredClone(vue.toRaw(config));
   const saving = (configSaves.get(name) ?? Promise.resolve()).catch(() => {}).then(async () => {
     const { data } = await axios.put<{ data: Record<string, unknown> }>("/api/ext/save", { name, config: snapshot }, { headers: { "x-toonflow-workspace": "1" } });
-    window.dispatchEvent(new CustomEvent("toonflow:ext-config-updated", { detail: { name, config: data.data } }));
+    window.dispatchEvent(new CustomEvent("code2verse:ext-config-updated", { detail: { name, config: data.data } }));
   });
   configSaves.set(name, saving);
   return saving;
@@ -162,11 +162,11 @@ function configUpdated(event: Event) {
   }
 }
 
-window.addEventListener("toonflow:ext-updated", extensionsUpdated);
-window.addEventListener("toonflow:ext-config-updated", configUpdated);
+window.addEventListener("code2verse:ext-updated", extensionsUpdated);
+window.addEventListener("code2verse:ext-config-updated", configUpdated);
 import.meta.hot?.dispose(() => {
-  window.removeEventListener("toonflow:ext-updated", extensionsUpdated);
-  window.removeEventListener("toonflow:ext-config-updated", configUpdated);
+  window.removeEventListener("code2verse:ext-updated", extensionsUpdated);
+  window.removeEventListener("code2verse:ext-config-updated", configUpdated);
 });
 
 export async function resolveExtension(resource: ExtResource, id: string): Promise<ExtDefinition> {

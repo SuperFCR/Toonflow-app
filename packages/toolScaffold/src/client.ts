@@ -11,10 +11,10 @@ export type { BrowserAsrState, BrowserAsrResult, BrowserAsrError, BrowserAsrOpti
 
 type ToolRenderer = { name: string; tools: string[]; url: string };
 const toolWindow = window as typeof window & {
-  toonflowToolHost?: { vue: typeof vueRuntime; elementPlus: typeof elementPlusRuntime; axios: typeof axios; formCreate: typeof formCreate; i18n: { createTranslator: typeof createTranslator } };
-  toonflowToolViews?: Record<string, Record<string, Component>>;
+  code2verseToolHost?: { vue: typeof vueRuntime; elementPlus: typeof elementPlusRuntime; axios: typeof axios; formCreate: typeof formCreate; i18n: { createTranslator: typeof createTranslator } };
+  code2verseToolViews?: Record<string, Record<string, Component>>;
 };
-toolWindow.toonflowToolHost = { vue: vueRuntime, elementPlus: elementPlusRuntime, axios, formCreate, i18n: { createTranslator } };
+toolWindow.code2verseToolHost = { vue: vueRuntime, elementPlus: elementPlusRuntime, axios, formCreate, i18n: { createTranslator } };
 const componentLoads = new Map<string, { pending: Promise<Record<string, Component>>; components: Map<string, Component> }>();
 let rendererRequest: Promise<ToolRenderer[]> | undefined;
 
@@ -55,7 +55,7 @@ export async function loadToolComponent(toolName: string): Promise<Component | u
       script.src = renderer.url;
       script.onload = () => {
         script.remove();
-        const components = toolWindow.toonflowToolViews?.[renderer.name];
+        const components = toolWindow.code2verseToolViews?.[renderer.name];
         if (!components || typeof components !== "object") reject(new Error(`工具包未导出界面：${renderer.name}`));
         else resolve(components);
       };

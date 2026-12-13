@@ -119,11 +119,11 @@ const editor = new Editor({
 });
 ```
 
-共享模块包括 `@tiptap/core`、`@tiptap/vue-3`、`@tiptap/starter-kit`、`@tiptap/markdown`，以及 `extension-find-and-replace`、`extension-highlight`、`extension-image`、`extension-list`、`extension-subscript`、`extension-superscript`、`extension-table`、`extension-text-align`（均为 `@tiptap/` 前缀）；还包括 `@tiptap/pm/model`、`@tiptap/pm/state`、`@tiptap/pm/view`、`marked` 和 `dompurify`。构建产物引用 `window.toonflowTiptapHost` 中对应的依赖，不重复打包这些实现。
+共享模块包括 `@tiptap/core`、`@tiptap/vue-3`、`@tiptap/starter-kit`、`@tiptap/markdown`，以及 `extension-find-and-replace`、`extension-highlight`、`extension-image`、`extension-list`、`extension-subscript`、`extension-superscript`、`extension-table`、`extension-text-align`（均为 `@tiptap/` 前缀）；还包括 `@tiptap/pm/model`、`@tiptap/pm/state`、`@tiptap/pm/view`、`marked` 和 `dompurify`。构建产物引用 `window.code2verseTiptapHost` 中对应的依赖，不重复打包这些实现。
 
 Tiptap 统一使用具名导入，例如 `{ StarterKit }`、`{ Image }`、`{ Highlight }`、`{ Superscript }`、`{ Subscript }`、`{ TextAlign }`、`{ FindAndReplace }`。当前 Vite 8 UMD 的默认导入会取整个外部模块对象，不能用于这些共享模块；DOMPurify 单独共享默认函数，继续使用 `import DOMPurify from "dompurify"`。无需启用影响所有依赖的旧版 CJS 兼容开关。
 
-宿主先检查 UMD 是否引用 `toonflowTiptapHost`，仅在需要时动态加载共享依赖，后续复用同一个 ES 模块；普通图片、视频或纯文本插件不会因此预载 Tiptap。组件的挂载、销毁、隐藏状态、正文更新和文件保存仍由各包管理。使用共享依赖的产物需要配套宿主版本。
+宿主先检查 UMD 是否引用 `code2verseTiptapHost`，仅在需要时动态加载共享依赖，后续复用同一个 ES 模块；普通图片、视频或纯文本插件不会因此预载 Tiptap。组件的挂载、销毁、隐藏状态、正文更新和文件保存仍由各包管理。使用共享依赖的产物需要配套宿主版本。
 
 ## 独立构建与开发
 
@@ -138,19 +138,19 @@ export default createExtConfig(metadata, import.meta.url);
 
 声明文件不导入组件，避免配置打包器提前解析 Vue 文件。每次重建重新读取声明及其依赖，后缀、图标与设置变更会同步进入 UMD 元数据；修改扩展 ID 后须重启构建。
 
-产物为 `build/ext/<name>.ext.js`，例如 ID `ext-image` 对应 `build/ext/image.ext.js`。文件名去掉 ID 的 `ext-` 前缀，使用小驼峰；包内保留原 ID，已有配置和插件身份不变。产物包含 `toonflowExt` JSON 元数据注释、版本、说明文档和自动注入的组件样式。产物仍使用 UMD 模块格式，导出 `window.toonflowExts[id]`，结构为 `ExtDefinition`；`.ext.js` 是扩展插件的文件类型标识。Vue、Element Plus 与宿主语言状态由宿主共享：
+产物为 `build/ext/<name>.ext.js`，例如 ID `ext-image` 对应 `build/ext/image.ext.js`。文件名去掉 ID 的 `ext-` 前缀，使用小驼峰；包内保留原 ID，已有配置和插件身份不变。产物包含 `code2verseExt` JSON 元数据注释、版本、说明文档和自动注入的组件样式。产物仍使用 UMD 模块格式，导出 `window.code2verseExts[id]`，结构为 `ExtDefinition`；`.ext.js` 是扩展插件的文件类型标识。Vue、Element Plus 与宿主语言状态由宿主共享：
 
 ```ts
 import * as vue from "vue";
 import * as elementPlus from "element-plus";
 import * as i18n from "@code2verse/i18n/vue";
 
-Object.assign(window, { toonflowExtHost: { vue, elementPlus, i18n } });
+Object.assign(window, { code2verseExtHost: { vue, elementPlus, i18n } });
 ```
 
 运行时使用 `@code2verse/ext-scaffold/runtime`；构建配置使用 `@code2verse/ext-scaffold`，避免把 Vite 与文件系统代码打包到浏览器。Element Plus 的基础样式由宿主加载，扩展自身的组件样式会打入产物。
 
-安装、导出与新构建统一使用 `.ext.js`。已有 `ext-<name>.umd.js` 保持兼容，新旧文件并存时优先加载 `.ext.js`，只展示一个扩展；读取和启动不会删除旧文件。安装前同时检查元数据 ID、脚本语法与实际导出，不要求无宿主依赖的扩展引用 `toonflowExtHost`，也不使用字符串中的示例判断脚本类型。
+安装、导出与新构建统一使用 `.ext.js`。已有 `ext-<name>.umd.js` 保持兼容，新旧文件并存时优先加载 `.ext.js`，只展示一个扩展；读取和启动不会删除旧文件。安装前同时检查元数据 ID、脚本语法与实际导出，不要求无宿主依赖的扩展引用 `code2verseExtHost`，也不使用字符串中的示例判断脚本类型。
 
 `bun run --cwd packages/ext/myEditor dev` 持续构建，并把产物原子替换到 `data/ext/`，供本机插件管理与文档宿主读取。`NODE_ENV=dev` 或 `--mode development` 的单次构建同样同步；生产构建只输出 `build/ext/`。
 

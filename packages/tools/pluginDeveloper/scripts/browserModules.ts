@@ -59,12 +59,12 @@ export async function browserModules(optionalInputPaths: string[] = []): Promise
   const nodeOutput = nodeConfig.build!.rolldownOptions!.output as { globals: Record<string, string> };
   const nodeGlobals = nodeOutput.globals;
   const toolGlobals = {
-    vue: "toonflowToolHost.vue",
-    "@vue/runtime-core": "toonflowToolHost.vue",
-    "@vue/runtime-dom": "toonflowToolHost.vue",
-    "element-plus": "toonflowToolHost.elementPlus",
-    axios: "toonflowToolHost.axios",
-    "@form-create/element-ui": "toonflowToolHost.formCreate",
+    vue: "code2verseToolHost.vue",
+    "@vue/runtime-core": "code2verseToolHost.vue",
+    "@vue/runtime-dom": "code2verseToolHost.vue",
+    "element-plus": "code2verseToolHost.elementPlus",
+    axios: "code2verseToolHost.axios",
+    "@form-create/element-ui": "code2verseToolHost.formCreate",
   };
 
   function entry(entries: Record<string, string>, pkg: BrowserPackage, subpath: string, source: string) {
@@ -150,7 +150,7 @@ export async function browserModules(optionalInputPaths: string[] = []): Promise
       const name = `node_modules/@code2verse/browserModules/style${id}.js`;
       styles.set(item.fileName, name);
       // ACT: 每份样式只保留一个有副作用的 ESM；共享组件按实际引用导入，不重复携带整包 CSS。
-      files[name] = encoder.encode(`if(typeof document!=="undefined"&&!document.querySelector('style[data-toonflow-sdk="${id}"]')){const style=document.createElement("style");style.dataset.toonflowSdk=${JSON.stringify(id)};style.textContent=${JSON.stringify(css)};document.head.append(style);}`);
+      files[name] = encoder.encode(`if(typeof document!=="undefined"&&!document.querySelector('style[data-code2verse-sdk="${id}"]')){const style=document.createElement("style");style.dataset.code2verseSdk=${JSON.stringify(id)};style.textContent=${JSON.stringify(css)};document.head.append(style);}`);
     }
     for (const item of output) {
       if (item.type === "asset") {

@@ -2,7 +2,7 @@ type ModelType = "language" | "media";
 type CatalogEntry = { models?: unknown[]; pending?: Promise<unknown[]>; expires: number };
 type CatalogState = { entries: Map<ModelType, CatalogEntry>; listeners: Set<(type: ModelType) => void> };
 
-const catalogKey = Symbol.for("toonflow.modelCatalog.v1");
+const catalogKey = Symbol.for("code2verse.modelCatalog.v1");
 const catalogHost = globalThis as typeof globalThis & { [catalogKey]?: CatalogState };
 const catalogLifetime = 30000;
 // ACT: 独立节点 UMD 与宿主共用一份目录；只在读取、重新激活页面时检查有效期，不后台轮询。
@@ -18,14 +18,14 @@ function createCatalog(): CatalogState {
       }
     };
     const invalidate = (event: Event) => {
-      if (event.type === "toonflow:plugin-installed" && (event as CustomEvent<{ type?: string }>).detail?.type !== "provider") return;
+      if (event.type === "code2verse:plugin-installed" && (event as CustomEvent<{ type?: string }>).detail?.type !== "provider") return;
       invalidateNodeModels("language");
       invalidateNodeModels("media");
     };
     window.addEventListener("focus", refresh);
     document.addEventListener("visibilitychange", refresh);
-    window.addEventListener("toonflow:provider-config-changed", invalidate);
-    window.addEventListener("toonflow:plugin-installed", invalidate);
+    window.addEventListener("code2verse:provider-config-changed", invalidate);
+    window.addEventListener("code2verse:plugin-installed", invalidate);
   }
   return state;
 }

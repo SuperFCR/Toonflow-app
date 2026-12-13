@@ -48,14 +48,14 @@ export async function createToolConfig(
   let clientBanner = "";
   const componentEntries = Object.entries(components ?? {});
   if (componentEntries.length) {
-    const entryId = "\0toonflowToolClient";
+    const entryId = "\0code2verseToolClient";
     const clientResult = await build({
       configFile: false,
       root,
       css: { postcss: postcssConfig },
       plugins: [...(options.clientPlugins ?? []), pluginI18n(root), vue(), {
         name: "toolClientEntry",
-        resolveId(id) { return id === "virtual:toonflowToolClient" ? entryId : undefined; },
+        resolveId(id) { return id === "virtual:code2verseToolClient" ? entryId : undefined; },
         load(id) {
           if (id !== entryId) return;
           const imports = componentEntries.map(([, entry], index) =>
@@ -70,24 +70,24 @@ export async function createToolConfig(
         assetsInlineLimit: Number.MAX_SAFE_INTEGER,
         cssCodeSplit: false,
         lib: {
-          entry: "virtual:toonflowToolClient",
-          name: `toonflowToolViews.${metadata.name}`,
+          entry: "virtual:code2verseToolClient",
+          name: `code2verseToolViews.${metadata.name}`,
           formats: ["umd"],
           fileName: () => `${metadata.name}.client.js`,
         },
         rolldownOptions: {
-          input: "virtual:toonflowToolClient",
+          input: "virtual:code2verseToolClient",
           external: ["vue", "@vue/runtime-core", "@vue/runtime-dom", "element-plus", "axios", "@form-create/element-ui"],
           output: {
             exports: "default",
             globals: {
-              vue: "toonflowToolHost.vue",
-              "@vue/runtime-core": "toonflowToolHost.vue",
-              "@vue/runtime-dom": "toonflowToolHost.vue",
-              "element-plus": "toonflowToolHost.elementPlus",
-              axios: "toonflowToolHost.axios",
-              "@form-create/element-ui": "toonflowToolHost.formCreate",
-              "toonflow:i18n": "toonflowToolHost.i18n",
+              vue: "code2verseToolHost.vue",
+              "@vue/runtime-core": "code2verseToolHost.vue",
+              "@vue/runtime-dom": "code2verseToolHost.vue",
+              "element-plus": "code2verseToolHost.elementPlus",
+              axios: "code2verseToolHost.axios",
+              "@form-create/element-ui": "code2verseToolHost.formCreate",
+              "code2verse:i18n": "code2verseToolHost.i18n",
             },
           },
         },
@@ -101,7 +101,7 @@ export async function createToolConfig(
     const css = output.filter(item => item.type === "asset").map(item =>
       typeof item.source === "string" ? item.source : new TextDecoder().decode(item.source)).join("\n");
     const clientJson = JSON.stringify({ code: chunks[0]!.code, css }).replaceAll("/", "\\u002f");
-    clientBanner = `/*! toonflowToolClient:${clientJson} */\n`;
+    clientBanner = `/*! code2verseToolClient:${clientJson} */\n`;
   }
   const result = await Bun.build({
     plugins: [{
@@ -110,7 +110,7 @@ export async function createToolConfig(
         // ACT: Bun 1.3 的 external 会保留原始路径，用虚拟转发模块保证产物引用宿主。
         build.onResolve({ filter: /^zod$/ }, () => ({ path: "zod", namespace: "toolHost" }));
         build.onLoad({ filter: /^zod$/, namespace: "toolHost" }, () => ({
-          contents: 'module.exports = require("toonflow:tool-zod");',
+          contents: 'module.exports = require("code2verse:tool-zod");',
           loader: "js",
         }));
       },
@@ -120,7 +120,7 @@ export async function createToolConfig(
         // 服务端代码 import { t } from "@code2verse/i18n" 时，使用工具自带字典，按当前请求语言翻译。
         build.onResolve({ filter: /^@code2verse\/i18n$/ }, () => ({ path: "i18n", namespace: "toolI18n" }));
         build.onLoad({ filter: /^i18n$/, namespace: "toolI18n" }, async () => ({
-          contents: `module.exports = require("toonflow:tool-i18n").createTranslator(${JSON.stringify((await readPluginCatalogs(root))?.catalogs ?? {})});`,
+          contents: `module.exports = require("code2verse:tool-i18n").createTranslator(${JSON.stringify((await readPluginCatalogs(root))?.catalogs ?? {})});`,
           loader: "js",
         }));
       },
@@ -141,7 +141,7 @@ export async function createToolConfig(
     target: "bun",
     format: "esm",
     packages: "bundle",
-    external: ["toonflow:tool-zod", "toonflow:tool-i18n"],
+    external: ["code2verse:tool-zod", "code2verse:tool-i18n"],
     minify: true,
     tsconfig: options.tsconfig,
   });
@@ -149,7 +149,7 @@ export async function createToolConfig(
   if (result.outputs.length !== 1) throw new Error(`工具必须构建为单个脚本，不能包含未内联的资源：${metadata.name}`);
   // Bun 会把 @bun 标记放在 banner 前，构建完成后再写入首行元数据。
   const builtPath = resolve(outDir, fileName);
-  await write(builtPath, `/*! toonflowTool:${metadataJson} */\n${clientBanner}${await result.outputs[0].text()}`);
+  await write(builtPath, `/*! code2verseTool:${metadataJson} */\n${clientBanner}${await result.outputs[0].text()}`);
   if (options.syncToData ?? process.env.NODE_ENV === "dev") {
     await mkdir(dataDir, { recursive: true });
     // ACT: Windows 的 bun --watch 占用已加载模块，开发同步直接复制覆盖，不使用 rename。

@@ -17,8 +17,8 @@ type RegisteredNodeTool = NodeToolInfo & Pick<NodeToolDefinition, "execute">;
 type NodeToolsIndex = { nodes: Map<string, Map<string, RegisteredNodeTool>>; version: number };
 
 // 共享 Vue Flow 实例上的注册表供各 UMD 访问，不进入画布 JSON。
-const nodeToolsKey = Symbol.for("toonflow.nodeTools");
-const nodeToolsIndexKey = Symbol.for("toonflow.nodeToolsIndex");
+const nodeToolsKey = Symbol.for("code2verse.nodeTools");
+const nodeToolsIndexKey = Symbol.for("code2verse.nodeToolsIndex");
 
 function getRegistry(flow: ReturnType<typeof useVueFlow>) {
   const host = flow as typeof flow & {

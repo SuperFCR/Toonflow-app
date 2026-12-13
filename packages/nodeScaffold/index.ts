@@ -10,23 +10,23 @@ import { z } from "zod";
 import postcssConfig from "../../postcss.config.ts";
 
 const tiptapGlobals = {
-  "@tiptap/core": "toonflowTiptapHost.core",
-  "@tiptap/vue-3": "toonflowTiptapHost.vue3",
-  "@tiptap/starter-kit": "toonflowTiptapHost.starterKit",
-  "@tiptap/markdown": "toonflowTiptapHost.markdown",
-  "@tiptap/extension-find-and-replace": "toonflowTiptapHost.findAndReplace",
-  "@tiptap/extension-highlight": "toonflowTiptapHost.highlight",
-  "@tiptap/extension-image": "toonflowTiptapHost.image",
-  "@tiptap/extension-list": "toonflowTiptapHost.list",
-  "@tiptap/extension-subscript": "toonflowTiptapHost.subscript",
-  "@tiptap/extension-superscript": "toonflowTiptapHost.superscript",
-  "@tiptap/extension-table": "toonflowTiptapHost.table",
-  "@tiptap/extension-text-align": "toonflowTiptapHost.textAlign",
-  "@tiptap/pm/model": "toonflowTiptapHost.model",
-  "@tiptap/pm/state": "toonflowTiptapHost.state",
-  "@tiptap/pm/view": "toonflowTiptapHost.view",
-  "marked": "toonflowTiptapHost.marked",
-  "dompurify": "toonflowTiptapHost.dompurify",
+  "@tiptap/core": "code2verseTiptapHost.core",
+  "@tiptap/vue-3": "code2verseTiptapHost.vue3",
+  "@tiptap/starter-kit": "code2verseTiptapHost.starterKit",
+  "@tiptap/markdown": "code2verseTiptapHost.markdown",
+  "@tiptap/extension-find-and-replace": "code2verseTiptapHost.findAndReplace",
+  "@tiptap/extension-highlight": "code2verseTiptapHost.highlight",
+  "@tiptap/extension-image": "code2verseTiptapHost.image",
+  "@tiptap/extension-list": "code2verseTiptapHost.list",
+  "@tiptap/extension-subscript": "code2verseTiptapHost.subscript",
+  "@tiptap/extension-superscript": "code2verseTiptapHost.superscript",
+  "@tiptap/extension-table": "code2verseTiptapHost.table",
+  "@tiptap/extension-text-align": "code2verseTiptapHost.textAlign",
+  "@tiptap/pm/model": "code2verseTiptapHost.model",
+  "@tiptap/pm/state": "code2verseTiptapHost.state",
+  "@tiptap/pm/view": "code2verseTiptapHost.view",
+  "marked": "code2verseTiptapHost.marked",
+  "dompurify": "code2verseTiptapHost.dompurify",
 };
 
 export interface NodeConfig {
@@ -96,7 +96,7 @@ export function createNodeConfig(config: NodeConfig, configUrl: string, options:
             const toolPath = resolve(root, config.serverTool);
             this.addWatchFile(toolPath);
             serverTool = await readFile(toolPath, "utf8");
-            const toolHeader = serverTool.match(/^\/\*! toonflowTool:([^\r\n]*) \*\/(?:\r?\n|$)/)?.[1];
+            const toolHeader = serverTool.match(/^\/\*! code2verseTool:([^\r\n]*) \*\/(?:\r?\n|$)/)?.[1];
             const toolMetadata = toolHeader && JSON.parse(toolHeader);
             if (!toolMetadata || toolMetadata.name !== nodeName || Buffer.byteLength(serverTool, "utf8") > 20 * 1024 * 1024) {
               throw new Error(`节点配套服务必须是同名且不超过 20 MB 的已构建工具：${nodeName}`);
@@ -104,7 +104,7 @@ export function createNodeConfig(config: NodeConfig, configUrl: string, options:
             if (toolMetadata.localModels !== undefined) localModels = mergeLocalModelDeclarations(localModels, toolMetadata.localModels);
           }
           // 压缩后再写入，防止元数据注释被移除。
-          chunk.code = `/*! toonflowNode:${JSON.stringify({ ...metadata, localModels, version, readme, ...(serverTool ? { serverTool } : {}) }).replaceAll("/", "\\u002f")} */\n${chunk.code}`;
+          chunk.code = `/*! code2verseNode:${JSON.stringify({ ...metadata, localModels, version, readme, ...(serverTool ? { serverTool } : {}) }).replaceAll("/", "\\u002f")} */\n${chunk.code}`;
           if (Buffer.byteLength(chunk.code, "utf8") > 20 * 1024 * 1024) throw new Error(`节点与配套服务合计不能超过 20 MB：${nodeName}`);
         },
         async writeBundle() {
@@ -130,7 +130,7 @@ export function createNodeConfig(config: NodeConfig, configUrl: string, options:
       cssCodeSplit: true,
       lib: {
         entry: resolve(root, "src/index.vue"),
-        name: `toonflowNodes.${nodeName}`,
+        name: `code2verseNodes.${nodeName}`,
         formats: ["umd"],
         fileName: () => fileName,
       },
@@ -140,16 +140,16 @@ export function createNodeConfig(config: NodeConfig, configUrl: string, options:
           exports: "default",
           globals: {
             ...tiptapGlobals,
-            vue: "toonflowNodeHost.vue",
-            "@vue/runtime-core": "toonflowNodeHost.vue",
-            "@vue/runtime-dom": "toonflowNodeHost.vue",
-            "@vue-flow/core": "toonflowNodeHost.vueFlow",
-            "element-plus": "toonflowNodeHost.elementPlus",
-            three: "toonflowNodeHost.three",
-            "@code2verse/model-icons": "toonflowNodeHost.modelIcons",
-            "@earendil-works/pi-agent-core": "toonflowNodeHost.ai",
-            "@earendil-works/pi-ai": "toonflowNodeHost.ai",
-            "toonflow:i18n": "toonflowNodeHost.i18n",
+            vue: "code2verseNodeHost.vue",
+            "@vue/runtime-core": "code2verseNodeHost.vue",
+            "@vue/runtime-dom": "code2verseNodeHost.vue",
+            "@vue-flow/core": "code2verseNodeHost.vueFlow",
+            "element-plus": "code2verseNodeHost.elementPlus",
+            three: "code2verseNodeHost.three",
+            "@code2verse/model-icons": "code2verseNodeHost.modelIcons",
+            "@earendil-works/pi-agent-core": "code2verseNodeHost.ai",
+            "@earendil-works/pi-ai": "code2verseNodeHost.ai",
+            "code2verse:i18n": "code2verseNodeHost.i18n",
           },
         },
       },

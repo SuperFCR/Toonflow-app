@@ -8,7 +8,7 @@ export type PluginInstallType = keyof typeof pluginTypeLabels;
 
 declare global {
   interface WindowEventMap {
-    "toonflow:plugin-installed": CustomEvent<{ type: PluginInstallType; name: string }>;
+    "code2verse:plugin-installed": CustomEvent<{ type: PluginInstallType; name: string }>;
   }
 }
 

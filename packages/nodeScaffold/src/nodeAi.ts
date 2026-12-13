@@ -115,7 +115,7 @@ type MediaPriceCache = {
   prices: Map<string, { expires: number; fresh?: boolean; value: Promise<NodeMediaPrice | null> }>;
   requestedAt: Map<string, number>;
 };
-const mediaPriceCacheKey = Symbol.for("toonflow.nodeMediaPrices");
+const mediaPriceCacheKey = Symbol.for("code2verse.nodeMediaPrices");
 const mediaPriceCacheHost = globalThis as typeof globalThis & { [mediaPriceCacheKey]?: MediaPriceCache };
 const mediaPriceCache = mediaPriceCacheHost[mediaPriceCacheKey] ??= (() => {
   const cache: MediaPriceCache = { prices: new Map(), requestedAt: new Map() };
@@ -144,7 +144,7 @@ export type NodeMediaTaskOptions = {
   isCancelled?: () => boolean;
 };
 type PendingMediaTask = { directory: string; failedAt?: number; resume?: boolean; onStatus?: NodeMediaTaskOptions["onStatus"]; finish: (result: MediaTaskResult) => void; fail: (error: unknown) => void };
-const mediaTasksKey = Symbol.for("toonflow.nodeMediaTasks.v2");
+const mediaTasksKey = Symbol.for("code2verse.nodeMediaTasks.v2");
 const mediaTasksHost = globalThis as typeof globalThis & { [mediaTasksKey]?: ReturnType<typeof createMediaTasks> };
 // ACT: 图片、视频等独立 UMD 共用短轮询；每批最多 100 项，不按节点占用长连接。
 const mediaTasks = mediaTasksHost[mediaTasksKey] ??= createMediaTasks();

@@ -135,8 +135,8 @@ export function useMcpControl() {
               });
               invalidateNodeModels("media");
             }
-            window.dispatchEvent(new CustomEvent("toonflow:plugin-installed", { detail: { type, name: typeof name === "string" ? name : "" } }));
-            if (type === "ext" && typeof name === "string") window.dispatchEvent(new CustomEvent("toonflow:ext-updated", { detail: { name } }));
+            window.dispatchEvent(new CustomEvent("code2verse:plugin-installed", { detail: { type, name: typeof name === "string" ? name : "" } }));
+            if (type === "ext" && typeof name === "string") window.dispatchEvent(new CustomEvent("code2verse:ext-updated", { detail: { name } }));
             result = { refreshed: true };
           } else if (request.name === "openProject") {
             const directory = request.args.directory;

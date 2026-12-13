@@ -16,7 +16,11 @@ const { z } = zod;
 Bun.plugin({
   name: "toolHost",
   setup(build) {
+    build.module("code2verse:tool-zod", () => ({ exports: zod, loader: "object" }));
+    build.module("code2verse:tool-i18n", () => ({ exports: { createTranslator }, loader: "object" }));
+    // 兼容旧版手动安装 .tool.js 插件引用的 toonflow:tool-zod 虚拟模块
     build.module("toonflow:tool-zod", () => ({ exports: zod, loader: "object" }));
+    // 兼容旧版手动安装 .tool.js 插件引用的 toonflow:tool-i18n 虚拟模块
     build.module("toonflow:tool-i18n", () => ({ exports: { createTranslator }, loader: "object" }));
   },
 });
@@ -26,7 +30,8 @@ export const toolsDirectory = resolve(dirname(conf.path), "tools");
 export function parseTool(source: string, name: string) {
   let metadata: zod.infer<typeof toolMetadataSchema>;
   try {
-    const header = source.match(/^\/\*! toonflowTool:([^\r\n]*) \*\/(?:\r?\n|$)/)?.[1];
+    // 兼容读取旧版已安装工具文件头的 toonflowTool 元数据标记
+    const header = source.match(/^\/\*! (?:code2verseTool|toonflowTool):([^\r\n]*) \*\/(?:\r?\n|$)/)?.[1];
     metadata = toolMetadataSchema.parse(JSON.parse(header ?? ""));
     if (metadata.name !== name) throw new Error("name");
   } catch {
@@ -39,9 +44,11 @@ export function parseTool(source: string, name: string) {
 
 function parseToolClient(source: string) {
   const line = source.split(/\r?\n/, 2)[1];
-  if (!line?.startsWith("/*! toonflowToolClient:")) return;
+  // 兼容读取旧版已安装工具客户端文件头的 toonflowToolClient 标记
+  if (!line?.startsWith("/*! code2verseToolClient:") && !line?.startsWith("/*! toonflowToolClient:")) return;
   try {
-    const data = line.match(/^\/\*! toonflowToolClient:([^\r\n]*) \*\/$/)?.[1];
+    // 兼容解析旧版已安装工具客户端文件头的 toonflowToolClient 内容
+    const data = line.match(/^\/\*! (?:code2verseToolClient|toonflowToolClient):([^\r\n]*) \*\/$/)?.[1];
     const client = z.strictObject({ code: z.string().min(1).refine(code => !!code.trim()), css: z.string() }).parse(JSON.parse(data ?? ""));
     new Bun.Transpiler({ loader: "js" }).scan(client.code);
     return client;

@@ -127,7 +127,7 @@ try {
           });
           builder.onResolve({ filter: /.*/ }, async args => {
             if (isBuiltin(args.path)) return { path: args.path, external: true };
-            if (args.path === "toonflow:tool-zod") return { path: args.path, external: true };
+            if (args.path === "code2verse:tool-zod") return { path: args.path, external: true };
             const path = Bun.resolveSync(args.path, args.resolveDir || (args.importer ? dirname(args.importer) : root));
             return { path: await allowedPath(path) };
           });

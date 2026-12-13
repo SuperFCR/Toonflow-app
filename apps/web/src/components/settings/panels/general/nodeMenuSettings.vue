@@ -383,17 +383,17 @@ async function loadNodes() {
   }
 }
 
-function refreshInstalled(event: WindowEventMap["toonflow:plugin-installed"]) {
+function refreshInstalled(event: WindowEventMap["code2verse:plugin-installed"]) {
   if (event.detail.type === "node") void loadNodes();
 }
 
 onMounted(() => {
   void loadNodes();
-  window.addEventListener("toonflow:plugin-installed", refreshInstalled);
+  window.addEventListener("code2verse:plugin-installed", refreshInstalled);
 });
 onBeforeUnmount(() => {
   loadRequest++;
-  window.removeEventListener("toonflow:plugin-installed", refreshInstalled);
+  window.removeEventListener("code2verse:plugin-installed", refreshInstalled);
 });
 </script>
 

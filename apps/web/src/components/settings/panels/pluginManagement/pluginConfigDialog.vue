@@ -49,7 +49,7 @@ async function saveConfig() {
       if (data.code !== 200) throw new Error(data.message || "保存插件配置失败");
       plugin.config = data.data;
     }
-    if (plugin.type === "node") window.dispatchEvent(new Event("toonflow:node-config-updated"));
+    if (plugin.type === "node") window.dispatchEvent(new Event("code2verse:node-config-updated"));
     visible.value = false;
     ElMessage.success("插件配置已保存");
   } catch (error) {

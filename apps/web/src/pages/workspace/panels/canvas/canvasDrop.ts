@@ -6,7 +6,7 @@ import type { NodeOutput } from "@code2verse/nodes-scaffold/values";
 import useWorkspaceFiles from "@/lib/workspaceFiles";
 import { getMediaMimeType, mediaMimeTypes } from "@code2verse/node-shared/mediaTypes";
 
-const assetDragType = "application/toonflow-asset";
+const assetDragType = "application/code2verse-asset";
 const fileMimeTypes: Record<string, string> = {
   ...mediaMimeTypes,
   txt: "text/plain", md: "text/markdown", markdown: "text/markdown", csv: "text/csv", log: "text/plain",

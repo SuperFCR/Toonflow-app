@@ -591,7 +591,7 @@ async function performFileAction(currentDirectory: string, action: "copy" | "ren
   await executeFileAction(action, { key: path, path, name: path.split(/[\\/]/).at(-1)!, type: entryType }, target);
   refreshFileTree();
 }
-window.addEventListener("toonflow:ext-updated", refreshExtensions);
+window.addEventListener("code2verse:ext-updated", refreshExtensions);
 function beforeUnload(event: BeforeUnloadEvent) {
   saveLayout();
   if (![...sessions.values()].some(session => session.context.dirty)) return;
@@ -651,7 +651,7 @@ window.addEventListener("keydown", onDocumentKeydown, true);
 onActivated(() => { active.value = true; for (const session of uniqueSessions()) session.context.active = true; refreshDocuments(true); refreshFileTree(); });
 onDeactivated(() => { active.value = false; refreshQueue.clear(); visibleSessions.clear(); for (const session of uniqueSessions()) session.context.active = false; });
 onBeforeUnmount(() => {
-  window.removeEventListener("toonflow:ext-updated", refreshExtensions);
+  window.removeEventListener("code2verse:ext-updated", refreshExtensions);
   window.removeEventListener("beforeunload", beforeUnload);
   window.removeEventListener("focus", onWindowFocus);
   window.removeEventListener("keydown", onDocumentKeydown, true);
@@ -675,7 +675,7 @@ defineExpose({ ready, flushSave, cancelSave, getDocument, openDocument, writeDoc
   overflow: hidden;
   background: var(--el-bg-color);
   .documentLayout { width: 100%; height: 100%; border-top: 1px solid var(--el-border-color); }
-  .dockviewToonflow {
+  .dockviewCode2Verse {
     --dv-background-color: var(--el-bg-color);
     --dv-group-view-background-color: var(--el-bg-color);
     --dv-tabs-and-actions-container-background-color: var(--el-fill-color-light);

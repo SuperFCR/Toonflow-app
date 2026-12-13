@@ -90,7 +90,7 @@ const plugin: ToolPlugin = {
           const previous = artifacts.get(reference);
           // 官方wrapper会拒绝Math.random等环境输入、核对构建选项/限制并检查取消；命中仅复用同一GLB。
           const evaluator = runtime.cache.createCachedEvaluatorPort({ render: evaluateKiln }, {
-            identity: () => "toonflowKiln1.6.0:strict:instanceOff",
+            identity: () => "code2verseKiln1.6.0:strict:instanceOff",
             cache: {
               async get(key) {
                 const artifact = artifacts.get(reference);

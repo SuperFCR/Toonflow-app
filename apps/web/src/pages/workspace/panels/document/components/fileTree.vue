@@ -152,7 +152,7 @@ const clipboard = shallowRef<{ directory: string; items: FileTreeItem[]; cut: bo
 const dragged = shallowRef<typeof clipboard.value>();
 const draggedKey = ref<string>();
 const dropTargetKey = ref<string>();
-const treeDragType = "application/x-toonflow-file-tree";
+const treeDragType = "application/x-code2verse-file-tree";
 let expandTimer: ReturnType<typeof setTimeout> | undefined;
 const multiple = ref(false);
 const checkedItems = shallowRef<FileTreeItem[]>([]);

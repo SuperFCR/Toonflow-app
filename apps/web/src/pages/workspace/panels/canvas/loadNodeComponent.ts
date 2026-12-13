@@ -17,7 +17,7 @@ type NodeComponent = Exclude<NodeTypesObject[string], string>;
 const components = shallowReactive(new Map<string, NodeComponent>());
 const requests = new Map<string, Promise<NodeComponent>>();
 // 节点 UMD 脚本从这里取宿主共享的运行时；画布与白模预演都经此加载节点。
-(window as typeof window & { toonflowNodeHost?: unknown }).toonflowNodeHost = {
+(window as typeof window & { code2verseNodeHost?: unknown }).code2verseNodeHost = {
   vue: vueRuntime, vueFlow: vueFlowRuntime, elementPlus: elementPlusRuntime, three: threeRuntime, modelIcons, ai: { runAgentLoop, createAssistantMessageEventStream },
   i18n: { createTranslator },
 };
@@ -30,8 +30,8 @@ export function getNodeIcon(type?: string): Component | undefined {
 export function loadNodeComponent(name: string, url: string, force = false): Promise<NodeComponent> {
   const pending = requests.get(name);
   if (pending) return pending;
-  const nodeWindow = window as typeof window & { toonflowNodes?: NodeTypesObject };
-  const cached = components.get(name) ?? (Object.hasOwn(nodeWindow.toonflowNodes ?? {}, name) ? nodeWindow.toonflowNodes?.[name] : undefined);
+  const nodeWindow = window as typeof window & { code2verseNodes?: NodeTypesObject };
+  const cached = components.get(name) ?? (Object.hasOwn(nodeWindow.code2verseNodes ?? {}, name) ? nodeWindow.code2verseNodes?.[name] : undefined);
   if (!force && cached && (typeof cached === "object" || typeof cached === "function")) {
     components.set(name, cached);
     return Promise.resolve(cached);
@@ -43,15 +43,15 @@ export function loadNodeComponent(name: string, url: string, force = false): Pro
     const response = await fetch(scriptUrl);
     if (!response.ok) throw new Error(`节点脚本加载失败（HTTP ${response.status}）`);
     const code = await response.text();
-    if (code.includes("toonflowTiptapHost")) await import("@/lib/tiptapHost");
+    if (code.includes("code2verseTiptapHost")) await import("@/lib/tiptapHost");
     return new Promise<NodeComponent>((resolve, reject) => {
-      delete nodeWindow.toonflowNodes?.[name];
+      delete nodeWindow.code2verseNodes?.[name];
       const script = document.createElement("script");
       script.src = scriptUrl;
       script.onload = () => {
         script.remove();
-        const component = nodeWindow.toonflowNodes?.[name];
-        if (!Object.hasOwn(nodeWindow.toonflowNodes ?? {}, name) || !component || (typeof component !== "object" && typeof component !== "function")) {
+        const component = nodeWindow.code2verseNodes?.[name];
+        if (!Object.hasOwn(nodeWindow.code2verseNodes ?? {}, name) || !component || (typeof component !== "object" && typeof component !== "function")) {
           reject(new Error(`节点脚本未导出 ${name} 组件`));
           return;
         }
@@ -59,7 +59,7 @@ export function loadNodeComponent(name: string, url: string, force = false): Pro
       };
       script.onerror = () => {
         script.remove();
-        delete nodeWindow.toonflowNodes?.[name];
+        delete nodeWindow.code2verseNodes?.[name];
         reject(new Error("节点脚本加载失败"));
       };
       document.head.append(script);

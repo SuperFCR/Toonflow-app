@@ -51,7 +51,7 @@ packages/nodes/imageNode/
 
 - 插件目录存在 `i18n/` 时，构建器对插件自身源码执行与 Web 相同的编译期转换，界面继续写中文；显式文案同样使用 `import { t, msg, translate, locale } from "@code2verse/i18n/vue"`。工具服务端代码使用 `import { t, msg, translate } from "@code2verse/i18n"`，按当前请求语言翻译。
 - 构建时读取并校验 `i18n/*.json`，内联进产物 `.umd.js` / `.tool.js`，不生成额外资源。文件名不属于支持语言或内容不是字符串对象时构建失败；缺少的语言或词条回退中文原文。
-- 语言与 ICU 格式化由宿主提供：节点读取 `toonflowNodeHost.i18n`，工具组件读取 `toonflowToolHost.i18n`，工具服务端读取 `toonflow:tool-i18n`。使用多语言的插件需要配套宿主版本；没有 `i18n/` 也不导入 `@code2verse/i18n` 的插件产物不变。
+- 语言与 ICU 格式化由宿主提供：节点读取 `code2verseNodeHost.i18n`，工具组件读取 `code2verseToolHost.i18n`，工具服务端读取 `code2verse:tool-i18n`。使用多语言的插件需要配套宿主版本；没有 `i18n/` 也不导入 `@code2verse/i18n` 的插件产物不变。
 - 插件有 `i18n/` 时，随插件打包且自身也有 `i18n/` 的工作区依赖（`nodeScaffold`、`nodeShared`、被引用的 `@code2verse/node-image` 等节点包）一并转换，字典按依赖合并、插件自身优先；共享文案只在所属包维护一份。没有 `i18n/` 的共享包不转换。插件名称、元数据、提示词与预设保持原值。类型提示需要插件 `package.json` 声明 `"@code2verse/i18n": "workspace:*"`。
 - 自动转换只覆盖已知显示位置。显示数组、配置对象里的文案（如 `name` 字段、代码里比较或交给 Agent 的数据）保持原文，用 `markMessages(...)` 包住定义，让抽取收进字典，显示时再调用 `translate(item.name)`；`markMessages` 原样返回参数，不改变数据。计算属性的块状函数体、`notice` 等非约定变量里的文案，直接写 `t\`...\`` 或 `translate("...")`。变量名含 `prompt` 的声明会整体跳过抽取，界面文案不要放在这类变量里。
 - 工具只翻译界面组件与显式 `t`；返回给模型的工具结果和错误保持原样，没有界面的工具不建 `i18n/`。

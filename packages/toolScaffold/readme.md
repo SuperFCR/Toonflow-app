@@ -14,17 +14,17 @@
 
 在工具包目录执行 `bun run build`，只输出 `build/tools/<name>.tool.js`。开发时在根目录执行 `bun run dev:plugins`，或以 `NODE_ENV=dev` 构建工具，才复制同步到 `data/tools/`。Pi 工具构造函数由宿主的 `context.sdk` 注入；`zod` 由 Server 共享，其余运行依赖随插件打包。单包构建保留其他工具的已有产物。
 
-`import { z } from "zod"` 无需修改：构建时将 `zod` 转为外部模块 `toonflow:tool-zod`，Server 在加载工具前通过 Bun 虚拟模块提供完整的 Zod 4 导出。仅共享精确的 `zod` 导入，子路径仍随工具打包。发布这些新产物时须同步更新 Server；旧版自带 Zod 的工具仍可加载。
+`import { z } from "zod"` 无需修改：构建时将 `zod` 转为外部模块 `code2verse:tool-zod`，Server 在加载工具前通过 Bun 虚拟模块提供完整的 Zod 4 导出。仅共享精确的 `zod` 导入，子路径仍随工具打包。发布这些新产物时须同步更新 Server；旧版自带 Zod 的工具仍可加载。
 
-工具可在自身目录的 `i18n/` 维护多语言字典，构建时同时并入服务端代码与客户端组件。组件写法与宿主 Web 相同；服务端 `import { t } from "@code2verse/i18n"` 按当前请求语言翻译，构建时转为宿主提供的 `toonflow:tool-i18n`。详见 [插件多语言](../i18n/readme.md#插件多语言)。
+工具可在自身目录的 `i18n/` 维护多语言字典，构建时同时并入服务端代码与客户端组件。组件写法与宿主 Web 相同；服务端 `import { t } from "@code2verse/i18n"` 按当前请求语言翻译，构建时转为宿主提供的 `code2verse:tool-i18n`。详见 [插件多语言](../i18n/readme.md#插件多语言)。
 
 在仓库根目录运行 `bun run build:tools` 会清空 `build/tools` 后构建默认工具，不改动 `data/tools`。插件开发工具位于 `packages/tools/pluginDeveloper`，随默认工具构建和内置。在“设置 → 插件管理”中安装 `.tool.js`、启停、卸载或编辑配置；配置写入 `data/settings.json` 的 `toolConfigs`，下一次发送消息时生效。首次启动初始化后，用户卸载的工具不会因普通重启而自动恢复。
 
-文件首行 `/*! toonflowTool:<JSON> */` 包含 `ToolMetadata`，其中 `version` 为工具版本，随单个 `.tool.js` 文件安装和分享。服务端可以读取这段数据而不执行插件；旧工具没有版本时仍可加载，列表返回空字符串表示未知版本，不推断或补造版本号。
+文件首行 `/*! code2verseTool:<JSON> */` 包含 `ToolMetadata`，其中 `version` 为工具版本，随单个 `.tool.js` 文件安装和分享。服务端可以读取这段数据而不执行插件；旧工具没有版本时仍可加载，列表返回空字符串表示未知版本，不推断或补造版本号。
 
 `configRules` 直接使用 `@form-create/element-ui` 的 `Rule[]`，与节点配置使用相同格式；`type`、`field`、`title`、`value`、`props`、`options`、`validate` 等遵循库的原生规则。`field` 对应配置属性，`value` 为默认值。规则以 JSON 写入元数据，最多 100 项，不能包含函数或其它非 JSON 值。前端共用配置弹窗，通过 `<form-create>` 渲染，并使用 `copyRules` 隔离表单修改。插件必须在 `validateConfig` 中校验配置，不能仅依赖前端表单限制。
 
-配置 `components` 时，构建器使用 Vite 编译 Vue 组件，第二行 `/*! toonflowToolClient:<JSON> */` 保存独立 UMD 代码及 CSS，元数据只保存组件对应的工具名称。组件必须显式导入所用 UI 组件与样式，不依赖 web 自动导入；Vue、Element Plus、Axios 和 form-create 复用 `toonflowToolHost` 的宿主实例。其余客户端依赖随组件打包，不生成安装包外的资源文件。
+配置 `components` 时，构建器使用 Vite 编译 Vue 组件，第二行 `/*! code2verseToolClient:<JSON> */` 保存独立 UMD 代码及 CSS，元数据只保存组件对应的工具名称。组件必须显式导入所用 UI 组件与样式，不依赖 web 自动导入；Vue、Element Plus、Axios 和 form-create 复用 `code2verseToolHost` 的宿主实例。其余客户端依赖随组件打包，不生成安装包外的资源文件。
 
 `/api/tools/renderers` 仅列出已启用的组件映射及内容版本地址，`/api/tools/client` 只下发对应浏览器代码与样式，不执行或暴露服务端入口、配置和密钥。web 使用 `@code2verse/tools-scaffold/client` 的 `loadToolComponent(tool.name)`，统一向组件传入 `{ tool: ToolCall, directory?: string }`；无组件时展示普通工具消息，加载失败时提示用户停止后重试。历史消息可能只有 `args/result`，组件不能假定一定存在实时交互信息。`askUser` 的回答、跳过和历史展示均由包内 `src/questionCard.vue` 维护，web 不导入该组件。
 
