@@ -1469,7 +1469,7 @@ provide("nodeConfig", (nodeType: string) => nodeConfigs.value[nodeType] ?? {});
 // 生成节点上次手动选择的模型按媒体类型写入用户设置，新建节点优先使用。
 function readModelMemory(): Record<string, unknown> {
   try {
-    const value = JSON.parse(settingsStorage.getItem("toonflow.nodeModels") ?? "{}");
+    const value = JSON.parse(settingsStorage.getItem("code2verse.nodeModels") ?? "{}");
     return value && typeof value === "object" && !Array.isArray(value) ? value : {};
   } catch { return {}; }
 }
@@ -1480,7 +1480,7 @@ provide("nodeModelMemory", {
   },
   set: (type: string, key: string) => {
     const memory = readModelMemory();
-    if (memory[type] !== key) settingsStorage.setItem("toonflow.nodeModels", JSON.stringify({ ...memory, [type]: key }));
+    if (memory[type] !== key) settingsStorage.setItem("code2verse.nodeModels", JSON.stringify({ ...memory, [type]: key }));
   },
 });
 provide("workspaceFiles", () => {

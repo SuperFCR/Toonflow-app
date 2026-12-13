@@ -28,6 +28,21 @@ export function removeLegacySettings(settings: Record<string, unknown>) {
       changed = true;
     }
   }
+  const stores = settings.stores;
+  if (stores && typeof stores === "object" && !Array.isArray(stores)) {
+    const storeRecord = stores as Record<string, unknown>;
+    for (const key of Object.keys(storeRecord)) {
+      const migratedKey = key.startsWith("toonflow.")
+        ? `code2verse.${key.slice("toonflow.".length)}`
+        : key.startsWith("toonflow:")
+          ? `code2verse:${key.slice("toonflow:".length)}`
+          : undefined;
+      if (!migratedKey) continue;
+      if (!Object.hasOwn(storeRecord, migratedKey)) storeRecord[migratedKey] = storeRecord[key];
+      Reflect.deleteProperty(storeRecord, key);
+      changed = true;
+    }
+  }
   return changed;
 }
 

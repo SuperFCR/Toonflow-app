@@ -7,6 +7,7 @@ import { canvasShortcutFields, defaultCanvasShortcuts, getShortcutBindings, isSh
 import { resolveCanvasLayout } from "@/lib/canvasLayouts";
 import { normalizeNodeMenu, type StoredNodeMenuItem } from "@toonflow/server/nodeMenu";
 import { nodeToolPermissionsSchema } from "@toonflow/tool-canvas/runtime";
+import { legacyStorageKey, readMigratedLocalStorage } from "@/lib/storageMigration";
 import type { ReasoningEfforts, ThinkingLevel } from "@toonflow/server/modelReasoning";
 import "element-plus/es/components/message/style/css";
 
@@ -20,15 +21,37 @@ let settingsRevision: number | undefined;
 
 export const settingsStorage = {
   getItem(key: string) {
+    const legacyKey = legacyStorageKey(key);
     const stores = settings.value.stores as Record<string, unknown> | undefined;
-    if (stores && Object.hasOwn(stores, key)) return JSON.stringify(stores[key]);
+    if (stores && Object.hasOwn(stores, key)) {
+      if (legacyKey && Object.hasOwn(stores, legacyKey)) {
+        const nextStores = { ...stores };
+        delete nextStores[legacyKey];
+        settings.value.stores = nextStores;
+      }
+      if (legacyKey) {
+        try { if (localStorage.getItem(legacyKey) !== null) localStorage.removeItem(legacyKey); } catch { /* ignore */ }
+      }
+      return JSON.stringify(stores[key]);
+    }
+    if (legacyKey && stores && Object.hasOwn(stores, legacyKey)) {
+      const migrated = stores[legacyKey];
+      const nextStores = { ...stores, [key]: migrated };
+      delete nextStores[legacyKey];
+      settings.value.stores = nextStores;
+      try { if (localStorage.getItem(legacyKey) !== null) localStorage.removeItem(legacyKey); } catch { /* ignore */ }
+      return JSON.stringify(migrated);
+    }
     // ACT: 只迁移当前来源可读取的旧缓存，保留原值；不同端口的 localStorage 不能互读。
-    const value = localStorage.getItem(key);
+    const value = readMigratedLocalStorage(key, legacyKey);
     if (value !== null) settingsStorage.setItem(key, value);
     return value;
   },
   setItem(key: string, value: string) {
-    settings.value.stores = { ...(settings.value.stores as Record<string, unknown> | undefined), [key]: JSON.parse(value) };
+    const legacyKey = legacyStorageKey(key);
+    const nextStores: Record<string, unknown> = { ...(settings.value.stores as Record<string, unknown> | undefined), [key]: JSON.parse(value) };
+    if (legacyKey && Object.hasOwn(nextStores, legacyKey)) delete nextStores[legacyKey];
+    settings.value.stores = nextStores;
   },
 };
 

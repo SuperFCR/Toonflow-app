@@ -69,7 +69,7 @@ let restoring = false;
 let rebuilding = false;
 let treeWidth = 260;
 let layoutTimer: ReturnType<typeof setTimeout> | undefined;
-const layoutKey = `toonflow:documentLayout:${directory}`;
+const layoutKey = `code2verse:documentLayout:${directory}`;
 type SavedTab = { id?: string; preview?: boolean; selection: TreeSelection; extensionId: string };
 type SavedLayout = { layout: ReturnType<DockviewApi["toJSON"]>; tabs: SavedTab[]; treeWidth: number };
 const closedTabs: SavedTab[] = [];

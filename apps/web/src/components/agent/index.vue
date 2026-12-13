@@ -65,6 +65,7 @@ import { IconCalendarClock } from "@tabler/icons-vue";
 import { useWorkspaceStore } from "@/stores/workspace";
 import { settings } from "@/stores/settings";
 import { mobileConnection } from "@/lib/mobile";
+import { migratedLocalStorage } from "@/lib/storageMigration";
 import useWorkspaceFiles from "@/lib/workspaceFiles";
 import http from "@/lib/http";
 import { stopAgent } from "@/lib/agentControl";
@@ -107,15 +108,15 @@ const readScope = computed(() => {
   const directory = workspaceStore.project?.directory;
   if (!directory) return;
   const host = mobileConnection.value.mode === "remote" ? mobileConnection.value.url ?? "remote" : "local";
-  return "toonflow.automationReadRuns." + JSON.stringify([host, directory, null]);
+  return "code2verse.automationReadRuns." + JSON.stringify([host, directory, null]);
 });
 const unreadRuns = ref(new Map<string, string>());
 function readMarker(key: string) {
-  try { return fallbackReads.get(key) ?? localStorage.getItem(key); }
+  try { return fallbackReads.get(key) ?? migratedLocalStorage.getItem(key); }
   catch { return fallbackReads.get(key); }
 }
 function saveMarker(key: string, value: string) {
-  try { localStorage.setItem(key, value); fallbackReads.delete(key); }
+  try { migratedLocalStorage.setItem(key, value); fallbackReads.delete(key); }
   catch { fallbackReads.set(key, value); }
 }
 function latestResult(task: AgentAutomation) {

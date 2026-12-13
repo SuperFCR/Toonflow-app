@@ -73,7 +73,7 @@ export const useWorkspaceStore = defineStore("workspace", () => {
   return { project, projectList, sceneList, projectLoading, projectLoadingDrawn, projectLoadingVisible, pendingAgentMessage, addProject, addScene, renameScene, removeScene, openProject, renameProject, removeProject };
 }, {
   persist: {
-    key: "toonflow.projectList",
+    key: "code2verse.projectList",
     pick: ["project", "projectList", "sceneList"],
   },
 });

@@ -213,7 +213,7 @@ function pathIdentity(path: string) {
 }
 function storageKey(workspaceDirectory = directory.value ?? "") {
   const normalized = workspaceDirectory.replaceAll("\\", "/").replace(/\/+$/, "");
-  return `toonflow:documentTree:${/^(?:[a-z]:[\\/]|\\\\|\/\/)/i.test(workspaceDirectory) ? normalized.toLowerCase() : normalized}`;
+  return `code2verse:documentTree:${/^(?:[a-z]:[\\/]|\\\\|\/\/)/i.test(workspaceDirectory) ? normalized.toLowerCase() : normalized}`;
 }
 function persistTreeState(workspaceDirectory = directory.value) {
   if (!workspaceDirectory) return;

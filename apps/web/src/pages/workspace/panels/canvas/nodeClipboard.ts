@@ -1,23 +1,28 @@
 import type { Edge, GraphEdge, GraphNode, Node } from "@vue-flow/core";
 import { isNodeOutput } from "@toonflow/nodes-scaffold/values";
 import { writeClipboardText } from "@/lib/clipboard";
+import { clipboardDbName, legacyClipboardDbName } from "@/lib/storageMigration";
 
 export const nodeClipboardCommand = /^toonflow:paste-node:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 type ClipboardNode = { type: string; data: Record<string, unknown> };
 type ClipboardEntry = { command: string; directory: string; node?: ClipboardNode; nodes?: Node[]; edges?: Edge[] };
 
-async function openClipboardDatabase() {
+let legacyClipboardChecked = false;
+
+async function openClipboardDatabase(name = clipboardDbName) {
   return new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open("toonflow.nodeClipboard", 1);
-    request.onupgradeneeded = () => request.result.createObjectStore("nodes");
+    const request = indexedDB.open(name, 1);
+    request.onupgradeneeded = () => {
+      if (!request.result.objectStoreNames.contains("nodes")) request.result.createObjectStore("nodes");
+    };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
   });
 }
 
-async function accessClipboard(entry?: ClipboardEntry) {
-  const database = await openClipboardDatabase();
+async function readOrWriteDatabase(name: string, entry?: ClipboardEntry) {
+  const database = await openClipboardDatabase(name);
   try {
     return await new Promise<ClipboardEntry | undefined>((resolve, reject) => {
       const transaction = database.transaction("nodes", entry ? "readwrite" : "readonly");
@@ -30,6 +35,35 @@ async function accessClipboard(entry?: ClipboardEntry) {
   } finally {
     database.close();
   }
+}
+
+async function hasLegacyClipboardDatabase() {
+  if (typeof indexedDB.databases !== "function") return false;
+  try {
+    const list = await indexedDB.databases();
+    return list.some(item => item.name === legacyClipboardDbName);
+  } catch {
+    return false;
+  }
+}
+
+async function accessClipboard(entry?: ClipboardEntry) {
+  if (entry) {
+    const saved = await readOrWriteDatabase(clipboardDbName, entry);
+    if (!legacyClipboardChecked) {
+      legacyClipboardChecked = true;
+      if (await hasLegacyClipboardDatabase()) indexedDB.deleteDatabase(legacyClipboardDbName);
+    }
+    return saved;
+  }
+  const current = await readOrWriteDatabase(clipboardDbName);
+  if (current || legacyClipboardChecked) return current;
+  legacyClipboardChecked = true;
+  if (!(await hasLegacyClipboardDatabase())) return undefined;
+  const legacy = await readOrWriteDatabase(legacyClipboardDbName).catch(() => undefined);
+  indexedDB.deleteDatabase(legacyClipboardDbName);
+  if (legacy) await readOrWriteDatabase(clipboardDbName, legacy);
+  return legacy;
 }
 
 export function copyNodeToClipboard(node: Pick<Node, "type" | "data">, directory: string) {
