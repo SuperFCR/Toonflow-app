@@ -35,7 +35,7 @@ const balanceSchema = z.object({
   keyBalance: z.number().finite().nullable().optional(),
   totalConsumption: z.number().finite().optional(), totalRecharge: z.number().finite().optional(),
 });
-// ACT: 单进程内存余额快照；生成结束后向供应商刷新，多进程部署时需共享刷新状态。
+// 单进程内存余额快照；生成结束后向供应商刷新，多进程部署时需共享刷新状态。
 const accounts = new Map<string, Account>();
 const prices = new Map<string, { expires: number; value: Promise<ProviderPrice | null> }>();
 const accountSecret = randomBytes(32);
@@ -136,7 +136,7 @@ export async function getProviderPrice(provider: RuntimeProvider, request: Provi
   const key = createHash("sha256").update(accountId(provider)).update(provider.sourceRevision).update(JSON.stringify(request)).digest("hex");
   const cached = prices.get(key);
   if (cached && !fresh) return cached.value;
-  // ACT: 报价缓存仅保留哈希与结果，最多 500 项 / 30 秒；不缓存媒体内容。
+  // 报价缓存仅保留哈希与结果，最多 500 项 / 30 秒；不缓存媒体内容。
   if (prices.size >= 500) prices.delete(prices.keys().next().value!);
   const entry = { expires: now + 30000, value: Promise.resolve<ProviderPrice | null>(null) };
   entry.value = (async () => {
@@ -145,7 +145,7 @@ export async function getProviderPrice(provider: RuntimeProvider, request: Provi
       const price = await waitForQuery(Promise.resolve().then(() => provider.getPrice!.call(context, request)), context.signal);
       return price === null ? null : priceSchema.parse(price);
     } catch (error) {
-      // ACT: 上游未部署估价或暂时失败时短缓存错误，调用方可显示失败，生成单独降级。
+      // 上游未部署估价或暂时失败时短缓存错误，调用方可显示失败，生成单独降级。
       entry.expires = Date.now() + 5000;
       throw new Error(provider.tool.errorMessage(error) || "价格查询失败");
     }

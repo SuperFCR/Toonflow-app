@@ -180,7 +180,7 @@ async function setVideoFile(file: File, canCommit?: () => boolean): Promise<stri
   try {
     const url = await files.uploadFile(file);
     if (canCommit && !canCommit()) return;
-    // ACT: 复制节点可能仍引用旧视频，替换输出不删除共享文件。
+    // 复制节点可能仍引用旧视频，替换输出不删除共享文件。
     outputs.value.video = { dataType: "VIDEO", value: { url, mimeType } };
     return url;
   } catch (error) {

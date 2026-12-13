@@ -81,7 +81,7 @@ function createParticles(count: number, hail: boolean) {
 export function createWorldAtmosphere() {
   const group = new Group();
   group.name = "worldAtmosphere";
-  // ACT: 粒子为有界气象体积，不逐颗求地形刚体；冰雹 3200、尘粒 12000 上限，运动只更新 uniforms。
+  // 粒子为有界气象体积，不逐颗求地形刚体；冰雹 3200、尘粒 12000 上限，运动只更新 uniforms。
   const hail = createParticles(3200, true);
   const dust = createParticles(12000, false);
   const lightningLight = new AmbientLight("#b9cdff", 0);
@@ -240,7 +240,7 @@ export function createWorldAtmosphere() {
 
   function getFlash(seconds: number) {
     if (disposed || strengths.thunder <= 0) return 0;
-    // ACT: 每 12–18 秒一次短闪，不做高频频闪；固定种子让编辑视口与 AI 观察使用同一条天气时间线。
+    // 每 12–18 秒一次短闪，不做高频频闪；固定种子让编辑视口与 AI 观察使用同一条天气时间线。
     const cycle = Math.floor(seconds / 15);
     const age = seconds - (cycle * 15 + 4 + random(cycle + 4001) * 3);
     return age >= 0 && age < 0.24 ? Math.exp(-age * 22) * strengths.thunder : 0;

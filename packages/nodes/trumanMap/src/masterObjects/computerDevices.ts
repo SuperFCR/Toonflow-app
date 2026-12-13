@@ -5,7 +5,7 @@ function braillePins(startCell: number): ModelPart {
   const vertices: NonNullable<ModelPart["vertices"]> = [], indices: number[] = [];
   const corners = [[-1, -1, -1], [1, -1, -1], [1, 1, -1], [-1, 1, -1], [-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]];
   const faces = [0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7, 0, 4, 7, 0, 7, 3, 1, 2, 6, 1, 6, 5, 0, 1, 5, 0, 5, 4, 3, 7, 6, 3, 6, 2];
-  // ACT: 96触点按八格分两块实体mesh，每块384顶点，遵守512顶点的单部件协议。
+  // 96触点按八格分两块实体mesh，每块384顶点，遵守512顶点的单部件协议。
   for (let cell = startCell; cell < startCell + 8; cell++) for (let dot = 0; dot < 6; dot++) {
     const x = (cell - 7.5) * 0.018 + (dot % 2 - 0.5) * 0.005, z = (Math.floor(dot / 2) - 1) * 0.009, offset = vertices.length;
     vertices.push(...corners.map(([cx, cy, cz]) => ({ x: x + cx! * 0.0015, y: 0.056 + cy! * 0.002, z: z + cz! * 0.0015 })));

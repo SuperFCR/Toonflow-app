@@ -95,7 +95,7 @@ watch([container, playbackSrc, locale], ([element, src, language], previous, onC
       moreVideoAttr: { preload: "auto" },
     });
     current.video.setAttribute("aria-label", playerLabel.value);
-    // ACT: Artplayer 的菜单文本只在初始化时生成；切换语言重建播放器并保留播放状态。
+    // Artplayer 的菜单文本只在初始化时生成；切换语言重建播放器并保留播放状态。
     if (savedPlayback) {
       current.playbackRate = savedPlayback.rate;
       current.volume = savedPlayback.volume;

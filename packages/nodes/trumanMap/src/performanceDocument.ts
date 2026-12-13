@@ -184,7 +184,7 @@ function existingTracks(tracks: readonly StoredPerformanceTrack[], objects: Scen
   const ids = new Set(objects.map(object => object.id));
   return tracks.filter(track => ids.has(track.objectId)).map(track => normalizeOpenRoute(performanceTrackSchema.parse(track)));
 }
-// ACT: 动线是开放路径；历史的 loop 标记与回到起点的重复末点都还原成普通开放路线。
+// 动线是开放路径；历史的 loop 标记与回到起点的重复末点都还原成普通开放路线。
 function normalizeOpenRoute(track: PerformanceTrack): PerformanceTrack {
   if (track.clips?.length || track.points.length < 2) return track.loop ? { ...track, loop: false } : track;
   if (track.points.length < 3) return { ...track, loop: false };
@@ -249,7 +249,7 @@ export function compilePerformanceTracks(tracks: readonly StoredPerformanceTrack
     const center = { x: (minX + maxX) / 2, y: 0, z: (minZ + maxZ) / 2 };
     const radius = Math.max(4, Math.hypot(source.position.x - center.x, source.position.z - center.z) + 3, ...track.points.map(point => Math.hypot(point[0] - center.x, point[2] - center.z) + 3));
     const events = new Map(track.events?.map(event => [event.at, event]));
-    // ACT: 瞬移段的起止点都必须是独立步骤，否则中间锚点会被合并进同一段导航而无法瞬移。
+    // 瞬移段的起止点都必须是独立步骤，否则中间锚点会被合并进同一段导航而无法瞬移。
     const teleportStops = new Set((track.teleports ?? []).flatMap(index => [index, index + 1]));
     const stops = track.points.map((_, index) => index).filter(index => index === 0 || index === track.points.length - 1 || events.has(index) || teleportStops.has(index));
     const anchorAt = (point: PerformancePoint): LifeAnchor => ({ kind: "point", position: { x: point[0], y: point[1], z: point[2] } });

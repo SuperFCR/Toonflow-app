@@ -191,7 +191,7 @@ function switchgrass(): ModelPart[] {
 
 function umbrellaPlant(): ModelPart[] {
   const parts: ModelPart[] = [tapered("盾叶草沿地表慢生的粗短根茎", buff, [[-0.08, 0.016, 0], [0.08, 0.016, 0.015]], [0.026, 0.022])];
-  // ACT: 夏季完整叶株不强行混入先花后叶的春季裸花葶，季节变化不另计主。
+  // 夏季完整叶株不强行混入先花后叶的春季裸花葶，季节变化不另计主。
   for (let leaf = 0; leaf < 6; leaf++) {
     const a = leaf * 2.4, centre: Triple = [Math.cos(a) * (0.28 + leaf % 2 * 0.06), 0.72 + leaf % 3 * 0.13, Math.sin(a) * (0.28 + leaf % 2 * 0.06)], radius = 0.225 + leaf % 2 * 0.025, count = 42, vertices: { x: number; y: number; z: number }[] = [], indices: number[] = [];
     parts.push(tapered("盾叶草确实接到叶盘中央下方而非叶缘的长柄", pale, [[Math.cos(a) * 0.04, 0.016, Math.sin(a) * 0.04], centre], [0.009, 0.005]));

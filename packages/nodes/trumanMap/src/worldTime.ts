@@ -45,7 +45,7 @@ export function getSceneTime(document: Pick<SceneDocument, "time" | "weather">):
 
 export function advanceSceneTime(time: SceneTime, elapsedSeconds: number): SceneTime {
   const elapsed = time.paused || !Number.isFinite(elapsedSeconds) ? 0 : Math.max(0, elapsedSeconds) * time.speed;
-  // ACT: 公历跨日采用UTC容器运算，民用时偏移只在天文计算时转换；设备夏令时不暗改场景时间。
+  // 公历跨日采用UTC容器运算，民用时偏移只在天文计算时转换；设备夏令时不暗改场景时间。
   const timestamp = dayStart(time.date) + time.hour * 3600000 + elapsed * 1000;
   const date = new Date(clamp(timestamp, Date.UTC(1900, 0, 1), Date.UTC(2201, 0, 1) - 1));
   return { ...time, date: date.toISOString().slice(0, 10), hour: date.getUTCHours() + date.getUTCMinutes() / 60 + date.getUTCSeconds() / 3600 + date.getUTCMilliseconds() / 3600000 };
@@ -92,7 +92,7 @@ export function getCelestialState(time: SceneTime) {
   const moonPhase = time.moonPhase === undefined ? illumination.phase : ((time.moonPhase % 1) + 1) % 1;
   const moonIllumination = time.moonPhase === undefined ? illumination.fraction : (1 - Math.cos(moonPhase * Math.PI * 2)) / 2;
   if (time.moonPhase !== undefined) {
-    // ACT: 手动月相属于美术覆盖，用近似黄道圆轨道同步升落；自动模式始终采用真实日期的月球轨道与近地视差。
+    // 手动月相属于美术覆盖，用近似黄道圆轨道同步升落；自动模式始终采用真实日期的月球轨道与近地视差。
     const julianDays = date.getTime() / dayMilliseconds + 2440587.5 - 2451545;
     const sidereal = (280.46061837 + 360.98564736629 * julianDays + longitude) * radians;
     const latitude = time.latitude * radians;

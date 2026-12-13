@@ -104,7 +104,7 @@ export const landscapeSpaceBatchThreeDesigns = [
         const w = 14 - i * 10 / 3 - .2, d = 12 - i * 8 / 3 - .2;
         const holes: [number, number][][] = Array.from({ length: 6 }, (_, k) => { const x = (k % 3 - 1) * w / 3, z = (Math.floor(k / 3) - .5) * d / 2; return [[x - w * .11, z - d * .13], [x + w * .11, z - d * .13], [x + w * .11, z + d * .13], [x - w * .11, z + d * .13]]; });
         const plate = polygon("四边承接框架且拥有六个真实通孔的栖息板", stone, [[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]], .16, [0, levels[i]! - .08, 0], holes);
-        // ACT: 硬质薄板在盖面和孔壁处分开顶点，避免平均法线把平面渲染成三角凹面；仍在512顶点预算内。
+        // 硬质薄板在盖面和孔壁处分开顶点，避免平均法线把平面渲染成三角凹面；仍在512顶点预算内。
         plate.vertices = plate.indices!.map(index => plate.vertices![index]!);
         delete plate.indices;
         parts.push(plate);

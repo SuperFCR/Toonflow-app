@@ -31,7 +31,7 @@ async function readNodePackage(name: string) {
   });
   if (!file.isFile()) throw Object.assign(new Error("节点文件无效"), { status: 400 });
   if (file.size > 20 * 1024 * 1024) throw Object.assign(new Error(t`节点文件不能超过 20 MB`), { status: 400 });
-  // ACT: 当前整包读取，内存开销随节点总体积增长；节点变多或包变大时改为只读首行。
+  // 当前整包读取，内存开销随节点总体积增长；节点变多或包变大时改为只读首行。
   const source = await readFile(path, "utf8");
   if (Buffer.byteLength(source, "utf8") > 20 * 1024 * 1024) throw Object.assign(new Error(t`节点文件不能超过 20 MB`), { status: 400 });
   assertCurrentNodeSource(source, name);
@@ -108,7 +108,7 @@ export async function loadNodeServerTool(name: string) {
   const tool = parseNodeServerTool(bundle.source, name);
   if (!tool) throw Object.assign(new Error(t`节点 ${name} 没有配套服务工具，请重新安装完整节点`), { status: 400 });
   const revision = createHash("sha256").update(tool.source).digest("hex");
-  // ACT: 仅缓存已安装可信节点内的同名服务，源码修订使用独立文件；不写全局工具、不清理旧修订或用户作品。
+  // 仅缓存已安装可信节点内的同名服务，源码修订使用独立文件；不写全局工具、不清理旧修订或用户作品。
   let directory = nodesDirectory;
   for (const segment of ["pluginResources", name]) {
     const parent = await lstat(directory);
@@ -160,7 +160,7 @@ export function validateNodeConfig(rules: ConfigRule[], config: Record<string, u
     const required = rule.required === true || (Array.isArray(rule.validate) && rule.validate.some(validation =>
       validation && typeof validation === "object" && !Array.isArray(validation) && validation.required === true));
     if (!required || typeof rule.field !== "string" || !rule.field) continue;
-    // ACT: 条件控件由表单决定是否提交；隐藏且未提交的字段不触发必填校验。
+    // 条件控件由表单决定是否提交；隐藏且未提交的字段不触发必填校验。
     if (conditional && !Object.hasOwn(config, rule.field)) continue;
     const value = Object.hasOwn(parsed, rule.field) ? parsed[rule.field] : undefined;
     if (value == null || (typeof value === "string" && !value.trim()) || (Array.isArray(value) && !value.length)) {

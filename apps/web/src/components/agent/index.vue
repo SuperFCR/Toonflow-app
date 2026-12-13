@@ -52,7 +52,7 @@
 </template>
 
 <script lang="ts">
-// ACT: 浏览器禁用本地存储时，仅在当前标签页内保留已读状态，切换项目仍可恢复。
+// 浏览器禁用本地存储时，仅在当前标签页内保留已读状态，切换项目仍可恢复。
 const fallbackReads = new Map<string, string>();
 </script>
 
@@ -77,11 +77,11 @@ import automationDialog from "./automationDialog.vue";
 withDefaults(defineProps<{ closable?: boolean }>(), { closable: true });
 const visible = defineModel<boolean>({ default: false });
 type OpenConversation = { key: number; name: string; file?: string; parentFile?: string; runId?: string; retiredRunIds: Set<string>; subAgents: AgentSubAgent[]; session: AgentConversation | null; initialModel?: string };
-// ACT: 会话实例保留到工作区关闭，让切换后的回复继续接收流式内容。
+// 会话实例保留到工作区关闭，让切换后的回复继续接收流式内容。
 const conversations = ref<OpenConversation[]>([]);
 const conversationKey = ref(0);
 const selectedConversation = computed(() => conversations.value.find(item => item.key === conversationKey.value));
-// ACT: 新对话是现有自动命名逻辑使用的保留值；仅翻译显示，不改变存储或比较值。
+// 新对话是现有自动命名逻辑使用的保留值；仅翻译显示，不改变存储或比较值。
 const name = computed(() => {
   const value = selectedConversation.value?.name;
   return value && value !== "新对话" ? value : translate("新对话");

@@ -63,7 +63,7 @@ const presets = markMessages([
 ]);
 const selectedPreset = computed(() => presets.find(preset => Object.entries(preset.values).every(([key, value]) => props.values[key] === value)));
 const sharpness = computed(() => Number(props.values.sharpness));
-// ACT: 浏览器在 RGB 画面上模拟 FFmpeg 的亮度、色度和阴影调整，最终编码仍沿用源视频色彩空间。
+// 浏览器在 RGB 画面上模拟 FFmpeg 的亮度、色度和阴影调整，最终编码仍沿用源视频色彩空间。
 const colorMatrix = computed(() => {
   const contrast = Number(props.values.contrast);
   const saturation = Number(props.values.saturation);

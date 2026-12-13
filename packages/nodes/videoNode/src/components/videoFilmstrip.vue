@@ -31,7 +31,7 @@ watch([() => props.src, () => props.duration], ([src, duration], _, onCleanup) =
       video.load();
     }
   }
-  // ACT: 固定采样十帧，不随原片时长增加内存或解码任务。
+  // 固定采样十帧，不随原片时长增加内存或解码任务。
   function seekFrame() {
     clearTimeout(timer);
     timer = window.setTimeout(release, 15000);

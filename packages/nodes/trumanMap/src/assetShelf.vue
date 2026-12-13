@@ -83,9 +83,9 @@ const fileInput = ref<HTMLInputElement>();
 const assetContent = ref<HTMLElement>();
 const search = ref("");
 const category = ref<AssetCategory>("全部");
-// ACT: “整套景”是分类下拉里的一项：选中后列出一键布景模板，给已有场景追加整套景（空场景在输入框上方另有卡片）。
+// “整套景”是分类下拉里的一项：选中后列出一键布景模板，给已有场景追加整套景（空场景在输入框上方另有卡片）。
 const setsMode = ref(false);
-// ACT: “最近用过”也是分类下拉里的一项：最近点过、拖过的素材（最多24种，记在本机），按用的先后排，常用的不用每次重搜。
+// “最近用过”也是分类下拉里的一项：最近点过、拖过的素材（最多24种，记在本机），按用的先后排，常用的不用每次重搜。
 const recentMode = ref(false);
 const recentIds = ref<string[]>((() => { try { const value = JSON.parse(localStorage.getItem("trumanMap.recentAssets") ?? "[]"); return Array.isArray(value) ? value.filter((id): id is string => typeof id === "string").slice(0, 24) : []; } catch { return []; } })());
 function rememberAsset(asset: SceneAsset) {
@@ -131,7 +131,7 @@ function assetTitle(asset: SceneAsset, builtin: boolean) {
   const name = getAssetDisplayName(asset, builtin);
   return selecting.value ? t`${name} · 点击${selectedIdSet.value.has(asset.id) ? translate("取消选择") : translate("加入笔刷")}` : t`${name} · 点击添加或拖入场景`;
 }
-// ACT: 搜索按空格分词（“古代 椅子”两个词都要对上），名字里就有的排在只是标签沾边的前面，名字正好相同的最前；同档内保持素材库原有顺序。
+// 搜索按空格分词（“古代 椅子”两个词都要对上），名字里就有的排在只是标签沾边的前面，名字正好相同的最前；同档内保持素材库原有顺序。
 const filteredAssets = computed(() => {
   const query = search.value.trim().toLocaleLowerCase();
   const tokens = query.split(/\s+/).filter(Boolean);

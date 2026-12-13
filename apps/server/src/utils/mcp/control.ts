@@ -20,7 +20,7 @@ export const controlStateSchema = z.object({
 type ControlState = z.infer<typeof controlStateSchema>;
 type ControlResult = { result?: unknown; error?: string };
 type Connection = { id: string; state: ControlState; revision: number; response: Response; signal: AbortSignal; pending: Map<string, { parallel: boolean; finish(result: ControlResult): void }> };
-// ACT: 控制连接只属于当前单进程，重连重新注册，不持久化运行中的命令。
+// 控制连接只属于当前单进程，重连重新注册，不持久化运行中的命令。
 const connections = new Map<string, Connection>();
 
 export function getMcpSettings() {
@@ -124,7 +124,7 @@ export function callControl(connectionId: string, name: string, args: Record<str
   const connection = getConnection(connectionId)!;
   const canvasOperation = canvasOperations.some(operation => operation.name === name);
   const parallel = canvasOperation && !["addCanvas", "switchCanvas", "renameCanvas"].includes(name);
-  // ACT: 画布实例负责各自排队；切换、重命名及应用操作仍独占页面，避免改变并行调用的工作环境。
+  // 画布实例负责各自排队；切换、重命名及应用操作仍独占页面，避免改变并行调用的工作环境。
   if (connection.pending.size && (!parallel || [...connection.pending.values()].some(call => !call.parallel))) throw new Error("此页面正在执行另一条控制命令，请等待完成");
   if (directory && connection.state.directory !== directory) throw new Error("工作区已切换，请重新调用 getAppState");
   if (canvasOperation) canvasId = name !== "switchCanvas" && typeof args.canvasId === "string" ? args.canvasId : canvasId ?? connection.state.canvasId ?? undefined;
@@ -142,7 +142,7 @@ export function callControl(connectionId: string, name: string, args: Record<str
       catch (error) { finish({ error: error instanceof Error ? error.message : "发送取消命令失败" }); return; }
       finish({ error: "控制命令已取消或超时" });
     };
-    // ACT: A2A/MCP 的转写与 Agent 共用浏览器 ASR 超时，避免长音频在两分钟时被截断。
+    // A2A/MCP 的转写与 Agent 共用浏览器 ASR 超时，避免长音频在两分钟时被截断。
     const timer = name === "transcribeAudio" ? undefined : setTimeout(abort, name === "developPlugin" ? 360000 : 120000);
     connection.pending.set(callId, { parallel, finish });
     signal.addEventListener("abort", abort, { once: true });

@@ -54,7 +54,7 @@ export function createServerClient(serviceUrl: string, options: { signal?: Abort
     const body = init.body;
     if (body instanceof ReadableStream) throw new Error("插件服务请求暂不支持流式正文");
     const prepared = new Request(getUrl(path), { ...init, credentials: "omit", redirect: "error", signal });
-    // ACT: 通用桥按 8 MB 完整消息传输；大文件流应走已有文件接口，不能在此无界缓冲。
+    // 通用桥按 8 MB 完整消息传输；大文件流应走已有文件接口，不能在此无界缓冲。
     const bytes = await readBody(prepared.body, pluginServerLimits.bodyBytes, signal);
     return fetch(prepared.url, { method: prepared.method, headers: prepared.headers, credentials: "omit", redirect: "error", signal,
       ...(prepared.method !== "GET" && prepared.method !== "HEAD" ? { body: bytes } : {}) });

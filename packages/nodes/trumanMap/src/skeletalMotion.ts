@@ -148,7 +148,7 @@ export function createSkeletalMotionPlayer(group: Group) {
         capsulePosed = true;
         return;
       }
-      // ACT: 局部关键帧只插值骨骼，不做物理或足底IK；极限关节角的穿插由编排者约束。
+      // 局部关键帧只插值骨骼，不做物理或足底IK；极限关节角的穿插由编排者约束。
       for (const binding of bindings) {
         if (!binding.expanded) {
           // 内置人物最长骨链<2.2m、蒙皮局部半径<1m、髋位移≤√3m，6m覆盖全关节旋转。

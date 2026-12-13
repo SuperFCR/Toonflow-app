@@ -113,7 +113,7 @@ export function createSubjectMasker(width: number, height: number, run: LocalMod
     let min = Infinity, max = -Infinity;
     for (const value of mask) { min = Math.min(min, value); max = Math.max(max, value); }
     if (!Number.isFinite(min) || !Number.isFinite(max)) throw new Error("主体分割模型返回了无效的像素");
-    // ACT: 保留低置信度整帧的原概率，避免把空镜头的微小噪声拉伸成完整前景。
+    // 保留低置信度整帧的原概率，避免把空镜头的微小噪声拉伸成完整前景。
     if (max - min > 0.1) for (let i = 0; i < mask.length; i++) mask[i] = (mask[i]! - min) / (max - min);
     return mask;
   };

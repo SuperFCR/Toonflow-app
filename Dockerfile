@@ -8,7 +8,7 @@ RUN apt-get update \
 
 COPY . .
 
-# ACT: 保留工作区与依赖以兼容运行时动态加载；需要缩减镜像时再拆分构建阶段。
+# 保留工作区与依赖以兼容运行时动态加载；需要缩减镜像时再拆分构建阶段。
 RUN bun install --frozen-lockfile
 
 RUN bun run build:server \

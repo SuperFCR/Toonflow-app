@@ -70,7 +70,7 @@ export function createAgentToolContext(cwd: string, config: Record<string, unkno
       if (!Number.isSafeInteger(options.maxBytes) || options.maxBytes < 0) throw new Error("文件读取上限无效");
       const chunks: Buffer[] = [];
       let size = 0;
-      // ACT: 多读一字节判断超限，避免 stat 后文件增长导致整个大文件进入内存。
+      // 多读一字节判断超限，避免 stat 后文件增长导致整个大文件进入内存。
       for await (const chunk of createReadStream(target, { end: options.maxBytes, signal: options.signal })) {
         const content = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
         size += content.byteLength;
@@ -91,7 +91,7 @@ export function createAgentToolContext(cwd: string, config: Record<string, unkno
     }),
     mkdir: async (path, recursive = false) => {
       const target = await resolvePath(path);
-      // ACT: 递归创建已有目录无需修改，锁父目录会与 Agent 自己持有的会话文件锁冲突。
+      // 递归创建已有目录无需修改，锁父目录会与 Agent 自己持有的会话文件锁冲突。
       if (recursive && (await stat(target).catch((error: NodeJS.ErrnoException) => {
         if (error.code === "ENOENT") return null;
         throw error;

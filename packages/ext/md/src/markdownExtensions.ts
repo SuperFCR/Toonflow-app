@@ -15,7 +15,7 @@ import { loadMarkdownImage, markdownDom, resolveMarkdownPath, type MarkdownFiles
 export const resolveDocumentPath = resolveMarkdownPath;
 
 // Tiptap 按最长单元格补空格、在表格前后多加空行，改一个字就会改写整张表；输出常见的紧凑写法。
-// ACT: 补位空格只出现在单元格末尾且至少两个，单元格内空白已被合并，因此按“两个以上空格加竖线”还原。
+// 补位空格只出现在单元格末尾且至少两个，单元格内空白已被合并，因此按“两个以上空格加竖线”还原。
 const compactTable = Table.extend({
   renderMarkdown(node, helpers, context) {
     const lines = (Table.config.renderMarkdown?.(node, helpers, context) ?? "").replace(/^\n+|\n+$/g, "").split("\n");

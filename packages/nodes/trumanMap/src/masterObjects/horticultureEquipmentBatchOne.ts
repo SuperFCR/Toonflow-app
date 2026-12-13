@@ -35,7 +35,7 @@ function plugTray(name: string, position: Triple): ModelPart[] {
 }
 
 function seedDrum(y: number, z: number): ModelPart[] {
-  // ACT: 细小吸种孔以四边口保留真实通孔；两段低面壳体均独立闭合，不为微孔增加高细分圆柱。
+  // 细小吸种孔以四边口保留真实通孔；两段低面壳体均独立闭合，不为微孔增加高细分圆柱。
   return [-1, 1].map(side => {
     const vertices: { x: number; y: number; z: number }[] = [], indices: number[] = [], locations = new Map<string, number>();
     const point = (x: number, angle: number, radius: number) => {

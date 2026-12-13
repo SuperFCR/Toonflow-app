@@ -8,7 +8,7 @@ import { worldSizeLimits } from "./terrainModel";
 import type { SceneAsset, SceneDocument } from "./sceneDocument";
 type SceneView = SceneDocument["view"];
 
-// ACT: 一键布景。新手在空场景直接点一套常见影视景，不接AI也能得到成套、朝向正确、有群演的景；
+// 一键布景。新手在空场景直接点一套常见影视景，不接AI也能得到成套、朝向正确、有群演的景；
 // 每一步复用AI的布景工具（layoutStreet/arrangeAssets/placeCrowd/createBrushPath），结果每件仍可单独编辑，
 // 熟练用户可以接着改或让Agent在此基础上加工。
 
@@ -963,7 +963,7 @@ function walkerTrack(id: string, objectId: string, position: { x: number; z: num
   return { id, objectId, name: "路人", points, mode: floor !== undefined ? "path" : "ground", speed };
 }
 
-// ACT: 按剧本挑景：先看场次标题（前三行里不带冒号的行，或“场景：…”），再看前十行动作说明，按地点关键词挑一套整套景；
+// 按剧本挑景：先看场次标题（前三行里不带冒号的行，或“场景：…”），再看前十行动作说明，按地点关键词挑一套整套景；
 // 街、巷这种古今都有的地点，按台词里的称呼（客官、公子、本官……）判断古装还是现代。夜里的古街用夜市。
 const placeRules: [RegExp, string][] = [
   [/(酒店|宾馆|旅馆|客房)的?(走廊|过道|楼道)/, "hotelCorridor"], [/总裁|董事长|老板办公室|CEO/i, "ceoOffice"], [/酒店|宾馆|旅馆|套房/, "hotelRoom"], [/KTV|K歌|唱歌|唱K/i, "ktv"], [/包间|包厢|饭局|酒席|宴请|聚餐/, "privateDining"], [/卧室|睡房|床上|床边/, "bedroom"], [/厨房|灶台|做饭|炒菜/, "kitchen"], [/手术室|手术台|做手术|开刀/, "operatingRoom"], [/八十年代|七十年代|九十年代|筒子楼|年代剧/, "eightiesHome"],

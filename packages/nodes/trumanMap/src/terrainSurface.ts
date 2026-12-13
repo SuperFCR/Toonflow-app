@@ -30,7 +30,7 @@ export function createTerrainSurface(initial: SceneTerrain) {
   const group = new Group();
   const width = initial.segments + 1;
   const vertexCount = width * width;
-  // ACT: 同一分段数复用顶点和索引缓冲；世界尺寸切换分段数时由视口重建，笔刷不逐帧重建 GPU 几何。
+  // 同一分段数复用顶点和索引缓冲；世界尺寸切换分段数时由视口重建，笔刷不逐帧重建 GPU 几何。
   const positions = new Float32BufferAttribute(new Float32Array(vertexCount * 3), 3).setUsage(DynamicDrawUsage);
   const indices: number[] = [];
   for (let row = 0; row < initial.segments; row++) for (let column = 0; column < initial.segments; column++) {
@@ -101,7 +101,7 @@ export function createTerrainSurface(initial: SceneTerrain) {
   water.renderOrder = 1;
   water.visible = false;
   group.add(water);
-  // ACT: 只在裁岸后的顶点数跨档时换整套几何，保留已写前缀；干地释放旧缓冲。
+  // 只在裁岸后的顶点数跨档时换整套几何，保留已写前缀；干地释放旧缓冲。
   function resizeWaterGeometry(capacity: number, written: number) {
     const previous = water.geometry;
     const next = createWaterGeometry(capacity);
@@ -153,7 +153,7 @@ export function createTerrainSurface(initial: SceneTerrain) {
       `);
     };
   }
-  // ACT: 固定实例矩阵只在编辑地形时更新；可见材质与深度材质共享绝对时间和同一弯曲公式，树根位移始终为零。
+  // 固定实例矩阵只在编辑地形时更新；可见材质与深度材质共享绝对时间和同一弯曲公式，树根位移始终为零。
   for (const mesh of [trunks, foliage]) {
     applyTreeWind(mesh.material);
     mesh.customDepthMaterial = treeDepth;
@@ -168,7 +168,7 @@ export function createTerrainSurface(initial: SceneTerrain) {
   water.material.customProgramCacheKey = () => "terrainWeatherWater4";
   water.material.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, waterUniforms);
-    // ACT: 拾取使用裁岸后的基准水面；GPU按同一波形修正顶点和法线，岸线位移为零。
+    // 拾取使用裁岸后的基准水面；GPU按同一波形修正顶点和法线，岸线位移为零。
     shader.vertexShader = /* glsl */ `
       attribute vec3 waterShape;
       attribute vec2 waterFlow;
@@ -286,7 +286,7 @@ export function createTerrainSurface(initial: SceneTerrain) {
   const treeIndices: number[] = [];
   const waterLevels = new Float64Array(vertexCount).fill(Number.NaN);
   const extendedLevels = new Float64Array(vertexCount);
-  // ACT: 存线性RGB相对原水色的倍率；旧水全为1，保留原材质/天气像素基础值，笔色不再受蓝色偏染。
+  // 存线性RGB相对原水色的倍率；旧水全为1，保留原材质/天气像素基础值，笔色不再受蓝色偏染。
   const waterTintValues = new Float32Array(vertexCount * 3).fill(1);
   const extendedWaterTintValues = new Float32Array(vertexCount * 3);
   const waterTintKeys = Array<string | undefined>(vertexCount);
@@ -529,7 +529,7 @@ export function createTerrainSurface(initial: SceneTerrain) {
     detailPaint = getTerrainPaint(terrain);
     const sizeChanged = terrain.size !== terrainSize;
     const paintHasDetails = !detailPaint?.styles || detailPaint.styles.some(style => style.surface === 0 || style.surface === 3 || style.surface === 5 || style.surface === 6);
-    // ACT: materialOnly只接受只读legacy引用；有装饰或无样式表时保守重排，避免漏掉植物消隐。
+    // materialOnly只接受只读legacy引用；有装饰或无样式表时保守重排，避免漏掉植物消隐。
     if (materialOnly && !sizeChanged && terrain.segments + 1 === width
       && terrain.surfaces === legacySurfaces && terrain.surfaceBlend === legacyBlend
       && terrain.heights === previousHeights && terrain.waterLevels === previousWaterLevels && terrain.waterColors === previousWaterColors
@@ -594,7 +594,7 @@ export function createTerrainSurface(initial: SceneTerrain) {
     let grassCount = 0;
     let rockCount = 0;
     let iceCount = 0;
-    // ACT: 树木与石块采用固定容量实例，笔刷修改只更新矩阵，不为每棵树重建材质和几何。
+    // 树木与石块采用固定容量实例，笔刷修改只更新矩阵，不为每棵树重建材质和几何。
     for (let row = 1; row < terrain.segments; row += 2) for (let column = 1; column < terrain.segments; column += 2) {
       const index = row * width + column;
       const value = random(index, terrain.seed);
@@ -623,7 +623,7 @@ export function createTerrainSurface(initial: SceneTerrain) {
       }
     }
     const spacing = terrain.size / terrain.segments;
-    // ACT: 大世界均匀抽样至最多64×64格，仍最多6144簇草、4096颗碎石，不从前排截断实例。
+    // 大世界均匀抽样至最多64×64格，仍最多6144簇草、4096颗碎石，不从前排截断实例。
     const detailStep = Math.ceil(terrain.segments / 64);
     for (let row = 0; row < terrain.segments; row += detailStep) for (let column = 0; column < terrain.segments; column += detailStep) {
       const index = row * width + column;

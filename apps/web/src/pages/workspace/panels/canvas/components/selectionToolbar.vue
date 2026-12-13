@@ -340,7 +340,7 @@ function startDragCopy(selection: GraphNode[], withEdges: boolean) {
   return {
     update() {
       if (signal.aborted) return;
-      // ACT: Vue Flow 固定拖动原节点 ID；同一帧还原原位置，只让副本跟随，松手后统一提交历史。
+      // Vue Flow 固定拖动原节点 ID；同一帧还原原位置，只让副本跟随，松手后统一提交历史。
       for (const node of roots) {
         if (flow.findNode(node.id) !== node) continue;
         positions.set(node.id, { ...node.position });

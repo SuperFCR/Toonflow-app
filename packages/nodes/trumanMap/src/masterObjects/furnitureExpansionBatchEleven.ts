@@ -17,7 +17,7 @@ function halfTwistedBand(): ModelPart {
     for (const row of rows) vertices.push(row[edge]!, row[(edge + 1) % 4]!);
     for (let row = 0; row < rows.length - 1; row++) { const a = start + row * 2, b = a + 2; indices.push(a, b, b + 1, a, b + 1, a + 1); }
   }
-  // ACT: 半扭后末截面与首截面的对角边重合，保持闭合，不在接缝再封一层盖面。
+  // 半扭后末截面与首截面的对角边重合，保持闭合，不在接缝再封一层盖面。
   return glow(part("首尾经半扭互接的完整双面厚光带", "mesh", material.ivory, [0, 0, 0], [1, 1, 1], [0, 0, 0], { vertices, indices }));
 }
 

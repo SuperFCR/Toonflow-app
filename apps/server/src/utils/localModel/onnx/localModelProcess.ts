@@ -11,7 +11,7 @@ const elementTypes: Record<LocalModelTensorType, number> = {
   bool: 9, float16: 10, float64: 11, uint32: 12, uint64: 13,
 };
 
-// ACT: onnxruntime.dll 依赖 VC++ 运行库；Bun 的 dlopen 不在程序目录查找依赖，
+// onnxruntime.dll 依赖 VC++ 运行库；Bun 的 dlopen 不在程序目录查找依赖，
 // 先按绝对路径预加载，ORT 按模块名复用已加载的副本。文件不存在时沿用系统已安装的运行库。
 function preloadVcRuntime() {
   if (process.platform !== "win32") return;
@@ -100,7 +100,7 @@ async function createSession({ request, runtimePath, modelPath, sha256 }: Proces
             finally { driver.close(); }
             provider = "CoreML";
           } else {
-            // ACT: npm 版 Linux 运行库不含 CUDA 提供程序（需另装 libonnxruntime_providers_cuda.so 及 CUDA 12、cuDNN 9），
+            // npm 版 Linux 运行库不含 CUDA 提供程序（需另装 libonnxruntime_providers_cuda.so 及 CUDA 12、cuDNN 9），
             // 此处直接失败，auto 立即回退 CPU。以后要支持 Linux 显卡时，增加 CUDA 运行库资产并恢复 AppendExecutionProvider_CUDA_V2。
             throw new Error("GPU acceleration is not available on this platform");
           }

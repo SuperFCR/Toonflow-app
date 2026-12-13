@@ -301,7 +301,7 @@ async function setImageFile(file: File, canCommit?: () => boolean): Promise<stri
       await workspace.remove(url);
       return;
     }
-    // ACT: 保留历史输出文件，避免破坏撤销记录和复制节点的引用。
+    // 保留历史输出文件，避免破坏撤销记录和复制节点的引用。
     outputs.value.image = { dataType: "IMAGE", value: { url, mimeType } };
     return url;
   } catch (error) {
@@ -317,7 +317,7 @@ function loadModels() {
   modelsRequest = ai.getMediaModels().then((items) => {
     if (disposed || generating.value || deleting.value) return;
     models.value = items.filter((item) => item.type === "image");
-    // ACT: 只给空配置选默认模型（优先上次手动选择的），保留暂时不可用的旧选择及其参数。
+    // 只给空配置选默认模型（优先上次手动选择的），保留暂时不可用的旧选择及其参数。
     if (!data.value.model) {
       const choice = findNodeModel(models.value, modelMemory.get()) ?? modelGroups.value[0]?.models[0];
       data.value.model = choice ? getNodeModelKey(choice) : "";
@@ -370,7 +370,7 @@ async function startGeneration() {
   const controller = new AbortController();
   const inpaintData: ImageInpaint | undefined = data.value.inpaint && JSON.parse(JSON.stringify(data.value.inpaint));
   generationController = controller;
-  // ACT: 工具立即返回；任务身份先保存，卸载只停止等待，重新打开后复查。
+  // 工具立即返回；任务身份先保存，卸载只停止等待，重新打开后复查。
   generation = generationState.run(async directory => {
     const [result] = inpaintData
       ? await generateInpaint({ ...JSON.parse(JSON.stringify(input)), directory }, inpaintData, controller.signal)

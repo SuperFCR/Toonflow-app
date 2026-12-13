@@ -102,7 +102,7 @@ function solomonPlume(): ModelPart[] {
 }
 
 function woodNettlePanicle(root: Triple, heading: number, female: boolean): ModelPart[] {
-  // ACT: 亚毫米花在厘米局部坐标中构造，再按0.01回到米；不放大花，也不放宽退化面阈值。
+  // 亚毫米花在厘米局部坐标中构造，再按0.01回到米；不放大花，也不放宽退化面阈值。
   const axes: ModelPart[] = [], flowers: ModelPart[] = [], reach = female ? 11 : 5, height = female ? -1.5 : -0.4;
   for (let branch = 0; branch < 4; branch++) {
     const a = branch * Math.PI * 0.46 - 0.69 * Math.PI, joint: Triple = [Math.cos(a) * reach * 0.55, height * 0.5, Math.sin(a) * reach * 0.55];

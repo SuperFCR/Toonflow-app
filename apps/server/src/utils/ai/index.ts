@@ -131,7 +131,7 @@ function stripRefs(value: unknown, refs: Set<unknown>): unknown {
   }));
 }
 
-// ACT: z.json() 生成递归 $ref，部分本地引擎（如 LM Studio 的 llama.cpp）按参数拆分 schema 后无法解析根定义。
+// z.json() 生成递归 $ref，部分本地引擎（如 LM Studio 的 llama.cpp）按参数拆分 schema 后无法解析根定义。
 // 仅把与 z.json() 输出逐字一致的“任意 JSON 值”定义替换为等价的 {}；其他递归结构保持原样，Zod 输出格式变化时不再匹配并原样发送。
 export function portableTools(tools?: Tool[]) {
   return tools?.map(tool => {
@@ -183,7 +183,7 @@ export function streamAi(
       if (references.length) {
         const field = provider.protocol === "openai-responses" ? "input" : "messages";
         const messages = body[field] as { role: string; content: unknown }[];
-        // ACT: 后续 Anthropic 工具结果也使用 user 角色，附件只补充到最初的输入。
+        // 后续 Anthropic 工具结果也使用 user 角色，附件只补充到最初的输入。
         const firstUser = messages.findIndex(message => message.role === "user");
         const attachmentContent = referenceContent(provider.protocol, "", references).slice(1);
         body = { ...body, [field]: messages.map((message, index) => index === firstUser

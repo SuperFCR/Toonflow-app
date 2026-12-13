@@ -81,7 +81,7 @@ type SessionMessage = {
   automation?: AgentAutomationSource;
   parts: ({ id: string; type: "text" | "thinking"; content: string; collapsed?: boolean } | { id: string; type: "tool"; tool: AgentToolCall })[];
 };
-// ACT: 复用正在运行的 SDK 会话，文件锁仍由 run 持有；多进程部署时需共享会话所有权。
+// 复用正在运行的 SDK 会话，文件锁仍由 run 持有；多进程部署时需共享会话所有权。
 const activeSessions = new Map<string, ActiveAgentSession>();
 const queuedMessageIds = new WeakMap<object, string>();
 const sessionKey = (path: string) => process.platform === "win32" ? resolve(path).toLowerCase() : resolve(path);
@@ -89,7 +89,7 @@ type ActiveAgentRun = {
   runId: string; directory: Promise<string | undefined>;
   abort(): void; finished: Promise<void>;
 };
-// ACT: 请求进入时即登记，停止操作也覆盖工作区授权和 SDK 初始化期间；进程退出后不恢复任务。
+// 请求进入时即登记，停止操作也覆盖工作区授权和 SDK 初始化期间；进程退出后不恢复任务。
 const activeRuns = new Map<string, ActiveAgentRun>();
 
 export function registerAgentRun(run: ActiveAgentRun) {
@@ -148,7 +148,7 @@ function getPendingAgentMessage(path: string, runId: string, messageId: string) 
 
 export function takeAgentQueuedMessage(path: string, runId: string, messageId: string) {
   const { active, session, message } = getPendingAgentMessage(path, runId, messageId);
-  // ACT: 按真实队列对象同步取回，已被 SDK 取走但尚未显示的消息也不能再次编辑。
+  // 按真实队列对象同步取回，已被 SDK 取走但尚未显示的消息也不能再次编辑。
   const mode = session.removeQueuedMessage(message);
   if (!mode) {
     throw Object.assign(new Error("这条消息已开始处理或已被取回，请刷新队列后重试"), { status: 409 });
@@ -269,7 +269,7 @@ export async function deleteAgentMessage(cwd: string, path: string, options: { e
   }
   const release = lockWorkspaceFiles([path]);
   try {
-    // ACT: 删除会重写 JSONL，必须拒绝损坏行，不能沿用 SDK 会跳过损坏行的读取器。
+    // 删除会重写 JSONL，必须拒绝损坏行，不能沿用 SDK 会跳过损坏行的读取器。
     let entries: FileEntry[];
     try {
       entries = (await readFile(path, "utf8"))
@@ -340,7 +340,7 @@ export async function deleteAgentMessage(cwd: string, path: string, options: { e
         removedIds.add(entry.id);
       }
     }
-    // ACT: 清除正文并保留树节点，避免分支、叶指针和实时回复的 user 锚点失效；摘要也不能带回已删内容。
+    // 清除正文并保留树节点，避免分支、叶指针和实时回复的 user 锚点失效；摘要也不能带回已删内容。
     entries = [
       entries[0],
       ...history.getEntries().map((entry) => {
@@ -441,7 +441,7 @@ export async function createAgentConversation(cwd: string, child?: Omit<AgentSub
     if (child.providerId && child.modelId) history.appendModelChange(child.providerId, child.modelId);
     if (child.thinkingLevel) history.appendThinkingLevelChange(child.thinkingLevel);
   }
-  // ACT: SDK 默认等首条回复才落盘；先保存会话头，让空对话也能被历史列表读取。
+  // SDK 默认等首条回复才落盘；先保存会话头，让空对话也能被历史列表读取。
   await writeWorkspaceFile(path, [history.getHeader(), ...history.getEntries()].map(entry => JSON.stringify(entry)).join("\n") + "\n", true);
   return getAgentSession(cwd, path);
 }
@@ -613,7 +613,7 @@ export async function getAgentSession(cwd: string, path: string) {
       previous.error = message.error;
     } else groupedMessages.push(message);
   }
-  // ACT: 同轮的工具调用与多步回复合并后，只拼接一次正文。
+  // 同轮的工具调用与多步回复合并后，只拼接一次正文。
   for (const message of groupedMessages) {
     if (message.role === "assistant" && !message.report && !message.agentMessage) message.content = message.parts.flatMap(part => part.type === "text" ? [part.content] : []).join("\n\n");
   }
@@ -714,7 +714,7 @@ export function getAgentContext(history: SessionManager, contextWindow = 0) {
       isDeletedAnyEntryType(entry.customType) &&
       Date.parse(entry.timestamp) >= (messages[usageIndex]?.timestamp ?? 0)
   );
-  // ACT: 压缩后先按摘要与保留消息估算，首条新回复后再使用模型 usage。
+  // 压缩后先按摘要与保留消息估算，首条新回复后再使用模型 usage。
   const tokens =
     usage && usageIndex >= 0 && !deletedAfterReply
       ? calculateContextTokens(usage) + messages.slice(usageIndex + 1).reduce((total, message) => total + estimateTokens(message), 0)

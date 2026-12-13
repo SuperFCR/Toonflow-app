@@ -135,7 +135,7 @@ function odaraia(): ModelPart[] {
   parts.push(membrane("奥代雷虫与左右尾叶垂直的第三片背中尾舵", fin, [[0, .029, -.069], [0, .049, -.076], [0, .055, -.092], [0, .029, -.093]]), pointed("奥代雷虫口后单个三叉中齿的主尖", pale, [[0, .02, .052], [0, .013, .053]], [.0016, 0]));
   for (const side of [-1, 1]) jawTeeth.push(pointed("奥代雷虫单中齿左右两个短叉尖", pale, [[0, .018, .052], [side * .003, .014, .053]], [.0011, 0]));
   parts.push(...meshGroups("奥代雷虫三十余节可见的环状后躯", skin, rings, 8), ...meshGroups("奥代雷虫每节成对且分为两枝的完整腹肢", skin, limbs, 8), ...meshGroups("奥代雷虫筛食腿上保留真实空隙的长棘网", pale, setae, 40), ...meshGroups("奥代雷虫体环上低而连续的三列小棘", pale, dorsalSpines, 40), ...meshGroups("奥代雷虫真口内的大颚齿及三叉中齿", pale, jawTeeth, 30));
-  // ACT: 每根内肢以六段曲轴表达约二十个足节的整体曲率；保留两排粗滤棘，不逐根复制微棘。
+  // 每根内肢以六段曲轴表达约二十个足节的整体曲率；保留两排粗滤棘，不逐根复制微棘。
   return parts;
 }
 
@@ -266,7 +266,7 @@ function facivermis(): ModelPart[] {
     hooks.push(pointed("云南火把虫梨形后端环绕肛门的三圈锚钩", pale, [root, [Math.cos(a) * (radius + .0015), .0085 + Math.sin(a) * (radius + .0015), z - .0004], [Math.cos(a) * (radius + .0012), .0085 + Math.sin(a) * (radius + .0012), z + .002]], [.0005, .00038, 0]));
   }
   const anus = cap("云南火把虫梨形尾端三圈锚钩之间的真实小开口", skin, [0, .008, -.047], .0014, .001, 3); anus.rotation.x = -90; parts.push(anus, ...meshGroups("云南火把虫五对前筛肢的双列刚毛篮", fin, setae, 40), ...meshGroups("云南火把虫无后足而以三圈尾钩固定的梨形后端", pale, hooks, 20));
-  // ACT: 展示完整活体形态，省去会遮住无足长中段和梨形尾的居住管。
+  // 展示完整活体形态，省去会遮住无足长中段和梨形尾的居住管。
   return parts;
 }
 

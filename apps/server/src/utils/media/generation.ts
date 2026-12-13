@@ -46,7 +46,7 @@ function imageOptions(value: unknown, pattern: RegExp) {
 
 export async function listMediaModels(): Promise<MediaModel[]> {
   const installedProviders = await listMediaProviders();
-  // ACT: 模型能力以已安装源码为准，读取目录不请求在线预设；旧源码需更新后才能获得新增能力。
+  // 模型能力以已安装源码为准，读取目录不请求在线预设；旧源码需更新后才能获得新增能力。
   return installedProviders.flatMap(provider => provider.models.flatMap(model => {
     if (model.type !== "image" && model.type !== "video" && model.type !== "audio") return [];
     return [{
@@ -145,7 +145,7 @@ async function prepareRequest<T>(directory: string | undefined, mediaType: "imag
   const references = async (items: MediaReference[] | undefined, type: string) => {
     if (!items?.length) return items ? [] : undefined;
     if (!directory) invalid("参考媒体需要工作目录");
-    // ACT: 单次请求顺序处理引用，避免数十个参考媒体同时启动探测进程。
+    // 单次请求顺序处理引用，避免数十个参考媒体同时启动探测进程。
     const result: T[] = [];
     for (const item of items) result.push(await read(directory, item, type, signal));
     return result;
@@ -270,7 +270,7 @@ async function executeMedia(
     }
     if (!Array.isArray(assets) || !assets.length) invalid("供应商未返回生成结果");
     if (checkpoint?.assetCount !== undefined && checkpoint.assetCount !== assets.length) invalid("恢复任务的结果数量发生变化");
-    // ACT: 只持久化下载地址；二进制直接落盘，避免把大媒体复制进任务 JSON。未落盘部分由 resumeTask 重新取回。
+    // 只持久化下载地址；二进制直接落盘，避免把大媒体复制进任务 JSON。未落盘部分由 resumeTask 重新取回。
     await task?.save({ assetCount: assets.length, assets: resumableAssets(assets, mediaType) });
     let refreshed = false;
     for (let index = 0; index < assets.length; index++) {
@@ -311,7 +311,7 @@ async function executeMedia(
     signal?.throwIfAborted();
     return result;
   } catch (err) {
-    // ACT: 只回滚本次创建的文件，保留目录中已有的节点资源。
+    // 只回滚本次创建的文件，保留目录中已有的节点资源。
     if (!task) await Promise.all(written.map(path => unlink(path).catch((error: NodeJS.ErrnoException) => { if (error.code !== "ENOENT") throw error; })));
     throw err;
   } finally { finish(); }

@@ -104,7 +104,7 @@ function gerrothorax(): ModelPart[] {
     teeth.push(needle("柳胸螈上颌弧线上密排的细锥齿", pale, [x, y, z], [x, y - .018, z - .001], .003), needle("柳胸螈下颌向上的密排小齿", pale, [x, .092, z + .002], [x, .108, z + .001], .003));
   }
   for (let i = 0; i < teeth.length; i += 40) parts.push(combineMeshes("柳胸螈真实抬头口腔内连续而留隙的细密齿弧", pale, teeth.slice(i, i + 40)));
-  // ACT: 近年对鳃弓的研究倾向内鳃；不添加未保存的羽状外鳃丝。
+  // 近年对鳃弓的研究倾向内鳃；不添加未保存的羽状外鳃丝。
   return parts;
 }
 
@@ -179,7 +179,7 @@ function odontochelys(): ModelPart[] {
     teeth.push(needle("半甲齿龟上颌前后连续的小尖齿", pale, [x, .071, z], [x, .057, z + .0005], .0022), needle("半甲齿龟下颌错列的小尖齿", pale, [x, .058, z + .0015], [x, .068, z + .0015], .002));
   }
   parts.push(combineMeshes("半甲齿龟现代龟喙所没有的上下真齿列", pale, teeth), combineMeshes("半甲齿龟独立指趾的小爪", pale, claws));
-  // ACT: 腹甲中窗露出的是软皮；不把未骨化区做成贯穿活体腹腔的洞。
+  // 腹甲中窗露出的是软皮；不把未骨化区做成贯穿活体腹腔的洞。
   return parts;
 }
 

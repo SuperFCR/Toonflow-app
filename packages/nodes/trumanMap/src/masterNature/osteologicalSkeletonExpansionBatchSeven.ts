@@ -42,7 +42,7 @@ function reticulatedPythonSkeleton(): ModelPart[] {
         const width = .0022 - point * .00028;
         return [x - (next[1] - previous[1]) / length * width * edge, y + (next[0] - previous[0]) / length * width * edge] as [number, number];
       }));
-      // ACT: 毫米级薄肋采用真实有厚度的弯片截面，保留全部616根，不为节省体积删肋或封成皮肤壳。
+      // 毫米级薄肋采用真实有厚度的弯片截面，保留全部616根，不为节省体积删肋或封成皮肤壳。
       const rib = polygon("从单枚躯椎独立弯向腹侧、腹端不闭合成胸骨的真肋骨", specimenBone, [...edges[0]!, ...edges[1]!.reverse()], .0032, axisPoint(t, 0, 0, .0016));
       rib.rotation = { ...vertebra.rotation }; ribs.push(rib);
     }

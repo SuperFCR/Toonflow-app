@@ -5,7 +5,7 @@ const insideRay = new Raycaster();
 const insideOrigin = new Vector3(), insideNormal = new Vector3();
 const insideDirections = [new Vector3(1, 0, 0), new Vector3(0, 0, 1)];
 /**
- * ACT: 点是不是在实心体里：从这一点水平打两条双面射线（+X、+Z），最先碰到的面都朝外（法线和射线同向）就是从里面往外穿，人站不进去。
+ * 点是不是在实心体里：从这一点水平打两条双面射线（+X、+Z），最先碰到的面都朝外（法线和射线同向）就是从里面往外穿，人站不进去。
  * 材质临时改成双面、同步算完立刻改回，界面不会在中间渲染。门洞、窗洞是空的，碰到的是门框朝里的面，不算在里面。
  */
 export function insideSolid(groups: readonly Object3D[], x: number, y: number, z: number) {

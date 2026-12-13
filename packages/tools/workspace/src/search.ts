@@ -88,7 +88,7 @@ export function createSearchTools({ cwd, files, resolvePath }: Pick<ToolContext,
         output.push(text);
         return true;
       };
-      // ACT: 复用文件入口逐项授权，不使用会自行访问磁盘的 rg/fd；最多遍历 20000 项、30 秒。
+      // 复用文件入口逐项授权，不使用会自行访问磁盘的 rg/fd；最多遍历 20000 项、30 秒。
       while (pending.length && !notice) {
         signal?.throwIfAborted();
         if (++visited > 20000 || Date.now() >= deadline) {
@@ -156,7 +156,7 @@ export function createSearchTools({ cwd, files, resolvePath }: Pick<ToolContext,
               if (Date.now() >= deadline) { notice = "搜索达到时间上限，请缩小范围"; break; }
             }
             const line = lines[index]!;
-            // ACT: RE2 的工作量仍与状态数×行长相关；限制单行/累计成本，更大搜索需可终止的 worker。
+            // RE2 的工作量仍与状态数×行长相关；限制单行/累计成本，更大搜索需可终止的 worker。
             const work = regexSize * Math.max(1, line.length);
             if (work > 2000000) { skippedLines++; continue; }
             regexWork += work;

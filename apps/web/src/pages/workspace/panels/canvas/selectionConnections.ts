@@ -31,7 +31,7 @@ export function getSelectionConnections(
   if (!choices.length) return connections;
   const nextChoice = choices.map(() => 0);
   const pendingEdges = [...flow.getEdges.value];
-  // ACT: 端口规则可检查任意候选边，须按原序回溯；多解时最坏仍为组合搜索，显式游标可处理大选区。
+  // 端口规则可检查任意候选边，须按原序回溯；多解时最坏仍为组合搜索，显式游标可处理大选区。
   while (connections.length < choices.length) {
     const index = connections.length;
     const { source, candidates } = choices[index]!;

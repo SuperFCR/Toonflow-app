@@ -1,7 +1,7 @@
 import { BufferAttribute, BufferGeometry, Matrix4, Mesh, Vector3 } from "three";
 import type { Intersection, Object3D, Raycaster } from "three";
 
-// ACT: 短射线（脚下支撑面探测，全长约0.3米）对大网格的求交加速。three 的 Mesh.raycast 没有空间索引，射线穿过网格包围盒就逐三角形全算一遍，
+// 短射线（脚下支撑面探测，全长约0.3米）对大网格的求交加速。three 的 Mesh.raycast 没有空间索引，射线穿过网格包围盒就逐三角形全算一遍，
 // 人走到整面墙、整片铺装这类上千三角形的部件旁边时每次都要全扫。这里按几何体缓存一张局部坐标的均匀网格，只把射线线段碰到的格子里的三角形
 // 交给 three 自己的求交代码（借一个只带这些三角形索引的临时网格），命中结果、先后顺序与 Raycaster.intersectObjects(objects, true) 完全一样。
 

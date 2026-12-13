@@ -482,7 +482,7 @@ const sceneBrushPainting = ref(true);
 const sceneBrushSelecting = ref(false);
 const sceneBrushStatus = shallowRef<SceneBrushStatus>({ ready: false, loading: 0, total: 0 });
 const sceneBrushSettings = shallowRef<SceneBrushSettings>({ mode: "assets", assets: [treeBrushAssets[0]!], style: "brick", radius: 4, spacing: 3, size: 1, width: 0.25, height: 1.8 });
-// ACT: 素材库和 Agent 对话各开各的：对话开着也能翻素材、拖素材进场景、开编辑面板。
+// 素材库和 Agent 对话各开各的：对话开着也能翻素材、拖素材进场景、开编辑面板。
 const assetsOpen = ref(false);
 const chatOpen = ref(false);
 const subjectId = ref("");
@@ -501,7 +501,7 @@ const notice = ref("");
 const stageError = ref("");
 const lifeStatus = shallowRef<LifeStatus>({ pedestrians: 0, vehicles: 0, roads: 0, animals: 0, message: "" });
 const selectedTrackId = ref("");
-// ACT: 机位的编辑对象是“镜头段”：在时间轴上框出一段时间，在场景里按住机位脚下的圈划出机位轨迹，在取景窗里调画面；选中机位后取景窗一直显示它。
+// 机位的编辑对象是“镜头段”：在时间轴上框出一段时间，在场景里按住机位脚下的圈划出机位轨迹，在取景窗里调画面；选中机位后取景窗一直显示它。
 const selectedCameraId = ref("");
 const selectedShotId = ref("");
 const filmPreview = ref(false);
@@ -519,7 +519,7 @@ const filmTime = computed(() => { const range = filmRange.value; return range ? 
 const selectedCamera = computed(() => studioCameras.value.find(camera => camera.id === selectedCameraId.value));
 // 取景窗显示选中的机位，没有选中时显示播放头所在时刻的成片机位。
 const programCamera = computed(() => getProgramCamera(studioCameras.value, filmTime.value));
-// ACT: 成片画幅（监看窗标题栏的小标签切换）：横屏16:9、宽银幕、竖屏短剧9:16；存进场景，取景窗、视锥、截图、镜头表、预演小样都跟着走。
+// 成片画幅（监看窗标题栏的小标签切换）：横屏16:9、宽银幕、竖屏短剧9:16；存进场景，取景窗、视锥、截图、镜头表、预演小样都跟着走。
 const filmFormat = computed<FilmFormat>(() => props.modelValue.film?.format ?? "16:9");
 const filmAspectValue = computed(() => filmFormats[filmFormat.value]);
 const filmFormatItems = (Object.keys(filmFormats) as FilmFormat[]).map(key => ({ key, name: filmFormatNames[key], aspect: filmFormats[key] }));
@@ -530,7 +530,7 @@ function setFilmFormatChoice(key: string) {
   commit({ ...props.modelValue, film: { ...props.modelValue.film, format } });
   notice.value = t`成片画幅改为${translate(filmFormatNames[format])}`;
 }
-// ACT: 成片监看和全屏预演标出此刻是第几镜、是否越轴（和时间轴成片行、镜头表同一套编号与越轴判断）。
+// 成片监看和全屏预演标出此刻是第几镜、是否越轴（和时间轴成片行、镜头表同一套编号与越轴判断）。
 const programCuts = computed(() => {
   const cameras = studioCameras.value.filter(camera => camera.enabled !== false);
   if (!cameras.some(camera => camera.shots?.length)) return [];
@@ -558,12 +558,12 @@ const monitorFraming = computed(() => {
 });
 // 成片这一刻镜头段的备注（台词、画面说明），监看和全屏预演显示成字幕。
 const programCaption = computed(() => programCamera.value ? getCameraShotAt(programCamera.value, filmTime.value)?.note ?? "" : "");
-// ACT: 朗读台词（监看窗标题栏的喇叭，默认关）：播放到带台词的镜头时用浏览器语音合成念出来（去掉“角色：”），听对白节奏；括号动作说明不念。停下或关掉就停。
+// 朗读台词（监看窗标题栏的喇叭，默认关）：播放到带台词的镜头时用浏览器语音合成念出来（去掉“角色：”），听对白节奏；括号动作说明不念。停下或关掉就停。
 // 右上角导出面板（替换原来的保存按钮；保存用 Ctrl+S，关闭时自动保存）。
 const exportMenuOpen = ref(false);
 const videoEdge = ref((() => { try { return localStorage.getItem("trumanMap.videoEdge") === "1920" ? 1920 : 1280; } catch { return 1280; } })());
 function setVideoEdge(value: number) { videoEdge.value = value; try { localStorage.setItem("trumanMap.videoEdge", String(value)); } catch { /* 存不下就只在本次生效 */ } }
-// ACT: 导出面板：勾选要导出的内容（每镜三样、整场五样），勾选和清晰度记在本机，下次打开还是这几项。
+// 导出面板：勾选要导出的内容（每镜三样、整场五样），勾选和清晰度记在本机，下次打开还是这几项。
 const exportGroups: { name: string; perShot: boolean; keys: ExportItem[] }[] = markMessages([{ name: "每镜", perShot: true, keys: ["frames", "views", "clips"] }, { name: "整场", perShot: false, keys: ["overview", "script", "previs", "shotList", "edl"] }]);
 const exportIcons = { frames: IconPhoto, views: IconLayoutGrid, clips: IconMovie, overview: IconMap, script: IconFileText, previs: IconVideo, shotList: IconTableExport, edl: IconCut } satisfies Record<ExportItem, unknown>;
 const exportPicks = ref<ExportPicks>((() => {
@@ -637,7 +637,7 @@ const selectedPointEditor = computed(() => {
   if (!track || index === undefined) return undefined;
   const object = (aiPreviewDocument.value?.objects ?? props.modelValue.objects).find(item => item.id === track.objectId);
   if (track.clips) {
-    // ACT: Agent或剪辑生成的片段式动线：到达、停靠、速度、高度、沿线、关键事件都从移动/动作片段换算，和手画动线同一张卡。
+    // Agent或剪辑生成的片段式动线：到达、停靠、速度、高度、沿线、关键事件都从移动/动作片段换算，和手画动线同一张卡。
     if (track.controller === "object") return undefined;
     const timing = getClipRouteTiming(track.clips);
     const point = timing.route.points[index];
@@ -843,7 +843,7 @@ function removeSelectedPoint() {
   if (track.points.length <= 1) return;
   const points = track.points.filter((_, cursor) => cursor !== index);
   const events = track.events?.filter(event => event.at !== index).map(event => ({ ...event, at: event.at > index ? event.at - 1 : event.at }));
-  // ACT: 删除节点合并的两段恢复自动速度，其余用时继续绑定原段起点，避免把旧用时套给新段。
+  // 删除节点合并的两段恢复自动速度，其余用时继续绑定原段起点，避免把旧用时套给新段。
   const incoming = (index + track.points.length - 1) % track.points.length;
   const segmentSeconds = track.segmentSeconds && track.points.flatMap((_, cursor) => cursor === index ? [] : [cursor === incoming ? 0 : track.segmentSeconds?.[cursor] ?? 0]);
   const teleports = track.teleports?.flatMap(value => value === index - 1 || value === index ? [] : [value > index ? value - 1 : value]);
@@ -867,7 +867,7 @@ const assetPlacementLoading = ref(false);
 const assetDragMessage = ref("");
 const history = shallowRef<SceneHistory[]>([]);
 const redoHistory = shallowRef<SceneHistory[]>([]);
-// ACT: 和宿主 Agent 一样分会话：可新建、切换、改名、移除；每个会话各自带压缩后的记忆摘要。
+// 和宿主 Agent 一样分会话：可新建、切换、改名、移除；每个会话各自带压缩后的记忆摘要。
 const sessions = ref<AgentSession[]>([createAgentSession()]);
 const activeSessionId = ref(sessions.value[0]!.id);
 const activeSession = computed(() => sessions.value.find(session => session.id === activeSessionId.value) ?? sessions.value[0]!);
@@ -880,7 +880,7 @@ const compactionController = shallowRef<AbortController>();
 const contextTokens = computed(() => sessionContextTokens(activeSession.value));
 const canCompact = computed(() => !!props.generateText && compactableMessages(activeSession.value, 2).length > 0);
 const prompt = ref("");
-// ACT: 对话框固定在右下角，右侧编辑面板叠在它上方；量出对话框的实际高度，编辑面板据此收短，两者不互相遮挡。
+// 对话框固定在右下角，右侧编辑面板叠在它上方；量出对话框的实际高度，编辑面板据此收短，两者不互相遮挡。
 const chatBox = ref<HTMLFormElement>();
 const chatHeight = ref(0);
 let chatObserver: ResizeObserver | undefined;
@@ -889,7 +889,7 @@ const imagePicker = ref<HTMLInputElement>();
 const promptImages = shallowRef<PromptImage[]>([]);
 const imagesReading = ref(false);
 const modelPicker = ref<InstanceType<typeof agentModelPicker>>();
-// ACT: 和宿主画布 Agent 的输入框对齐：多行输入（Enter 发送、Shift+Enter 换行）、附件（图片 + 文本文档，可粘贴、拖进来）、
+// 和宿主画布 Agent 的输入框对齐：多行输入（Enter 发送、Shift+Enter 换行）、附件（图片 + 文本文档，可粘贴、拖进来）、
 // @ 提及场景里的人物物件机位、/ 选技能、生成中 Enter 排队 / Ctrl+Enter 引导、编辑重发。
 type PromptDocument = { id: string; name: string; text: string; size: number };
 const promptDocuments = shallowRef<PromptDocument[]>([]);
@@ -1047,7 +1047,7 @@ const selectedObjectGroup = computed(() => props.modelValue.objectGroups?.find(g
 function objectHandlePosition(anchor: ObjectAnchor) {
   const width = canvas.value?.clientWidth ?? 960;
   const height = canvas.value?.clientHeight ?? 540;
-  // ACT: 右侧任意编辑面板打开时都为手柄预留宽度，避免手柄被面板压住。
+  // 右侧任意编辑面板打开时都为手柄预留宽度，避免手柄被面板压住。
   const reserved = editorPanel.value && editorPanel.value !== "life" ? (editorPanel.value === "view" ? 372 : 336) : 0;
   // 手柄一排四个共 138px 宽，贴右边时整排留在画面里（原先只留 120，最右的重力开关被切掉一截）。
   const left = Math.min(Math.max(anchor.handleX + 16, 16), Math.max(16, width - reserved - 154));
@@ -1064,13 +1064,13 @@ function toolbarPlacement(anchor: ObjectAnchor) {
   const half = toolbarWidth.value / 2 + 12;
   return { left: Math.round(Math.min(Math.max(anchor.x, half), Math.max(half, width - half))), top: Math.round(Math.max(anchor.y - 12, 116)) };
 }
-// ACT: 点选素材后只在视口右侧悬浮升降/旋转手柄；蓝色包围盒和右侧工具条不再覆盖素材本身。
+// 点选素材后只在视口右侧悬浮升降/旋转手柄；蓝色包围盒和右侧工具条不再覆盖素材本身。
 // 正在拖手柄时即使物体暂时没有屏幕锚点也保留手柄（停在按下的位置）：卸载它会丢掉指针捕获，拖动半路中断。
 const showObjectHandles = computed(() => !locked.value && !!selectedObject.value && selectedObject.value.visible !== false && selectedObjectIds.value.length < 2 && (!!objectAnchor.value || !!handleDrag.value)
   && editorPanel.value !== "life" && editorPanel.value !== "terrain" && !(editorPanel.value === "brush" && sceneBrushPainting.value));
-// ACT: 按住物体就能直接拖：不用先点一下选中，多选时按住其中一件整批一起走；不依赖右侧编辑面板。
+// 按住物体就能直接拖：不用先点一下选中，多选时按住其中一件整批一起走；不依赖右侧编辑面板。
 const objectDragActive = computed(() => !locked.value && editorPanel.value !== "life" && editorPanel.value !== "terrain" && !(editorPanel.value === "brush" && sceneBrushPainting.value));
-// ACT: 选中物体的工具条跟着物体，但不出画面：按实际宽度夹在视口左右边缘以内，也不顶到最上面的状态栏。
+// 选中物体的工具条跟着物体，但不出画面：按实际宽度夹在视口左右边缘以内，也不顶到最上面的状态栏。
 const toolbarWidth = ref(320);
 let toolbarObserver: ResizeObserver | undefined;
 function measureToolbar(element: unknown) {
@@ -1086,7 +1086,7 @@ const toolbarStyle = computed(() => {
   return { left: `${left}px`, top: `${top}px` };
 });
 const objectHandleStyle = computed(() => {
-  // ACT: 拖高度时手柄和模型一起上升，像抓着模型本身；拖旋转/倾斜/缩放时手柄停在按下的位置——包围盒一变手柄就漂走，
+  // 拖高度时手柄和模型一起上升，像抓着模型本身；拖旋转/倾斜/缩放时手柄停在按下的位置——包围盒一变手柄就漂走，
   // 光标和手柄对不上；物体暂时不在画面里时也停在按下的位置。
   const anchor = objectAnchor.value;
   if (!anchor || handleDrag.value && handleDrag.value.kind !== "height") return handleDrag.value?.style ?? {};
@@ -1305,7 +1305,7 @@ function changeCamera(next: SceneCamera, remember = true) {
     return true;
   } catch (error) { fail(error); return false; }
 }
-// ACT: 取景窗与场景标记平时直接显示镜头段插值的结果；只有手上正在调时才用手上的画面临时盖住。
+// 取景窗与场景标记平时直接显示镜头段插值的结果；只有手上正在调时才用手上的画面临时盖住。
 function applyCameraPose() {
   if (!viewport) return;
   const id = editorPanel.value === "life" && !locked.value ? monitorCamera.value?.id ?? "" : "";
@@ -1322,7 +1322,7 @@ function displayedFraming(camera: SceneCamera): CameraFraming {
 }
 function cancelTrackPick(event: PointerEvent) {
   if (!trackPicking.value) return;
-  // ACT: 挑跟踪对象时直接在场景里拾取，正在演绎、位置已经移动的演员也能点中；右键取消。
+  // 挑跟踪对象时直接在场景里拾取，正在演绎、位置已经移动的演员也能点中；右键取消。
   event.preventDefault(); event.stopPropagation();
   if (event.button === 2) { trackPicking.value = false; return; }
   if (event.button !== 0 || !viewport) return;
@@ -1364,7 +1364,7 @@ function addCamera() {
   let number = 1;
   while (cameras.some(camera => camera.name === "机位 " + number)) number++;
   try {
-    // ACT: 机位只在镜头段里出现和上成片，所以新机位直接带一段镜头：第一台盖住整部成片，之后的从播放头起拍3秒（或到成片结尾）。
+    // 机位只在镜头段里出现和上成片，所以新机位直接带一段镜头：第一台盖住整部成片，之后的从播放头起拍3秒（或到成片结尾）。
     const frame = editorFraming();
     const start = cameras.length ? roundTime(filmTime.value) : 0;
     const end = cameras.length ? roundTime(Math.max(start + minShotSeconds, Math.min(start + 3, filmDuration.value > start + 0.5 ? filmDuration.value : start + 3))) : roundTime(filmDuration.value);
@@ -1375,7 +1375,7 @@ function addCamera() {
     focusCamera(camera.id, shotId);
   } catch (error) { fail(error); }
 }
-// ACT: 一键分镜：选中两个人排对话戏正反打，选中一个围绕他排，否则自动取走动线最长的人；之前的“分镜·”机位整组替换，手动机位保留。
+// 一键分镜：选中两个人排对话戏正反打，选中一个围绕他排，否则自动取走动线最长的人；之前的“分镜·”机位整组替换，手动机位保留。
 /** 主体在这些镜头段开头、中间、结尾的真实位置（走动的人按演绎定位，最多均匀挑8段）；取样完回到原来的时刻。 */
 function subjectSamples(objectId: string, shots: readonly { start: number; end: number }[]): Vector3Value[] {
   const range = viewport?.getFilmRange();
@@ -1487,7 +1487,7 @@ function clearCoverageCamera(camera: SceneCamera, ignore: string[], partners: re
   const moved = { ...frame, position: { x: Math.round(position.x * 100) / 100, y: Math.round(position.y * 100) / 100, z: Math.round(position.z * 100) / 100 } };
   return { ...camera, frame: moved, shots: camera.shots?.map(shot => ({ ...shot, frame: moved })) };
 }
-// ACT: 单人分镜的全景沿用当前视角，但当前视角看不到这个人（被楼挡住、人不在画面里）时，在他周围找一个看得见的全景机位：
+// 单人分镜的全景沿用当前视角，但当前视角看不到这个人（被楼挡住、人不在画面里）时，在他周围找一个看得见的全景机位：
 // 从当前视角的方向开始每30°试一圈，14米、9米、6米由远到近，略高于头顶俯拍24mm；都被挡就保留原样（总比乱放好）。
 function fitCoverageWide(camera: SceneCamera, subjectId: string, keepSide?: Vector3Value): SceneCamera {
   if (!viewport || camera.name !== "分镜·全景") return camera;
@@ -1533,7 +1533,7 @@ function fitCoverageWide(camera: SceneCamera, subjectId: string, keepSide?: Vect
   return { ...camera, frame: moved, shots: camera.shots?.map(shot => ({ ...shot, frame: moved, ...(shot.path ? { path: [moved.position, pushed] } : {}) })) };
 }
 /**
- * ACT: 剧本选角站位：台词里的角色（最多6个）先按名字找场景里的人；没有的新建骨骼人物（主角能做动作），
+ * 剧本选角站位：台词里的角色（最多6个）先按名字找场景里的人；没有的新建骨骼人物（主角能做动作），
  * 两人面对面相隔1.6米横在画面中间（侧面对着当前视角，正好是双人镜头），三人以上围成半圆面向圆心；整组找一块不压陈设的空地。
  */
 const castColors = ["#b8433b", "#3f6fb5", "#d29a2e", "#4f8a4a", "#7d54a6", "#2f9aa0"];
@@ -1655,10 +1655,10 @@ function castFromScript(script: string): { document: SceneDocument; ids: string[
   return { document: { ...props.modelValue, objects }, ids, note: `按剧本新建了角色：${missing.join("、")}（骨骼人物，${known.length ? `站在${known.map(object => object.name).join("、")}旁边` : "站在画面中间"}，可拖动调整站位）` };
 }
 /**
- * ACT: 空场景按剧本分镜：先按场次标题、地点词挑一套整套景搭好（客栈、法庭、便利店、地铁……），再选角、定日夜、分镜。
+ * 空场景按剧本分镜：先按场次标题、地点词挑一套整套景搭好（客栈、法庭、便利店、地铁……），再选角、定日夜、分镜。
  * 粘一段剧本就出一版完整预演；挑不到景就在空地上直接选角分镜。场景里已有东西时不动景。
  */
-// ACT: 画布上连了剧本（上游文字）且场景还空着：模板标签最前面多一个“按剧本一键预演”，一点就搭景、选角、定日夜、分镜并打开时间轴。
+// 画布上连了剧本（上游文字）且场景还空着：模板标签最前面多一个“按剧本一键预演”，一点就搭景、选角、定日夜、分镜并打开时间轴。
 const upstreamPrevis = computed(() => {
   const full = props.upstreamText?.trim();
   if (!full || props.modelValue.objects.length) return "";
@@ -1840,7 +1840,7 @@ function refineCoverageCameras(ids: readonly string[]) {
   commit({ ...walls.document, cameras: cameras.map(camera => refined.find(item => item.id === camera.id) ?? camera) }, false);
 }
 /**
- * ACT: Agent导演工具stageShots摆的“镜头·”机位也是纯数据算的：落地后每段镜头按真实模型查视线，被墙、柱子、别人挡住就绕主体转±25°/±50°/±80°，
+ * Agent导演工具stageShots摆的“镜头·”机位也是纯数据算的：落地后每段镜头按真实模型查视线，被墙、柱子、别人挡住就绕主体转±25°/±50°/±80°，
  * 还挡就往主体跟前收（过肩只往前收、不转，转了就不是过肩）；轨迹一起平移。并进上一步撤销。
  */
 function refineStageShots(ids: readonly string[]) {
@@ -1927,7 +1927,7 @@ function addWildWalls(document: SceneDocument, cameras: readonly SceneCamera[]):
   if (!added.length && !old.length) return { document, count: 0 };
   return { document: { ...document, objects: [...kept, ...added] }, count: added.length };
 }
-// ACT: 成片按镜号合并后的镜头段（镜头表、导出到画布共用）；没有镜头段时提示并返回undefined。
+// 成片按镜号合并后的镜头段（镜头表、导出到画布共用）；没有镜头段时提示并返回undefined。
 function programShots() {
   if (!viewport) return;
   const cameras = (props.modelValue.cameras ?? []).filter(camera => camera.enabled !== false);
@@ -1966,7 +1966,7 @@ async function captureProgramShot(index: number, segment: { start: number; end: 
   const row: ShotListRow = { index: index + 1, camera, shot, start: segment.start, end: segment.end, focalLength: pose.focalLength, angle: describeCameraAngle(pose), cameraHeight, subjectDistance, subject: props.modelValue.objects.find(object => object.id === tracked)?.name, cast: castInFrame(pose, people, leads) };
   return { row, blob, pose, subjectAt };
 }
-// ACT: 勾选式导出（右上角导出面板、外部总Agent的editorExport共用）：每镜的分镜图、场景四视图、白模视频，整场的场景微缩图、分镜脚本、预演小样、镜头表、剪辑表，一次导出。
+// 勾选式导出（右上角导出面板、外部总Agent的editorExport共用）：每镜的分镜图、场景四视图、白模视频，整场的场景微缩图、分镜脚本、预演小样、镜头表、剪辑表，一次导出。
 // 画布里图片、视频、脚本按镜分行建成节点（镜头表、剪辑表照常下载）；独立打开或点“下载”时打成一个ZIP（只有一个文件就直接下载）。
 // 视频每帧只渲染一次：白模片段拿干净画面，预演小样叠字幕（exportRender.ts）。
 // 不卡：整次导出用视口的批量截图（每张截完不重画编辑器视口），每约30毫秒让出一次主线程；视口上盖一张进度卡（正在导出的画面、进度条、剩余时间、停止）。
@@ -2205,8 +2205,8 @@ async function runExport(items: readonly ExportItem[], destination: ExportDestin
     if (!disposed) { view.endCaptureBatch(); view.seekPerformance(original, "start"); view.seekPerformance(original, "end"); busy.value = ""; }
   }
 }
-// ACT: 场景信息（场记、通告、画面描述用）：日/夜按世界时间，内/外按场景里有没有围起来的墙或整块内景，天气按当前天气层；label 是成套景名＋日夜内外天气。
-/** ACT: 导出后的检查提示：越轴的镜号、台词说不完的镜号、成片里没有镜头覆盖的黑场时段；没有问题返回空。 */
+// 场景信息（场记、通告、画面描述用）：日/夜按世界时间，内/外按场景里有没有围起来的墙或整块内景，天气按当前天气层；label 是成套景名＋日夜内外天气。
+/** 导出后的检查提示：越轴的镜号、台词说不完的镜号、成片里没有镜头覆盖的黑场时段；没有问题返回空。 */
 function programIssues() {
   const cuts = programCuts.value;
   const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${(seconds % 60).toFixed(1).padStart(4, "0")}`;
@@ -2221,7 +2221,7 @@ function programIssues() {
 /** 导出文件名里的场景名：第一个成套景（模板集合）的名字，只留文字和数字，前面带“-”；没有就空。 */
 // 最近一次导出的预演小样文件名：剪辑表里的片段名对上它，剪辑软件导入时自动关联。
 let lastPrevisFile = "";
-/** ACT: 剪辑表（EDL）：成片每个镜头一条剪辑事件，源素材是预演小样，镜号景别机位写成标记、台词写进注释。 */
+/** 剪辑表（EDL）：成片每个镜头一条剪辑事件，源素材是预演小样，镜号景别机位写成标记、台词写进注释。 */
 function createEdlFile({ cameras, segments }: ProgramPlan, stamp: string) {
   const events = segments.map((segment, index) => {
     const camera = cameras.find(item => item.id === segment.cameraId)!;
@@ -2245,7 +2245,7 @@ function sceneInfo() {
   const label = [...(props.modelValue.objectGroups ?? []).map(group => group.name).slice(0, 2), `${daypart}·${interior === "内" ? "内景" : "外景"}·${weatherName}`].join("，");
   return { daypart, interior, weatherName, label };
 }
-// ACT: 镜头表：逐镜截图（rows里已经带好640宽小图）、景别、入画人物、台词，越轴标记，置景与人物清单，机位平面图，生成自包含HTML。
+// 镜头表：逐镜截图（rows里已经带好640宽小图）、景别、入画人物、台词，越轴标记，置景与人物清单，机位平面图，生成自包含HTML。
 function createShotListFile(rows: ShotListRow[], cameras: SceneCamera[], date: Date, stamp: string) {
   // 越轴：和时间轴成片行同一套判断。
   const crossings = new Set(findAxisCrossings(props.modelValue.objects, cameras, rows.map(row => ({ number: row.index, cameraId: row.camera.id, start: row.start, end: row.end })), getRouteAxes(props.modelValue), (id, time) => stagePoseAt(props.modelValue, id, time)?.at));
@@ -2313,7 +2313,7 @@ function transformCamera(id: string, pose: { position: Vector3Value; target: Vec
   const from = sampleSceneCamera(camera, currentFilmTime());
   if (!reframeCamera(camera, editShotId.value, from, { ...from, position: { ...pose.position }, target: { ...from.target } })) applyCameraPose();
 }
-// ACT: 划线：落在已选或播放头所在的镜头段上；还没有镜头段时从播放头起自动开一段，长度按轨迹长度约每秒2米估算，并夹进后面的空档。
+// 划线：落在已选或播放头所在的镜头段上；还没有镜头段时从播放头起自动开一段，长度按轨迹长度约每秒2米估算，并夹进后面的空档。
 function drawCameraPath(id: string, points: Vector3Value[]) {
   const camera = getStoredCamera(id);
   if (!camera || cameraLocked.value) return;
@@ -2349,11 +2349,11 @@ async function createCameraShot(id: string, start: number, end: number) {
   const shot = { id: crypto.randomUUID(), start: roundTime(start), end: roundTime(end), frame: toFraming(sampleSceneCamera(camera, start)), front: getTopShotFront(studioCameras.value) + 1 };
   if (!changeCamera(insertCameraShot(camera, shot))) return;
   focusCamera(id, shot.id);
-  // ACT: 定位播放头也会提交文档；等新镜头段先写进props，否则会用旧文档覆盖掉它。
+  // 定位播放头也会提交文档；等新镜头段先写进props，否则会用旧文档覆盖掉它。
   await nextTick();
   if (!disposed && selectedShotId.value === shot.id) seekFilm(shot.start);
 }
-// ACT: 一键拉长台词说不完的镜头：每个太短的镜头拉到台词需要的时长（多留0.2秒），它后面所有机位的镜头整体往后推同样的时长（波纹剪辑），台词动作跟着重排；一次提交。
+// 一键拉长台词说不完的镜头：每个太短的镜头拉到台词需要的时长（多留0.2秒），它后面所有机位的镜头整体往后推同样的时长（波纹剪辑），台词动作跟着重排；一次提交。
 function fixLineTiming() {
   if (cameraLocked.value) return;
   try {
@@ -2384,7 +2384,7 @@ function changeCameraShot(id: string, shotId: string, start: number, end: number
   if (!camera?.shots) return;
   const next = { ...camera, shots: camera.shots.map(shot => shot.id === shotId ? { ...shot, start: roundTime(start), end: roundTime(end) } : shot).sort((a, b) => a.start - b.start) };
   const scene = latestScene();
-  // ACT: 拖动“分镜·”镜头段改了台词的起止时，台词动作（交谈、晃动）按新切点一起重排，说话的动作不和画面错开；同一次提交。
+  // 拖动“分镜·”镜头段改了台词的起止时，台词动作（交谈、晃动）按新切点一起重排，说话的动作不和画面错开；同一次提交。
   if (!camera.name.startsWith("分镜·") || !(scene.life?.tracks ?? []).some(track => track.name?.startsWith("台词·"))) { changeCamera(next); return; }
   if (cameraLocked.value) return;
   try {
@@ -2437,7 +2437,7 @@ function moveCameraGesture(delta: ViewfinderDelta) {
   cameraGesture.value = { ...gesture, framing };
   applyCameraPose();
 }
-// ACT: 手一松就把这次调整整体写进这段镜头（轨迹、注视点、焦距一起挪），不用另按保存。
+// 手一松就把这次调整整体写进这段镜头（轨迹、注视点、焦距一起挪），不用另按保存。
 /**
  * 选中关键点时，取景窗里的变焦、转向、翻滚改的是这个关键点。
  * C2D: 固定机位的关键点连机位位置、注视点一起改（applyPinnedKeyGesture）；普通镜头段里挪了机位位置时，
@@ -2499,7 +2499,7 @@ function toggleCameraPathDrawing() {
   cameraPathDrawing.value = !cameraPathDrawing.value;
 }
 /**
- * ACT: 改跟踪：有正在编辑的镜头段时改这段镜头自己的跟踪，否则改机位的。
+ * 改跟踪：有正在编辑的镜头段时改这段镜头自己的跟踪，否则改机位的。
  * 第一次按镜头段改时，把机位上的旧跟踪分给各镜头段，之后每段各管各的（关掉一段不影响别的段）。
  */
 function writeTracking(update: (track: CameraTracking | undefined) => CameraTracking | undefined, live = false) {
@@ -2529,7 +2529,7 @@ function toggleCameraTracking() {
   if (activeTrack.value) { trackPicking.value = false; writeTracking(() => undefined); return; }
   trackPicking.value = !trackPicking.value;
 }
-// ACT: 点跟踪：记下点中的那一点（物体上的点随物体动，地面上的点固定），沿用之前的瞄准/跟拍和云台手感。
+// 点跟踪：记下点中的那一点（物体上的点随物体动，地面上的点固定），沿用之前的瞄准/跟拍和云台手感。
 function pickTrackingSubject(picked: { objectId?: string; point: Vector3Value }) {
   trackPicking.value = false;
   writeTracking(track => {
@@ -2537,7 +2537,7 @@ function pickTrackingSubject(picked: { objectId?: string; point: Vector3Value })
     return { ...feel, ...(picked.objectId ? { objectId: picked.objectId } : {}), point: picked.point };
   });
 }
-// ACT: 滑块拖动中实时生效但不记撤销；一次拖动只在开头记一步，松手结束。
+// 滑块拖动中实时生效但不记撤销；一次拖动只在开头记一步，松手结束。
 let liveCameraEdit = false;
 function changeCameraLive(next: SceneCamera, live: boolean) {
   const remember = !liveCameraEdit;
@@ -2566,7 +2566,7 @@ function setShotFeel(patch: { shake?: number; shakeRate?: number; easing?: "smoo
   }), live);
 }
 
-// ACT: 景别、一键运镜：计算在 cameraDocument（applyTakeSize / applyTakeMove，Agent 的 worldCameras.moves 共用），这里只取当前这段镜头和被拍的人。
+// 景别、一键运镜：计算在 cameraDocument（applyTakeSize / applyTakeMove，Agent 的 worldCameras.moves 共用），这里只取当前这段镜头和被拍的人。
 function applyShotSize(kind: string) {
   const camera = monitorCamera.value && getStoredCamera(monitorCamera.value.id);
   const shotId = editShotId.value;
@@ -2645,7 +2645,7 @@ function closeCameraAnchor() {
   viewport?.setCameraAnchorSelection(null);
 }
 
-// ACT: 镜头关键点：时间轴镜头段上的菱形。在播放头处加一个就记下此刻的焦段与朝向，之后改它：卡片里拖滑块，
+// 镜头关键点：时间轴镜头段上的菱形。在播放头处加一个就记下此刻的焦段与朝向，之后改它：卡片里拖滑块，
 // 或者直接在取景窗里滚轮变焦、右键转向、Q/E 翻滚；关键点之间自动平滑过渡。
 const selectedShotKey = ref<{ cameraId: string; shotId: string; keyId: string; x: number }>();
 function keyTarget() {
@@ -2822,7 +2822,7 @@ function setFilmPreview(active: boolean) {
   filmPreview.value = active;
   viewport?.setFilmPreview(active);
 }
-// ACT: 一键布景后“演绎”图标轻轻呼吸，提示下一步（播放、分镜、导出都在里面）；打开演绎或场景清空就停。
+// 一键布景后“演绎”图标轻轻呼吸，提示下一步（播放、分镜、导出都在里面）；打开演绎或场景清空就停。
 const performanceHint = ref(false);
 watch(() => props.modelValue.objects.length, count => { if (!count) performanceHint.value = false; });
 function toggleLife() {
@@ -2913,7 +2913,7 @@ function movePerformancePoint(id: string, index: number, position: Vector3Value)
   // 片段式动线：点是各移动片段路径点接起来的，写回对应片段。
   changePerformance(id, track => track.clips ? { ...track, clips: moveClipRoutePoint(track.clips, index, [position.x, position.y, position.z]) } : { ...track, points: track.points.map((point, cursor) => cursor === index ? [position.x, position.y, position.z] : point) });
 }
-// ACT: 时间轴剪辑：切割镜头段/片段、框选后成组移动或删除，各算一步撤销。
+// 时间轴剪辑：切割镜头段/片段、框选后成组移动或删除，各算一步撤销。
 function splitCameraShotAt(id: string, shotId: string, time: number) {
   const camera = getStoredCamera(id);
   if (!camera || cameraLocked.value) return;
@@ -3097,7 +3097,7 @@ function startPerformanceRoute(continueTrackId?: string) {
   subjectId.value = object.id;
   selectedObjectIds.value = [...getPerformanceObjectIds(object.id, props.modelValue.objectGroups)];
   const origin = viewport.getObjectPlacements(true).find(placement => placement.id === object.id)?.position ?? object.position;
-  // ACT: 拖拽末端锚点会保留已有路径、事件和分段用时继续追加；只有无动线时蓝圈才从落点重新起笔。
+  // 拖拽末端锚点会保留已有路径、事件和分段用时继续追加；只有无动线时蓝圈才从落点重新起笔。
   const base = continueTrackId && previous ? (previous.clips ? materializePerformanceTrack(previous, object) : previous) : undefined;
   const points = base ? base.points.map(point => [point[0], point[1], point[2]] as [number, number, number]) : [[origin.x, origin.y, origin.z] as [number, number, number]];
   const draft: PerformanceTrack = {
@@ -3110,7 +3110,7 @@ function startPerformanceRoute(continueTrackId?: string) {
     segmentSeconds: base?.segmentSeconds ? [...base.segmentSeconds] : undefined,
     events: base?.events ? base.events.map(event => ({ ...event })) : [],
     points,
-    // ACT: 车辆、道具等非人物默认严格沿线走：大体积物体按导航网格寻路很容易在坡上、窄处卡住。骨骼人物和胶囊人照常寻路。
+    // 车辆、道具等非人物默认严格沿线走：大体积物体按导航网格寻路很容易在坡上、窄处卡住。骨骼人物和胶囊人照常寻路。
     ...(!previous?.mode && object.asset.shape !== "riggedPerson" && object.asset.shape !== "person" ? { mode: "path" as const } : {}),
   };
   performanceDraft.value = draft;
@@ -3118,7 +3118,7 @@ function startPerformanceRoute(continueTrackId?: string) {
   viewport.setPerformanceDraft(performanceDraft.value);
   studioRoot.value?.focus({ preventScroll: true });
 }
-// ACT: 按住物体拖出的一笔路线：重画这条动线（保留速度、沿线等设置；旧的逐点数据和新点对不上，一并清掉）。
+// 按住物体拖出的一笔路线：重画这条动线（保留速度、沿线等设置；旧的逐点数据和新点对不上，一并清掉）。
 function drawPerformanceStroke(objectId: string, points: Vector3Value[], appendTo?: string) {
   if (locked.value || points.length < 2) return;
   if (performanceDraft.value) cancelPerformanceRoute();
@@ -3138,7 +3138,7 @@ function drawPerformanceStroke(objectId: string, points: Vector3Value[], appendT
     finishPerformanceRoute();
     return;
   }
-  // ACT: 带动作/特效片段的动线（如Agent编排的）只替换移动片段，保留其余片段，避免重画路线把动作弄丢。
+  // 带动作/特效片段的动线（如Agent编排的）只替换移动片段，保留其余片段，避免重画路线把动作弄丢。
   const existing = performanceTrackForObject(objectId);
   if (existing?.clips?.some(clip => clip.kind !== "move")) {
     const object = props.modelValue.objects.find(item => item.id === existing.objectId);
@@ -3197,7 +3197,7 @@ function addPerformanceRoutePoint(position: Vector3Value) {
   const previous = draft.points.at(-1)!;
   const y = draft.mode === "air" || draft.mode === "water" ? previous[1] : position.y;
   if (Math.hypot(position.x - previous[0], y - previous[1], position.z - previous[2]) < 0.05) return;
-  // ACT: 动线是开放路径，不允许再落一个回到起点的末点形成闭环。
+  // 动线是开放路径，不允许再落一个回到起点的末点形成闭环。
   const first = draft.points[0]!;
   if (draft.points.length >= 2 && Math.hypot(position.x - first[0], position.z - first[2]) < 0.2) return;
   performanceDraft.value = { ...draft, points: [...draft.points, [position.x, y, position.z]] };
@@ -3279,7 +3279,7 @@ function commitTimeDraft() {
   try { commitPresentation({ time }, true); }
   catch (error) { fail(error); }
 }
-// ACT: 光线氛围：一键设好时间、天气和光照（日戏、黄昏、夜戏、阴天、雨夜），一次提交可撤销；之后仍可在下面的滑杆上细调。
+// 光线氛围：一键设好时间、天气和光照（日戏、黄昏、夜戏、阴天、雨夜），一次提交可撤销；之后仍可在下面的滑杆上细调。
 // 夜戏按影视“月光夜景”布光：冷蓝主光当月光、提高环境补光和曝光，暗而看得清，不是一片黑。
 type MoodPreset = { name: string; title: string; hour: number; layers: Partial<Record<WeatherLayerKey, number>>; lighting?: SceneLighting };
 const moonlight: SceneLighting = { sunIntensity: 1.4, sunAzimuth: 200, sunElevation: 35, sunColor: "#a9bdf0", ambientIntensity: 0.9, ambientColor: "#7f93c9", skyIntensity: 0.6, exposure: 1.5, weatherInfluence: 1 };
@@ -3307,7 +3307,7 @@ function applyMood(mood: MoodPreset) {
   } catch (error) { fail(error); }
 }
 /**
- * ACT: 剧本场次标题里的日夜（“第3场 客厅 夜 内”“EXT. STREET - NIGHT”）：和场景当前时间对不上时换成对应氛围（夜/雨夜/黄昏/日戏）；
+ * 剧本场次标题里的日夜（“第3场 客厅 夜 内”“EXT. STREET - NIGHT”）：和场景当前时间对不上时换成对应氛围（夜/雨夜/黄昏/日戏）；
  * 只看前三行里不带冒号的标题行，没写就不动。
  */
 function moodFromHeading(script: string): MoodPreset | undefined {
@@ -3368,7 +3368,7 @@ function commitWeatherDraft() {
 }
 function cancelWeatherDraft() {
   if (!weatherDraft.value) return false;
-  // ACT: ElSlider 松手后仍会再次发送当前位置，取消后忽略该笔晚到事件，下一次真实输入才重新开启。
+  // ElSlider 松手后仍会再次发送当前位置，取消后忽略该笔晚到事件，下一次真实输入才重新开启。
   weatherEditCanceled = true;
   weatherDraft.value = undefined;
   if (!disposed) viewport?.sync(viewportDocument());
@@ -3463,7 +3463,7 @@ async function applySceneBrush(objects: SceneObject[]) {
   finally { if (!disposed && version === sceneBrushVersion) busy.value = ""; }
 }
 
-// ACT: 空场景一键布景：复用AI的布景工具在本地搭整套景，一次提交可撤销；搭的过程中场景被改就不覆盖。
+// 空场景一键布景：复用AI的布景工具在本地搭整套景，一次提交可撤销；搭的过程中场景被改就不覆盖。
 const setTemplateIcons = { 古装: IconBuildingPavilion, 现代: IconBuildingSkyscraper, 奇幻: IconWand, 民国: IconBuildingArch } as const;
 // 一键布景按题材筛：点一个题材只看这类景，再点一次回到全部。
 const setTemplateGenres = markMessages(["古装", "民国", "现代", "奇幻"] as const).filter(genre => setTemplates.some(template => template.genre === genre));
@@ -3555,7 +3555,7 @@ function commit(value: SceneDocument, remember = true) {
   if (sameJson(next, current)) return;
   publishScene(next, remember);
 }
-// ACT: 同一拍里连着改两次（例如加关键点后马上跳播放头）时宿主还没把新文档传回来；
+// 同一拍里连着改两次（例如加关键点后马上跳播放头）时宿主还没把新文档传回来；
 // 后一笔基于刚发出的文档继续改，不会拿旧文档把前一笔盖掉。宿主一传回新文档就恢复以它为准。
 let published: { base: SceneDocument; next: SceneDocument } | undefined;
 function latestScene() { return published && published.base === props.modelValue ? published.next : props.modelValue; }
@@ -3643,7 +3643,7 @@ function newAssetPosition(position?: Vector3Value) {
   const point = visibleCenter();
   const surface = position ?? (point ? viewport?.groundPoint(point.x, point.y) : undefined) ?? { x: 0, y: 0, z: 0 };
   if (position) return { ...surface, y: surface.y + 0.5 };
-  // ACT: 点一下素材就放在画面里看得见的中央；那里已经有东西时沿螺旋找最近的空位，连点几个不会叠在一起。
+  // 点一下素材就放在画面里看得见的中央；那里已经有东西时沿螺旋找最近的空位，连点几个不会叠在一起。
   const spot = freeSpot(surface, 0.8);
   return { x: spot.x, y: (viewport?.getGroundHeight(spot.x, spot.z) ?? surface.y) + 0.5, z: spot.z };
 }
@@ -3978,7 +3978,7 @@ async function addPromptImages(files: File[]) {
   } catch (error) { fail(error); }
   finally { imagesReading.value = false; }
 }
-// ===== ACT: 输入框（与宿主画布 Agent 对齐）=====
+// ===== 输入框（与宿主画布 Agent 对齐）=====
 const composerPlaceholder = computed(() => voiceActive.value ? translate("正在听，请说话…") : aiController.value ? translate("Enter 排队，Ctrl + Enter 引导当前任务") : isPerformanceConversation.value ? translate("继续描述要修改的动作、时间或速度…") : translate("描述场景或修改要求，@ 提及，/ 技能"));
 const sendDisabled = computed(() => aiController.value
   ? !prompt.value.trim() || !!editingMessageId.value || voiceActive.value
@@ -4177,7 +4177,7 @@ function dropPromptFiles(event: DragEvent) {
   draggingFiles.value = false;
   void addPromptFiles(Array.from(event.dataTransfer.files));
 }
-// ===== ACT: 消息操作（与宿主一致：编辑重发、删除、从此处分支）=====
+// ===== 消息操作（与宿主一致：编辑重发、删除、从此处分支）=====
 /** 一轮 = 用户消息 + 它的回复（含中途的引导和拆出来的回复），到下一条普通用户消息为止。 */
 function turnEnd(list: AgentMessage[], index: number) {
   let end = index + 1;
@@ -4722,7 +4722,7 @@ function beginObjectHandleDrag(kind: "height" | "rotate" | "tilt" | "scale", eve
   if (locked.value || event.button !== 0 || !viewport || !selectedObject.value) return;
   const element = event.currentTarget as HTMLElement | null;
   if (!element) return;
-  // ACT: 输入框还停在编辑态时先让 blur 提交数值，再用最新几何开始拖拽。
+  // 输入框还停在编辑态时先让 blur 提交数值，再用最新几何开始拖拽。
   const active = document.activeElement;
   if (active instanceof HTMLElement && active.matches("input,select,textarea")) active.blur();
   const current = objectHandleValues(selectedObject.value.id);
@@ -4758,7 +4758,7 @@ function moveObjectHandleDrag(event: PointerEvent) {
   try {
     if (drag.kind === "height") {
       if (!drag.moved && Math.abs(dy) < 2) return;
-      // ACT: 按物体所在深度的实时屏幕比例换算，拖动高度时物体跟随鼠标移动。
+      // 按物体所在深度的实时屏幕比例换算，拖动高度时物体跟随鼠标移动。
       const metersPerPixel = controller.getObjectHeightPerPixel(drag.id) ?? drag.metersPerPixel;
       const height = Math.min(9999, Math.max(-9999, drag.startHeight + (drag.startY - event.clientY) * metersPerPixel));
       // 用手柄定了高度就停在那里：和搬动时按 Shift 抬高一样自动关掉重力，否则一松手又掉回地面，等于白拖。要落回去点旁边的重力开关。
@@ -4766,7 +4766,7 @@ function moveObjectHandleDrag(event: PointerEvent) {
       objectDraft.value = { ...next, ...controller.constrainTransform(drag.id, next, false) };
     } else if (drag.kind === "scale") {
       if (!drag.moved && Math.abs(dx) < 2 && Math.abs(dy) < 2) return;
-      // ACT: 等比缩放：向右或向上拖放大，每100像素约×2.7；保持各轴比例，夹在0.01到1000倍之间。
+      // 等比缩放：向右或向上拖放大，每100像素约×2.7；保持各轴比例，夹在0.01到1000倍之间。
       const factor = Math.exp((dx - dy) * 0.01);
       const start = drag.startScale ?? accepted.scale;
       const scale = { x: clampScale(start.x * factor), y: clampScale(start.y * factor), z: clampScale(start.z * factor) };
@@ -4779,7 +4779,7 @@ function moveObjectHandleDrag(event: PointerEvent) {
       objectDraft.value = { ...next, ...controller.constrainTransform(drag.id, next, false) };
     } else {
       if (!drag.moved && Math.abs(dx) < 2 && Math.abs(dy) < 2) return;
-      // ACT: 倾斜手柄同时响应上下与左右，支持斜向的 4 方向调整，并按整度吸附。
+      // 倾斜手柄同时响应上下与左右，支持斜向的 4 方向调整，并按整度吸附。
       const rotation = { ...accepted.rotation };
       rotation.x = normalizedRotation(Math.round(drag.startTilt - dy * 0.5));
       rotation.z = normalizedRotation(Math.round(drag.startRoll + dx * 0.5));
@@ -4907,7 +4907,7 @@ function cancelObjectNameEdit() {
   nameDraft.value = "";
   studioRoot.value?.focus({ preventScroll: true });
 }
-// ACT: 替换素材（白模迭代最常见的操作）：所选物体换成另一件素材，保留ID、位置、缩放、动线和集合关系；
+// 替换素材（白模迭代最常见的操作）：所选物体换成另一件素材，保留ID、位置、缩放、动线和集合关系；
 // 朝向按两件素材各自识别的正面校正，换完仍朝同一方向（椅子还是对着桌子、铺子还是朝街）。名字里带旧素材名的换成新素材名（“大堂条凳”→“大堂餐椅”）。
 const replaceTargets = ref<string[]>([]);
 function beginReplace(ids: string[]) {
@@ -4931,7 +4931,7 @@ async function replaceWithAsset(asset: SceneAsset) {
   } catch (error) { fail(error); }
   finally { if (!disposed) busy.value = ""; }
 }
-// ACT: 设为主角：胶囊人（群演）换成骨骼人物，保留同一个物体ID、位置、朝向、缩放、颜色和名字，演绎动线和机位跟踪都不用重做。
+// 设为主角：胶囊人（群演）换成骨骼人物，保留同一个物体ID、位置、朝向、缩放、颜色和名字，演绎动线和机位跟踪都不用重做。
 function promoteToRigged() {
   const source = selectedObject.value;
   const rigged = builtinAssets.find(asset => asset.id === "riggedPerson");
@@ -5073,7 +5073,7 @@ async function handleKeyDown(event: KeyboardEvent) {
   if (event.key === "Escape" && draggedAsset.value) { event.preventDefault(); cancelAssetPlacement(); return; }
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") { event.preventDefault(); (event.target as HTMLElement).blur(); await nextTick(); await requestSave(); return; }
   if (event.key === "Escape" && !locked.value) { event.preventDefault(); if (abortObjectHandleDrag() || viewport?.cancelFirstPersonLook() || viewport?.cancelObjectDrag() || viewport?.cancelSceneBrush() || viewport?.cancelTerrainStroke() || cancelCameraGesture() || cancelTerrainColor() || cancelAtmosphereDraft() || cancelTimeDraft() || cancelWeatherDraft() || cancelObjectDraft()) return; (event.target as HTMLElement).blur(); if (!assetsOpen.value && !editorPanel.value) chatOpen.value = false; assetsOpen.value = false; closeInspector(); return; }
-  // ACT: 有单个物体选中时 E 进入演绎动线，优先于相机按键；输入框内和画线过程中不抢键。
+  // 有单个物体选中时 E 进入演绎动线，优先于相机按键；输入框内和画线过程中不抢键。
   {
     const target = event.target as HTMLElement;
     const typing = target.isContentEditable || !!target.closest("input,textarea,select,[role='textbox']");
@@ -5223,7 +5223,7 @@ watch(showObjectHandles, shown => { if (!shown) abortObjectHandleDrag(); });
 watch(locked, disabled => { if (disabled) finishVoiceInput(); });
 onMounted(() => { void loadSessions(); mountViewport(); if (chatBox.value) { const element = chatBox.value; chatObserver = new ResizeObserver(() => { chatHeight.value = Math.ceil(element.offsetHeight); }); chatObserver.observe(element); }assetDragWindow = canvas.value?.ownerDocument.defaultView ?? null; window.document.addEventListener("visibilitychange", handleVoiceVisibility); emit("loadModels"); });
 onBeforeUnmount(() => { if (aiController.value) saveSessions(); compactionController.value?.abort(); toolbarObserver?.disconnect(); chatObserver?.disconnect();finishVoiceInput(); clearAiTimers(); pendingAiProgress.clear(); window.document.removeEventListener("visibilitychange", handleVoiceVisibility); disposed = true; assetDropVersion++; sceneBrushVersion++; cancelAssetPlacement(); operationController.abort(); aiController.value?.abort(); viewport?.dispose(); });
-// ===== ACT: 外部总Agent事件桥 =====
+// ===== 外部总Agent事件桥 =====
 // 画布上的总Agent通过节点函数（index.vue 按 editorEvents.ts 逐个注册成 nodeTools）操作编辑器：每个界面操作一个入口，
 // 像用户点一样立即生效、可撤销；返回结果，执行期间界面报的错（fail）作为调用失败抛出。参数用名字（物体名、机位名、第N镜），这里换成id。
 type HostResult = Record<string, unknown> & { files?: StudioEventFile[] };
@@ -6208,10 +6208,10 @@ defineExpose({ flushView, stageProbe: () => viewport?.createStageProbe(), hostRe
 }
 @keyframes studioSpin { to { transform: rotate(360deg); } }
 @keyframes filmRecording { 50% { opacity: 0.35; } }
-// ACT: Agent 对话框始终贴在右下角（约占右侧 3 成宽），开不开演绎都在同一个位置；右侧编辑面板叠在它上方，开着编辑面板时对话记录让出一半高度。
+// Agent 对话框始终贴在右下角（约占右侧 3 成宽），开不开演绎都在同一个位置；右侧编辑面板叠在它上方，开着编辑面板时对话记录让出一半高度。
 .sceneStudio { --chatWidth: max(320px, calc(30% - 16px)); }
 .sceneStudio.inspectorBeside { --agentConversationMax: min(420px, max(120px, calc(50dvh - 220px))); }
-// ACT: 演绎时间轴打开时与对话框左右并排（7:3），时间轴收到对话框左侧、底边对齐；窄屏时间轴占满宽，对话框叠在它上方。
+// 演绎时间轴打开时与对话框左右并排（7:3），时间轴收到对话框左侧、底边对齐；窄屏时间轴占满宽，对话框叠在它上方。
 @media (min-width: 901px) { .sceneStudio.splitLayout {
   .timelinePanel { right: calc(var(--chatWidth) + 24px); }
   .quickCreation { --performanceBottom: 0px; }

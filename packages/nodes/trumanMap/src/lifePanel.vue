@@ -314,7 +314,7 @@ function removePoint(index: number) {
   const track = selected.value;
   const points = track.points.filter((_, pointIndex) => pointIndex !== index);
   const events = track.events?.filter(event => event.at !== index).map(event => ({ ...event, at: event.at > index ? event.at - 1 : event.at }));
-  // ACT: 删除节点合并的两段恢复自动速度，其余用时继续绑定原段起点，避免把旧用时套给新段。
+  // 删除节点合并的两段恢复自动速度，其余用时继续绑定原段起点，避免把旧用时套给新段。
   const incoming = (index + track.points.length - 1) % track.points.length;
   const segmentSeconds = track.segmentSeconds && track.points.flatMap((_, pointIndex) => pointIndex === index ? [] : [pointIndex === incoming ? 0 : track.segmentSeconds?.[pointIndex] ?? 0]);
   if (changeTrack(track.id, { points, events, segmentSeconds })) emit("selectPoint", Math.min(index, points.length - 1));

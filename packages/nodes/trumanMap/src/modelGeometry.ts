@@ -17,7 +17,7 @@ const size = z.number().finite().min(0.001).max(100);
 function simpleProfile(points: { x: number; y: number }[]) {
   const cross = (a: { x: number; y: number }, b: { x: number; y: number }, c: { x: number; y: number }) => (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
   const between = (a: { x: number; y: number }, b: { x: number; y: number }, point: { x: number; y: number }) => point.x >= Math.min(a.x, b.x) - 1e-9 && point.x <= Math.max(a.x, b.x) + 1e-9 && point.y >= Math.min(a.y, b.y) - 1e-9 && point.y <= Math.max(a.y, b.y) + 1e-9;
-  // ACT: 单个轮廓最多32点，直接检查非相邻边相交；无需引入几何布尔库。
+  // 单个轮廓最多32点，直接检查非相邻边相交；无需引入几何布尔库。
   for (let index = 0; index < points.length; index++) {
     const a = points[index]!;
     const b = points[(index + 1) % points.length]!;
@@ -142,7 +142,7 @@ export function createModelGroup(definition: ModelDefinition, signal?: AbortSign
   const model = modelSchema.parse(definition);
   const group = new Group();
   group.name = model.name;
-  // ACT: 仅在同一模型内共享相同几何和材质，导出GLB时复用buffer；不跨物件缓存GPU资源。
+  // 仅在同一模型内共享相同几何和材质，导出GLB时复用buffer；不跨物件缓存GPU资源。
   const geometries = new Map<string, BufferGeometry>();
   const materials = new Map<string, MeshStandardMaterial>();
   const batches = instanceParts && model.parts.length >= 6 ? new Map<string, Mesh<BufferGeometry, MeshStandardMaterial>[]>() : undefined;
@@ -154,7 +154,7 @@ export function createModelGroup(definition: ModelDefinition, signal?: AbortSign
       let geometry = geometries.get(geometryKey);
       if (!geometry) {
         geometry = partGeometry(part);
-        // ACT: 程序化材质没有贴图，不输出未使用的UV；今后支持贴图时须保留对应坐标。
+        // 程序化材质没有贴图，不输出未使用的UV；今后支持贴图时须保留对应坐标。
         geometry.deleteAttribute("uv");
         geometries.set(geometryKey, geometry);
       }
@@ -183,7 +183,7 @@ export function createModelGroup(definition: ModelDefinition, signal?: AbortSign
     group.updateMatrixWorld(true);
     const dimensions = new Box3().setFromObject(group).getSize(new Vector3());
     if (![dimensions.x, dimensions.y, dimensions.z].every(Number.isFinite) || Math.max(dimensions.x, dimensions.y, dimensions.z) > 1000 || dimensions.lengthSq() < 1e-12) throw new Error("模型尺寸无效或超过1000米，请调整局部部件尺寸");
-    // ACT: 仅编辑视口的静态部件选择实例化。原网格已计算局部矩阵，几何与材质由新网格继续持有。
+    // 仅编辑视口的静态部件选择实例化。原网格已计算局部矩阵，几何与材质由新网格继续持有。
     if (batches) for (const parts of batches.values()) {
       if (parts.length < 3) continue;
       const first = parts[0]!;

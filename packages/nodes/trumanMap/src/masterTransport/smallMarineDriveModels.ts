@@ -27,7 +27,7 @@ export const smallMarineDriveModels: TransportDefinition[] = [
     const parts: ModelPart[] = [part("前后真正贯通的轴流泵壳", "lathe", transportColors.body, [0, 0.6, 0.25], [1, 1, 1], [90, 0, 0], { profile: [{ x: 0.33, y: -0.5 }, { x: 0.33, y: 0.5 }, { x: 0.27, y: 0.5 }, { x: 0.27, y: -0.5 }, { x: 0.33, y: -0.5 }] }), cylinder("泵内贯通叶轮轴", [0, 0.6, 0.1], [0.09, 1.3, 0.09], transportColors.dark, [90, 0, 0]), ring("前部驱动轴密封轴承", transportColors.dark, 0.11, 0.065, 0, 0.08, { position: { x: 0, y: 0.6, z: -0.32 }, rotation: { x: 90, y: 0, z: 0 } }), part("后部收分的真实喷水嘴", "lathe", transportColors.dark, [0, 0.6, 0.95], [1, 1, 1], [90, 0, 0], { profile: [{ x: 0.32, y: -0.22 }, { x: 0.18, y: 0.22 }, { x: 0.14, y: 0.22 }, { x: 0.26, y: -0.22 }, { x: 0.32, y: -0.22 }] }), cylinder("反推罩两侧共同翻转轴", [0, 0.9, 1.2], [0.065, 0.85, 0.065], transportColors.trim, [0, 0, 90]), part("抬到喷口上方的反推导流罩", "extrude", transportColors.signal, [0, 0, 1.05], [1, 1, 1], [0, 90, 0], { depth: 0.65, profile: [{ x: -0.25, y: 0.8 }, { x: -0.25, y: 1.05 }, { x: 0, y: 1.28 }, { x: 0.3, y: 1.15 }, { x: 0.42, y: 0.88 }, { x: 0.35, y: 0.86 }, { x: 0.25, y: 1.09 }, { x: 0, y: 1.2 }, { x: -0.18, y: 1.01 }, { x: -0.18, y: 0.8 }] })];
     for (let index = 0; index < 8; index++) {
       const next = (index + 1) % 8;
-      // ACT: 转向进口的四角不共面；逐三角按各自法线加壁厚，避免共用首面法线挤出时折叠。
+      // 转向进口的四角不共面；逐三角按各自法线加壁厚，避免共用首面法线挤出时折叠。
       parts.push(surface("转向进口壁的前半闭合薄壳", transportColors.body, [inlet[index]!, inlet[next]!, outlet[next]!], [0, 1, 2]), surface("转向进口壁的后半闭合薄壳", transportColors.body, [inlet[index]!, outlet[next]!, outlet[index]!], [0, 1, 2]));
     }
     for (const x of [-0.3, -0.15, 0, 0.15, 0.3]) parts.push(strut("底部进水口防杂物栅条", [x, 0.1, -1.2], [x, 0.1, -0.6], 0.018, transportColors.dark));

@@ -16,7 +16,7 @@ function lattice(name: string, w: number, h: number, columns: number, rows: numb
   geometry.dispose();
   const bars = [...Array.from({ length: columns + 1 }, (_, i) => ({ x: -w / 2 + i * w / columns, y: h / 2, w: thickness, h })), ...Array.from({ length: rows + 1 }, (_, i) => ({ x: 0, y: i * h / rows, w, h: thickness }))];
   const result: ModelPart[] = [];
-  // ACT: 每组最多20条立体细肋，保留真实网孔和硬面，单mesh最多480顶点。
+  // 每组最多20条立体细肋，保留真实网孔和硬面，单mesh最多480顶点。
   for (let offset = 0; offset < bars.length; offset += 20) {
     const vertices: { x: number; y: number; z: number }[] = [], indices: number[] = [];
     for (const bar of bars.slice(offset, offset + 20)) {
@@ -40,7 +40,7 @@ function terraceBand(name: string, inner: number, outer: number, y: number, heig
 
 function spiralDeck(): ModelPart[] {
   const result: ModelPart[] = [];
-  // ACT: 大半径人行坡道使用96截面，避免套用小螺旋翼片的24截面后扶手悬在坡板外；两片各400顶点。
+  // 大半径人行坡道使用96截面，避免套用小螺旋翼片的24截面后扶手悬在坡板外；两片各400顶点。
   for (const start of [0, 48]) {
     const vertices: { x: number; y: number; z: number }[] = [], indices: number[] = [];
     for (let i = start; i <= start + 48; i++) {

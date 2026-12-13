@@ -35,7 +35,7 @@ export function createArchitectureModel(design: number): ModelDefinition {
 }
 
 export const architectureAssets: SceneAsset[] = [];
-// ACT: 功能原型交错陈列；这里仅声明7000个本地结构蓝图，不创建模型或几何资源。
+// 功能原型交错陈列；这里仅声明7000个本地结构蓝图，不创建模型或几何资源。
 for (let structure = 0; structure < 100; structure++) for (let family = 0; family < 7; family++) for (let program = 0; program < 10; program++) {
   const design = family * 1000 + program * 100 + structure;
   const theme: AssetTheme | undefined = family === 6 ? program === 0 || program === 4 || program === 8 || program === 9 ? "科幻" : program === 5 ? "蒸汽朋克" : "奇幻" : family === 5 && (program === 2 || program === 4) ? "中式" : undefined;

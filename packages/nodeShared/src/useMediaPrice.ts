@@ -13,7 +13,7 @@ export function sumMediaPrices(prices: readonly (NodeMediaPrice | null)[]): Node
   if (!totals.length || totals.some(total => total === undefined)) return null;
   const digits = Math.max(...totals.map(total => String(total).split(".")[1]?.length ?? 0));
   const totalAmount = Number(totals.reduce((sum, total) => sum! + total!, 0)!.toFixed(digits));
-  // ACT: 合计沿用第一项的币种和前缀写法，只替换金额；各项明细放进提示。
+  // 合计沿用第一项的币种和前缀写法，只替换金额；各项明细放进提示。
   return {
     price: prices[0]!.price.replace(/\d[\d,]*(?:\.\d+)?/, String(totalAmount)),
     tips: prices.map((price, index) => `任务 ${index + 1}：${price!.price}`).join("\n"),

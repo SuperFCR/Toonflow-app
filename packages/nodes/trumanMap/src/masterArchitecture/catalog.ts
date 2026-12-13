@@ -866,7 +866,7 @@ const groups = [
 const prototypes = groups.flatMap(group => group.designs.map(prototype => ({ ...prototype, group: group.name })));
 const ids = new Map(prototypes.map((_, design) => ["masterArchitecture" + String(design).padStart(4, "0"), design]));
 
-// ACT: 用途说明整段进标签供搜索和Agent读尺寸；场景文档里单条标签上限160字，长说明按分句拆成几条，否则这件素材加不进场景。
+// 用途说明整段进标签供搜索和Agent读尺寸；场景文档里单条标签上限160字，长说明按分句拆成几条，否则这件素材加不进场景。
 function purposeTags(purpose: string) {
   if (purpose.length <= 160) return [purpose];
   const tags: string[] = [];

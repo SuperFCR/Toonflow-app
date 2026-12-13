@@ -206,7 +206,7 @@ type AudioRequest = MediaRequest & {
 
 /**
  * 三种生成函数统一返回最终媒体数组，不能返回任务 ID 或原始平台响应。
- * ACT: 保留聚合结果兼容旧调用；异步供应商可通过 saveTaskData 与 resumeTask 增加恢复能力。
+ * 保留聚合结果兼容旧调用；异步供应商可通过 saveTaskData 与 resumeTask 增加恢复能力。
  */
 type GenerateMedia<TRequest, TConfig = Record<string, unknown>> = (
   this: ProviderContext<TConfig>,

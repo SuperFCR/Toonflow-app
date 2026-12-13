@@ -8,7 +8,7 @@ import { getRuntimePlatform } from "@/lib/platform";
 const directory = join(dirname(conf.path), "ffmpeg", target);
 let download: DownloadState = { phase: "idle", received: 0 };
 let downloadError: unknown;
-// ACT: 沿用 server 单进程模型，每次只下载一套程序；不持久化运行中的任务。
+// 沿用 server 单进程模型，每次只下载一套程序；不持久化运行中的任务。
 let controller: AbortController | undefined;
 const requiredListeners = new Set<() => void>();
 const progressListeners = new Set<() => void>();

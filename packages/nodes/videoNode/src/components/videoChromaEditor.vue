@@ -90,7 +90,7 @@ function sampleColor(event: MouseEvent) {
 function drawForeground() {
   const canvas = foreground.value, element = video.value;
   if (!canvas || !element || !playable.value || picking.value || paintError.value) return;
-  // ACT: 交互预览最长边限制为 576 像素；成片仍由 FFmpeg 按原分辨率处理。
+  // 交互预览最长边限制为 576 像素；成片仍由 FFmpeg 按原分辨率处理。
   const scale = Math.min(1, 576 / Math.max(element.videoWidth, element.videoHeight));
   const width = Math.max(1, Math.round(element.videoWidth * scale)), height = Math.max(1, Math.round(element.videoHeight * scale));
   if (canvas.width !== width) canvas.width = width;

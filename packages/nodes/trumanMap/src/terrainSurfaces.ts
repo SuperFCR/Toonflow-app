@@ -12,7 +12,7 @@ export type TerrainSurfaceOption = {
   emission?: number;
 };
 
-// ACT: 0–6沿用旧存档编号；新材质只追加，不复用森林、水体等已有编号。
+// 0–6沿用旧存档编号；新材质只追加，不复用森林、水体等已有编号。
 export const terrainSurfaceOptions: TerrainSurfaceOption[] = markMessages([
   { id: 0, brush: "grass", name: "草地", group: "natural", color: "#98ad7c", roughness: 0.98, wetness: 0.5 },
   { id: 1, name: "山石", color: "#8d9084", roughness: 0.92, wetness: 0.35 },

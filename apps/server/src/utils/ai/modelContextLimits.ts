@@ -1,4 +1,4 @@
-// ACT: 完整 ID 优先，其次匹配规范化名称和有限别名；两项上限均优先于用户配置和 Pi 内置模型目录。
+// 完整 ID 优先，其次匹配规范化名称和有限别名；两项上限均优先于用户配置和 Pi 内置模型目录。
 // 单位为 token；原有条目于 2026-09-20 核对，新增条目于 2026-10-26 核对官方标准 API 上限。
 const modelContextLimits: { id: string | RegExp; contextWindow: number; maxTokens: number }[] = [
   // DeepSeek：旧的 deepseek-chat / deepseek-reasoner 已停用，不覆盖中转站的同名模型。
@@ -164,7 +164,7 @@ export function findModelContextLimits(modelId: string) {
   // 蒸馏和微调模型中的基础型号名不能作为额度依据。
   if (/(?:^|-)(?:distill(?:ed)?|fine-?tuned?)(?:-|$)/.test(name)) return;
 
-  // ACT: 在分隔边界识别完整型号，允许任意供应商前缀；具体型号与日期版本优先。
+  // 在分隔边界识别完整型号，允许任意供应商前缀；具体型号与日期版本优先。
   // 只移除明确的路由、思考档位及部署后缀，未知尾词仍交给用户配置或内置目录。
   while (true) {
     const normalized = normalizedLimits.find(item => item.pattern.test(name));
@@ -174,7 +174,7 @@ export function findModelContextLimits(modelId: string) {
     name = stripped;
   }
 
-  // ACT: 仅已收录的 GPT-5/6、GPT-4.1 和 Claude 型号继承未知日期别名；
+  // 仅已收录的 GPT-5/6、GPT-4.1 和 Claude 型号继承未知日期别名；
   // 其他系列的日期可能改变额度，须显式补表。未知变体、预览版和蒸馏版不猜基础型号。
   const alias = name.replace(/-20\d{6}$/, "");
   if (alias !== name) {

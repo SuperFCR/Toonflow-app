@@ -50,7 +50,7 @@ export default defineConfig(({ command }) => ({
       transform(code, id) {
         if (this.environment.mode !== "dev" || this.environment.config.consumer !== "client"
           || !this.environment.depsOptimizer?.isOptimizedDepFile(id)) return;
-        // ACT: Vite 8 的大型内联映射会卡死 Edge DevTools；复用现有 .map 路由，上游修复后移除。
+        // Vite 8 的大型内联映射会卡死 Edge DevTools；复用现有 .map 路由，上游修复后移除。
         return { code: `${code}\n//# sourceMappingURL=${basename(id.split("?")[0])}.map`, map: { mappings: "" } };
       },
     },
@@ -58,7 +58,7 @@ export default defineConfig(({ command }) => ({
     vue(),
     components({
       globsExclude: ["src/components/settings/panels/**/*Dialog.vue"],
-      // ACT: 声明由开发服务生成，避免 dev 与 build 并行抢写同一源码文件。
+      // 声明由开发服务生成，避免 dev 与 build 并行抢写同一源码文件。
       dts: command === "serve" ? "src/types/components.d.ts" : false,
       resolvers: [
         ElementPlusResolver(),

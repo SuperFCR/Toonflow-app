@@ -13,7 +13,7 @@ export function flatLeaf(name: string, root: Triple, end: Triple, width: number,
   const across: Triple = horizontal > 1e-8 ? [dz / horizontal, 0, -dx / horizontal] : [1, 0, 0];
   const up: Triple = horizontal > 1e-8 ? [-dy * dx / (length * horizontal), horizontal / length, -dy * dz / (length * horizontal)] : [0, 0, -1];
   const inset = form === "heart" ? 0.1 : form === "arrow" ? 0.12 : 0;
-  // ACT: 凹缺接柄点对应root、叶尖对应end；其余轮廓保持原坐标约定。
+  // 凹缺接柄点对应root、叶尖对应end；其余轮廓保持原坐标约定。
   const p = polygon(name, green, outline.map(([x, y]) => [x * width, (y - inset) / (1 - inset) * length]), thickness);
   p.vertices = p.vertices!.map(({ x, y, z }) => ({ x: across[0] * x + up[0] * y + dx / length * z, y: up[1] * y + dy / length * z, z: across[2] * x + up[2] * y + dz / length * z })); p.position = { x: root[0], y: root[1], z: root[2] }; return p;
 }

@@ -47,7 +47,7 @@ function solidBars(name: string, bars: Bar[], color = steel): ModelPart[] {
 function foldedVault(): ModelPart[] {
   const result: ModelPart[] = [];
   const point = (zIndex: number, angleIndex: number, inner: boolean) => { const t = zIndex / 6, a = angleIndex * Math.PI / 12; return { x: Math.cos(a) * (13 - 5.2 * t - (inner ? .25 : 0)), y: 1.2 + Math.sin(a) * (10 - 4 * t - (inner ? .25 : 0)), z: -7 + 15 * t }; };
-  // ACT: 完整双面厚壳按纵深拆两件，每件408顶点；各折面独立顶点，保留真实内外表面与封边。
+  // 完整双面厚壳按纵深拆两件，每件408顶点；各折面独立顶点，保留真实内外表面与封边。
   for (const start of [0, 3]) {
     const vertices: { x: number; y: number; z: number }[] = [], indices: number[] = [];
     const quad = (points: { x: number; y: number; z: number }[]) => { const n = vertices.length; vertices.push(...points); indices.push(n, n + 1, n + 2, n, n + 2, n + 3); };

@@ -93,7 +93,7 @@ export function disableDependentPerformanceClips(tracks: readonly PerformanceTra
 function distance(left: readonly number[], right: readonly number[]) { return Math.hypot(left[0]! - right[0]!, left[1]! - right[1]!, left[2]! - right[2]!); }
 function objectPoint(object: SceneObject): [number, number, number] { return [object.position.x, object.position.y, object.position.z]; }
 
-// ACT: 旧存档只在首次编辑时写入clips；读取不迁移、不开门、不修改模型初态。
+// 旧存档只在首次编辑时写入clips；读取不迁移、不开门、不修改模型初态。
 export function getPerformanceClips(track: PerformanceTrack, object: SceneObject): PerformanceClip[] {
   if (track.clips) return track.clips;
   if (track.controller === "object") return [];
@@ -104,7 +104,7 @@ export function getPerformanceClips(track: PerformanceTrack, object: SceneObject
     const point = track.points[index]!;
     const length = distance(previous, point);
     const duration = index > 0 && track.segmentSeconds?.[index - 1] ? track.segmentSeconds[index - 1]! : length / getPerformanceDefaultSpeed(track);
-    // ACT: 演绎起点由首点决定，运行时直接瞬移过去；瞬移分段同样不生成移动段。
+    // 演绎起点由首点决定，运行时直接瞬移过去；瞬移分段同样不生成移动段。
     if (index > 0 && !track.teleports?.includes(index - 1) && length > 0.001 && duration > 0.001) {
       clips.push({ id: "move" + index, name: "移动 " + index, start: cursor, sourceDuration: duration, sourceIn: 0, sourceOut: duration, rate: 1, kind: "move", points: [previous, point], ...(track.mode ? { mode: track.mode } : {}) });
       cursor += duration;
@@ -159,7 +159,7 @@ function slicedPath(clip: Extract<PerformanceClip, { kind: "move" }>, sourceOut:
   return [pointAt(start), ...clip.points.filter((_point, index) => lengths[index]! > start && lengths[index]! < end), pointAt(end)];
 }
 
-// ACT: 导航仍由既有Navcat/Yuka执行；片段时间是排期，碰撞或重新定位可延长实际执行。
+// 导航仍由既有Navcat/Yuka执行；片段时间是排期，碰撞或重新定位可延长实际执行。
 export function materializePerformanceTrack(track: PerformanceTrack, object: SceneObject): PerformanceTrack {
   if (!track.clips || track.controller === "object") return track;
   const clips = track.clips.filter(clip => clip.enabled !== false && (clip.kind === "move" || clip.kind === "pose")).slice().sort((left, right) => left.start - right.start);
@@ -199,7 +199,7 @@ export function materializePerformanceTrack(track: PerformanceTrack, object: Sce
   return { ...track, clips: undefined, points, events, segmentSeconds, ...(clips.length ? {} : { enabled: false }) };
 }
 
-// ACT: 片段式动线（Agent或剪辑生成，路线存在各移动片段里）在场景里按时间首尾接成一条路线显示和拖动。
+// 片段式动线（Agent或剪辑生成，路线存在各移动片段里）在场景里按时间首尾接成一条路线显示和拖动。
 // 相邻两段移动首尾重合的点合成一个，拖它两段一起改；动作片段标在它之前最后一个路径点上。
 export type ClipRouteRef = { clipId: string; index: number };
 export type ClipRoute = { points: [number, number, number][]; refs: ClipRouteRef[][]; events: { at: number; text: string }[] };
@@ -284,7 +284,7 @@ export function insertClipRouteSegmentPoint(clips: readonly PerformanceClip[], s
   return { clips: clips.map(item => item.id === clip.id ? next : item), ref: { clipId: clip.id, index: ref.index + 1 } };
 }
 
-// ACT: 片段式动线逐点的到达、停靠、速度，和手画的逐点动线同一套编辑语义：
+// 片段式动线逐点的到达、停靠、速度，和手画的逐点动线同一套编辑语义：
 // 改某点的到达/速度只改走到这一点的那段移动，后面的片段整体顺延；停靠是到达后、出发前的时间（动作片段+“停留”）。
 // 一段移动中间的点要单独定时或停靠时，先在这一点把移动切成两段。
 type PoseClip = Extract<PerformanceClip, { kind: "pose" }>;

@@ -34,7 +34,7 @@ export type AgentTeamMember = {
 };
 
 export async function getAgentTeam(cwd: string, file: string): Promise<{ selfFile: string; rootFile: string; members: AgentTeamMember[] }> {
-  // ACT: 沿会话树读取成员，开销与团队历史总量成正比；成员很多时再维护独立索引。
+  // 沿会话树读取成员，开销与团队历史总量成正比；成员很多时再维护独立索引。
   fileSchema.parse(file);
 
   async function readSession(currentFile: string) {
@@ -47,7 +47,7 @@ export async function getAgentTeam(cwd: string, file: string): Promise<{ selfFil
     } else {
       const content = await readFile(path, "utf8");
       entries = parseSessionEntries(content);
-      // ACT: SDK 会跳过坏行；成员授权不能根据缺损的会话关系继续判断。
+      // SDK 会跳过坏行；成员授权不能根据缺损的会话关系继续判断。
       if (entries.length !== content.split("\n").filter(line => line.trim()).length) throw new Error("Agent 会话记录损坏");
     }
     const header = headerSchema.parse(entries[0]);

@@ -72,7 +72,7 @@ export const landscapeSpaceBatchSixteenDesigns = [
       jointMembers.push({ center: [x, 3.3, 0], size: [.8, .3, 17] });
       for (const z of [-8.3, 8.3]) jointMembers.push({ center: [x, 4.15, z], size: [.7, 1.1, .16] });
     }
-    // ACT: 全部十五根接缝承梁/护壁保持真实闭体，仅合批为360顶点以减少独立部件。
+    // 全部十五根接缝承梁/护壁保持真实闭体，仅合批为360顶点以减少独立部件。
     parts.push(solidBoxes("浮箱接缝承梁与连续护壁合批", jointMembers, steel));
     for (const side of [-1, 1]) {
       parts.push(part("浮桥至岸台保持实际坡度的铰接过渡桥", "box", dark, [side * 56, 3.7125, 0], [Math.hypot(16, .475), .3, 10], [0, 0, side * Math.atan2(.475, 16) * 180 / Math.PI]), box("岸端连续道路的完整落地承台", side * 68, 1.85, 0, 8, 3.7, 12, stone), box("与过渡桥平接的高岸车行平台", side * 68, 3.9, 0, 8, .4, 10, dark), ...roadway("固定高岸逐渐降至地面的完整引道", [[side * 72, 3.775, 0], [side * 132, 0, 0]], 10, false, true));

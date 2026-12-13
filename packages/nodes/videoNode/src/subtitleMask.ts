@@ -115,7 +115,7 @@ export function subtitleMask(frame: Uint8Array, width: number, height: number, b
     mask[i] = first || second ? 0 : 255;
   }
   spread(mask, w, h);
-  // ACT: 对无可靠描边配色的文字，按行高估计细描边宽度；超宽投影可能超出蒙版。
+  // 对无可靠描边配色的文字，按行高估计细描边宽度；超宽投影可能超出蒙版。
   const outline = outlined ? 1.35 : Math.max(1.4, Math.min(7, h * 0.055));
   for (let i = 0; i < area; i++) mask[i] = Math.round(255 * Math.max(0, Math.min(1, outline + 1 - mask[i]! / 3)));
   return mask;

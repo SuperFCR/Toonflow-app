@@ -105,7 +105,7 @@ export async function scatterSceneAssets(document: SceneDocument, assetMap: Map<
     const column = Math.floor(x / args.spacing);
     const row = Math.floor(z / args.spacing);
     let blocked = false;
-    // ACT: 根部网格只保证XZ间距；旧物件仅纳入离地偏移相差≤0.5米的根部，不冒充模型几何碰撞。
+    // 根部网格只保证XZ间距；旧物件仅纳入离地偏移相差≤0.5米的根部，不冒充模型几何碰撞。
     for (let dx = -1; dx <= 1 && !blocked; dx++) for (let dz = -1; dz <= 1 && !blocked; dz++) blocked = roots.get(`${column + dx},${row + dz}`)?.some(root =>
       (root.x - x) ** 2 + (root.z - z) ** 2 < args.spacing ** 2) ?? false;
     if (blocked) continue;

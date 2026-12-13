@@ -1,7 +1,7 @@
 import { BufferAttribute, BufferGeometry, Group, InstancedMesh, Matrix3, Matrix4, Mesh, Object3D, Vector3, Vector4 } from "three";
 import type { InterleavedBufferAttribute, Material } from "three";
 
-// ACT: 单个静态物件的“按材质合并代理”。一栋楼上百个部件就是上百次绘制，每次都要付 Three 的状态检查、矩阵上传和剔除成本；
+// 单个静态物件的“按材质合并代理”。一栋楼上百个部件就是上百次绘制，每次都要付 Three 的状态检查、矩阵上传和剔除成本；
 // 把同一材质、同样投/受阴影的部件烘焙到物件自身坐标里合成一个网格，绘制次数降到材质数。代理只用于绘制：
 // 拾取、碰撞、导航、编辑仍读原模型；物件移动时只改代理的矩阵，不用重建。共享原材质，天气等着色器改动对代理同样生效。
 

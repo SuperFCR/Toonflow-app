@@ -46,7 +46,7 @@ type Point = { x: number; y: number; z: number };
 const props = defineProps<{ name: string; color: string; time: string; values: ShotKeyValues; disabled?: boolean; pose?: { position: Point; target: Point } }>();
 const emit = defineEmits<{ update: [patch: Partial<ShotKeyValues> & { position?: Point; target?: Point }, live: boolean]; remove: []; close: []; pin: []; unpin: [] }>();
 
-// ACT: 滑块管常用范围，右边的数字框能填更大的角度；翻滚、俯仰一键整圈，翻跟头、转圈不用一点点拖。
+// 滑块管常用范围，右边的数字框能填更大的角度；翻滚、俯仰一键整圈，翻跟头、转圈不用一点点拖。
 const fields: Field[] = [
   { key: "focal", label: "焦段", title: "这一刻的焦段（毫米），小是广角、大是长焦；取景窗里滚轮也能调", min: 12, max: 200, limit: [12, 200], step: 1 },
   { key: "pan", label: "转向", title: "这一刻镜头相对原朝向向左右转多少度", min: -180, max: 180, limit: [-1440, 1440], step: 5, turns: true },

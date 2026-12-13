@@ -1,7 +1,7 @@
 import type { SkeletalMotion } from "./skeletalMotion";
 
 /*
- * ACT: 胶囊人（头、身子、腿三段关节，见capsuleRig.ts）的姿势，写成和骨骼人物同一种骨骼动作（motion）：
+ * 胶囊人（头、身子、腿三段关节，见capsuleRig.ts）的姿势，写成和骨骼人物同一种骨骼动作（motion）：
  * hips=整个人（含髋部偏移，米），spine=身子（正X往前弯），head=头，leftThigh/rightThigh=那一段腿（负X往前抬、正X往后折）。
  * 姿势叠在当前状态上：坐着说话、跪着点头不会站起来。
  */

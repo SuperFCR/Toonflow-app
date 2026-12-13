@@ -150,7 +150,7 @@ function quillwort(): ModelPart[] {
     const holes: [number, number][][] = [];
     for (const x of [-1, 1]) for (const z of [-1, 1]) holes.push(Array.from({ length: 4 }, (_, j) => { const b = Math.PI / 4 + j * Math.PI / 2; return [x * 0.029 + Math.cos(b) * 0.023, z * 0.029 + Math.sin(b) * 0.023]; }));
     const p = polygon("中华水韭具有四条真实纵行气道的锥细线叶", green, Array.from({ length: 12 }, (_, j) => [Math.cos(j * Math.PI / 6) * radius, Math.sin(j * Math.PI / 6) * radius]), 1, [Math.cos(a) * 0.006, 0.009, Math.sin(a) * 0.006], holes);
-    // ACT: 毫米气道以厘米局部单位建模后等比回米，保留孔盖三角与真实叶宽。
+    // 毫米气道以厘米局部单位建模后等比回米，保留孔盖三角与真实叶宽。
     p.vertices = p.vertices!.map(v => ({ x: v.x * (1 - v.y * 0.9) + Math.cos(a) * v.y * 4.8, y: v.y * length * 100, z: v.z * (1 - v.y * 0.9) + Math.sin(a) * v.y * 4.8 }));
     p.scale = { x: 0.01, y: 0.01, z: 0.01 };
     parts.push(p);

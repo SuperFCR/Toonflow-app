@@ -67,7 +67,7 @@ const plugin: ToolPlugin = {
       artifacts.delete(reference);
       artifacts.set(reference, { rendered, reviewed: false, cacheKey });
       artifactBytes += rendered.glb.byteLength;
-      // ACT: 同一会话只保留4份/32MiB精确构建；编译复用和导出共用这份预算，不另存一套GLB。
+      // 同一会话只保留4份/32MiB精确构建；编译复用和导出共用这份预算，不另存一套GLB。
       while (artifacts.size > 4 || artifactBytes > 32 * 1024 * 1024) {
         const oldest = artifacts.keys().next().value!;
         artifactBytes -= artifacts.get(oldest)!.rendered.glb.byteLength;

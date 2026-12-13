@@ -42,7 +42,7 @@ export function configureAgentRequests(session: AgentSession, limits?: { maxRequ
       queueMicrotask(wakeRetryForSteering);
     }
     if (event.type === "message_start" && event.message.role === "assistant" && event.message.stopReason !== "aborted" && retryMessage) {
-      // ACT: 真正开始下一次生成才替换失败片段；退避期间停止仍保留原回复，原始记录与用量不删除。
+      // 真正开始下一次生成才替换失败片段；退避期间停止仍保留原回复，原始记录与用量不删除。
       history.appendCustomEntry(RETRIED_MESSAGE_ENTRY, { messageId: retryMessage.id });
       const { replyTo } = retryMessage;
       retryMessage = undefined;
@@ -61,7 +61,7 @@ export function configureAgentRequests(session: AgentSession, limits?: { maxRequ
       for (const [index, part] of call.result.content.entries()) {
         content.push(part.type === "image" ? await saveAgentImage(cwd, part, `tool:${observationId}:${index}`, signal) : part);
       }
-      // ACT: 三个组合入口均禁用 Pi 扩展；先附件化再交原 hook，避免 SDK 二次缩放和重复尺寸说明。
+      // 三个组合入口均禁用 Pi 扩展；先附件化再交原 hook，避免 SDK 二次缩放和重复尺寸说明。
       const previous = await afterToolCall?.({ ...call, result: { ...call.result, content } }, signal);
       const result: (TextContent | ImageContent)[] = [];
       for (const [index, part] of (previous?.content ?? content).entries()) {
@@ -269,7 +269,7 @@ export function configureAgentRequests(session: AgentSession, limits?: { maxRequ
                 streamSignal.throwIfAborted();
                 const imageBytes = activeImages.reduce((sum, image) => sum + image.file.inlineBytes, 0);
                 const bodyBytes = Buffer.byteLength(JSON.stringify(body), "utf8");
-                // ACT: 上传后再计内联 base64 与 JSON；文件 ID 不再占用内联预算，超限仍卸载旧观察。
+                // 上传后再计内联 base64 与 JSON；文件 ID 不再占用内联预算，超限仍卸载旧观察。
                 if (imageBytes > maxRequestImageBytes || bodyBytes > maxRequestBytes) {
                   if (!offloadBytes(Math.max(imageBytes - maxRequestImageBytes, bodyBytes - maxRequestBytes))) {
                     throw new Error(t`模型请求的非图片内容超过 ${maxRequestBytes} 字节预算，请压缩对话或减少附件内容后重试`);
@@ -341,7 +341,7 @@ export function configureAgentRequests(session: AgentSession, limits?: { maxRequ
               ? { type: "error", reason: message.stopReason, error: message }
               : { type: "done", reason: message.stopReason as "stop" | "length" | "toolUse", message };
           } finally {
-            // ACT: SDK 的 return 会排在挂起的 next 后面；停止时不等待它，网络仍由同一 signal 取消。
+            // SDK 的 return 会排在挂起的 next 后面；停止时不等待它，网络仍由同一 signal 取消。
             void iterator.return?.().catch(() => undefined);
           }
         }

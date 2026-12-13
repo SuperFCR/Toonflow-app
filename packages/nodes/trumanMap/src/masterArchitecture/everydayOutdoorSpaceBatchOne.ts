@@ -27,7 +27,7 @@ export function profileBody(name: string, color: string, profile: [number, numbe
 export function boxBatch(name: string, color: string, centers: Triple[], size: Triple): ModelPart[] {
   const geometry = new BoxGeometry(1, 1, 1), positions = geometry.attributes.position!, cube = Array.from({ length: positions.count }, (_, i): Triple => [positions.getX(i), positions.getY(i), positions.getZ(i)]), faces = Array.from(geometry.index!.array), result: ModelPart[] = [];
   geometry.dispose();
-  // ACT: 每件合并20个重复细件，保留每面的硬法线；480顶点以内，避免车位线与格栅各成一个渲染部件。
+  // 每件合并20个重复细件，保留每面的硬法线；480顶点以内，避免车位线与格栅各成一个渲染部件。
   for (let offset = 0; offset < centers.length; offset += 20) {
     const vertices: { x: number; y: number; z: number }[] = [], indices: number[] = [];
     for (const center of centers.slice(offset, offset + 20)) { const n = vertices.length; vertices.push(...cube.map(([x, y, z]) => ({ x: center[0] + x * size[0], y: center[1] + y * size[1], z: center[2] + z * size[2] }))); indices.push(...faces.map(i => n + i)); }

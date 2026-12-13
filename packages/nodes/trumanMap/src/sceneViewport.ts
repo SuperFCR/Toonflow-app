@@ -55,7 +55,7 @@ type ViewportOptions = {
   pixelRatio?: number;
   showHelpers?: boolean;
   autoRender?: boolean;
-  // ACT: 成片画幅是全局的（取景窗、视锥、镜头表都读它），只能由编辑器的主视口按用户的场景设定；
+  // 成片画幅是全局的（取景窗、视锥、镜头表都读它），只能由编辑器的主视口按用户的场景设定；
   // Agent 观察用的隐藏视口传 false：只按自己草稿的画幅出图，不改全局，否则用户刚换成竖屏，主视口就按草稿的横屏出图。
   globalFilmFormat?: boolean;
   loadModel: (asset: SceneAsset) => Promise<ArrayBuffer>;
@@ -114,7 +114,7 @@ type ViewportOptions = {
 type HeightPlacement = { height: number; gravityEnabled: boolean };
 /** 成片时钟：time是成片第几秒，duration是成片总长。 */
 type FilmClock = { time: number; duration: number };
-// ACT: 选中物体的屏幕锚点同时给出顶部工具条位置、右侧悬浮手柄位置和每像素对应的世界高度。
+// 选中物体的屏幕锚点同时给出顶部工具条位置、右侧悬浮手柄位置和每像素对应的世界高度。
 export type ObjectAnchor = { x: number; y: number; handleX: number; handleY: number; metersPerPixel: number };
 export type ObjectTransform = Pick<SceneObject, "position" | "rotation" | "scale"> & Partial<HeightPlacement>;
 export type AssetPlacement = ObjectTransform & HeightPlacement & { valid: boolean; reason?: string };
@@ -208,7 +208,7 @@ export function createPrimitive(asset: SceneAsset, color: string) {
   if (asset.shape === "riggedPerson") return createRiggedPerson(color);
   const group = new Group();
   const material = new MeshStandardMaterial({ color, roughness: 0.72, metalness: 0.05 });
-  // ACT: 胶囊人头部正面一条深色“眼带”标出朝向（白模预演惯例），截图里一眼分得清正面还是后脑勺；改衣色时不跟着变（fixedColor）。
+  // 胶囊人头部正面一条深色“眼带”标出朝向（白模预演惯例），截图里一眼分得清正面还是后脑勺；改衣色时不跟着变（fixedColor）。
   function addEyes(y: number, z: number) {
     const eyes = new Mesh(new BoxGeometry(0.17, 0.035, 0.05), new MeshStandardMaterial({ color: "#2b2f36", roughness: 0.6, metalness: 0.05 }));
     (eyes.material as MeshStandardMaterial).userData.fixedColor = true;
@@ -239,14 +239,14 @@ export function createPrimitive(asset: SceneAsset, color: string) {
     addEyes(1.6, 0.13);
     neck.attach(group.children.at(-1)!);
   } else if (asset.shape === "seatedPerson") {
-    // ACT: 坐着的胶囊人（坐席群演）：头、身子坐在约0.45米高的座面上，大腿朝正面（+Z）平伸、小腿垂到地面；头顶约1.3米。
+    // 坐着的胶囊人（坐席群演）：头、身子坐在约0.45米高的座面上，大腿朝正面（+Z）平伸、小腿垂到地面；头顶约1.3米。
     add(new SphereGeometry(0.15, 24, 16), 0, 1.16, -0.06);
     add(new CapsuleGeometry(0.22, 0.22, 8, 24), 0, 0.76, -0.08);
     add(new CapsuleGeometry(0.1, 0.32, 6, 16).rotateX(Math.PI / 2), 0, 0.5, 0.14);
     add(new CapsuleGeometry(0.085, 0.3, 6, 16), 0, 0.24, 0.38);
     addEyes(1.17, 0.07);
   } else if (asset.shape === "kneelingPerson") {
-    // ACT: 跪坐的胶囊人（书院、和室、灵堂跪拜、蒲团打坐）：小腿平贴地面往后，臀部坐在脚跟上，身子坐直，头顶约1.17米，正面朝+Z。
+    // 跪坐的胶囊人（书院、和室、灵堂跪拜、蒲团打坐）：小腿平贴地面往后，臀部坐在脚跟上，身子坐直，头顶约1.17米，正面朝+Z。
     add(new CapsuleGeometry(0.08, 0.36, 6, 16).rotateX(Math.PI / 2), 0, 0.08, -0.08);
     add(new CapsuleGeometry(0.1, 0.24, 6, 16).rotateX(Math.PI / 2), 0, 0.24, 0.06);
     add(new CapsuleGeometry(0.22, 0.2, 8, 24), 0, 0.6, -0.1);
@@ -271,7 +271,7 @@ export function createPrimitive(asset: SceneAsset, color: string) {
   } else if (asset.shape === "capsule") {
     add(new CapsuleGeometry(0.4, 1, 8, 24), 0, 0.9);
   } else if (asset.shape === "backdrop") {
-    // ACT: 活动墙（影棚第四面墙）：6×3.4米单面背景板，正面朝本地+Z。景里朝外拍的镜头看得到它；从背面（景外往里拍）看是透明的，射线也穿得过去，不挡全景。
+    // 活动墙（影棚第四面墙）：6×3.4米单面背景板，正面朝本地+Z。景里朝外拍的镜头看得到它；从背面（景外往里拍）看是透明的，射线也穿得过去，不挡全景。
     const panel = new Mesh(new PlaneGeometry(6, 3.4), material);
     panel.position.set(0, 1.7, 0);
     panel.receiveShadow = true;
@@ -321,7 +321,7 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
   let cameraShotSelected: { id: string; shotId: string } | undefined;
   // 画轨迹模式：在地面任意处按下拖动，就给这台机位划出轨迹。
   let cameraPathDrawing: string | null = null;
-  // ACT: 改轨迹靠锚点：拖锚点挪位置；拖锚点之间的线就在那里加一个锚点并拖动；双击锚点删掉它。
+  // 改轨迹靠锚点：拖锚点挪位置；拖锚点之间的线就在那里加一个锚点并拖动；双击锚点删掉它。
   // lift为true时拖的是空中的锚点，只改高度；否则拖的是地上的点，只改水平位置（离地高度不变）。
   // C2D: pinned是在拖固定机位关键点的圆点（anchors是各关键点的机位位置，keyIds与之一一对应）。
   let pathEdit: { id: string; shotId: string; pointer: number; anchors: PathPoint[]; index: number; origin: PathPoint; plane: Plane; start: Vector3; screen: Vector2; changed: boolean; lift: boolean; preview?: readonly Vector3Value[]; pinned?: { shot: CameraShot; keyIds: string[] } } | undefined;
@@ -373,7 +373,7 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
   let shotLetterbox = 0;
   let shotTransition: { position: Vector3; quaternion: Quaternion; fov: number; letterbox: number; start: number } | undefined;
   let cameraDrag: { id: string; pointer: number; plane: Plane; start: Vector3; screen: Vector2; position: Vector3; target: Vector3; focalLength: number; pose: CameraFraming; previous?: CameraFraming; moved: boolean; delta: Vector3; stroke?: Vector3Value[]; height?: number; smooth?: readonly Vector3Value[]; air?: boolean; screenY?: number } | undefined;
-  // ACT: 机位离地超过这个高度（太空、高空场景）就不再贴着地面划线，改在机位所在的高度上画。
+  // 机位离地超过这个高度（太空、高空场景）就不再贴着地面划线，改在机位所在的高度上画。
   const strokeGroundReach = 40;
   let objectDragEnabled = false;
   let objectBoundsDirty = "";
@@ -385,7 +385,7 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
   let objectDrag: { id: string; pointerId: number; plane: Plane; start: Vector3; origin: Vector3; screen: Vector2; moved: boolean; mode: "plane" | "height"; heightPerPixel: number; startHeight: number; heightPolicy: HeightPlacement; overlaps: Set<string>; yaw: number; baseYaw: number; last: Vector2; wheel: number;
     /** 多选一起拖：整批成员（含按住的那件）、绕着转的中心、当前水平位移和抬升量。 */
     members?: { id: string; group: Group; origin: Vector3; baseYaw: number; policy: HeightPlacement; startHeight: number }[]; pivot?: Vector3; shift?: Vector3; rise?: number } | undefined;
-  // ACT: 编辑反馈只保留当前一次拾起与落地波，快速改拖另一物体时结束前一次视觉反馈。
+  // 编辑反馈只保留当前一次拾起与落地波，快速改拖另一物体时结束前一次视觉反馈。
   let objectLift: ObjectLift | undefined;
   let landingWave: { started: number; width: number; depth: number; spread: number; strength: number } | undefined;
   let terrainSurface: ReturnType<typeof createTerrainSurface> | undefined;
@@ -641,14 +641,14 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
     return getTerrainObstacleBoxes().map(box => ({ min: toValue(box.min), max: toValue(box.max) }));
   }
 
-  // ACT: immediate=false 时，导航网格里有没算过的块（首次放整套布景、大改场景）就先分片补算，算完再同步，界面不再同步卡几秒；
+  // immediate=false 时，导航网格里有没算过的块（首次放整套布景、大改场景）就先分片补算，算完再同步，界面不再同步卡几秒；
   // 期间演绎沿用上一次同步的状态。定位、取样、导出这些马上要用结果的路径传 immediate=true，照旧当场同步。
   function syncWorldLife(immediate = false) {
     if (!immediate && navigationWarmup && document.life?.enabled) { lifeNeedsSync = true; return; }
     const visible = new Set(document.objects.filter(object => object.visible).map(object => object.id));
     const tracks = getPerformanceTracks(document.life, document.objects, document.objectGroups);
     const sources = new Set(document.life?.enabled ? tracks.filter(track => track.enabled !== false && visible.has(track.objectId)).flatMap(track => [...getPerformanceSubjectIds(track, tracks, document.objectGroups)]) : []);
-    // ACT: 同一批素材全部载入后再烘焙导航，避免每件素材都重建一次精细网格。
+    // 同一批素材全部载入后再烘焙导航，避免每件素材都重建一次精细网格。
     // 手柄拖动（缩放/旋转/高度）和数值框编辑期间每次指针移动都会同步文档：和搬动物体一样，等松手后再重算导航，否则每一帧都重烘焙。
     if (document.life?.enabled && (pendingLoads.size || objectDrag || dragging || objectEditing || terrainStroke || sceneBrushDrawing || [...records].some(([id, record]) => !sources.has(id) && record.fallSpeed > 0))) { lifeNeedsSync = true; return; }
     lifeNeedsSync = false;
@@ -710,7 +710,7 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
     updateSelection();
     updateCursor();
   }
-  // ACT: 片段式动线的路线存在各移动片段里：把它们按时间接成一条显示用路线，拖点由宿主写回对应片段。
+  // 片段式动线的路线存在各移动片段里：把它们按时间接成一条显示用路线，拖点由宿主写回对应片段。
   function overlayTracks() {
     return getPerformanceTracks(document.life, document.objects, document.objectGroups).map(track => {
       if (!track.clips || track.controller === "object") return track;
@@ -727,7 +727,7 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
     catch (error) { performanceOverlay.sync([], document.objects); performanceOverlay.setWalks(new Map()); options.onError(error instanceof Error ? error.message : "无法读取演绎动线"); return; }
     performanceOverlay.setWalks(routeWalks(tracks));
   }
-  // ACT: 和播放用同一张导航网格算出的路线，场景里画的就是人真正会走的路。
+  // 和播放用同一张导航网格算出的路线，场景里画的就是人真正会走的路。
   function routeWalks(tracks: readonly PerformanceTrack[]) {
     const walks = new Map<string, RouteWalk>();
     if (!document.life?.enabled) return walks;
@@ -763,7 +763,7 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
     } catch { return undefined; }
   }
 
-  // ACT: 演绎里画路线：按住选中的物体直接拖，一笔拖出路线（和机位划线一样自动理顺），不再需要去抓脚下的蓝圈。
+  // 演绎里画路线：按住选中的物体直接拖，一笔拖出路线（和机位划线一样自动理顺），不再需要去抓脚下的蓝圈。
   // appendTo有值时是从这条动线末端接着画，base是已有的路径点（预览时一起画出）。
   let routeStroke: { pointer: number; objectId: string; points: Vector3Value[]; screen: Vector2; moved: boolean; appendTo?: string; base?: [number, number, number][]; parkour?: boolean } | undefined;
   function beginAppendStroke(trackId: string, event: PointerEvent) {
@@ -879,7 +879,7 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
     return playbackRange ? { ...status, playbackRange } : status;
   }
   function getWorldSeconds() { return worldTimeSeconds(worldTimePreview ?? getWorldTime()); }
-  // ACT: 成片第0秒是演绎开始；镜头段只会把成片往后撑长。只有机位时，第一次用到成片时间的那一刻记作开头并一直沿用。
+  // 成片第0秒是演绎开始；镜头段只会把成片往后撑长。只有机位时，第一次用到成片时间的那一刻记作开头并一直沿用。
   function getFilmRange(): { start: number; end: number } | undefined {
     const actors = worldLife.getPlaybackRange();
     const cameras = document.cameras ?? [];
@@ -904,7 +904,7 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
     return applyHandheld(gimbalPose(value, sampleSceneCamera(value, clock.time), clock.time), value, clock.time);
   }
   /**
-   * ACT: 像手持稳定器的智能跟随：目标突然变化时镜头按smooth柔和地追过去（并限制最大转速），目标在死区里晃动不动镜头，
+   * 像手持稳定器的智能跟随：目标突然变化时镜头按smooth柔和地追过去（并限制最大转速），目标在死区里晃动不动镜头，
    * 相对这段镜头原本的朝向最多转limit度。滤波只在成片连续播放时生效；暂停、拖播放头、切到另一段镜头都直接对准。
    */
   function gimbalPose(value: SceneCamera, base: CameraFraming, time: number): CameraFraming {
@@ -916,11 +916,11 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
     const state = gimbals.get(value.id);
     const dt = state ? time - state.time : 0;
     if (state && state.key === key && gimbalRunning && Math.abs(dt) < 1e-6) return state.out;
-    // ACT: 换镜头段、换跟踪对象时不重置：云台按平滑从上一个目标转到新目标（比如从水瓶摇到手），不会硬切。
+    // 换镜头段、换跟踪对象时不重置：云台按平滑从上一个目标转到新目标（比如从水瓶摇到手），不会硬切。
     const continuous = !!state && gimbalRunning && dt > 0 && dt < 0.25;
     const smooth = track.smooth ?? trackingDefaults.smooth;
     const k = continuous && smooth > 0 ? 1 - Math.exp(-dt / smooth) : 1;
-    // ACT: 防抖：物体中心走自适应低通（One Euro：慢时抹得狠去掉抖动，快时放开减少拖后），
+    // 防抖：物体中心走自适应低通（One Euro：慢时抹得狠去掉抖动，快时放开减少拖后），
     // 跟踪点相对中心的偏移再单独低通——物体高速自转时偏移来回甩，平均下来贴近转轴，镜头不会被甩来甩去；慢慢转身照样跟上。
     const stabilize = MathUtils.clamp(track.stabilize ?? trackingDefaults.stabilize, 0, 1);
     let center = parts.center, offsetPoint = parts.offset, velocity = new Vector3();
@@ -963,7 +963,7 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
     gimbals.set(value.id, { time, key, yaw, pitch, subject, center, velocity, offset: offsetPoint, out });
     return out;
   }
-  // ACT: 跟踪点取物体此刻的真实位置（演绎中的演员按其显示位置），高度取包围盒的85%，人物大约对在面部；包围盒只在模型换版时重算。
+  // 跟踪点取物体此刻的真实位置（演绎中的演员按其显示位置），高度取包围盒的85%，人物大约对在面部；包围盒只在模型换版时重算。
   function subjectGroup(id: string) {
     const record = records.get(id);
     if (!record) return undefined;
@@ -1059,7 +1059,7 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
 
   function invalidate() { dirty = true; }
 
-  // ACT: 拾起与惯性倾斜仅在绘制和拾取时施加，逻辑高度、姿态、碰撞、保存及观察截图始终使用真实落点。
+  // 拾起与惯性倾斜仅在绘制和拾取时施加，逻辑高度、姿态、碰撞、保存及观察截图始终使用真实落点。
   function withObjectLift<T>(action: () => T): T {
     const lift = objectLift;
     const record = lift && records.get(lift.id);
@@ -1144,7 +1144,7 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
         const seconds = Math.max(0.0001, (time - lift.sampleTime) / 1000);
         lift.sampleTime = time;
         if (seconds > 0.2) lift.velocity.set(0, 0, 0);
-        // ACT: 只限制视觉惯性的采样速度，防止指针瞬移产生极端脉冲；不限制物体实际移动距离。
+        // 只限制视觉惯性的采样速度，防止指针瞬移产生极端脉冲；不限制物体实际移动距离。
         const velocity = seconds > 0.2 ? new Vector3() : group.position.clone().sub(lift.samplePosition).divideScalar(seconds).clampLength(0, 25);
         lift.samplePosition.copy(group.position);
         const nextVelocity = lift.velocity.clone().lerp(velocity, 1 - Math.exp(-seconds / 0.065));
@@ -1224,7 +1224,7 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
           publishSceneAnchor();
         }
       }
-      // ACT: 物体锚点只保留给 AI 上下文，不在素材上绘制点击圆环标记。
+      // 物体锚点只保留给 AI 上下文，不在素材上绘制点击圆环标记。
       return;
     }
     camera.updateMatrixWorld(true);
@@ -1257,10 +1257,10 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
     } else if (selectedTerrainTree !== null) {
       if (!getTerrainTreeBounds(selectedTerrainTree, anchorBox)) { publishObjectAnchor(null); return; }
     } else {
-      // ACT: 选中的物体即使被隐藏也继续发布屏幕锚点，浮动工具条上的眼睛按钮才能再次显示它。
+      // 选中的物体即使被隐藏也继续发布屏幕锚点，浮动工具条上的眼睛按钮才能再次显示它。
       if (!group || !group.children.length) { publishObjectAnchor(null); return; }
       group.updateWorldMatrix(true, true);
-      // ACT: 菜单定位复用几何包围盒，避免导航时逐帧扫描导入模型的所有顶点。
+      // 菜单定位复用几何包围盒，避免导航时逐帧扫描导入模型的所有顶点。
       anchorBox.setFromObject(group);
     }
     camera.updateMatrixWorld(true);
@@ -1288,7 +1288,7 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
     // 不整个消失：否则缩放拖到一半手柄被卸载，拖动中断、比例被撤回，之后也没有手柄可以缩回去。
     const x = MathUtils.clamp((left + right + 2) / 4 * rect.width, 0, rect.width);
     const y = MathUtils.clamp((top + 1) / 2 * rect.height, 0, rect.height);
-    // ACT: 手柄贴右侧边中点；每像素高度用包围盒世界高度/屏幕高度估算，保证不同远近的拖动速度一致。
+    // 手柄贴右侧边中点；每像素高度用包围盒世界高度/屏幕高度估算，保证不同远近的拖动速度一致。
     const handleX = (right + 1) / 2 * rect.width;
     const handleY = (top + bottom + 2) / 4 * rect.height;
     const pixelHeight = Math.max(1, (bottom - top) / 2 * rect.height);
@@ -1337,7 +1337,7 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
       path = { take: shot, ...(drawing ? { draft: drawing } : {}), ...(ring ? { ring } : {}), ...(drop !== undefined ? { drop } : {}), ...(aim ? { aim } : {}), ...(anchors ? { anchors, anchorGrounds, floor, activeAnchor: editing?.index ?? selectedIndex } : {}) };
       publishAnchorScreen(selectedIndex !== undefined ? anchors?.[selectedIndex] : undefined);
     } else publishAnchorScreen(undefined);
-    // ACT: 机位只在自己的镜头段里出现在场景中；镜头段以外的时刻不显示机位标记。
+    // 机位只在自己的镜头段里出现在场景中；镜头段以外的时刻不显示机位标记。
     sceneCameras.update(value => getEffectivePose(value, clock), edited?.id ?? null, camera.position, path, value => (value.enabled !== false || value.id === cameraEditingId) && !!getCameraShotAt(value, clock.time));
   }
 
@@ -1353,14 +1353,14 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
     drawn.set(width, height);
     const { pose } = pick(clock);
     if (!pose) { context.fillStyle = "#000"; context.fillRect(0, 0, width, height); return flying; }
-    // ACT: 投影按这块画布自己的宽高比：画布形状就是用户看到的取景窗形状，全局画幅一时没跟上（换画幅、Agent草稿）也不会压扁拉伸。
+    // 投影按这块画布自己的宽高比：画布形状就是用户看到的取景窗形状，全局画幅一时没跟上（换画幅、Agent草稿）也不会压扁拉伸。
     const pictureAspect = width / height;
     aimCamera(viewfinderCamera, pose, pictureAspect, pictureLensAspect(pictureAspect));
     const bufferWidth = canvas.width, bufferHeight = canvas.height;
     if (bufferWidth <= 0 || bufferHeight <= 0) return flying;
     const scale = Math.min(1, bufferWidth / width, bufferHeight / height);
     const regionWidth = Math.max(1, Math.floor(width * scale)), regionHeight = Math.max(1, Math.floor(height * scale));
-    // ACT: three会把视口和裁剪框乘以像素比再取整（视口四舍五入、阴影贴图归还时向下取整）；多给0.25像素，两种取整都恰好得到所需的设备像素。
+    // three会把视口和裁剪框乘以像素比再取整（视口四舍五入、阴影贴图归还时向下取整）；多给0.25像素，两种取整都恰好得到所需的设备像素。
     const ratio = renderer.getPixelRatio();
     try {
       drawFilm(viewfinderCamera, pose, 0, 0, (regionWidth + 0.25) / ratio, (regionHeight + 0.25) / ratio);
@@ -1579,7 +1579,7 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
     const yaw = look.yaw - lookRotation.y;
     const pitch = look.pitch - lookRotation.x;
     if (Math.abs(yaw) + Math.abs(pitch) < 1e-6) { firstPersonTail = undefined; return false; }
-    // ACT: 鼠标事件仅累积目标，每帧统一消费；25ms 时间常数平滑合并输入，避免手感随事件频率和屏幕刷新率变化。
+    // 鼠标事件仅累积目标，每帧统一消费；25ms 时间常数平滑合并输入，避免手感随事件频率和屏幕刷新率变化。
     const settled = Math.abs(yaw) + Math.abs(pitch) < 1e-4;
     const amount = settled || reducedMotion?.matches ? 1 : 1 - Math.exp(-seconds / 0.025);
     lookRotation.y += yaw * amount;
@@ -1618,7 +1618,7 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
     updateCursor();
   }
 
-  // ACT: 触屏双指导航：两指中点拖动环视（同按住右键），捏合朝两指中点推拉（同滚轮）；单指仍走点选、框选与拖动。
+  // 触屏双指导航：两指中点拖动环视（同按住右键），捏合朝两指中点推拉（同滚轮）；单指仍走点选、框选与拖动。
   // 第一指已在搬物体、改轨迹、刷地形等编辑中时不接管，第二指忽略；暂不支持双指平移，平移仍靠中键。
   const touchPoints = new Map<number, { x: number; y: number }>();
   let touchGesture: { ids: number[]; distance: number } | undefined;
@@ -1786,7 +1786,7 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
       pendingViewSave = true;
       return;
     }
-    // ACT: 共用渲染循环驱动相机过渡；鼠标和键盘输入可立即接管，不额外创建动画循环。
+    // 共用渲染循环驱动相机过渡；鼠标和键盘输入可立即接管，不额外创建动画循环。
     viewTransition = { from, to: { position: { ...view.position }, target: { ...view.target }, fov: view.fov ?? 50 }, start: performance.now(), duration: 520 };
     invalidate();
   }
@@ -1821,7 +1821,7 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
   function setCameraPose(id: string, pose: CameraFraming | null) {
     const value = pose ? { ...pose, position: { ...pose.position }, target: { ...pose.target } } : undefined;
     const drag = cameraDrag?.id === id ? cameraDrag : undefined;
-    // ACT: 拖动机位标记期间宿主再指定画面时，只记作取消拖动后要恢复的画面，不打断手上正在拖的画面。
+    // 拖动机位标记期间宿主再指定画面时，只记作取消拖动后要恢复的画面，不打断手上正在拖的画面。
     if (drag) drag.previous = value;
     if (!drag?.moved) { if (value) cameraOverrides.set(id, value); else cameraOverrides.delete(id); }
     invalidate();
@@ -1846,7 +1846,7 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
     monitorDrawn.set(0, 0);
     invalidate();
   }
-  // ACT: 改变画布的width/height属性会清空画中画；尺寸与上次绘制不同就补画一帧，宿主缩放窗口时不用另行通知。
+  // 改变画布的width/height属性会清空画中画；尺寸与上次绘制不同就补画一帧，宿主缩放窗口时不用另行通知。
   function isPictureStale(target: PictureTarget | undefined, drawn: Vector2) {
     const output = target?.canvas;
     return !!output && !!target?.context && !filmPreview && !!document.cameras?.length && output.isConnected && output.width > 0 && output.height > 0
@@ -1909,7 +1909,7 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
     filmPreview = next;
     shotTransition = reducedMotion?.matches ? undefined : transition;
     if (!isShotView()) { shotLetterbox = 0; applyView(readView()); camera.updateMatrixWorld(true); }
-    // ACT: 预演只更换绘制相机，不写编辑相机、OrbitControls或世界演绎时钟。
+    // 预演只更换绘制相机，不写编辑相机、OrbitControls或世界演绎时钟。
     updateShotView(performance.now());
     performanceOverlay.setEditing(performanceEditing && !isShotView(), performanceSelectedId, performanceSelectedPoint);
     syncCameraControls(); attachTransform(); updateCursor(); publishObjectAnchor(null);
@@ -1942,7 +1942,7 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
     shotCamera.updateProjectionMatrix(); shotCamera.updateMatrixWorld(true);
     if (transition && progress === 1) {
       shotTransition = undefined;
-      // ACT: 归还编辑相机时同步controls派生的朝向、投影和世界矩阵，不能只恢复绘制引用。
+      // 归还编辑相机时同步controls派生的朝向、投影和世界矩阵，不能只恢复绘制引用。
       if (!filmPreview) { shotLetterbox = 0; applyView(readView()); camera.updateMatrixWorld(true); }
       performanceOverlay.setEditing(performanceEditing && !isShotView(), performanceSelectedId, performanceSelectedPoint);
       syncCameraControls(); attachTransform(); updateCursor();
@@ -2166,7 +2166,7 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
     event.preventDefault(); event.stopImmediatePropagation();
     if (!drag.moved && drag.screen.distanceTo(new Vector2(event.clientX, event.clientY)) < 3) return;
     if (drag.stroke) {
-      // ACT: 划线：像画演绎动线一样一笔拖出机位轨迹，每隔约10厘米记一个点；画的同时显示稳定器理顺后的线，松手就是这条。
+      // 划线：像画演绎动线一样一笔拖出机位轨迹，每隔约10厘米记一个点；画的同时显示稳定器理顺后的线，松手就是这条。
       const next = cameraStrokePoint(drag, event);
       if (!next) return;
       const last = drag.stroke[drag.stroke.length - 1]!;
@@ -2194,7 +2194,7 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
     cameraDrag = undefined; pointerStart = undefined;
     if (canvas.hasPointerCapture(drag.pointer)) canvas.releasePointerCapture(drag.pointer);
     syncCameraControls(); updateCursor();
-    // ACT: 松手后保留拖到的画面，等宿主提交的新文档同步进来时再统一清掉，避免先闪回旧位置。
+    // 松手后保留拖到的画面，等宿主提交的新文档同步进来时再统一清掉，避免先闪回旧位置。
     if (drag.stroke) { const anchors = toPathAnchors(smoothStroke(drag.stroke)); if (drag.moved && anchors.length > 1) options.onCameraPathDraw?.(drag.id, anchors); }
     else if (drag.moved) options.onCameraTransform?.(drag.id, { position: toValue(drag.position.clone().add(drag.delta)), target: toValue(drag.target) });
     invalidate();
@@ -2403,7 +2403,7 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
         const mesh = full ? surface.getMaterialWarmupMesh() : surface.group.getObjectByName("terrainGround");
         if (!(mesh instanceof Mesh)) throw new Error("无法准备地貌材质");
         fullStage = full; started = performance.now();
-        // ACT: KHR下仅提交编译；自有25ms轮询可取消，避免Three.compileAsync的内部timer访问已释放材质。
+        // KHR下仅提交编译；自有25ms轮询可取消，避免Three.compileAsync的内部timer访问已释放材质。
         renderer.compile(mesh, camera, scene);
         const properties = renderer.properties.get(mesh.material) as { currentProgram?: { program?: WebGLProgram } };
         program = properties.currentProgram?.program;
@@ -2565,7 +2565,7 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
     updateWorldClock(true);
   }
 
-  // ACT: 文档刚改了世界时间（换氛围、按场次定日夜）还没跑到下一帧时，先让演绎按新时钟平移排期，再按成片时间定位，不会按旧锚点把时间拉回去。
+  // 文档刚改了世界时间（换氛围、按场次定日夜）还没跑到下一帧时，先让演绎按新时钟平移排期，再按成片时间定位，不会按旧锚点把时间拉回去。
   /** 整场演绎从此刻重新开演（Agent 改了演绎或镜头后：新旧轨道、直接控制的物件和成片镜头对齐到同一个起点）。 */
   function restartPerformance() {
     if (disposed || !document.life?.enabled) return;
@@ -2593,11 +2593,11 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
       performanceSeek ??= { time: getWorldTime(), life: worldLife.snapshot(), jump: worldLifeClockJump };
       const hasActors = document.life?.enabled && getPerformanceTracks(document.life, document.objects, document.objectGroups).some(track => track.enabled !== false);
       let seeked = worldLife.seek(seconds, undefined, phase !== "end");
-      // ACT: 刚移动模型可能还有一次延迟的演绎同步；先补同步再重试，避免误报“尚未准备完成”。
+      // 刚移动模型可能还有一次延迟的演绎同步；先补同步再重试，避免误报“尚未准备完成”。
       if (!seeked) { syncWorldLife(true); seeked = worldLife.seek(seconds, undefined, phase !== "end"); }
       if (!seeked) {
         if (pendingLoads.size) throw new Error("演绎尚未准备完成，请等待模型载入后再定位");
-        // ACT: 只有机位时没有演绎可定位，worldLife.seek必然失败；仍要移动世界时钟，播放头和机位画面才会跟着走。
+        // 只有机位时没有演绎可定位，worldLife.seek必然失败；仍要移动世界时钟，播放头和机位画面才会跟着走。
         if (hasActors || !document.cameras?.length) {
           worldLife.restore(performanceSeek.life);
           worldTimeOrigin = performanceSeek.time;
@@ -2635,7 +2635,7 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
       options.onWorldHourChange?.(hour);
       options.onWorldTimeChange?.(time);
     }
-    // ACT: 按世界秒更新天空与光照；时间预览独立于已接受时钟，取消拖动不会倒回上次保存时刻。
+    // 按世界秒更新天空与光照；时间预览独立于已接受时钟，取消拖动不会倒回上次保存时刻。
     const weather: SceneWeather = { condition: "clear", timeOfDay: "day", intensity: 0, wind: 0, ...document.weather, hour };
     const lighting = worldWeather.update(weather, weatherTerrainSize, weatherSceneSize, time);
     worldCelestials.update(time, weather);
@@ -2646,7 +2646,7 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
     if (atmosphere.enabled && atmosphere.intensity > 0) {
       const coverage = MathUtils.clamp((fog.far - atmosphere.start) * atmosphere.intensity / atmosphere.distance, 0, 1);
       const airFar = atmosphere.start + atmosphere.distance / atmosphere.intensity;
-      // ACT: 用单层 Fog 近似空气与天气叠合，只提前原有遮蔽范围；强度趋零时连续退回天气雾。
+      // 用单层 Fog 近似空气与天气叠合，只提前原有遮蔽范围；强度趋零时连续退回天气雾。
       fog.near = MathUtils.lerp(fog.near, Math.min(fog.near, atmosphere.start), coverage);
       fog.far = MathUtils.lerp(fog.far, Math.min(fog.far, airFar), coverage);
       const airColor = new Color(atmosphere.color).lerp(fog.color, atmosphere.weatherInfluence * 0.65);
@@ -2733,7 +2733,7 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
     floorTranslation.set(elements[12]!, elements[13]!, elements[14]!);
     let cached = floorCache.get(group);
     if (!cached || cached.key !== key) {
-      // ACT: 损坏模型按真实顶点求底面；只在模型、旋转或缩放变化时重算，平移复用缓存。
+      // 损坏模型按真实顶点求底面；只在模型、旋转或缩放变化时重算，平移复用缓存。
       measureCollisionBounds(group, floorBounds);
       cached = { key, bounds: floorBounds.clone().translate(floorTranslation.clone().negate()) };
       floorCache.set(group, cached);
@@ -2823,7 +2823,7 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
     });
     gravitySleeping = !active.length;
     if (gravitySleeping) return false;
-    // ACT: 仅求竖直重力，不模拟翻滚和冲量；静止物体复用碰撞缓存，只查询经过的空间格。
+    // 仅求竖直重力，不模拟翻滚和冲量；静止物体复用碰撞缓存，只查询经过的空间格。
     active.sort((a, b) => recordCollision(a.id, records.get(a.id)!).bounds.min.y - recordCollision(b.id, records.get(b.id)!).bounds.min.y);
     const awaiting = new Set(active.map(object => object.id));
     const settled: (ObjectTransform & { id: string })[] = [];
@@ -2839,7 +2839,7 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
       awaiting.delete(object.id);
       let body = recordCollision(object.id, record);
       // 只处理真正相交的模型部件，树冠下和家具内部的空隙不再顶起整件物体。
-      // ACT: 顶起只当“迈上台阶”：支撑要在重心正下方，且一共最多抬起自身高度的三成（0.35～1.5米）。
+      // 顶起只当“迈上台阶”：支撑要在重心正下方，且一共最多抬起自身高度的三成（0.35～1.5米）。
       // 摆得互相穿插（房子压着房子、人站进桌子里）是摆放问题，原地留着交给真实观察报告，不再把整栋房顶上屋顶“起飞”。
       const center = body.bounds.getCenter(new Vector3());
       const stepLimit = Math.min(1.5, Math.max(0.35, (body.bounds.max.y - body.bounds.min.y) * 0.3));
@@ -2904,7 +2904,7 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
   }
 
 /**
-   * ACT: 给Agent看的摆放体检：载入真实模型并落地后，哪些物体的网格真的穿插在一起、哪些被别的物体托在半空。
+   * 给Agent看的摆放体检：载入真实模型并落地后，哪些物体的网格真的穿插在一起、哪些被别的物体托在半空。
    * 只看真实部件相交（屋里的家具、桌上的杯子不算），关了重力的悬挂物和植物之间的交叠不报；建议挪动小的那个。
    */
   /** 动线体检：导航后走不到的路径点（第几个点、位置），给 Agent 观察用。 */
@@ -3141,7 +3141,7 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
       weather.animate(animationTime);
       if (!isCurrent()) return;
 
-      // ACT: 外层容器不换；旧几何在新几何、摆放与天气均准备成功后才释放，失败仍保留原画面。
+      // 外层容器不换；旧几何在新几何、摆放与天气均准备成功后才释放，失败仍保留原画面。
       if (objectLift?.id === object.id) clearObjectMotion();
       staticBatches.remove(record.group);
       windRecords.delete(record);
@@ -3388,7 +3388,7 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
     viewSignature = next;
   }
   function syncDisplay() {
-    // ACT: 成片画幅跟着文档走；变了就重画（机位视锥按画幅缓存，全屏预演画框、监看和取景窗按新比例出图）。
+    // 成片画幅跟着文档走；变了就重画（机位视锥按画幅缓存，全屏预演画框、监看和取景窗按新比例出图）。
     const aspect = filmAspect;
     if (options.globalFilmFormat !== false) setFilmFormat(document.film?.format);
     if (aspect !== filmAspect) { viewfinderDrawn.set(0, 0); monitorDrawn.set(0, 0); invalidate(); }
@@ -3419,7 +3419,7 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
     const nextCameraSignature = JSON.stringify(value.cameras ?? []);
     const camerasChanged = cameraSignature !== nextCameraSignature;
     const editedBefore = !!cameraEditingId && !!document.cameras?.some(item => item.id === cameraEditingId);
-    // ACT: 机位改动来自宿主刚提交的新文档，此前指定的画面和运镜预览都已过期，统一清掉，由宿主按新文档重新指定。
+    // 机位改动来自宿主刚提交的新文档，此前指定的画面和运镜预览都已过期，统一清掉，由宿主按新文档重新指定。
     if (camerasChanged) { cancelCameraDrag(); cameraOverrides.clear(); }
     document = value;
     sceneCameras.sync(value.cameras ?? []);
@@ -3626,7 +3626,7 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
       const vertical = terrainStroke.screen.y - event.clientY;
       if (Math.abs(vertical) > 0.5) terrainStroke.direction = Math.sign(vertical);
       terrainStroke.screen.set(event.clientX, event.clientY);
-      // ACT: 最多保留 64 个指针转折点；折半时保留离场断点，不能把重入连成穿过地图的一笔。
+      // 最多保留 64 个指针转折点；折半时保留离场断点，不能把重入连成穿过地图的一笔。
       if (terrainStroke.points.length >= 64) {
         const points: (Vector3Value | null)[] = [];
         for (let index = 0; index < terrainStroke.points.length; index += 2) {
@@ -3668,7 +3668,7 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
         const previous = stroke.last ?? point;
         const distance = Math.hypot(point.x - previous.x, point.z - previous.z);
         const steps = Math.max(1, Math.min(512, Math.ceil(distance / (brushRadius * 0.25))));
-        // ACT: 沿位移补点，但只分摊实际活动时间；快拖和高频鼠标事件不额外增加流量。
+        // 沿位移补点，但只分摊实际活动时间；快拖和高频鼠标事件不额外增加流量。
         const amount = seconds / points.length / steps;
         for (let index = 1; index <= steps; index++) {
           const progress = index / steps;
@@ -3763,7 +3763,7 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
       return object.visible && !actorIds.has(object.id) && record?.group.visible && record.loadedSignature === record.signature ? [record.group] : [];
     });
   }
-  // ACT: 普通人不站屋顶、屋檐：往屋里画时落到屋顶正下方的室内楼板；平屋顶、露台、晒台照常能站；飞檐走壁的人（parkour）照常落在屋顶上。只看命中部件自己的名字，不看整栋楼的名字。
+  // 普通人不站屋顶、屋檐：往屋里画时落到屋顶正下方的室内楼板；平屋顶、露台、晒台照常能站；飞檐走壁的人（parkour）照常落在屋顶上。只看命中部件自己的名字，不看整栋楼的名字。
   const roofPartName = /屋顶|瓦顶|草顶|屋面|屋盖|屋脊|瓦垄|檐|roof|eave/i;
   const terracePartName = /平屋顶|平顶|露台|天台|晒台|平台|terrace|deck/i;
   // 家具台面（桌、床、柜、凳）不当落脚面：落到家具上就是走到它旁边的地板。
@@ -3801,10 +3801,10 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
     if (!hit || ground && camera.position.distanceToSquared(hit.point) >= camera.position.distanceToSquared(toVector(ground))) return ground;
     return !open && (isRoofHit(hit) || isFurnitureHit(hit)) ? { x: hit.point.x, y: walkSurfaceBelow(hit.point.x, hit.point.z, hit.point.y - 0.05), z: hit.point.z } : toValue(hit.point);
   }
-  // ACT: 视线检测：从from（一般是被拍的人脸）看向to（机位），返回第一个挡住视线的可见物体的距离；ignore里的物体（被拍的人自己）不算。
+  // 视线检测：从from（一般是被拍的人脸）看向to（机位），返回第一个挡住视线的可见物体的距离；ignore里的物体（被拍的人自己）不算。
   const sightRay = new Raycaster();
   /**
-   * ACT: 导演工具（stageAct/stageShots）用的真实几何探针：基于视口里已经载入的模型（含导入的GLB、Kiln模型），
+   * 导演工具（stageAct/stageShots）用的真实几何探针：基于视口里已经载入的模型（含导入的GLB、Kiln模型），
    * 人物不算。surface：某点往下打射线的顶面、地面高度；sight：注视点到机位之间有没有东西挡；bounds：物体的世界包围盒。
    * 包围盒在创建时算一次（一个工具调用里场景不动），射线只打包围盒罩得住的物体。
    */
@@ -3912,7 +3912,7 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
           event.preventDefault(); event.stopImmediatePropagation();
           const ray = raycaster.ray.clone();
           const facing = camera.getWorldDirection(new Vector3());
-          // ACT: 宿主可能在选中回调里移动播放头或指定画面，拖动必须从回调之后这台机位的实际画面开始。
+          // 宿主可能在选中回调里移动播放头或指定画面，拖动必须从回调之后这台机位的实际画面开始。
           options.onCameraSelect?.(picked.id);
           const pose = disposed || cameraDrag || !camerasVisible ? undefined : getCameraPose(picked.id);
           if (!pose) return;
@@ -3962,7 +3962,7 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
       cancelObjectDrag();
       canvas.setPointerCapture(event.pointerId);
       beginFirstPersonLook(event.pointerId, event.clientX, event.clientY);
-      // ACT: 按住右键使用浏览器指针锁；未获支持时仍用文档鼠标移动完成拖拽环视。
+      // 按住右键使用浏览器指针锁；未获支持时仍用文档鼠标移动完成拖拽环视。
       try {
         canvas.requestPointerLock?.()?.then(() => {
           if ((disposed || !firstPersonLook) && ownerDocument.pointerLockElement === canvas) ownerDocument.exitPointerLock();
@@ -4077,7 +4077,7 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
     }
   }
 
-  // ACT: 框选落点不受世界边长限制：地面铺得比世界大，物件也能摆到界外。视线没落到地面（指向天际或太远）时，
+  // 框选落点不受世界边长限制：地面铺得比世界大，物件也能摆到界外。视线没落到地面（指向天际或太远）时，
   // 取视线水平方向上的远点，选框一直跟着鼠标走，不会停在世界边界上。
   const selectionGround = new Plane(new Vector3(0, 1, 0), 0);
   const selectionReach = 4000;
@@ -4135,7 +4135,7 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
         groundSelectionPoints.setXYZ(count++, x, getTerrainHeight(terrain, x, z) + 0.06, z);
       }
     }
-    // ACT: 矩形边沿地形格线与三角对角线逐段取样，避免只连角点时穿过山体；最多256格。
+    // 矩形边沿地形格线与三角对角线逐段取样，避免只连角点时穿过山体；最多256格。
     edge(start.x, end.x, start.z, true);
     edge(start.z, end.z, end.x, false);
     edge(end.x, start.x, end.z, true);
@@ -4170,7 +4170,7 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
     const delta = target.clone().sub(start);
     const terrain = policy.gravityEnabled && drag.mode === "plane" ? currentTerrain() : undefined;
     const segments = terrain ? Math.max(1, Math.ceil(Math.hypot(delta.x, delta.z) / Math.max(0.05, terrain.size / terrain.segments / 4))) : 1;
-    // ACT: 最多64段地形跟随、每段用15轴连续扫掠；超预算停在已验证位置，后续指针事件可继续，避免长距离拖动阻塞渲染。
+    // 最多64段地形跟随、每段用15轴连续扫掠；超预算停在已验证位置，后续指针事件可继续，避免长距离拖动阻塞渲染。
     for (let segment = 1; segment <= Math.min(64, segments); segment++) {
       const previous = group.position.clone();
       group.updateWorldMatrix(true, true);
@@ -4223,7 +4223,7 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
   }
 
   /**
-   * ACT: 像游戏里搬东西：按住拖动是在地面上平移；按住Shift改成上下抬高（抬起来就不再受重力，松手停在那里）；
+   * 像游戏里搬东西：按住拖动是在地面上平移；按住Shift改成上下抬高（抬起来就不再受重力，松手停在那里）；
    * 滚轮每格转15°，R转45°（Shift+R反转）。切换时从物体当前位置接着拖，不会跳。
    */
   function switchObjectDragMode(drag: NonNullable<typeof objectDrag>, lift: boolean) {
@@ -4550,7 +4550,7 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
     let point = surface?.point ?? raycaster.ray.intersectPlane(new Plane(worldUp, 0), new Vector3());
     const normal = worldHitNormal(surface);
     if (!point || ![point.x, point.y, point.z].every(coordinate => Number.isFinite(coordinate) && Math.abs(coordinate) <= 10000)) {
-      // ACT: 天空没有可命中的表面，按当前观察深度给出空间参考点，不把它冒充地面高度。
+      // 天空没有可命中的表面，按当前观察深度给出空间参考点，不把它冒充地面高度。
       point = raycaster.ray.at(Math.max(5, camera.position.distanceTo(controls.target)), new Vector3()).clampScalar(-10000, 10000);
       normal.copy(camera.getWorldDirection(new Vector3())).negate();
     }
@@ -4721,7 +4721,7 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
     const border = readColor("--el-border-color", "#dcdfe6");
     const secondary = readColor("--el-text-color-secondary", "#909399");
     const primary = readColor("--el-color-primary", "#409eff");
-    // ACT: 界面主题只调整编辑辅助元素，世界材质保持既有表现。
+    // 界面主题只调整编辑辅助元素，世界材质保持既有表现。
     const colors = grid.geometry.getAttribute("color");
     const minor = secondary.clone().lerp(fill, 0.3);
     for (let index = 0; index < colors.count; index++) {
@@ -4753,7 +4753,7 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
     }
   }
 
-  // ACT: framing给定时按这台机位此刻的画面、按成片画幅拍（长边width；镜头表、分镜导出用），否则拍当前编辑视角。
+  // framing给定时按这台机位此刻的画面、按成片画幅拍（长边width；镜头表、分镜导出用），否则拍当前编辑视角。
   // 同步编码（encodeCanvas）：toBlob 排在浏览器空闲时段，连续截图或窗口在后台时每张要等约1秒。
   async function capture(framing?: CameraFraming, width = 960, type = "image/png"): Promise<Blob> {
     return encodeCanvas(await captureCanvas(framing, width), type, 0.85);
@@ -4766,7 +4766,7 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
     for (const item of items) item.visible = false;
     return () => items.forEach((item, index) => { if (item !== placement?.group || assetPlacement === placement) item.visible = visible[index]!; });
   }
-  // ACT: 批量截图（导出逐镜、逐帧）：整批期间编辑用的辅助物一直藏着、像素比停在1、画布停在截图尺寸，主循环不画；
+  // 批量截图（导出逐镜、逐帧）：整批期间编辑用的辅助物一直藏着、像素比停在1、画布停在截图尺寸，主循环不画；
   // 每张截完只还原演绎状态，不再重画主视口/取景窗/监看、不来回改画布尺寸（实测那部分占单张截图约3/4的时间）。结束时整体还原并补画一帧。
   let captureBatch: { size: Vector2; pixelRatio: number; showOverlays: () => void } | undefined;
   function beginCaptureBatch() {
@@ -4788,7 +4788,7 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
     invalidate();
   }
   const captureSize = new Vector2();
-  // ACT: 预演小样逐帧用：画到给定画布上（不新建），animationSeconds 给定时动画时钟按它走（离线渲染每帧推进1/帧率秒，步态不随渲染快慢变）。
+  // 预演小样逐帧用：画到给定画布上（不新建），animationSeconds 给定时动画时钟按它走（离线渲染每帧推进1/帧率秒，步态不随渲染快慢变）。
   async function captureCanvas(framing?: CameraFraming, width = 960, target?: HTMLCanvasElement, animationSeconds?: number): Promise<HTMLCanvasElement> {
     do { await whenReady(); await waitForTerrainMaterial(); } while (pendingLoads.size);
     if (disposed || renderer.getContext().isContextLost()) throw new Error("场景渲染器已关闭或上下文已丢失，观察已取消");
@@ -4953,7 +4953,7 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
     }
     if (changed || looked || moved || transitioning || sceneAnchor && time - sceneAnchorStarted < 180) dirty = true;
     else if (!viewTransition && !navigationKeys.size && pendingViewSave && !dragging && !firstPersonLook && !firstPersonTail) saveView();
-    // ACT: 只有环境动画（世界时钟、演绎、天气）要画时，最多约 13ms 推进并画一帧：120/240Hz 高刷屏上不再每个刷新周期都整场重画，
+    // 只有环境动画（世界时钟、演绎、天气）要画时，最多约 13ms 推进并画一帧：120/240Hz 高刷屏上不再每个刷新周期都整场重画，
     // 主线程留出余量给界面和输入（实测 240Hz 笔记本上原来每帧都在画，主线程被占满）。镜头/物体交互、视角过渡等置了 dirty 的照常逐帧画。
     const interactive = dirty;
     if (!interactive && time - ambientFrameTime < 13) return;

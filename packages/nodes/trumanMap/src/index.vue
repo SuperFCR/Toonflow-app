@@ -39,7 +39,7 @@ import { editorEvents, summarizeScene, type EditorEventArgs, type EditorEventNam
 defineOptions({
   inheritAttrs: false,
   icon: IconCube3dSphere,
-  // ACT: 上游剧本接入：连上文本节点（剧本、分场、对白），Agent每轮都带上这份剧本，分镜对白框可一键带入。
+  // 上游剧本接入：连上文本节点（剧本、分场、对白），Agent每轮都带上这份剧本，分镜对白框可一键带入。
   handles: [{ id: "in", type: "target", dataType: "STRING", label: "剧本、说明文字" }] satisfies NodeHandle[],
   // 声明支持被宿主当独立项目打开（useNodeProject）：宿主据此拒绝旧版本，而不是挂上去干等。
   nodeProject: true,
@@ -48,7 +48,7 @@ const { id, node, nodeProps, files, nodeEvent, nodeTools, ai } = useNode({ label
 const getPersistence = useNodePersistence();
 // 白模预演把本节点当独立项目全屏打开：没有画布，导出存进全局素材库，关闭即退出项目。
 const project = useNodeProject();
-// ACT: 导出包交付到画布（导出面板“导出到画布”、总Agent的editorExport）：本节点右侧找一块空地，左边一列放整场的（场景微缩图、分镜总览、
+// 导出包交付到画布（导出面板“导出到画布”、总Agent的editorExport）：本节点右侧找一块空地，左边一列放整场的（场景微缩图、分镜总览、
 // 分镜脚本文本、预演小样视频），右边每镜一行：分镜图、四视图（图片节点 outputs.image）、白模视频（视频节点 outputs.video），可直接连到图生图、图生视频、视频参考节点。
 const flow = useVueFlow();
 const imageNode = "remote-imageNode", videoNode = "remote-videoNode", textNode = "remote-textNode";
@@ -152,7 +152,7 @@ const document = computed({
 
 function reportError(error: unknown) { if (!disposed) errorMessage.value = error instanceof Error ? error.message : "操作失败，请重试"; }
 
-// ACT: 场景存在节点自己的素材目录里（同宿主导演台的 model.json），画布 JSON 只记路径：宿主每次自动保存（平移画布、挪一下物体）
+// 场景存在节点自己的素材目录里（同宿主导演台的 model.json），画布 JSON 只记路径：宿主每次自动保存（平移画布、挪一下物体）
 // 都整份序列化画布，场景（尤其内联 AI 模型顶点）放在节点数据里会让一张画布到几十 MB、每次保存卡一秒多。
 // 场景载入一次后以内存为准；编辑提交后防抖写盘，宿主保存、删除、复制节点前等写盘完成；复制时整份场景作为快照交给新节点。
 const sceneLoading = ref(false);
@@ -299,7 +299,7 @@ async function loadModels() {
 
 type AiCreationInput = Parameters<NonNullable<InstanceType<typeof sceneStudio>["$props"]["generateAi"]>>[0];
 
-// ACT: Agent 对话按节点存在素材目录里（随项目走、随节点删除）；压缩上下文用所选模型做一次不带工具的文本生成。
+// Agent 对话按节点存在素材目录里（随项目走、随节点删除）；压缩上下文用所选模型做一次不带工具的文本生成。
 const conversationPath = `assets/${id}/agentSessions.json`;
 const conversationStore = {
   async load(signal: AbortSignal) {
@@ -399,7 +399,7 @@ function makeWorldDraft(scene: SceneDocument, assets: SceneAsset[], context: Wor
   const observerSignal = feedback?.signal ? AbortSignal.any([feedback.signal, controller.signal]) : controller.signal;
   let observedDocument = scene;
   let recoveryDocument = scene;
-  // ACT: 一轮里同一个模型文件只读一次、只算一次哈希（预演一轮要跑几次，GLB多的场景原来每次都重读重算）；
+  // 一轮里同一个模型文件只读一次、只算一次哈希（预演一轮要跑几次，GLB多的场景原来每次都重读重算）；
   // 返回同一个缓冲区，预演据此复用解析好的模型。文件中途被改由交付前的 validateObservedAssets 拦下。
   const loadedModels = new Map<string, Promise<ArrayBuffer>>();
   function loadEvidenceModel(asset: SceneAsset, signal: AbortSignal = observerSignal) {
@@ -686,7 +686,7 @@ nodeTools.register({
       try {
         document.value = proposal;
         await nextTick();
-        // ACT: 开始提交后等待真实保存完成，不用取消竞态提前宣称没有落盘；随后取消则补偿恢复旧版。
+        // 开始提交后等待真实保存完成，不用取消竞态提前宣称没有落盘；随后取消则补偿恢复旧版。
         await current.context.persistence.save();
         signal.throwIfAborted();
         clearPublicDraft();
@@ -732,7 +732,7 @@ nodeTools.register({
     }, signal);
   },
 });
-// ACT: 编辑器界面的全部操作也挂到 nodeTools（清单见 editorEvents.ts），画布上的外部总Agent能像用户一样操控编辑器：
+// 编辑器界面的全部操作也挂到 nodeTools（清单见 editorEvents.ts），画布上的外部总Agent能像用户一样操控编辑器：
 // 编辑器没开就先打开；读好工作区文件（导入的GLB、对话附图）交给编辑器，编辑器交回的截图、镜头表存进工作区换成路径。
 // 宿主每次调用最多等120秒：超过100秒的操作（导出视频、内置Agent回复）先返回jobId，后台照常做完，用 editorWait 取结果。
 type HostJob = { id: string; event: EditorEventName; startedAt: number; done: boolean; promise: Promise<void>; result?: unknown; error?: unknown };
@@ -916,7 +916,7 @@ function closeEditor() {
   if (!saving.value) void saveScene();
 }
 
-// ACT: 独立项目没有画布可回：关闭后等场景保存落盘才退出；保存失败就重新打开编辑器显示原因（关闭时编辑器已停掉自身操作，不能留用），
+// 独立项目没有画布可回：关闭后等场景保存落盘才退出；保存失败就重新打开编辑器显示原因（关闭时编辑器已停掉自身操作，不能留用），
 // 内存里的场景还在，可以重试保存或再关一次。
 async function closeProject() {
   if (!editing.value || disposed) return;

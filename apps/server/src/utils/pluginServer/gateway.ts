@@ -122,7 +122,7 @@ export function openGateway(runtime: PluginRuntime) {
   // 兼容旧环境设置的 TOONFLOW_PLUGIN_SERVER_PORT 环境变量
   const port = Number(process.env.CODE2VERSE_PLUGIN_SERVER_PORT ?? process.env.TOONFLOW_PLUGIN_SERVER_PORT ?? 0);
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error("插件服务端口必须是 0–65535 之间的整数");
-  // ACT: 同一 Bun 进程的一层能力网关，只暴露已注册服务，不装配第二套应用或主机 API。
+  // 同一 Bun 进程的一层能力网关，只暴露已注册服务，不装配第二套应用或主机 API。
   runtime.gateway = Bun.serve<PluginSocket>({
     hostname: "0.0.0.0", port, maxRequestBodySize: pluginServerLimits.bodyBytes, idleTimeout: 60,
     async fetch(request, server) {

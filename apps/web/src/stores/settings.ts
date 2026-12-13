@@ -13,7 +13,7 @@ import "element-plus/es/components/message/style/css";
 
 export const settings = ref<Record<string, unknown>>({});
 export const agentNodeToolPermissions = computed(() => nodeToolPermissionsSchema.parse(settings.value.agentNodeTools ?? {}));
-// ACT: 页面在 loadSettings 完成后才挂载，加载标记仅保留在设置初始化与自动保存内部。
+// 页面在 loadSettings 完成后才挂载，加载标记仅保留在设置初始化与自动保存内部。
 let settingsReady = false;
 let saveQueue = Promise.resolve();
 let applyingSettings = false;
@@ -41,7 +41,7 @@ export const settingsStorage = {
       try { if (localStorage.getItem(legacyKey) !== null) localStorage.removeItem(legacyKey); } catch { /* ignore */ }
       return JSON.stringify(migrated);
     }
-    // ACT: 只迁移当前来源可读取的旧缓存，保留原值；不同端口的 localStorage 不能互读。
+    // 只迁移当前来源可读取的旧缓存，保留原值；不同端口的 localStorage 不能互读。
     const value = readMigratedLocalStorage(key, legacyKey);
     if (value !== null) settingsStorage.setItem(key, value);
     return value;
@@ -179,7 +179,7 @@ export async function loadSettings() {
 }
 
 export function saveSettings(update?: (current: Record<string, unknown>) => Record<string, unknown> | undefined, signal?: AbortSignal) {
-  // ACT: 队列内读取最新配置再计算变更，确认成功后发布；仅协调当前页面的保存。
+  // 队列内读取最新配置再计算变更，确认成功后发布；仅协调当前页面的保存。
   const saving = saveQueue.then(async () => {
     signal?.throwIfAborted();
     const patch = update?.(settings.value);

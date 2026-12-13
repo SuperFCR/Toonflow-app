@@ -456,7 +456,7 @@ function requestDuration(length: number, choice = selectedModel.value) {
 const maxClipLength = computed(() => Math.min(30, (selectedModel.value && getDurations(selectedModel.value).at(-1)) || 30));
 
 function getResolutions(choice: NodeMediaModel, duration?: number) {
-  // ACT: 当前视频分辨率使用 p 单位；出现其他单位时再统一换算。
+  // 当前视频分辨率使用 p 单位；出现其他单位时再统一换算。
   return [...new Set((choice.durationResolutionMap ?? []).filter((item) => item.duration.includes(duration!)).flatMap((item) => item.resolution))]
     .sort((left, right) => (Number.parseFloat(left) || Infinity) - (Number.parseFloat(right) || Infinity));
 }
@@ -476,7 +476,7 @@ function sourceRatio(ratios: string[]) {
   return ratios.filter(ratio => Number.isFinite(distance(ratio))).sort((left, right) => distance(left) - distance(right))[0];
 }
 
-// ACT: 引用改变时只替换不适用的模式；普通媒体优先作为参考，避免自动变成首尾帧。
+// 引用改变时只替换不适用的模式；普通媒体优先作为参考，避免自动变成首尾帧。
 watch([selectedModel, matchingModes, () => data.value.mode], ([choice, matches]) => {
   if (!choice || matches.some((item) => JSON.stringify(item) === data.value.mode)) return;
   const modes = choice.mode ?? [];
@@ -485,7 +485,7 @@ watch([selectedModel, matchingModes, () => data.value.mode], ([choice, matches])
     ?? modes.find((item) => JSON.stringify(item) === data.value.mode) ?? modes.find(Array.isArray) ?? modes[0];
   data.value.mode = mode === undefined ? "" : JSON.stringify(mode);
 }, { flush: "sync" });
-// ACT: 参数在节点内归一化，未选中、未挂载底部设置时也可由 Agent 直接生成。
+// 参数在节点内归一化，未选中、未挂载底部设置时也可由 Agent 直接生成。
 watch([selectedModel, () => data.value.duration, () => data.value.resolution, () => data.value.ratio, clipLength, sourceAspect], ([choice]) => {
   if (!choice) return;
   const durations = getDurations(choice);
@@ -674,7 +674,7 @@ async function setVideoFile(file: File, canCommit?: () => boolean): Promise<stri
       await workspace.remove(url);
       return;
     }
-    // ACT: 保留历史输出文件，避免破坏撤销记录和复制节点的引用。
+    // 保留历史输出文件，避免破坏撤销记录和复制节点的引用。
     outputs.value.video = { dataType: "VIDEO", value: { url, mimeType } };
     return url;
   } catch (error) {
@@ -695,7 +695,7 @@ function loadModels() {
   modelsRequest = ai.getMediaModels().then((items) => {
     if (disposed || generating.value || deleting.value) return;
     models.value = items.filter(item => item.type === "video" && (!data.value.retake || supportsRetake(item)));
-    // ACT: 只给空配置选默认模型（优先上次手动选择的），保留暂时不可用的旧选择及其参数。
+    // 只给空配置选默认模型（优先上次手动选择的），保留暂时不可用的旧选择及其参数。
     if (!data.value.model || (data.value.retake && !findNodeModel(models.value, data.value.model))) {
       const choice = findNodeModel(models.value, modelMemory.get()) ?? modelGroups.value[0]?.models[0];
       data.value.model = choice ? getNodeModelKey(choice) : "";
@@ -739,7 +739,7 @@ async function startGeneration() {
   const controller = new AbortController();
   const retake = data.value.retake ? { source: sourceFile.value!.url, clips: trackClips.value.map(clip => ({ start: clip.start, end: clip.start + clip.length })) } : undefined;
   generationController = controller;
-  // ACT: 工具立即返回；任务身份先保存，卸载只停止等待，重新打开后复查。
+  // 工具立即返回；任务身份先保存，卸载只停止等待，重新打开后复查。
   generation = generationState.run(async directory => {
     if (!retake) {
       const [result] = await generationState.generate("video", { ...inputs[0]!, directory }, controller.signal);

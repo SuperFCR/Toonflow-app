@@ -74,7 +74,7 @@ export function createParametricAssetModel(asset: SceneAsset, variant: number): 
   } else if (itemType === "交通") {
     const watercraft = /船|舟|筏|艇/.test(asset.name) && !/飞艇|飞船|飞行|无人机|旋翼/.test(asset.name);
     const aircraft = /飞艇|飞船|飞行|无人机|旋翼|机甲/.test(asset.name);
-    // ACT: 配件仅按局部包围盒附着；帆船包围盒包含桅杆，甲板用下部高度估计，不宣称贴合任意曲面或物理装配。
+    // 配件仅按局部包围盒附着；帆船包围盒包含桅杆，甲板用下部高度估计，不宣称贴合任意曲面或物理装配。
     const deck = watercraft ? ground + clamp(h * 0.18, 0.08, 1.2) : aircraft ? ground + h * 0.65 : top;
     if (a === 1) {
       const y = watercraft ? deck + unit * 0.15 : ground + h * 0.3;

@@ -164,7 +164,7 @@ export async function getMcpTools(): Promise<McpTool[]> {
     }));
   }
   const canvasStub: CanvasContext = { id: "mcp", tools: [], async call() { throw new Error("尚未绑定画布"); } };
-  // ACT: 插件损坏时仍保留应用管理工具，允许读取错误并修复插件。
+  // 插件损坏时仍保留应用管理工具，允许读取错误并修复插件。
   const definitions = await createAgentTools(dirname(conf.path), canvasStub, undefined, false).catch(error => {
     pluginError = error instanceof Error ? error.message : String(error);
     return [];
@@ -189,7 +189,7 @@ export async function getMcpTools(): Promise<McpTool[]> {
       } : undefined;
       const current = (await createAgentTools(directory!, canvas, undefined, false)).find(tool => tool.name === definition.name);
       if (!current) throw new Error("工具已禁用，或所需 Code2Verse Studio 页面未连接，请重新读取工具列表");
-      // ACT: 现有插件依赖 createTools 注入的宿主能力；MCP 没有 Pi 对话，访问会话能力时明确报错。
+      // 现有插件依赖 createTools 注入的宿主能力；MCP 没有 Pi 对话，访问会话能力时明确报错。
       const context = new Proxy({ cwd: directory, mode: "rpc", hasUI: false, model: undefined, signal }, {
         get(value, key) { if (Reflect.has(value, key)) return Reflect.get(value, key); throw new Error(t`MCP 不提供内置 Agent 会话能力：${String(key)}`); },
       }) as unknown as ExtensionContext;

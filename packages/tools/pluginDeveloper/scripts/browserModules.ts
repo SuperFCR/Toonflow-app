@@ -116,7 +116,7 @@ export async function browserModules(optionalInputPaths: string[] = []): Promise
             const sender = nodeLibraries.find(pkg => pkg.info.name === "x-sender")!;
             if (id.replaceAll("\\", "/") === resolve(sender.directory, sender.info.main!).replaceAll("\\", "/")) return `import "./XSender.css";\n${source}`;
             if (!id.replaceAll("\\", "/").startsWith(`${iconsPackage.directory.replaceAll("\\", "/")}/dist/esm/icons/`)) return;
-            // ACT: 上游按每个图标文件声明 sideEffects:false；合并为 ESM 后保留这个纯工厂调用边界。
+            // 上游按每个图标文件声明 sideEffects:false；合并为 ESM 后保留这个纯工厂调用边界。
             return source.replace(/=\s*createVueComponent\(/g, "= /*#__PURE__*/ createVueComponent(");
           },
         },
@@ -149,7 +149,7 @@ export async function browserModules(optionalInputPaths: string[] = []): Promise
       const id = createHash("sha256").update(css).digest("hex").slice(0, 16);
       const name = `node_modules/@code2verse/browserModules/style${id}.js`;
       styles.set(item.fileName, name);
-      // ACT: 每份样式只保留一个有副作用的 ESM；共享组件按实际引用导入，不重复携带整包 CSS。
+      // 每份样式只保留一个有副作用的 ESM；共享组件按实际引用导入，不重复携带整包 CSS。
       files[name] = encoder.encode(`if(typeof document!=="undefined"&&!document.querySelector('style[data-code2verse-sdk="${id}"]')){const style=document.createElement("style");style.dataset.code2verseSdk=${JSON.stringify(id)};style.textContent=${JSON.stringify(css)};document.head.append(style);}`);
     }
     for (const item of output) {

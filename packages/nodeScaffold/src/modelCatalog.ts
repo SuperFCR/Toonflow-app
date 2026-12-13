@@ -5,7 +5,7 @@ type CatalogState = { entries: Map<ModelType, CatalogEntry>; listeners: Set<(typ
 const catalogKey = Symbol.for("code2verse.modelCatalog.v1");
 const catalogHost = globalThis as typeof globalThis & { [catalogKey]?: CatalogState };
 const catalogLifetime = 30000;
-// ACT: 独立节点 UMD 与宿主共用一份目录；只在读取、重新激活页面时检查有效期，不后台轮询。
+// 独立节点 UMD 与宿主共用一份目录；只在读取、重新激活页面时检查有效期，不后台轮询。
 const catalog = catalogHost[catalogKey] ??= createCatalog();
 
 function createCatalog(): CatalogState {

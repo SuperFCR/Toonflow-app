@@ -20,10 +20,10 @@ const app = await createApp({
   toolsRoot: resolve(appDirectory, "build/tools"),
   nodesRoot: resolve(appDirectory, "build/nodes"),
   extRoot: resolve(appDirectory, "build/ext"),
-  // ACT: 暂不安装内置团队，随团队打包一同恢复。
+  // 暂不安装内置团队，随团队打包一同恢复。
   // agentsRoot: resolve(appDirectory, "build/agents"),
   skillsRoot: resolve(appDirectory, fromSource ? "packages/skills" : "build/skills"),
-  // ACT: 构建产物按应用版本同步内置插件，补齐旧数据目录缺少的新内置工具；同版本重复构建不会再次同步，需要时改用构建哈希。
+  // 构建产物按应用版本同步内置插件，补齐旧数据目录缺少的新内置工具；同版本重复构建不会再次同步，需要时改用构建哈希。
   pluginRevision: fromSource ? undefined : appVersion,
 });
 const { initializeMcpRuntime } = await import("./utils/mcp/runtime");

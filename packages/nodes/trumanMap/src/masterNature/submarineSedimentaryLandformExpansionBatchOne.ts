@@ -34,7 +34,7 @@ function compensationalTurbiditeLobe(): ModelPart[] {
     parts.push(closedGrid(side < 0 ? "左偏砂质厚叶向轴部和外缘渐薄成连续细粒沉积裙" : "后期右偏补偿厚叶与披覆前期叶面的连续细粒薄裙", side < 0 ? "#b5ad8d" : "#c0b392", top, support.map(point => ({ ...point, y: point.y - .001 })), 19));
     support = top;
   }
-  // ACT: 各沉积层共用母体平面三角划分，层底沿整片真实母面下嵌五厘米，跨格处仍连续相接。
+  // 各沉积层共用母体平面三角划分，层底沿整片真实母面下嵌五厘米，跨格处仍连续相接。
   for (const item of parts) item.scale = { x: factor, y: factor, z: factor };
   return parts;
 }

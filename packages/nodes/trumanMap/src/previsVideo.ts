@@ -1,4 +1,4 @@
-// ACT: 预演小样视频：逐帧离线渲染后用 WebCodecs 编码，自带最小的 MP4（H.264）/WebM（VP9、VP8）封装，不依赖第三方库。
+// 预演小样视频：逐帧离线渲染后用 WebCodecs 编码，自带最小的 MP4（H.264）/WebM（VP9、VP8）封装，不依赖第三方库。
 // 帧时间戳按帧号精确给出，渲染慢也不会变成慢动作；MP4 把 moov 放在最前，网页和剪辑软件都能直接拖进去。
 
 export interface PrevisVideo { blob: Blob; mimeType: string; extension: "mp4" | "webm" }

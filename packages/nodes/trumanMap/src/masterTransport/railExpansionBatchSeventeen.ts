@@ -12,7 +12,7 @@ function tubularPylon(start: Triple, end: Triple): ModelPart {
 function stairTreads(): ModelPart {
   const vertices: { x: number; y: number; z: number }[] = [], indices: number[] = [];
   const faces = [0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7, 0, 4, 7, 0, 7, 3, 1, 2, 6, 1, 6, 5, 0, 1, 5, 0, 5, 4, 3, 7, 6, 3, 6, 2];
-  // ACT: 整跑楼梯的13块真实分离踏板合用一个104顶点网格，减少绘制批次，保留踏板间隙。
+  // 整跑楼梯的13块真实分离踏板合用一个104顶点网格，减少绘制批次，保留踏板间隙。
   for (let index = 1; index <= 13; index++) {
     const y = 8.35 + index * 2.6 / 13 - .04, z = -6 + index * 2 / 13, offset = vertices.length;
     vertices.push({ x: -.48, y: y - .04, z: z - .11 }, { x: .48, y: y - .04, z: z - .11 }, { x: .48, y: y + .04, z: z - .11 }, { x: -.48, y: y + .04, z: z - .11 }, { x: -.48, y: y - .04, z: z + .11 }, { x: .48, y: y - .04, z: z + .11 }, { x: .48, y: y + .04, z: z + .11 }, { x: -.48, y: y + .04, z: z + .11 });

@@ -35,7 +35,7 @@ const plugin: ToolPlugin = {
       let details: unknown;
       let error: Error | undefined;
       let filenames: unknown;
-      // ACT: 宿主在 Worker 中执行 JSON 调用，不在工具层重写参数、输出位置或原生执行规则。
+      // 宿主在 Worker 中执行 JSON 调用，不在工具层重写参数、输出位置或原生执行规则。
       await context.executeFfmpeg({
         directory: context.cwd,
         requestId: crypto.randomUUID(),

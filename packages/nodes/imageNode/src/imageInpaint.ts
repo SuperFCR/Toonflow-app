@@ -77,7 +77,7 @@ export function useImageInpaint(generate?: (input: NodeImageRequest, signal: Abo
       const { directory } = await workspace.list();
       signal.throwIfAborted();
       requested = true;
-      // ACT: 供应商尚未统一支持原生 mask；使用涂色参考引导，再按本地蒙版合成，严格保留区域外像素。
+      // 供应商尚未统一支持原生 mask；使用涂色参考引导，再按本地蒙版合成，严格保留区域外像素。
       const request = buildInpaintRequest({
         ...input,
         directory,
@@ -98,7 +98,7 @@ export function useImageInpaint(generate?: (input: NodeImageRequest, signal: Abo
       outputPath = await uploadNodeFile(workspace, id, new File([blob], "image.png", { type: "image/png" }));
       signal.throwIfAborted();
       if (findNode(id) !== node) throw new Error("重绘节点已移除");
-      // ACT: 可恢复任务原图保留在节点的 generation 子目录，关闭后仍可合成，并随节点素材统一清理。
+      // 可恢复任务原图保留在节点的 generation 子目录，关闭后仍可合成，并随节点素材统一清理。
       if (!generate) await workspace.remove(`assets/${temporaryId}`, true).catch(error => {
         if (error?.response?.data?.data?.code !== "ENOENT") showNodeError(error, "重绘临时文件清理失败");
       });

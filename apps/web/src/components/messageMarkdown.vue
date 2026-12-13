@@ -45,11 +45,11 @@ const isDefinition = (block: string) => /^ {0,3}\[(?!\^)[^\]\n]+\]:/.test(block)
 const definitions = computed(() => blocks.value.length > 1 ? blocks.value.filter(isDefinition).join("\n\n") : "");
 
 function renderLink(link: LinkNodeRendererProps) {
-  // ACT: 解析器会把端口后紧跟的全角括号说明并入网址；仅修正端口尾部，保留路径中的括号。
+  // 解析器会把端口后紧跟的全角括号说明并入网址；仅修正端口尾部，保留路径中的括号。
   const href = link.node.url.replace(/^(https?:\/\/[^/?#（）]+:\d+)（[^（）]*）$/i, "$1");
   const allowed = transformHardenUrl(href) !== null;
   const loading = streaming && link.markdownParser.hasLoadingNode([link.node]);
-  // ACT: 只复用协议过滤，保留相对链接地址；正常链接仍直接交给浏览器打开。
+  // 只复用协议过滤，保留相对链接地址；正常链接仍直接交给浏览器打开。
   const renderedLink = h("a", {
     class: "messageLink", href: loading || !allowed ? undefined : href, title: link.node.title,
     target: "_blank", rel: "noreferrer", "data-stream-markdown": "link", "data-stream-markdown-loading": loading,
@@ -58,7 +58,7 @@ function renderLink(link: LinkNodeRendererProps) {
   let url: URL;
   try { url = new URL(href.startsWith("//") ? `https:${href}` : href); }
   catch { return renderedLink; }
-  // ACT: 只预览带图片后缀的纯文字链接；普通网页和已含缩略图的链接保持原样。
+  // 只预览带图片后缀的纯文字链接；普通网页和已含缩略图的链接保持原样。
   if (!/^https?:$/.test(url.protocol) || !/\.(?:png|jpe?g|webp|gif|avif|bmp)$/i.test(url.pathname)
     || !link.node.children.every(node => node.type === "text")) return renderedLink;
   return h("span", { class: "imageLink" }, [renderedLink, h("br"), renderImage({
@@ -94,7 +94,7 @@ const chunks = computed(() => {
   if (blocks.value.length < 2) return blocks.value;
   const groups: string[] = [];
   let current = "";
-  // ACT: 不拆语法块，稳定组不重渲染；单个语法块仍完整交给库处理。
+  // 不拆语法块，稳定组不重渲染；单个语法块仍完整交给库处理。
   for (const block of blocks.value) {
     if (isDefinition(block)) continue;
     if (current && current.length + block.length > 8192) {

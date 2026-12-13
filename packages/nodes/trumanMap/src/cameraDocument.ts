@@ -6,11 +6,11 @@ const vector = z.strictObject({ x: coordinate, y: coordinate, z: coordinate });
 const seconds = z.number().finite().min(0).max(86400);
 const identifier = z.string().trim().min(1).max(160);
 type Vector = z.infer<typeof vector>;
-// ACT: 轨迹锚点只管位置；镜头的焦段、转向、俯仰、翻滚由镜头关键点按时间控制。
+// 轨迹锚点只管位置；镜头的焦段、转向、俯仰、翻滚由镜头关键点按时间控制。
 const pathPoint = vector;
 export type PathPoint = z.infer<typeof pathPoint>;
 export type PathTurn = { pan: number; tilt: number; roll: number };
-// ACT: 镜头关键点：在这段镜头的某一时刻（at为0–1的时间进度）定下焦段、转向、俯仰、翻滚，关键点之间平滑过渡；
+// 镜头关键点：在这段镜头的某一时刻（at为0–1的时间进度）定下焦段、转向、俯仰、翻滚，关键点之间平滑过渡；
 // 第一个关键点之前从这段镜头原本的画面过渡过去，最后一个之后保持不变。转向/俯仰/翻滚是相对原朝向的度数，可以超过一圈（整圈翻滚、翻跟头）。
 // C2D: 固定机位（pinned shot）的关键点另外带position（机位位置）和target（注视点），世界坐标、米；规则见下面的“C2D 固定机位”。
 export const shotKeySchema = z.strictObject({
@@ -27,7 +27,7 @@ export type ShotKey = z.infer<typeof shotKeySchema>;
 /** 关键点里的焦段与朝向（固定机位的position、target不在这里，见PinnedPose）。 */
 export type ShotKeyValues = Pick<ShotKey, "focal" | "pan" | "tilt" | "roll">;
 
-/** ACT: 成片画幅（宽高比）：横屏16:9、电影宽银幕2.39:1和1.85:1、老电视4:3、竖屏短剧9:16。 */
+/** 成片画幅（宽高比）：横屏16:9、电影宽银幕2.39:1和1.85:1、老电视4:3、竖屏短剧9:16。 */
 export const filmFormats = { "16:9": 16 / 9, "2.39:1": 2.39, "1.85:1": 1.85, "4:3": 4 / 3, "9:16": 9 / 16 } as const;
 export type FilmFormat = keyof typeof filmFormats;
 export const filmFormatNames: Record<FilmFormat, string> = markMessages({ "16:9": "横屏 16:9", "2.39:1": "宽银幕 2.39", "1.85:1": "遮幅 1.85", "4:3": "4:3", "9:16": "竖屏 9:16" });
@@ -57,7 +57,7 @@ export const cameraFramingSchema = z.strictObject({
   roll: z.number().finite().min(-180).max(180).optional(),
 }).refine(framing => separation(framing.position, framing.target) > 0.000001, { path: ["target"], message: "摄像机位置与注视点不能重合" });
 
-// ACT: 点跟踪：point是点中的那一点——有objectId时记在物体自己的坐标里（物体走动、转身都跟着），没有时是场景里固定的一点。
+// 点跟踪：point是点中的那一点——有objectId时记在物体自己的坐标里（物体走动、转身都跟着），没有时是场景里固定的一点。
 // aim是云台盯住这一点；follow是机位带着当前相对位置跟着它走。
 // 云台手感（像稳定器的智能跟随）：smooth是跟随的平滑时间（秒），目标突然变化时镜头柔和地追过去；
 // deadzone是死区角度，目标在死区里晃动镜头不动；limit是限位，相对镜头原本朝向最多转多少度，超出就停在限位上。
@@ -73,7 +73,7 @@ export const cameraTrackingSchema = z.strictObject({
 }).refine(track => !!track.objectId || !!track.point, { path: ["point"], message: "跟踪需要一个物体或一个点" });
 export const trackingDefaults = { smooth: 0.4, deadzone: 0, limit: 180, stabilize: 0.5 } as const;
 
-// ACT: 一段镜头只有一个画面frame，再加一条划出来的机位轨迹path：这段时间里机位沿轨迹从头走到尾，镜头始终对着注视点；
+// 一段镜头只有一个画面frame，再加一条划出来的机位轨迹path：这段时间里机位沿轨迹从头走到尾，镜头始终对着注视点；
 // aimEnd是这段镜头结束时的注视点（摇镜）；焦段、转向、翻滚的变化都写在关键点keys里。
 const shotFields = {
   frame: cameraFramingSchema,
@@ -125,7 +125,7 @@ export const cameraShotSchema = z.strictObject({
   .superRefine((shot, context) => { for (const issue of getPinnedShotIssues(shot)) context.addIssue({ code: "custom", ...issue }); });
 
 
-// ACT: 机位自身的frame是镜头段以外时刻的画面；shots是在时间轴上框选出来的镜头段，各自在自己的时间范围里生效。
+// 机位自身的frame是镜头段以外时刻的画面；shots是在时间轴上框选出来的镜头段，各自在自己的时间范围里生效。
 export const cameraTrackSchema = z.strictObject({
   id: identifier,
   name: z.string().trim().min(1).max(160),
@@ -190,7 +190,7 @@ function pathLengths(points: readonly Vector[]) {
   }
   return lengths;
 }
-// ACT: 轨迹存的是锚点，机位走的是穿过各锚点的平滑曲线（向心Catmull-Rom，不会打圈）；锚点i正好在曲线第i*curveSteps个点上。
+// 轨迹存的是锚点，机位走的是穿过各锚点的平滑曲线（向心Catmull-Rom，不会打圈）；锚点i正好在曲线第i*curveSteps个点上。
 // 很密的旧轨迹（几十上百个点）本身已经够顺，原样使用。
 export const curveSteps = 12;
 const curveCache = new WeakMap<readonly Vector[], readonly Vector[]>();
@@ -607,7 +607,7 @@ export function getCameraTrackingAt(camera: SceneCamera, time: number): CameraTr
   const shot = getCameraShotAt(camera, time);
   return shot && isPinnedShot(shot) ? undefined : shot?.track ?? camera.track;
 }
-// ACT: 手持感：几组频率互不成倍数的正弦叠成平滑的随机晃动（位置、转向、俯仰、横滚各一路），由时间和镜头段决定，
+// 手持感：几组频率互不成倍数的正弦叠成平滑的随机晃动（位置、转向、俯仰、横滚各一路），由时间和镜头段决定，
 // 同一时刻永远是同一个晃法，拖播放头、反复预演都一样。跟踪、云台之后再叠加，像人扛着稳定器拍。
 function seedOf(text: string) { let hash = 2166136261; for (let index = 0; index < text.length; index++) hash = Math.imul(hash ^ text.charCodeAt(index), 16777619); return (hash >>> 0) / 4294967296; }
 export function applyHandheld(pose: CameraFraming, camera: SceneCamera, time: number): CameraFraming {
@@ -726,7 +726,7 @@ export function createSceneCamera(id: string, name: string, frame: CameraFraming
 }
 
 /**
- * ACT: 切割镜头段：在成片第time秒把一段镜头切成前后两段，后段id为newId。
+ * 切割镜头段：在成片第time秒把一段镜头切成前后两段，后段id为newId。
  * 切点处机位位置、朝向、焦距、倾斜都接得上：前段的终点和后段的起点就是原镜头那一刻的画面，轨迹在切点处断开成两条。
  */
 export function splitCameraShot(camera: SceneCamera, shotId: string, time: number, newId: string): SceneCamera {
@@ -809,7 +809,7 @@ export function updateCameraTake(camera: SceneCamera, shotId: string | null | un
   }) };
 }
 
-// ACT: 取景窗里调画面是“整体改这段镜头”：把机位的位移加到整条轨迹上，注视点的位移、焦距倍率、横滚差同时加到起止两端，原来的运动保持不变。
+// 取景窗里调画面是“整体改这段镜头”：把机位的位移加到整条轨迹上，注视点的位移、焦距倍率、横滚差同时加到起止两端，原来的运动保持不变。
 export function reframeCameraTake(take: CameraTake, from: CameraFraming, to: CameraFraming): CameraTake {
   const move = difference(to.position, from.position), aim = difference(to.target, from.target);
   const zoom = to.focalLength / from.focalLength, turn = (to.roll ?? 0) - (from.roll ?? 0);
@@ -972,7 +972,7 @@ export function getCameraFocalLength(fov: number, aspect: number): number {
 }
 
 /**
- * ACT: 成片镜号：成片行的段按机位重叠会被切细，相邻两段是同一台机位的同一个镜头段时算同一个镜号。
+ * 成片镜号：成片行的段按机位重叠会被切细，相邻两段是同一台机位的同一个镜头段时算同一个镜号。
  * 时间轴成片行和镜头表共用这套编号，口头说“第5镜”两边对得上。返回与segments一一对应的镜号（从1开始）。
  */
 export function numberProgramSegments(cameras: readonly SceneCamera[], segments: readonly { start: number; end: number; cameraId: string }[]) {
@@ -989,7 +989,7 @@ export function numberProgramSegments(cameras: readonly SceneCamera[], segments:
   return numbers;
 }
 
-// ACT: 一键运镜和景别（界面取景窗、Agent worldCameras.moves共用）：只改这段镜头的取景、轨迹和关键点，不是开关。
+// 一键运镜和景别（界面取景窗、Agent worldCameras.moves共用）：只改这段镜头的取景、轨迹和关键点，不是开关。
 export const cameraMoveKinds = ["push", "pull", "truckLeft", "truckRight", "craneUp", "craneDown", "panLeft", "panRight", "orbitLeft", "orbitRight", "zoomIn", "clear"] as const;
 export const shotSizeKinds = ["extremeWide", "wide", "medium", "close", "closeUp"] as const;
 const shotSizeHeights: Record<(typeof shotSizeKinds)[number], number> = { extremeWide: 4, wide: 1.3, medium: 0.65, close: 0.4, closeUp: 0.2 };
@@ -1053,7 +1053,7 @@ export function applyTakeSize(take: CameraTake, kind: (typeof shotSizeKinds)[num
   return { ...take, frame, ...(path ? { path } : {}), ...(take.keys ? { keys: take.keys.map(key => ({ ...key, focal: Math.max(focalLimits.min, Math.min(focalLimits.max, key.focal * factor)) })) } : {}) };
 }
 
-// ACT: 机位角度（分镜表最基本的一项）：平视、俯拍、仰拍、顶拍机位绕注视点上下转到对应仰角（距离不变，轨迹一起平移）；荷兰角给画面加15°倾斜（再点一次扶正）。
+// 机位角度（分镜表最基本的一项）：平视、俯拍、仰拍、顶拍机位绕注视点上下转到对应仰角（距离不变，轨迹一起平移）；荷兰角给画面加15°倾斜（再点一次扶正）。
 export const cameraAngleKinds = ["eye", "high", "low", "overhead", "dutch"] as const;
 const angleElevations: Record<Exclude<(typeof cameraAngleKinds)[number], "dutch">, number> = { eye: 3, high: 32, low: -22, overhead: 78 };
 export function applyTakeAngle(take: CameraTake, kind: (typeof cameraAngleKinds)[number]): CameraTake {

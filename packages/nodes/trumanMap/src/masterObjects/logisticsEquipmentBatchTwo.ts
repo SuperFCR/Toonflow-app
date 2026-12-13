@@ -130,7 +130,7 @@ export const logisticsEquipmentBatchTwoObjects: MasterPrototype[] = [
   ] },
   { name: "中心筒螺旋重力滑道", theme: "现代", itemType: "设施", build: () => {
     const section = [[.42, 0], [1.15, 0], [1.15, .18], [1.125, .18], [1.125, .025], [.445, .025], [.445, .18], [.42, .18]], vertices: { x: number; y: number; z: number }[] = [], indices: number[] = [];
-    // ACT: 仍是1.5圈、3米落差的完整U槽；每截面边独立顶点留硬折，30纵段加独立端盖恰512v。
+    // 仍是1.5圈、3米落差的完整U槽；每截面边独立顶点留硬折，30纵段加独立端盖恰512v。
     for (let i = 0; i <= 30; i++) { const a = i * Math.PI * 3 / 30; for (let edge = 0; edge < 8; edge++) for (const point of [section[edge]!, section[(edge + 1) % 8]!]) vertices.push({ x: Math.cos(a) * point[0]!, y: 3.5 - i * 3 / 30 + point[1]!, z: Math.sin(a) * point[0]! }); if (!i) continue; for (let edge = 0; edge < 8; edge++) { const a = (i - 1) * 16 + edge * 2, b = i * 16 + edge * 2; indices.push(a, a + 1, b + 1, a, b + 1, b); } }
     for (const end of [0, 1]) for (const [r, h] of section) vertices.push({ x: (end ? -1 : 1) * r!, y: (end ? .5 : 3.5) + h!, z: 0 });
     for (const [a, b, c] of [[0, 1, 4], [0, 4, 5], [1, 2, 3], [1, 3, 4], [0, 5, 6], [0, 6, 7]]) indices.push(c! + 496, b! + 496, a! + 496, a! + 504, b! + 504, c! + 504);

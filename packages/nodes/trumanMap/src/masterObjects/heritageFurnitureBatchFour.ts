@@ -113,7 +113,7 @@ export const heritageFurnitureBatchFourObjects: MasterPrototype[] = [
   { name: "行星齿轮恒向多托读书轮", theme: "欧式", itemType: "家具", build: () => {
     const parts: ModelPart[] = [...[-1, 1].flatMap(side => [box("读书轮两侧落地横足", [side * .49, .045, 0], [.14, .09, 1.45], material.wood), box("独立承接整轮长轴的立柱", [side * .49, .57, 0], [.11, 1.05, .12], material.wood), rod("立柱前后斜撑", [side * .49, .15, -.56], [side * .49, .88, 0], .05, material.wood)]), rod("贯穿两柱与转轮的水平长轴", [-.6, 1.06, 0], [.56, 1.06, 0], .055, material.steel), ...[-1, 1].map(side => loop("两侧共轴旋转的圆木轮框", [side * .35, 1.06, 0], .8, .035, [0, 0, 90], material.wood))];
     parts.push(bookGear("保持绝对方向的固定八齿太阳轮", [.425, 1.06, 0], 8));
-    // ACT: 四组等齿数太阳轮/末端轮加中间轮，保留每个书托朝向恒定的真实两次外啮合关系。
+    // 四组等齿数太阳轮/末端轮加中间轮，保留每个书托朝向恒定的真实两次外啮合关系。
     for (let index = 0; index < 4; index++) {
       const angle = index * Math.PI / 2, y = 1.06 + Math.sin(angle) * .715, z = Math.cos(angle) * .715;
       for (const side of [-1, 1]) parts.push(rod("木轮上通向书托轴的粗辐条", [side * .35, 1.06, 0], [side * .35, y, z], .04, material.wood));
@@ -214,7 +214,7 @@ export const heritageFurnitureBatchFourObjects: MasterPrototype[] = [
   } },
   { name: "密针分压躺身演示床", theme: "现代", itemType: "设施", build: () => {
     const parts: ModelPart[] = [box("承受全部钉阵的连续厚台板", [0, .65, 0], [.83, .06, 2.06], material.wood), ...[-1, 1].flatMap(x => [-1, 1].map(z => box("板下四角的独立粗木足", [x * .32, .305, z * .86], [.07, .61, .07], material.wood))), ...[-1, 1].map(x => box("将长边连接成承重框的床牙", [x * .33, .57, 0], [.035, .17, 1.81], material.wood)), ...[-1, 1].map(z => box("将两侧床牙拉成框的端牙", [0, .57, z * .87], [.66, .17, .035], material.wood))];
-    // ACT: 每48根封底八棱针合成一个480顶点网格；保持针隙，不使用图片或一个实心刺块替代。
+    // 每48根封底八棱针合成一个480顶点网格；保持针隙，不使用图片或一个实心刺块替代。
     for (let batch = 0; batch < 12; batch++) {
       const vertices: { x: number; y: number; z: number }[] = [], indices: number[] = [];
       for (let needle = 0; needle < 48; needle++) {

@@ -25,11 +25,11 @@ type PreviewJob = {
 };
 type ProgramState = { currentProgram?: { isReady(): boolean } };
 
-// ACT: 一页 48 张、来回翻几页都留在内存里（160px PNG 平均约 10KB）；不保留模型或 GPU 资源。
+// 一页 48 张、来回翻几页都留在内存里（160px PNG 平均约 10KB）；不保留模型或 GPU 资源。
 const cacheLimit = 480;
-// ACT: 每帧画完之后连续生成缩略图，直到用掉约 8ms 再让出下一帧；单张实测约 7ms（建模+渲染+编码），一帧能出 1–3 张。
+// 每帧画完之后连续生成缩略图，直到用掉约 8ms 再让出下一帧；单张实测约 7ms（建模+渲染+编码），一帧能出 1–3 张。
 const sliceBudget = 8;
-// ACT: 模型文件的下载与解析不占渲染队列，最多 4 个同时进行，慢的网络素材不挡后面程序化素材的缩略图。
+// 模型文件的下载与解析不占渲染队列，最多 4 个同时进行，慢的网络素材不挡后面程序化素材的缩略图。
 const downloadLimit = 4;
 const previews = new Map<string, string>();
 const requests = new Map<string, PreviewJob>();
@@ -60,13 +60,13 @@ function createRenderState() {
   const fill = new DirectionalLight("#d7e6ff", 1.2);
   fill.position.set(-4, 2, -2);
   scene.add(hemisphere, key, fill);
-  // ACT: 160px 预览使用三灯照明，不为每次重建的离屏上下文生成整套 PMREM。
+  // 160px 预览使用三灯照明，不为每次重建的离屏上下文生成整套 PMREM。
   return { renderer, scene, camera };
 }
 
 function scheduleRelease() {
   if (idleTimer) clearTimeout(idleTimer);
-  // ACT: 翻页、滚动之间常有十几秒停顿；离屏上下文闲置 30 秒才释放，免得每页都重建上下文、重编着色器。
+  // 翻页、滚动之间常有十几秒停顿；离屏上下文闲置 30 秒才释放，免得每页都重建上下文、重编着色器。
   idleTimer = setTimeout(() => {
     idleTimer = undefined;
     if (!renderState || pumping) return;
@@ -309,7 +309,7 @@ export function getAssetPreview(asset: SceneAsset, loadModel?: ModelLoader, sign
   signal?.throwIfAborted();
   const cached = readCached(key);
   if (cached) return Promise.resolve(cached);
-  // ACT: 单一离屏上下文按帧预算批量生成缩略图；看不见的卡片取消后立即出队。
+  // 单一离屏上下文按帧预算批量生成缩略图；看不见的卡片取消后立即出队。
   let job = requests.get(key);
   if (!job) {
     job = createJob(key, asset, loadModel);

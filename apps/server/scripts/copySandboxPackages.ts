@@ -19,7 +19,7 @@ export default async function copySandboxPackages(nodeModulesDirectory: string) 
     return directory;
   }
 
-  // ACT: 清单对应 just-bash 3.6.0 的 ESM 外部依赖；升级时同步其入口及 Worker 相对目录。
+  // 清单对应 just-bash 3.6.0 的 ESM 外部依赖；升级时同步其入口及 Worker 相对目录。
   const sandboxDirectory = resolve(import.meta.dir, "../../../packages/tools/sandbox");
   const bashDirectory = await copyPackage("just-bash", sandboxDirectory, [
     "dist/bundle/index.js",
@@ -36,5 +36,5 @@ export default async function copySandboxPackages(nodeModulesDirectory: string) 
   const fetchDirectory = await copyPackage("guarded-fetch", bashDirectory, ["dist/index.mjs"]);
   await copyPackage("undici", fetchDirectory, ["index.js", "index-fetch.js", "lib"]);
   await copyPackage("ipaddr.js", fetchDirectory, ["lib"]);
-  // ACT: 不携带可选的 xz/zstd 原生编译链；这些压缩格式沿用上游的缺少依赖错误。
+  // 不携带可选的 xz/zstd 原生编译链；这些压缩格式沿用上游的缺少依赖错误。
 }

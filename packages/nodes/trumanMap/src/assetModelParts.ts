@@ -19,7 +19,7 @@ export function part(name: string, shape: ModelPart["shape"], color: string, pos
 }
 
 export function asset(id: string, name: string, theme: AssetTheme, category: "建筑" | "道具" | "自然", parts: ModelPart[], details: Pick<SceneAsset, "itemType" | "state" | "variantOf"> = {}): SceneAsset {
-  // ACT: 定义只依赖类型，实际创建/导出由 createModelGroup 校验，避免资产库与几何模块初始化循环。
+  // 定义只依赖类型，实际创建/导出由 createModelGroup 校验，避免资产库与几何模块初始化循环。
   const value: SceneAsset = { id, name, theme, category, kind: "model", normalize: false, license: "内置", state: "原始", ...details, model: { name, parts } };
   value.itemType = getAssetItemType(value);
   return value;

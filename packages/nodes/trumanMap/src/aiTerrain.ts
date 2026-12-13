@@ -120,11 +120,11 @@ export async function editSceneTerrain(document: SceneDocument, args: unknown, s
     if (count && (stroke.brush === "lake" || stroke.brush === "river")) hasWater = true;
     paintSamples += count;
     if (surfaceBrush && count) {
-      // ACT: 用四次全贴图等价扫描估算解码/分配、像素对比及一次gzip/base64交付，不在每个采样点编码。
+      // 用四次全贴图等价扫描估算解码/分配、像素对比及一次gzip/base64交付，不在每个采样点编码。
       if (!paintDataBudgeted) { scannedCells += paintPixelCount * 4; paintDataBudgeted = true; }
       paintPixelScans += count * area;
     }
-    // ACT: 连同快照、混层分配和可能的水位整理保守计费，避免小半径的长路径绕过整图扫描预算。
+    // 连同快照、混层分配和可能的水位整理保守计费，避免小半径的长路径绕过整图扫描预算。
     scannedCells += count * perSample + (count ? gridCount * (hasWater ? 8 : 4) : 0);
     if (paintSamples > 1024 || scannedCells > 6000000) throw new Error("本次地形操作超出1024次采样或600万格处理预算，请缩短路径、缩小半径或分批执行");
     return { stroke, distances, length, count, surfaceBrush };

@@ -130,7 +130,7 @@ function publish() {
 }
 
 function remember() {
-  // ACT: 仅保留最近十笔压缩遮罩，避免按笔数累积整幅像素缓冲区。
+  // 仅保留最近十笔压缩遮罩，避免按笔数累积整幅像素缓冲区。
   history.value = [...history.value.slice(-9), String(props.values.mask || "")];
 }
 

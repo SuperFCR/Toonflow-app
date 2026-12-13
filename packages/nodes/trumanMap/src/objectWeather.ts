@@ -28,7 +28,7 @@ export function createObjectWeather(group: Group, asset: SceneAsset) {
   group.traverse(child => {
     if (!(child instanceof Mesh)) return;
     meshes.push(child);
-    // ACT: 只为已知静态的程序化批次开启实例风摆；外部实例仍保留原动画与深度材质。
+    // 只为已知静态的程序化批次开启实例风摆；外部实例仍保留原动画与深度材质。
     const wind = vegetation && !("isSkinnedMesh" in child) && (!(child instanceof InstancedMesh) || modelPartBatches.has(child))
       && !child.morphTargetInfluences?.length && !Array.isArray(child.material) && !child.customDepthMaterial;
     for (const material of Array.isArray(child.material) ? child.material : [child.material]) {
@@ -169,7 +169,7 @@ export function createObjectWeather(group: Group, asset: SceneAsset) {
     boundsSynced = true;
     boundsMatrix.copy(group.matrixWorld);
     group.updateWorldMatrix(true, true);
-    // ACT: 风摆只支持静态子网格；模型替换会重建控制器。缓存局部几何边界，平移、旋转、缩放只转换盒体，不逐帧扫描顶点。
+    // 风摆只支持静态子网格；模型替换会重建控制器。缓存局部几何边界，平移、旋转、缩放只转换盒体，不逐帧扫描顶点。
     bounds.copy(localBounds).applyMatrix4(group.matrixWorld);
     bounds.getSize(size);
     bounds.getCenter(center);
@@ -178,7 +178,7 @@ export function createObjectWeather(group: Group, asset: SceneAsset) {
     } else {
       uniforms.objectWeatherProfile.value.set(bounds.min.y, size.y, center.x * 0.29 + center.z * 0.23);
     }
-    // ACT: Three.js 的视锥和阴影剔除读取 mesh.boundingSphere。使用每个 mesh 独立球体，不修改共享 geometry；世界盒体再转回局部球体，兼容非匀缩放产生的剪切。
+    // Three.js 的视锥和阴影剔除读取 mesh.boundingSphere。使用每个 mesh 独立球体，不修改共享 geometry；世界盒体再转回局部球体，兼容非匀缩放产生的剪切。
     const windMargin = uniforms.objectWeatherProfile.value.y * 0.11;
     for (const { mesh, bounds: localMeshBounds, sphere } of windMeshes) {
       meshBounds.copy(localMeshBounds).applyMatrix4(mesh.matrixWorld).getBoundingSphere(sphere);

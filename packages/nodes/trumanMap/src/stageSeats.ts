@@ -10,7 +10,7 @@ import type { SceneDocument, SceneObject } from "./sceneDocument";
 import { measureAssetFootprint, rectFor, rectsOverlap } from "./setDressing";
 
 /*
- * ACT: 射线找座面（导演工具 stageAct 的“坐下”用）：整块三壁内景里的椅子、沙发、床、长凳是布景模型的一部分，按物体名找不到；
+ * 射线找座面（导演工具 stageAct 的“坐下”用）：整块三壁内景里的椅子、沙发、床、长凳是布景模型的一部分，按物体名找不到；
  * 这里按和预演同一套装配（resolveAssetModel → createAssetModelContent → applySceneObjectPlacement）在内存里搭出真实几何，
  * 从上往下打射线量出每一格的顶面高度：座面高（离地0.38–0.62米、朝上的平面）连成片的是座位，长凳、沙发、床按0.55米一个位子切；
  * 座位哪一边紧挨着更高的面（靠背、墙）就背对那一边坐。同一张高度表也给直接控制的走位绕开布景里的家具。只读数据，不改场景。

@@ -18,7 +18,7 @@ function paperSweep(): ModelPart {
   stations.push({ y: half, z: 2.6, ny: 1, nz: 0 });
   const vertices: NonNullable<ModelPart["vertices"]> = [], indices: number[] = [];
   const edge = (station: typeof stations[number], x: number, side: number) => ({ x, y: station.y + station.ny * half * side, z: station.z + station.nz * half * side });
-  // ACT: 同一连续薄壳分别留出正反面、两条厚边和两端盖的法线接缝，弧面不靠重叠平板拼接。
+  // 同一连续薄壳分别留出正反面、两条厚边和两端盖的法线接缝，弧面不靠重叠平板拼接。
   for (let face = 0; face < 4; face++) {
     const start = vertices.length;
     for (const station of stations) {

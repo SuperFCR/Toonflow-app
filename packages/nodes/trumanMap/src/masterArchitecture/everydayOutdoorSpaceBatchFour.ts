@@ -23,7 +23,7 @@ export const everydayOutdoorSpaceBatchFourDesigns = [
       }
       parts.push(hardPlan("拥有十六个真实贯穿喷孔的独立厚地台分板", paving, [[centerX - 3.2, centerZ - 3.2], [centerX + 3.2, centerZ - 3.2], [centerX + 3.2, centerZ + 3.2], [centerX - 3.2, centerZ + 3.2]], .15, [0, .45, 0], holes));
     }
-    // ACT: 喷口保持真实空孔，各10个合480顶点；水柱和管道各18个合并，不把64个喷口拆作主素材。
+    // 喷口保持真实空孔，各10个合480顶点；水柱和管道各18个合并，不把64个喷口拆作主素材。
     for (let offset = 0; offset < nozzles.length; offset += 10) parts.push(combineMeshes("真实空心喷口的合批网格", metal, nozzles.slice(offset, offset + 10)));
     for (let offset = 0; offset < pipes.length; offset += 18) parts.push(combineMeshes("台下供水短立管合批网格", metal, pipes.slice(offset, offset + 18)), { ...combineMeshes("多喷口透明静态细水柱合批网格", colors.water, jets.slice(offset, offset + 18)), opacity: .48, roughness: .08 });
     for (let side = 0; side < 4; side++) { const angle = side * Math.PI / 2; parts.push(profileBody("从外圈广场真正坡接可步入旱喷地台的完整缓坡", paving, [[0, .2], [4, .2], [4, .6]], 4, [-Math.cos(angle) * 10.4, 0, -Math.sin(angle) * 10.4], -angle * 180 / Math.PI)); }

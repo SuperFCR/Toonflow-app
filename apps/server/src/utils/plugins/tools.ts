@@ -13,7 +13,7 @@ export { toolNameSchema } from "@code2verse/tools-scaffold/runtime";
 
 const { z } = zod;
 
-// ACT: 工具复用宿主 Zod 4；虚拟模块不依赖安装目录中的 node_modules。
+// 工具复用宿主 Zod 4；虚拟模块不依赖安装目录中的 node_modules。
 Bun.plugin({
   name: "toolHost",
   setup(build) {
@@ -98,7 +98,7 @@ export async function loadTool(name: string, directory = toolsDirectory) {
 }
 
 export async function loadToolModule(path: string, metadata: ToolMetadata, owner?: ModelPlugin) {
-  // ACT: 工具是可信的服务端代码，不是沙箱；安装成功后由安装器清除模块缓存。
+  // 工具是可信的服务端代码，不是沙箱；安装成功后由安装器清除模块缓存。
   const module = await import(pathToFileURL(path).href) as { default: ToolPlugin; [key: string]: unknown };
   const plugin = module.default;
   if (typeof plugin?.createTools !== "function" || typeof plugin.validateConfig !== "function") {

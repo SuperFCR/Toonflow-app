@@ -1,4 +1,4 @@
-// ACT: 导出用的渲染：场景微缩图、每镜场景四视图、白模视频片段和预演小样（一次渲染两路编码）。只读场景，画面都按成片画幅出。
+// 导出用的渲染：场景微缩图、每镜场景四视图、白模视频片段和预演小样（一次渲染两路编码）。只读场景，画面都按成片画幅出。
 import type { createSceneViewport } from "./sceneViewport";
 import type { SceneDocument, Vector3Value } from "./sceneDocument";
 import { describeCameraAngle, filmAspect, getCameraFov, getCameraShotAt, getFilmSize, type CameraFraming, type SceneCamera } from "./cameraDocument";
@@ -13,7 +13,7 @@ export const previsFps = 24;
 const isPerson = (shape?: string) => /person/i.test(shape ?? "");
 
 /**
- * ACT: 场景微缩图：整个场景的鸟瞰全貌（人物在第一镜时的位置），从第一镜机位那一侧斜俯拍38°、35mm，按全部陈设、人物和机位的范围取景。
+ * 场景微缩图：整个场景的鸟瞰全貌（人物在第一镜时的位置），从第一镜机位那一侧斜俯拍38°、35mm，按全部陈设、人物和机位的范围取景。
  * 大场景（城市、整片地图）超过150米时只框镜头拍到的这一片：人物、机位和注视点外扩15米，以及压在这片里的陈设。
  */
 export async function captureOverview(viewport: Viewport, scene: SceneDocument, plan: ProgramPlan, width: number) {
@@ -59,7 +59,7 @@ export async function captureOverview(viewport: Viewport, scene: SceneDocument, 
 }
 
 /**
- * ACT: 这一镜的场景四视图：以这一镜的主体（跟拍的人；没有就是机位注视点）为中心，从机位那一侧（前）、右、后（反打一侧）、左四个方向斜俯拍24mm，
+ * 这一镜的场景四视图：以这一镜的主体（跟拍的人；没有就是机位注视点）为中心，从机位那一侧（前）、右、后（反打一侧）、左四个方向斜俯拍24mm，
  * 范围按机位到主体的距离定（周围至少4米、最多18米）。拼成2×2一张。调用前场景已经定位在这一镜的时刻（和关键帧同一时刻）。
  * 室内：先平着量这个方向离墙多远，机位放在墙里侧（不跑到墙外隔着墙沿往下看），推近了换广角；
  * 再看看得见主体、画面下沿也没被墙挡（不然半张图是墙沿），不行就抬高一档；都不行取看得见主体的那个，推到遮挡物里侧。
@@ -118,7 +118,7 @@ export function countVideoFrames({ range, segments }: ProgramPlan, previs: boole
 }
 
 /**
- * ACT: 白模视频（每镜一段）和预演小样（整片）一起渲染：每帧只渲染一次。干净画面交给这一镜的片段（不带字幕，直接做视频参考）；
+ * 白模视频（每镜一段）和预演小样（整片）一起渲染：每帧只渲染一次。干净画面交给这一镜的片段（不带字幕，直接做视频参考）；
  * 叠上镜号·景别·焦段、时间码、台词字幕、开头场记板、首尾淡入淡出交给整片预演小样。帧时间按帧号给，渲染慢不会变成慢动作。
  */
 export async function renderProgramVideos(viewport: Viewport, plan: ProgramPlan, options: { longEdge: number; previs: boolean; clips: boolean; slate: { title: string; detail: string }; signal: AbortSignal; step: (frame: HTMLCanvasElement, shotIndex: number) => Promise<void> }) {

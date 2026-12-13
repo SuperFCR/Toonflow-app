@@ -65,7 +65,7 @@ body,
   box-sizing: border-box;
 }
 
-// ACT: 去掉 WebKit 列表标记，避免下拉选项内容下移后被裁剪。
+// 去掉 WebKit 列表标记，避免下拉选项内容下移后被裁剪。
 .el-select-dropdown__item {
   list-style: none;
 }
@@ -93,7 +93,7 @@ body,
   }
 }
 
-// ACT: 触屏只加高下拉菜单项，便于手指点中；按钮尺寸由各工具栏按自身布局放大。
+// 触屏只加高下拉菜单项，便于手指点中；按钮尺寸由各工具栏按自身布局放大。
 @media (any-pointer: coarse) {
   .el-dropdown-menu__item {
     min-height: 40px;

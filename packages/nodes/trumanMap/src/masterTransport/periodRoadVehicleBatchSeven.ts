@@ -63,7 +63,7 @@ export const periodRoadVehicleBatchSeven: TransportDefinition[] = [
       for (const z of [-0.75, 0.65]) parts.push(box("从纵向车架实际上托到各排座垫的独立木座腿", [side * 0.40, 0.77, z], [0.10, 0.50, 0.10], color));
     }
     for (const z of [0.30, 0.65]) parts.push(box("在后动力机之下与左右车架均相接的承重横托梁", [0, 0.55, z], [0.95, 0.10, 0.10], transportColors.dark));
-    // ACT: 皮带只保留两条外露直线段，轮面接触由实体带轮承接；该素材不参与动力仿真。
+    // 皮带只保留两条外露直线段，轮面接触由实体带轮承接；该素材不参与动力仿真。
     const length = Math.hypot(0.17, 0.75);
     for (const side of [-1, 1]) parts.push(strut("前后实心带轮之间真实留空的外露传动皮带直线段", [-0.50, 0.62 + side * 0.13 * 0.75 / length, 0.20 + side * 0.13 * 0.17 / length], [-0.50, 0.45 + side * 0.16 * 0.75 / length, 0.95 + side * 0.16 * 0.17 / length], 0.018, transportColors.dark));
     return parts;

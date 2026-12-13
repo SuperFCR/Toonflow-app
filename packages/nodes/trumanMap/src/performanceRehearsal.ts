@@ -23,7 +23,7 @@ export type PerformanceRehearsalOptions = {
   terrainObstacles?: { min: Vector3Value; max: Vector3Value }[];
 };
 
-// ACT: 程序化模型和编辑器视口用同一套装配：重复部件合批成实例网格，按造型定义缓存模板、每次预演只克隆。
+// 程序化模型和编辑器视口用同一套装配：重复部件合批成实例网格，按造型定义缓存模板、每次预演只克隆。
 // 几何和视口逐顶点一致，预演才能直接用视口已经算好的导航块；也省掉每次预演重建全场模型的时间。
 const modelTemplates = new Map<ModelDefinition, { model: Group; bounds: Box3 }>();
 function createRehearsalModel(asset: SceneAsset, definition: ModelDefinition) {
@@ -57,7 +57,7 @@ function createRehearsalModel(asset: SceneAsset, definition: ModelDefinition) {
   return createAssetModelContent(asset, model, template.bounds);
 }
 
-// ACT: GLB 模型按文件内容缓冲区缓存解析结果（调用方一轮里对同一文件返回同一个缓冲区）：一轮要预演好几次，原来每次都重新解析。
+// GLB 模型按文件内容缓冲区缓存解析结果（调用方一轮里对同一文件返回同一个缓冲区）：一轮要预演好几次，原来每次都重新解析。
 // 每次预演克隆一份（带骨骼的用 SkeletonUtils 克隆，几何共享并登记引用，材质各自一份），预演结束只释放克隆。
 const gltfTemplates = new Map<ArrayBuffer, Promise<Group>>();
 async function rehearsalGltf(bytes: ArrayBuffer, name: string, signal: AbortSignal) {
@@ -137,7 +137,7 @@ function readBones(group: Object3D) {
   return result;
 }
 
-// ACT: 预演复用生产装配和WorldLife，0.1秒离散采样；不提供逐帧物理或视觉批准。
+// 预演复用生产装配和WorldLife，0.1秒离散采样；不提供逐帧物理或视觉批准。
 export async function rehearsePerformance(document: SceneDocument, loadModel: (asset: SceneAsset, signal?: AbortSignal) => Promise<ArrayBuffer>, options: PerformanceRehearsalOptions = {}) {
   const maxSeconds = options.maxSeconds ?? 90;
   if (!Number.isFinite(maxSeconds) || maxSeconds < 0.1 || maxSeconds > 120) throw new Error("预演时长须为0.1至120秒");
@@ -156,7 +156,7 @@ export async function rehearsePerformance(document: SceneDocument, loadModel: (a
   const sources = new Map<string, Group>();
   const initial = new Map<string, ReturnType<typeof readTransform>>();
   let life = createWorldLife(scene);
-  // ACT: 预演在主线程上算，装配、导航网格、模拟都按约20毫秒一片让出主线程，界面和AI对话不再整段卡死；
+  // 预演在主线程上算，装配、导航网格、模拟都按约20毫秒一片让出主线程，界面和AI对话不再整段卡死；
   // 片太短时大场景每次让出都要渲染一帧，预演一大半时间在等渲染（2026-11-16 村子场景超过30秒预算）。
   let sliceStart = performance.now();
   const breathe = async () => {
@@ -167,7 +167,7 @@ export async function rehearsePerformance(document: SceneDocument, loadModel: (a
   const controller = new AbortController();
   const signal = options.signal ? AbortSignal.any([options.signal, controller.signal]) : controller.signal;
   const budget = 30000 + Math.max(0, tracks.length - 12) * 500;
-  // ACT: 预算到了就停在已经算到的时刻、交回这段的结果（大村子、几百秒的戏常常跑不完），不再整份报错；
+  // 预算到了就停在已经算到的时刻、交回这段的结果（大村子、几百秒的戏常常跑不完），不再整份报错；
   // 只有装配和导航网格本身就拖到两倍预算、一帧都没算出来时才算失败。
   const timer = setTimeout(() => controller.abort(new Error(`预演实际计算超过${Math.round(budget * 2 / 1000)}秒，场景装配和导航网格都没算完`)), budget * 2);
   const startedAt = performance.now();
@@ -187,7 +187,7 @@ export async function rehearsePerformance(document: SceneDocument, loadModel: (a
   const worldStart = Date.parse(time.date + "T00:00:00Z") / 1000 + time.hour * 3600;
   try {
     for (const object of draft.objects) {
-      // ACT: 无导航的根附着不检查进门通路，仅加载真实主体与引用目标，避免车内摆位等待整场资产。
+      // 无导航的根附着不检查进门通路，仅加载真实主体与引用目标，避免车内摆位等待整场资产。
       if (!object.visible || !needsNavigation && !requiredObjects.has(object.id)) continue;
       signal.throwIfAborted();
       const group = new Group();

@@ -32,7 +32,7 @@ export function resolveAssetModel(asset: SceneAsset): ModelDefinition | undefine
   const model = createParametricAssetModel(source, recipe.variant);
   const configured = { ...source, id: recipe.variant ? `${source.id}Variant${recipe.variant}` : source.id, name: recipe.variant ? `${source.name}·款式${String(recipe.variant).padStart(2, "0")}` : source.name, model };
   const result = modelSchema.parse(createAssetStateVariant(configured, recipe.state).model);
-  // ACT: 只缓存最近 64 份 CPU 定义，不保留几何或 GPU 对象；保存后以实际 GLB 文件为准。
+  // 只缓存最近 64 份 CPU 定义，不保留几何或 GPU 对象；保存后以实际 GLB 文件为准。
   models.set(key, result);
   if (models.size > 64) models.delete(models.keys().next().value!);
   return result;

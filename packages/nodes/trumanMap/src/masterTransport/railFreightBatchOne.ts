@@ -71,7 +71,7 @@ export const railFreightBatchOne: TransportDefinition[] = [
   } },
   { name: "低轮袋回转承载桥半挂车铁路驮背车", theme: "现代", tags: ["火车", "铁路", "铁路货运", "半挂车驮背运输", "独立回转承载桥", "下沉承轮槽", "机械枢轴与牵引销鞍座", "不包含路面拖车"], create: () => {
     const parts = freightRunningGear(19.4, 7.95);
-    // ACT: 静态素材保留闭合运输姿态；开桥状态不再登记为第二个主素材。
+    // 静态素材保留闭合运输姿态；开桥状态不再登记为第二个主素材。
     parts.push(cylinder("下沉承载桥中央实接横向底托的竖向回转枢轴", [0, .51, .5], [.34, .62, .34], transportColors.dark), box("中央枢轴下方接到两侧车底纵梁的低位横托", [0, .33, .5], [2.62, .18, .5], transportColors.dark), box("中央回转枢轴顶端的承载桥定位盘", [0, .78, .5], [.75, .1, .75], transportColors.trim));
     for (const side of [-1, 1]) {
       parts.push(box("把中央低位枢轴横托吊接到固定高位车架的承力立耳", [side * 1.25, .73, .5], [.2, .83, .4], transportColors.dark));

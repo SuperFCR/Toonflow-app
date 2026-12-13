@@ -21,7 +21,7 @@ export default router.put("/", validateFields({ expectedRevision: z.number().int
 })) }), async (req, res) => {
   u.mcpControl.assertAppRequest(req);
   const { settings } = req.body;
-  // ACT: 串行保存完整快照，避免较早的请求覆盖较晚的配置。
+  // 串行保存完整快照，避免较早的请求覆盖较晚的配置。
   const saving = saveQueue.then(async () => {
     u.removeLegacySettings(settings);
     u.cleanNodeMenuSettings(settings);

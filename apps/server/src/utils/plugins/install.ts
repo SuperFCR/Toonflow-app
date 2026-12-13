@@ -21,7 +21,7 @@ const maxBytes = 20 * 1024 * 1024;
 const require = createRequire(import.meta.url);
 
 export function recordInstalledAt(type: PluginInstallType, name: string) {
-  // ACT: 记录最近一次成功安装（含更新）；卸载后重装会覆盖旧时间，配置和内容编辑不修改此记录。
+  // 记录最近一次成功安装（含更新）；卸载后重装会覆盖旧时间，配置和内容编辑不修改此记录。
   conf.set("pluginInstalledAt", { ...conf.get("pluginInstalledAt", {}), [`${type}:${name}`]: Date.now() });
   if (type === "node" || type === "tool" || type === "ext") notifyModelCatalogChange();
 }
@@ -30,7 +30,7 @@ function invalid(message: string, status = 400): never {
   throw Object.assign(new Error(message), { status });
 }
 
-// ACT: Bun 的比较器接受宽松版本；编译与安装升级共用完整 SemVer 判定。
+// Bun 的比较器接受宽松版本；编译与安装升级共用完整 SemVer 判定。
 export function parsePluginVersion(value: unknown) {
   if (typeof value !== "string" || value.length > 256) return;
   const match = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/.exec(value.trim());
@@ -134,7 +134,7 @@ export async function installNode(fileName: string, source: string, force = fals
   if (/^\s*(?:<!doctype\s+html\b|<html\b)/i.test(source)) {
     invalid("节点文件实际是 HTML 网页，不是节点脚本，请重新上传构建生成的 .umd.js 文件");
   }
-  // ACT: 仅静态检查脚手架约定和语法，确认安装后由画布加载执行。
+  // 仅静态检查脚手架约定和语法，确认安装后由画布加载执行。
   assertCurrentNodeSource(source, name);
   if (!source.includes("code2verseNodeHost")) invalid("文件不是兼容的 Code2Verse Studio 节点，请使用节点脚手架构建生成的 .umd.js 文件");
   if (!source.includes(`code2verseNodes.${name}`)) invalid(t`文件名与节点导出名不一致：${fileName} 需要导出 code2verseNodes.${name}，请按实际节点名修改文件名`);
@@ -216,7 +216,7 @@ export async function installTool(fileName: string, source: string, force = fals
     }
     signal?.throwIfAborted();
     await writeWorkspaceFile(path, source, !current);
-    // ACT: Bun 按文件路径缓存模块，URL query 不会使已加载的工具失效。
+    // Bun 按文件路径缓存模块，URL query 不会使已加载的工具失效。
     delete require.cache[path];
     recordInstalledAt("tool", name);
   } finally { release(); }
@@ -269,7 +269,7 @@ export function skillZip(bytes: Uint8Array, options: { maxBytes?: number; maxEnt
   const entries: { path: string; directory: boolean; size: number; checksum: number; method: number; start: number; end: number; header: number; mode: number }[] = [];
   let total = 0;
   let offset = start;
-  // ACT: 仅支持普通存储/Deflate ZIP；先验证目录和声明大小，再限量解压，不将压缩包直接释放到磁盘。
+  // 仅支持普通存储/Deflate ZIP；先验证目录和声明大小，再限量解压，不将压缩包直接释放到磁盘。
   for (let index = 0; index < count; index++) {
     if (offset + 46 > end || data.readUInt32LE(offset) !== 0x02014b50) invalid("ZIP 压缩包目录无效");
     const flags = data.readUInt16LE(offset + 8);
@@ -339,7 +339,7 @@ async function skillArchive(bytes: Uint8Array) {
     const data = header.subarray(start, start + length);
     return decodeText(data.subarray(0, data.indexOf(0) < 0 ? data.length : data.indexOf(0)));
   }
-  // ACT: Bun.Archive.files() 会略过链接并合并重名；先检查普通 USTAR 头，复杂 PAX/GNU 扩展拒绝安装。
+  // Bun.Archive.files() 会略过链接并合并重名；先检查普通 USTAR 头，复杂 PAX/GNU 扩展拒绝安装。
   for (let offset = 0; offset < tar.length;) {
     const header = tar.subarray(offset, offset + 512);
     if (header.every(byte => byte === 0)) {
@@ -390,7 +390,7 @@ export async function installSkill(fileName: string, bytes: Uint8Array, force = 
   catch { return invalid("SKILL.md 前言格式无效"); }
   const name = frontmatter?.name;
   const description = frontmatter?.description;
-  // ACT: 兼容本地创建的小驼峰名称与既有短横线名称，不修改包内标识。
+  // 兼容本地创建的小驼峰名称与既有短横线名称，不修改包内标识。
   if (typeof name !== "string" || name.length > 64 || !/^[a-z0-9][a-zA-Z0-9]*(?:-[a-zA-Z0-9]+)*$/.test(name)) invalid("技能 name 必须为不超过 64 字符的小驼峰或短横线名称");
   skillPath(name);
   if (typeof description !== "string" || !description.trim() || description.length > 1024) invalid("技能 description 必须为 1 至 1024 字符");
@@ -433,7 +433,7 @@ export async function installSkill(fileName: string, bytes: Uint8Array, force = 
       await mkdir(dirname(destination), { recursive: true });
       await writeFile(destination, content, { flag: "wx", mode: 0o600 });
     }
-    // ACT: 单进程锁内切换完整目录；旧版留到新版就位，失败时原路恢复。
+    // 单进程锁内切换完整目录；旧版留到新版就位，失败时原路恢复。
     const backup = join(temporary, "previous");
     signal?.throwIfAborted();
     if (existing) await rename(target, backup);

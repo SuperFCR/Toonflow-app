@@ -41,13 +41,13 @@ useMcpControl();
 const workspaceStore = useWorkspaceStore();
 const costPrompt = useMediaCostReminder();
 
-// ACT: TDesign 缺少的语言使用英语基底，聊天控件由应用字典补齐。
+// TDesign 缺少的语言使用英语基底，聊天控件由应用字典补齐。
 const tdesignLocales = {
   "zh-CN": tdesignZhCn, "zh-TW": tdesignZhTw, en: tdesignEn, ja: tdesignJa, ru: tdesignRu, vi: tdesignEn, th: tdesignEn, ko: tdesignKo, hi: tdesignEn,
   id: tdesignEn, ms: tdesignEn, fil: tdesignEn, bn: tdesignEn, ur: tdesignEn, ta: tdesignEn, te: tdesignEn, mr: tdesignEn, pa: tdesignEn, ar: tdesignAr, fa: tdesignEn, tr: tdesignEn, pt: tdesignEn,
 };
 const elementLocale = computed(() => elementLocales[locale.value]);
-// ACT: TDesign 自带语言包声明为 readonly，而 ConfigProvider 的只读使用接口声明为可写。
+// TDesign 自带语言包声明为 readonly，而 ConfigProvider 的只读使用接口声明为可写。
 const tdesignLocale = computed(() => ({ ...tdesignLocales[locale.value], chat: chatLocale.value }) as unknown as GlobalConfigProvider);
 
 function preventPageZoom(event: WheelEvent) {
@@ -116,7 +116,7 @@ html {
   .failureHint { margin: 0; line-height: 1.7; }
 }
 
-// ACT: RTL 只改变界面阅读方向，画布坐标、代码和技术值保留从左到右。
+// RTL 只改变界面阅读方向，画布坐标、代码和技术值保留从左到右。
 .vue-flow,
 pre,
 code,

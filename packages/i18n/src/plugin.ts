@@ -95,7 +95,7 @@ export function pluginI18n(root: string): Plugin {
     transform(source, id) {
       const path = id.replaceAll("\\", "/");
       const lowerPath = path.toLowerCase();
-      // ACT: 只转换插件与带 i18n 目录的工作区依赖；没有 i18n 目录的共享包随插件打包但不转换，其中显式的 t 使用当前插件的字典。
+      // 只转换插件与带 i18n 目录的工作区依赖；没有 i18n 目录的共享包随插件打包但不转换，其中显式的 t 使用当前插件的字典。
       if (!catalogs || lowerPath.includes("/node_modules/") || !sourceRoots.some(sourceRoot => lowerPath.startsWith(sourceRoot))) return;
       return transformSource(source, path);
     },

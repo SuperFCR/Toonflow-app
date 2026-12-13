@@ -5,7 +5,7 @@ import {
 } from "navcat";
 import type { NavMesh, NavMeshTile } from "navcat";
 
-// ACT: 导航网格按 Navcat 分块逐块生成，每块按「块范围 + 落在块内的三角形 + 通行参数」的内容哈希缓存。
+// 导航网格按 Navcat 分块逐块生成，每块按「块范围 + 落在块内的三角形 + 通行参数」的内容哈希缓存。
 // 场景里只动了一处（挪一件道具、多一条动线让某个人从障碍变成行人）时只重算碰到的那几块，其余直接复用；
 // 预演每次新建独立场景也能复用编辑器视口已经算好的块，不再整张网从零栅格化。
 
@@ -92,7 +92,7 @@ function readCache(key: string) {
   return tile;
 }
 
-// ACT: 算好的块同时存进本机 IndexedDB：重开应用、刷新页面后同一场景的块直接读回，不用再花几秒重新栅格化。
+// 算好的块同时存进本机 IndexedDB：重开应用、刷新页面后同一场景的块直接读回，不用再花几秒重新栅格化。
 // 键是内容哈希，内容变了自然读不到旧块；块的生成逻辑有改动时把库名里的版本号加一，旧库整体作废。存取失败一律当作没有持久缓存。
 const persistName = "trumanMap.navTiles.v1";
 const persistLimit = 4096;

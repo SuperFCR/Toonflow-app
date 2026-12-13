@@ -48,7 +48,7 @@ function porcelainCrab(): ModelPart[] {
     parts.push(pointed("瓷蟹伸出甲外的长第二触角", pale, [[side * 0.004, 0.005, 0.005], [side * 0.007, 0.007, 0.015], [side * 0.014, 0.009, 0.03]], [0.00022, 0.00018, 0]));
     const center: Triple = [side * 0.005, 0.008, 0.011]; parts.push(tapered("瓷蟹头前上举并支撑滤食扇的第三颚足轴", jointColor, [[side * 0.002, 0.003, 0.006], center], [0.0005, 0.00035]));
     for (let seta = 0; seta < 13; seta++) { const a = -1.15 + seta / 12 * 2.3, end: Triple = [center[0] + side * Math.sin(a) * 0.004, center[1] + Math.cos(a) * 0.004, center[2] + 0.001], p = pointed("瓷蟹口肢末端真实微米尺度的独立滤食刚毛", pale, [center, end], [0.00002, 0]);
-      // ACT: 刚毛基部埋在实心颚足中，省去不可见端盖；保留真实微米尺度侧壁和尖端。
+      // 刚毛基部埋在实心颚足中，省去不可见端盖；保留真实微米尺度侧壁和尖端。
       const faces: number[] = []; for (let i = 0; i < p.indices!.length; i += 3) if (!p.indices!.slice(i, i + 3).includes(8)) faces.push(...p.indices!.slice(i, i + 3)); p.indices = faces; fans.push(p); }
   }
   parts.push(combineMeshes("宽螯瓷蟹真正各自展开且留隙的两片刚毛滤食扇", pale, fans)); return parts;

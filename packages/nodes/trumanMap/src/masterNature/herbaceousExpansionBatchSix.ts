@@ -11,7 +11,7 @@ const cream = "#d5ceb1";
 
 export function thinLeaf(value: ModelPart): ModelPart {
   const count = value.vertices!.length / 2, indices: number[] = [];
-  // ACT: 巨蕨的亚毫米小羽片保留全齿缘和独立正反面，省略叶缘侧墙。
+  // 巨蕨的亚毫米小羽片保留全齿缘和独立正反面，省略叶缘侧墙。
   // 近观需要叶缘厚度时可沿原轮廓恢复闭合挤片，不改叶序或删羽片。
   for (let i = 0; i < value.indices!.length; i += 3) {
     const triangle = value.indices!.slice(i, i + 3);

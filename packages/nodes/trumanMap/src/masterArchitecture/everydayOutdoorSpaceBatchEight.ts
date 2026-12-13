@@ -31,14 +31,14 @@ function goal(): ModelPart[] {
   for (let i = 0; i <= 32; i++) { const x = -3.72 + i * 7.44 / 32; cord([x, top, rearTop], [x, bottom, rearBottom]); cord([x, top, front], [x, top, rearTop]); }
   for (let i = 0; i <= 14; i++) { const t = i / 14, y = bottom + (top - bottom) * t, z = 2.2 - 1.4 * t; cord([-3.72, y, z], [3.72, y, z]); }
   for (let i = 0; i <= 4; i++) { const z = i * .2; cord([-3.72, top, z], [3.72, top, z]); }
-  // ACT: 保留全部网孔，每根细绳使用完整四侧面和独立端帽；30根一组480顶点，减少端帽重复与细面开销。
+  // 保留全部网孔，每根细绳使用完整四侧面和独立端帽；30根一组480顶点，减少端帽重复与细面开销。
   for (let offset = 0; offset < strings.length; offset += 30) parts.push(combineMeshes("球门后网侧网及顶网真实细绳合批", white, strings.slice(offset, offset + 30)));
   return parts;
 }
 
 function placeGoal(parts: ModelPart[], end: number): ModelPart[] {
   const turn = new Quaternion().setFromEuler(new Euler(0, end < 0 ? Math.PI : 0, 0));
-  // ACT: 两端使用同一局部球网几何，旋转整体再移到门线上，导出时可复用同一缓冲。
+  // 两端使用同一局部球网几何，旋转整体再移到门线上，导出时可复用同一缓冲。
   return parts.map(value => { const current = new Euler(value.rotation.x * Math.PI / 180, value.rotation.y * Math.PI / 180, value.rotation.z * Math.PI / 180), rotation = new Euler().setFromQuaternion(turn.clone().multiply(new Quaternion().setFromEuler(current))); return { ...value, position: { x: end * value.position.x, y: value.position.y, z: end * (52.44 + value.position.z) }, rotation: { x: rotation.x * 180 / Math.PI, y: rotation.y * 180 / Math.PI, z: rotation.z * 180 / Math.PI } }; });
 }
 

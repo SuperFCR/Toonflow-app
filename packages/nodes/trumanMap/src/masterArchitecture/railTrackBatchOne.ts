@@ -40,7 +40,7 @@ function doubleSlipTrack(): ModelPart[] {
     const derivative = side * z / 40, normal = Math.hypot(1, derivative);
     return [side * (.8 + z * z / 80) + edge * halfGauge / normal, z - edge * halfGauge * derivative / normal];
   };
-  // ACT: 本原型只有固定八条轨路；用二分求外弧与直轨的交点，留槽与轮廓共用同一坐标，避免手写近似让轨头重新相交。
+  // 本原型只有固定八条轨路；用二分求外弧与直轨的交点，留槽与轮廓共用同一坐标，避免手写近似让轨头重新相交。
   let low = 0, high = 6;
   for (let iteration = 0; iteration < 32; iteration++) {
     const middle = (low + high) / 2, point = curve(-1, 1, middle);

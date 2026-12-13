@@ -101,7 +101,7 @@ export function createRiggedPerson(color: string): Group {
       armPositions.setXYZ(index, point.x + MathUtils.lerp(start.x, end.x, blend), point.y, point.z + MathUtils.lerp(start.z, end.z, blend));
     }
     arm.computeVertexNormals();
-    // ACT: 连续肢体仅在关节邻域混权；骨段主体保留刚性，极端弯曲仍可能产生局部压缩。
+    // 连续肢体仅在关节邻域混权；骨段主体保留刚性，极端弯曲仍可能产生局部压缩。
     addPart(arm, 0, armChain);
     const clavicle = restPositions.get(`${side}Clavicle`)!;
     const shoulder = armJoints[0]!;

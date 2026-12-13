@@ -12,7 +12,7 @@ export type WalkLeg = { target: PerformancePoint; path: PerformancePoint[] };
 /** 按显示路径点分段的实际走法：segments[i] 是第 i 点走到第 i+1 点的折线，sites[i] 是第 i 点实际站的位置，blocked 是走不到的第一个点。 */
 export type RouteWalk = { segments: (PerformancePoint[] | undefined)[]; sites: (PerformancePoint | undefined)[]; blocked?: number };
 
-// ACT: 播放用的路线（片段式会展开成含停留重复点的逐点路线）和场景里显示的路径点不一定一一对应，按坐标顺序对齐每一腿。
+// 播放用的路线（片段式会展开成含停留重复点的逐点路线）和场景里显示的路径点不一定一一对应，按坐标顺序对齐每一腿。
 export function matchWalkSegments(points: readonly PerformancePoint[], legs: readonly WalkLeg[], blocked: boolean): RouteWalk {
   const segments: (PerformancePoint[] | undefined)[] = Array.from({ length: Math.max(0, points.length - 1) }, () => undefined);
   const sites: (PerformancePoint | undefined)[] = Array.from({ length: points.length }, () => undefined);
@@ -71,7 +71,7 @@ export function createPerformanceOverlay(options: OverlayOptions) {
   const dot = new CircleGeometry(0.56, 24);
   ring.rotateX(-Math.PI / 2);
   dot.rotateX(-Math.PI / 2);
-  // ACT: 锚点材质保持透明通道并按 renderOrder 排在路线之上，否则透明路线会盖住不透明锚点。
+  // 锚点材质保持透明通道并按 renderOrder 排在路线之上，否则透明路线会盖住不透明锚点。
   const white = new MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 1, depthTest: false, depthWrite: false, side: DoubleSide, fog: false, toneMapped: false });
   const colorMaterial = new MeshBasicMaterial({ transparent: true, opacity: 1, depthTest: false, depthWrite: false, side: DoubleSide, fog: false, toneMapped: false });
   const outlines = new InstancedMesh(ring, white, 1024);
@@ -129,7 +129,7 @@ export function createPerformanceOverlay(options: OverlayOptions) {
   }
   /** 路径点在场景里显示的位置：实际站的位置（贴在楼板、踏步上），没有就是记录的位置。 */
   function shownPoint(route: Route, index: number): PerformancePoint { return walkOf(route)?.sites[index] ?? route.track.points[index]!; }
-  // ACT: 拖点仅改共享交错缓冲，避免每帧setPositions遗留旧GPU属性；线段数改变才整体释放几何。
+  // 拖点仅改共享交错缓冲，避免每帧setPositions遗留旧GPU属性；线段数改变才整体释放几何。
   function writeLines(lines: LineSegments2[], pieces: PerformancePoint[][], dashed: boolean) {
     const values: number[] = [];
     for (const piece of pieces) for (let index = 1; index < piece.length; index++) {
@@ -162,7 +162,7 @@ export function createPerformanceOverlay(options: OverlayOptions) {
     const points = preview ? [...route.track.points, preview] : route.track.points;
     const from = preview ? Infinity : blockedFrom(route);
     const reachable: PerformancePoint[][] = [], unreachable: PerformancePoint[][] = [];
-    // ACT: 瞬移段不画连线，场景里显示为间断的动线。
+    // 瞬移段不画连线，场景里显示为间断的动线。
     for (let index = 0; index + 1 < points.length; index++) (index >= from ? unreachable : reachable).push(segmentPath(route, points, index));
     const shown = route === draft || route.track.objectId !== draft?.track.objectId;
     route.line.visible = route.border.visible = writeLines([route.line, route.border], reachable, false) > 0 && shown;
@@ -217,7 +217,7 @@ export function createPerformanceOverlay(options: OverlayOptions) {
     routes = tracks.map(source => createRoute(source, source.name ?? names.get(source.objectId) ?? "场景物体"));
     options.invalidate();
   }
-  // ACT: 宿主按导航算好每条动线的实际走法后交进来；和路线内容分开比对，算好前后都不重建路线。
+  // 宿主按导航算好每条动线的实际走法后交进来；和路线内容分开比对，算好前后都不重建路线。
   function setWalks(next: ReadonlyMap<string, RouteWalk>) {
     const value = JSON.stringify([...next]);
     if (value === walkSignature) return;
@@ -255,7 +255,7 @@ export function createPerformanceOverlay(options: OverlayOptions) {
     if (!layoutDirty && previousWidth === rect.width && previousHeight === rect.height && previousProjection.equals(viewProjection)) return;
     if (layoutDirty) {
       selected = draft ?? routes.find(route => route.track.id === selectedId);
-      // ACT: 素材动线只在选中该主体或正在画线时显示，不再把所有路线同时铺在场景里。
+      // 素材动线只在选中该主体或正在画线时显示，不再把所有路线同时铺在场景里。
       visibleRoutes = selected ? [selected] : [];
     }
     layoutDirty = false;
@@ -511,7 +511,7 @@ export function createPerformanceOverlay(options: OverlayOptions) {
       return true;
     }
     lastTap = { trackId: route.track.id, index, time: now };
-    // ACT: 终点和其他路径点一样拖动改位置；终点外的浅色小点按住拖动才是从末端接着画（手画和片段式动线一致）。
+    // 终点和其他路径点一样拖动改位置；终点外的浅色小点按住拖动才是从末端接着画（手画和片段式动线一致）。
     if (index === extendIndex) {
       const last = route.track.points.length - 1;
       continuePointer = { pointer: event.pointerId, x: event.clientX, y: event.clientY, trackId: route.track.id, index: last, route };
@@ -577,7 +577,7 @@ export function createPerformanceOverlay(options: OverlayOptions) {
     if (drawPointer?.pointer === event.pointerId) {
       drawPointer = undefined;
       release(event.pointerId);
-      // ACT: 画线只在松手处落锚点，不再用点回首点的手势闭合路径。
+      // 画线只在松手处落锚点，不再用点回首点的手势闭合路径。
       const point = options.pointAt(event.clientX, event.clientY, draft?.track);
       if (point) options.onDrawPoint(point);
       if (draft) { refreshRoute(draft); options.invalidate(); }

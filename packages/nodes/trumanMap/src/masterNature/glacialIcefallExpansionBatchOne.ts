@@ -9,7 +9,7 @@ type IcePoint = { x: number; y: number; z: number };
 // 原创米制静态地貌；不把针锥列或孤立冰崖当作完整冰川冰瀑。
 
 export function sampleGrid(points: IcePoint[], columns: number, x: number, z: number): number {
-  // ACT: 固定小网格逐三角形取真实平面高度，最多255点；本模型不为几百次采样建立空间索引。
+  // 固定小网格逐三角形取真实平面高度，最多255点；本模型不为几百次采样建立空间索引。
   for (let row = 0; row < points.length / columns - 1; row++) for (let column = 0; column < columns - 1; column++) {
     const offset = row * columns + column;
     for (const triangle of [[offset, offset + columns, offset + 1], [offset + 1, offset + columns, offset + columns + 1]]) {

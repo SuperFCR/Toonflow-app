@@ -9,7 +9,7 @@ function cuttingDrum(x: number, y: number, z: number, width: number, radius: num
 
 export const miningVehicleModels: TransportDefinition[] = [
   { name: "横滚筒连续采煤机", tags: ["连续采煤", "截割头", "装载耙爪", "后部输送"], create: () => {
-    // ACT: 不采用通用履带架的实心中央底座，给拾取铲板至输送槽留下贯通通道。
+    // 不采用通用履带架的实心中央底座，给拾取铲板至输送槽留下贯通通道。
     const parts: ModelPart[] = [...crawler(4.6, 2.5).slice(1), ...[0, 1.5].map(z => box("输送槽下横向车架", [0, 0.55, z], [2.3, 0.12, 0.2], transportColors.dark)), ...cuttingDrum(0, 1.05, -3.1, 3.3, 0.64), box("前部拾取铲板", [0, 0.18, -2.65], [2.8, 0.14, 1.5], transportColors.trim), surface("铲板至中轴输送导坡", transportColors.dark, [[-0.34, 0.26, -2.8], [0.34, 0.26, -2.8], [0.34, 0.96, -1.75], [-0.34, 0.96, -1.75]], [0, 2, 1, 0, 3, 2]), box("中轴输送刮板底", [0, 0.96, -0.2], [0.68, 0.1, 4.7], transportColors.dark), box("后伸输送尾架", [0, 1.2, 3.1], [0.88, 0.22, 2.2], transportColors.body, [-12, 0, 0])];
     for (const side of [-1, 1]) parts.push(box("留出中部输送槽的侧电驱舱", [side * 0.85, 1.15, 0], [0.55, 0.6, 4.5], transportColors.signal), strut("截割头升降大臂", [side * 0.9, 0.95, -0.9], [side * 0.9, 1.05, -3.1], 0.24), strut("截割举升油缸", [side * 0.76, 1.25, -0.4], [side * 0.9, 1.15, -2.3], 0.12, transportColors.trim), cylinder("拾取耙爪驱动轴", [side * 0.73, 0.3, -2.55], [0.35, 0.14, 0.35]), box("三角耙爪横翼", [side * 0.73, 0.39, -2.55], [0.92, 0.08, 0.13], transportColors.dark, [0, side * 30, 0]), box("三角耙爪纵翼", [side * 0.73, 0.39, -2.55], [0.13, 0.08, 0.92], transportColors.dark, [0, side * 30, 0]), box("中轴输送槽侧板", [side * 0.39, 1.1, -0.2], [0.08, 0.28, 4.8], transportColors.body), box("尾部上扬输送槽侧板", [side * 0.47, 1.3, 3.1], [0.08, 0.24, 2.2], transportColors.body, [-12, 0, 0]));
     for (const z of [-1.8, -0.9, 0, 0.9, 1.8]) parts.push(box("装煤刮板横条", [0, 1.04, z], [0.68, 0.08, 0.09], transportColors.trim));

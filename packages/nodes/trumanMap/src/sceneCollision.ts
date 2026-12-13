@@ -38,7 +38,7 @@ function visitCollisionMeshes(root: Object3D, visitMesh: (mesh: Mesh, vertices: 
   visit(root);
 }
 
-// ACT: 程序化建筑把整组同色构件并进一张网格（三面墙、满地碎石常在同一张里），
+// 程序化建筑把整组同色构件并进一张网格（三面墙、满地碎石常在同一张里），
 // 整张网格一个包围盒会把整间屋子当成实心，人站在屋里就“撞墙”。这里按真实连通拆开：
 // 焊接后的每个连通块单独成盒；空心、L/U 形的连通块继续按三角形对半切到盒子贴合；
 // 再把挨得紧、几乎填满的小盒（地砖、瓦、墙段）合回一个，部件数量不至于暴涨。
@@ -213,7 +213,7 @@ function computeDecomposition(geometry: BufferGeometry, ranges: DrawRange[]): Bo
   return merged.length > 1 ? merged : null;
 }
 
-// ACT: 按可见 Mesh 保留部件间空隙；合并网格按连通块拆盒（见 decomposeGeometry），蒙皮和变形网格仍取整体盒。
+// 按可见 Mesh 保留部件间空隙；合并网格按连通块拆盒（见 decomposeGeometry），蒙皮和变形网格仍取整体盒。
 // 几何/骨骼姿态变化时需重建 shape，普通平移、旋转、缩放只更新 body。
 export function createCollisionShape(root: Object3D): CollisionShape {
   // 蒙皮的绑定逆矩阵由updateMatrixWorld更新，测量须沿用渲染时的更新顺序。
@@ -302,7 +302,7 @@ export function transformCollisionShape(shape: CollisionShape, matrix: Matrix4):
   };
   const center = new Vector3();
   for (const part of shape.parts) {
-    // ACT: 非均匀父缩放与子旋转可产生 shear，先正交化，再按正交轴投影，避免把斜轴误当 OBB。
+    // 非均匀父缩放与子旋转可产生 shear，先正交化，再按正交轴投影，避免把斜轴误当 OBB。
     const frame = frameFor(part.matrix);
     const hx = (part.bounds.max.x - part.bounds.min.x) / 2, hy = (part.bounds.max.y - part.bounds.min.y) / 2, hz = (part.bounds.max.z - part.bounds.min.z) / 2;
     part.bounds.getCenter(center).applyMatrix4(frame.transform);
@@ -478,7 +478,7 @@ export function createCollisionIndex(cellSize = 8) {
     const maxX = Math.floor(bounds.max.x / cellSize);
     const minZ = Math.floor(bounds.min.z / cellSize);
     const maxZ = Math.floor(bounds.max.z / cellSize);
-    // ACT: 大地板等不展开到成千网格；大查询退回已有物件的 AABB 宽相。
+    // 大地板等不展开到成千网格；大查询退回已有物件的 AABB 宽相。
     if (!Number.isFinite(minX + maxX + minZ + maxZ) || (maxX - minX + 1) * (maxZ - minZ + 1) > 256) return;
     const keys: string[] = [];
     for (let x = minX; x <= maxX; x++) for (let z = minZ; z <= maxZ; z++) keys.push(`${x},${z}`);

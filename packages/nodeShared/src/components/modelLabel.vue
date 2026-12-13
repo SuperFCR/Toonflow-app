@@ -9,7 +9,7 @@
 import * as modelIcons from "@code2verse/model-icons";
 
 defineProps<{ label: string; providerId?: string; modelId?: string }>();
-// ACT: 旧宿主缺少图标模块时保留文字标签，不让装饰图标阻断节点运行。
+// 旧宿主缺少图标模块时保留文字标签，不让装饰图标阻断节点运行。
 const modelIcon = modelIcons?.modelIcon;
 </script>
 

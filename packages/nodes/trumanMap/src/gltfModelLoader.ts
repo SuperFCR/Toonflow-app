@@ -30,7 +30,7 @@ function renderBuffer(content: ArrayBuffer) {
   if (!usesSpecularGlossiness(content)) return Promise.resolve(content);
   let pending = convertedModels.get(content);
   if (!pending) {
-    // ACT: 只缓存仍被调用方持有的原buffer；保留真实源字节和哈希，临时转换不进入保存链路。
+    // 只缓存仍被调用方持有的原buffer；保留真实源字节和哈希，临时转换不进入保存链路。
     pending = convertSpecularGlossiness(content).catch(error => { convertedModels.delete(content); throw error; });
     convertedModels.set(content, pending);
   }

@@ -7,7 +7,7 @@ import { getCharacterAnimation } from "./characterAnimations";
 import type { PerformanceTrack } from "./performanceDocument";
 import type { PerformanceClip } from "./performanceClips";
 
-// ACT: 一键分镜（镜头覆盖）：按影视常用的“全景交代环境→中景跟人→近景看表情→中景→…→全景收”给主体排三台机位，
+// 一键分镜（镜头覆盖）：按影视常用的“全景交代环境→中景跟人→近景看表情→中景→…→全景收”给主体排三台机位，
 // 镜头段首尾相接、互不重叠，成片一播就是剪好的预演片。每台机位、每段都是普通机位和镜头段，可在时间轴上再拖、再切、再改。
 
 type Vector = { x: number; y: number; z: number };
@@ -107,7 +107,7 @@ export function createShotCoverage(input: CoverageInput): SceneCamera[] {
   }));
 }
 
-// ACT: 对话戏正反打：两个人时排双人全景 + 两台过肩机位，全部放在两人连线（轴线）的同一侧，遵守180°规则不越轴；
+// 对话戏正反打：两个人时排双人全景 + 两台过肩机位，全部放在两人连线（轴线）的同一侧，遵守180°规则不越轴；
 // 过肩机位在一人肩后、对着另一人的脸，跟踪对方（人走动时云台跟着转）。镜头按双人→过肩A→过肩B交替，结尾回双人。
 /** speaker为-1是动作说明（括号里的行），切回双人全景。 */
 export type DialogueLine = { speaker: number; text: string; label?: string };
@@ -132,7 +132,7 @@ export function extractSpeakers(script: string): string[] {
 }
 
 /**
- * ACT: 按场次标题把剧本切成一场一场（“第3场…”“场景：…”“INT./EXT.”“12. 码头 黄昏 外”这类标题行开新的一场）；
+ * 按场次标题把剧本切成一场一场（“第3场…”“场景：…”“INT./EXT.”“12. 码头 黄昏 外”这类标题行开新的一场）；
  * 没有标题或只有一场时返回整段。上游剧本一次连了好几场时，按剧本预演只做第一场。
  */
 export function splitScenes(script: string): string[] {
@@ -360,7 +360,7 @@ function fitPortrait(cameras: SceneCamera[]): SceneCamera[] {
   });
 }
 
-// ACT: 群戏（3到6人：饭桌、会议、围观里的对话）：一台全景 + 每人一台单人近景。单人机位放在人群内侧、朝向这个人
+// 群戏（3到6人：饭桌、会议、围观里的对话）：一台全景 + 每人一台单人近景。单人机位放在人群内侧、朝向这个人
 // （从他看向人群中心和全景机位的方向之间），像隔着别人的肩膀拍他；镜头按全景→每人轮流切，有对白时按台词切到说话的人。
 export function createGroupCoverage(input: Omit<CoverageInput, "subject"> & { subjects: (CoverageSubject & { name: string })[]; lines?: DialogueLine[] }): SceneCamera[] {
   const subjects = input.subjects.slice(0, 6);
@@ -420,7 +420,7 @@ export function createGroupCoverage(input: Omit<CoverageInput, "subject"> & { su
 }
 
 /**
- * ACT: 越轴检查（180°规则）：对话双方取机位跟拍最多的两个人，按每一镜机位在两人连线的哪一侧判断；
+ * 越轴检查（180°规则）：对话双方取机位跟拍最多的两个人，按每一镜机位在两人连线的哪一侧判断；
  * 相邻两镜分处两侧就是越轴（观众会觉得两人左右对调）。几乎压在轴线上的机位（离轴线不到0.3米）算中性镜头，不参与判断。
  * 返回越轴的镜号（后一镜）。人在走动时按站位判断，仅作提示。
  */
@@ -466,7 +466,7 @@ export function findAxisCrossings(objects: readonly SceneObject[], cameras: read
 }
 
 /**
- * ACT: 台词动作：按对白分镜后，说台词的骨骼人物在自己那几句的时间里做“交谈”动作（2.9秒一段首尾接上铺满），听的人保持待机。
+ * 台词动作：按对白分镜后，说台词的骨骼人物在自己那几句的时间里做“交谈”动作（2.9秒一段首尾接上铺满），听的人保持待机。
  * 每人一条“台词·名字”动作轨，收进默认折叠的“台词动作”分组；重新按对白分镜时整组替换。已经有自己动线的人不动，免得打乱走位。
  */
 /**
@@ -545,7 +545,7 @@ export function withTalkClips(document: SceneDocument, cameras: SceneCamera[]): 
 }
 
 /**
- * ACT: 剧本选角（纯数据版，Agent 用；界面版另外用射线确认脚下和视线）：台词里的角色按名字找场景里的人，
+ * 剧本选角（纯数据版，Agent 用；界面版另外用射线确认脚下和视线）：台词里的角色按名字找场景里的人，
  * 找不到的新建骨骼人物：已有对手时站在他身边1.6米、面向他；都没有时在 focus 附近左右相隔1.6米面对面（三人以上围半圆）。
  * 只按陈设占地避让（整块内景、对手所在的大物体算环境），离别人至少0.6米。返回新文档和按台词顺序的人物id。
  */
@@ -615,7 +615,7 @@ export type StageMove = { mover: string; kind: "approach" | "exit"; target?: str
 const approachVerbs = /(走到|走向|走近|走上前|上前|凑近|凑到|靠近|逼近|冲到|冲向|扑向|扑到|来到|跑到|跑向|迎上)/;
 const exitVerbs = /(转身离开|转身离去|转身就走|离开|离去|走了|走出|出门|退下|退出|拂袖而去|摔门而去|夺门而出|扬长而去|跑出|跑开|跑了)/;
 /**
- * ACT: 舞台提示走位：动作行里“某人走到/走向/上前/逼近某人”“某人离开/转身离去/夺门而出”认成走位；
+ * 舞台提示走位：动作行里“某人走到/走向/上前/逼近某人”“某人离开/转身离去/夺门而出”认成走位；
  * names 是场景里有的角色名（长名字优先匹配），动词前面最近的角色是走的人，动词后面的角色是走近的对象。冲、扑、跑、夺门按跑步速度。
  */
 export function parseStageMove(text: string, names: readonly string[]): StageMove | undefined {
@@ -636,7 +636,7 @@ export function parseStageMove(text: string, names: readonly string[]): StageMov
 }
 
 /**
- * ACT: 按剧本动作行给人加走位片段（并进“台词·”轨道，重新按对白分镜时一起重算）：动作行在成片里的时刻（它那一段全景镜头的开头）开始走。
+ * 按剧本动作行给人加走位片段（并进“台词·”轨道，重新按对白分镜时一起重算）：动作行在成片里的时刻（它那一段全景镜头的开头）开始走。
  * 走近：停在对方面前1.6米；离开：背对其他人走开4米。步行1.35米/秒，跑3.5米/秒。人已经有别的动线（手排的、群演路人）就不动它；只给骨骼人物走位。
  */
 export function withStageMoves(document: SceneDocument, cameras: readonly SceneCamera[], script: string): Pick<SceneDocument, "life" | "timeline"> | undefined {

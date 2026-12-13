@@ -313,7 +313,7 @@ watch(() => props.directory, async (directory, _previous, onCleanup) => {
       return;
     }
     await loadDirectory("");
-    // ACT: 根目录无画布时逐层查找，找到即停止；其余目录仍按需加载。
+    // 根目录无画布时逐层查找，找到即停止；其余目录仍按需加载。
     for (let index = 0; !canvases.value.length && index < folders.value.length; index++) {
       await loadDirectory(folders.value[index]!.path);
     }
@@ -519,7 +519,7 @@ async function listCanvasEntries(directory: string, path = "", recursive = false
   const files = useWorkspaceFiles(directory);
   const { entries, empty } = await files.list(path, signal);
   const folders: CanvasEntry[] = [];
-  // ACT: 每次只读当前一层；完整查询仅由搜索、Agent 列举及文件操作显式触发。
+  // 每次只读当前一层；完整查询仅由搜索、Agent 列举及文件操作显式触发。
   for (let index = 0; index < entries.length; index++) {
     checkCanvasDirectory(directory, signal);
     const entry = entries[index]!;

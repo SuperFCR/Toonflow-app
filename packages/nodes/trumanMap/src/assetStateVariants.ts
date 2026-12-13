@@ -133,7 +133,7 @@ function chippedBox(item: ModelPart, level: number): ModelPart {
 
 function primitiveMesh(item: ModelPart): ModelPart | undefined {
   if (item.shape === "mesh") return { ...item, indices: item.indices ?? item.vertices!.map((_point, index) => index) };
-  // ACT: 只网格化被破坏的单个部件，圆周最多12段；32点旋转轮廓也保持在512顶点预算内。
+  // 只网格化被破坏的单个部件，圆周最多12段；32点旋转轮廓也保持在512顶点预算内。
   const geometry = item.shape === "box" ? new BoxGeometry(1, 1, 1) : item.shape === "sphere" ? new SphereGeometry(0.5, 12, 8) : item.shape === "cylinder" ? new CylinderGeometry(0.5, 0.5, 1, 12) : item.shape === "cone" ? new ConeGeometry(0.5, 1, 12) : item.shape === "torus" ? new TorusGeometry(0.35, 0.15, 8, 16) : item.shape === "capsule" ? new CapsuleGeometry(0.25, 0.5, 4, 12) : item.shape === "lathe" ? new LatheGeometry(item.profile!.map(point => new Vector2(point.x, point.y)), 12) : undefined;
   if (!geometry) return;
   try {
@@ -164,7 +164,7 @@ function clippedRoof(item: ModelPart, level: number): ModelPart {
   const outline = clipped.filter((point, index) => !index || Math.hypot(point.x - clipped[index - 1]!.x, point.y - clipped[index - 1]!.y) > 1e-8);
   if (outline.length > 1 && Math.hypot(outline[0]!.x - outline.at(-1)!.x, outline[0]!.y - outline.at(-1)!.y) < 1e-8) outline.pop();
   if (crossings === 2 && outline.length >= 3 && outline.length <= 32) return { ...item, name: `${item.name}断檐`, profile: outline };
-  // ACT: 多次穿越的凹轮廓可能被裁成分离区域，改为单侧截断挤出深度，保留原轮廓而不制造自交。
+  // 多次穿越的凹轮廓可能被裁成分离区域，改为单侧截断挤出深度，保留原轮廓而不制造自交。
   const depth = item.depth ?? 0.2;
   const amount = 0.12 + level * 0.12;
   const point = localOffset(item, { x: 0, y: 0, z: -depth * amount / 2 });
@@ -197,7 +197,7 @@ function chipPart(item: ModelPart, level: number): ModelPart {
 }
 
 function holeInBox(item: ModelPart, level: number): ModelPart[] {
-  // ACT: 当前穿孔由四块边壁构成；不引入CSG，任意原旋转通过局部偏移的Quaternion变换保留。
+  // 当前穿孔由四块边壁构成；不引入CSG，任意原旋转通过局部偏移的Quaternion变换保留。
   const [u, v, depth] = holeAxes(item);
   const left = -0.2; const right = 0.05 + level * 0.07; const bottom = -0.2; const top = 0.05 + level * 0.07;
   const sections = [[-0.5, left, -0.5, 0.5], [right, 0.5, -0.5, 0.5], [left, right, -0.5, bottom], [left, right, top, 0.5]];

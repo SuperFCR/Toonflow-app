@@ -3,7 +3,7 @@ import { type SceneAsset, type SceneDocument, type SceneObject } from "./sceneDo
 import { createOccupancy, createPlacer, faceRotation, measureAssetFootprint, scatterCrowd, seededRandom } from "./setDressing";
 import { worldSizeLimits } from "./terrainModel";
 
-// ACT: 沿街布局：一次排出成片的街道——两侧临街建筑按真实占地紧挨排列、正面朝街，街心摊位、路灯按节奏布置，两端牌坊收住街景，成群的胶囊人NPC。
+// 沿街布局：一次排出成片的街道——两侧临街建筑按真实占地紧挨排列、正面朝街，街心摊位、路灯按节奏布置，两端牌坊收住街景，成群的胶囊人NPC。
 // 弱模型逐个猜坐标和朝向会把楼散在空地上、朝向乱；这里按确定的规则摆，Agent只需选素材和街道走向。
 const coordinate = z.number().finite().min(-10000).max(10000);
 const groundPoint = z.strictObject({ x: coordinate, z: coordinate });

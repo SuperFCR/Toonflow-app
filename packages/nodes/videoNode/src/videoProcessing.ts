@@ -52,7 +52,7 @@ export async function processVideo(ffmpeg: BrowserFfmpegFactory, source: string,
       .outputOptions("-map", "0:a:0");
   }
   if (needsVideo) {
-    // ACT: 重编码到 H.264，按帧精度截取并兼容播放器；奇数边长只补齐到偶数，不拉伸画面。
+    // 重编码到 H.264，按帧精度截取并兼容播放器；奇数边长只补齐到偶数，不拉伸画面。
     command.output(options.videoPath!).videoCodec("libx264").format("mp4")
       .videoFilters([...(speed === 1 ? [] : [`setpts=(PTS-STARTPTS)/${speed}`]), "pad=ceil(iw/2)*2:ceil(ih/2)*2"])
       .outputOptions("-map", `0:${video.index}`, "-preset", "fast", "-crf", "18", "-pix_fmt", "yuv420p", "-movflags", "+faststart");
@@ -90,7 +90,7 @@ export async function spliceVideo(ffmpeg: BrowserFfmpegFactory, source: string, 
   const segments: { input: number; start?: number; read: number; length: number }[] = [];
   let cursor = 0;
   for (const range of ranges) {
-    // ACT: 容许 0.05 秒的时长探测误差，超出部分按原片结尾截断。
+    // 容许 0.05 秒的时长探测误差，超出部分按原片结尾截断。
     if (!(range.start >= cursor - 0.000001 && range.end > range.start && range.start < duration && range.end <= duration + 0.05)) throw new Error("替换区间须互不重叠且位于原视频时长内");
     if (range.duration !== undefined && !(Number.isFinite(range.duration) && range.duration > 0)) throw new Error("替换片段的时长须为正数");
     if (range.start - cursor > 0.001) segments.push({ input: 0, start: cursor, read: range.start - cursor, length: range.start - cursor });
@@ -109,7 +109,7 @@ export async function spliceVideo(ffmpeg: BrowserFfmpegFactory, source: string, 
   const sound = streams.some(item => item.audio);
   const command = ffmpeg(sources[segments[0]!.input]!);
   const graph: string[] = [];
-  // ACT: 每段单独作为输入并在输入端定位，避免同一原片被多条滤镜分支共用时缓存大量解码帧。
+  // 每段单独作为输入并在输入端定位，避免同一原片被多条滤镜分支共用时缓存大量解码帧。
   segments.forEach((segment, index) => {
     if (index) command.input(sources[segment.input]!);
     if (segment.start !== undefined) command.seekInput(segment.start);

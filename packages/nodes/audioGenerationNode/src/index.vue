@@ -197,7 +197,7 @@ function loadModels() {
       return;
     }
     models.value = items.filter(item => item.type === "audio");
-    // ACT: 仅空配置选择默认模型（优先上次手动选择的），临时不可用的模型保持原选择，避免静默换供应商。
+    // 仅空配置选择默认模型（优先上次手动选择的），临时不可用的模型保持原选择，避免静默换供应商。
     if (!data.value.model) {
       const choice = findNodeModel(models.value, modelMemory.get()) ?? modelGroups.value[0]?.models[0];
       data.value.model = choice ? getNodeModelKey(choice) : "";
@@ -255,7 +255,7 @@ async function setAudioFile(file: File, canCommit?: () => boolean): Promise<stri
       await workspace.remove(url);
       return;
     }
-    // ACT: 替换不删除旧音频，保留复制节点与撤销记录的文件引用。
+    // 替换不删除旧音频，保留复制节点与撤销记录的文件引用。
     outputs.value.audio = { dataType: "AUDIO", value: { url, mimeType } };
     return url;
   } catch (error) {

@@ -57,7 +57,7 @@ export function configureAgentDelivery(session: AgentSession, initial?: UserMess
     queuedModes.delete(message);
   }
 
-  // ACT: core 按注册顺序等待监听器；SDK 已清理文字镜像，message_end 时也已保存原消息。
+  // core 按注册顺序等待监听器；SDK 已清理文字镜像，message_end 时也已保存原消息。
   // 在这里补语义与原文记录，既不碰私有队列，也不会把元数据写到上一条消息上。
   session.agent.subscribe(event => {
     if ((event.type !== "message_start" && event.type !== "message_end") || event.message.role !== "user") return;

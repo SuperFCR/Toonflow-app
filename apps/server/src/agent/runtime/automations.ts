@@ -28,7 +28,7 @@ function readStore(): StoredTask[] {
 }
 
 function saveStore(next: StoredTask[]) {
-  // ACT: 独立服务单进程，同步提交认领与下一次时间，防止重启后重复投递同一次模型请求。
+  // 独立服务单进程，同步提交认领与下一次时间，防止重启后重复投递同一次模型请求。
   writeAtomicSync(storeFile, JSON.stringify(next), { mode: 0o600 });
   records = next;
   armTimer();
@@ -131,7 +131,7 @@ function armTimer() {
   if (!started || startupFailure) return;
   let due = Infinity;
   for (const record of readStore()) due = Math.min(due, dueAt(record));
-  // ACT: 至多每分钟校正一次系统时钟；无到期任务时不轮询。
+  // 至多每分钟校正一次系统时钟；无到期任务时不轮询。
   if (Number.isFinite(due)) timer = setTimeout(tick, Math.min(60000, Math.max(0, due - Date.now()))).unref();
 }
 

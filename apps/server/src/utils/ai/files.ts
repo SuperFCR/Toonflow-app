@@ -149,7 +149,7 @@ export function createFileTransport(provider: FileProvider, options: { fetch?: t
     const signals = [options.signal, init?.signal === undefined ? inputRequest?.signal : init.signal].filter((signal): signal is AbortSignal => Boolean(signal));
     const signal = signals.length ? AbortSignal.any(signals) : init?.signal;
     signal?.throwIfAborted();
-    // ACT: 模型与附件请求共用此策略；Undici 不用 keepalive 控制连接池，必须显式关闭连接。
+    // 模型与附件请求共用此策略；Undici 不用 keepalive 控制连接池，必须显式关闭连接。
     // 工具或用户等待期间代理可能回收 socket，不把它留给下一轮生成或重试。
     headers.set("Connection", "close");
     return fetchRequest(input, { ...init, headers, signal, keepalive: false });
@@ -161,10 +161,10 @@ export function createFileTransport(provider: FileProvider, options: { fetch?: t
     if (value === null) headers.delete(name);
     else headers.set(name, value);
   }
-  // ACT: 附件鉴权沿用模型请求的覆盖顺序，multipart 边界和长度仍由运行时生成。
+  // 附件鉴权沿用模型请求的覆盖顺序，multipart 边界和长度仍由运行时生成。
   headers.delete("content-type");
   headers.delete("content-length");
-  // ACT: 缓存按实际上传请求头隔离，凭据只参与路径摘要，不写入缓存内容。
+  // 缓存按实际上传请求头隔离，凭据只参与路径摘要，不写入缓存内容。
   const scope = hash(`${adapter.endpoint}\0${JSON.stringify([...headers])}`);
   const directory = join(dirname(conf.path), "ai", "files", scope);
   const preparedFiles = new Map<string, PreparedFile>();
@@ -200,7 +200,7 @@ export function createFileTransport(provider: FileProvider, options: { fetch?: t
         if (!invalidatedFiles.has(`${source.cachePath}\0${file.fileId}`)) return file;
       } catch (error) {
         signal?.throwIfAborted();
-        // ACT: 首个上传者取消后，其他等待者重新解析；取消不扩散到仍在使用同一内容的请求。
+        // 首个上传者取消后，其他等待者重新解析；取消不扩散到仍在使用同一内容的请求。
         if (!pending.signal?.aborted) throw error;
       }
       if (pendingUploads.get(source.cachePath) === pending) pendingUploads.delete(source.cachePath);
@@ -261,7 +261,7 @@ export function createFileTransport(provider: FileProvider, options: { fetch?: t
     const headers = new Headers(init?.headers ?? inputRequest?.headers);
     if (fileIds.length) adapter.headers(provider.protocol, headers);
     if (renewed) headers.delete("content-length");
-    // ACT: SDK 可能重用首次构建的 payload；后续网络重试也必须使用已更新的文件 ID。
+    // SDK 可能重用首次构建的 payload；后续网络重试也必须使用已更新的文件 ID。
     const requestInit = { ...init, headers, signal, ...(renewed ? { body: JSON.stringify(body) } : {}) };
     const response = await request(input, requestInit);
     if (response.ok || recovered || !fileIds.length || ![400, 404, 422].includes(response.status)) return response;

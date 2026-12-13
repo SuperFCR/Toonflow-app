@@ -38,7 +38,7 @@ export const landscapeSpaceBatchEightDesigns = [
     for (const z of [-30, -18, -6, 6, 18, 30]) for (const side of [-1, 1]) parts.push(pipe("向中央主管汇流的鱼骨支管", [side * 21, 1.35, z - 5], [0, 1.2, z], .16));
     const well = ring("库端开放检修井完整筒壁", stone, 1, .18, 0, 3.6); well.position = { x: 0, y: 2.8, z: 38 }; parts.push(well, cylinder("检修井完整底板", 0, 1.05, 38, 2, .1));
     const steps = Array.from({ length: 60 }, (_, i) => { const y = 1 + (i + 1) * .2, z = -12 + i * .28; return slab("从库底落地支承的独立完整石级", [[-22.25, y, z], [-20.75, y, z], [-20.75, y, z + .28], [-22.25, y, z + .28]], y - 1, stone); });
-    // ACT: 保留全部60级并按20级合批，避免长阶轮廓的共线盖面退化，单片480顶点。
+    // 保留全部60级并按20级合批，避免长阶轮廓的共线盖面退化，单片480顶点。
     for (let i = 0; i < steps.length; i += 20) parts.push(combineMeshes("库底通向高位检修桥的完整石阶分组", stone, steps.slice(i, i + 20)));
     parts.push(box("石阶顶与库缘相接的检修桥板", -28.5, 13.08, 4.8, 15, .16, 1.6, stone), ...[-1, 1].map(s => pipe("检修桥两侧连续扶手", [-36, 14.2, 4.8 + s * .7], [-21, 14.2, 4.8 + s * .7], .065)), box("检修桥内侧落地承柱", -22, 7, 4.8, .3, 12, .3, stone));
     for (const side of [-1, 1]) for (const x of [-35.8, -28.5, -21.2]) parts.push(pipe("检修桥扶手真实接到桥板的独立短柱", [x, 13.16, 4.8 + side * .7], [x, 14.2, 4.8 + side * .7], .065));

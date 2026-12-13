@@ -144,7 +144,7 @@ export async function evaluateKiln(code: string, options: Record<string, unknown
     let killTimer: ReturnType<typeof setTimeout> | undefined;
     const cancel = (reason: Error) => {
       failure ??= reason;
-      // ACT: 先经 stdin 取消官方 evaluator 子进程，再限时结束桥；普通进程不是系统沙箱。
+      // 先经 stdin 取消官方 evaluator 子进程，再限时结束桥；普通进程不是系统沙箱。
       child.stdin?.write('{"cancel":true}\n');
       killTimer ??= setTimeout(() => child.kill("SIGKILL"), 2000);
     };

@@ -28,7 +28,7 @@ export type DownloadState = {
 
 const platform = process.platform;
 export const target = `${platform}-${process.arch}`;
-// ACT: 上游尚无 Windows ARM64 包，复用 Windows 11 的 x64 仿真；有已校验原生包后再切换。
+// 上游尚无 Windows ARM64 包，复用 Windows 11 的 x64 仿真；有已校验原生包后再切换。
 const downloadTarget = platform === "win32" && process.arch === "arm64" ? "win32-x64" : target;
 export const build = Object.hasOwn(builds, downloadTarget) ? builds[downloadTarget as keyof typeof builds] : undefined;
 const toolNames = ["ffmpeg", "ffprobe"] as const;
@@ -112,7 +112,7 @@ export async function installFfmpeg(directory: string, sourceId: SourceId, signa
       await readVersionInWorker(binary, name, signal);
     }
     signal.throwIfAborted();
-    // ACT: 两个程序验证完毕再整体替换；提交开始后不响应取消，避免留下半套程序。
+    // 两个程序验证完毕再整体替换；提交开始后不响应取消，避免留下半套程序。
     report({ phase: "installing", received: 0 });
     const existed = await checkDirectory(destination);
     if (existed) await rename(destination, previous);

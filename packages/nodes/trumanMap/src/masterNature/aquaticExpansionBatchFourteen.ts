@@ -55,7 +55,7 @@ function durvillaea(): ModelPart[] {
       parts.push(blade("掌带末端再次真二分的无外露气囊长藻带", brown, path, .092 - i % 2 * .009, .012, .6));
     }
   }
-  // ACT: 蜂窝是闭合藻片内部组织，不把真实完整叶片挖成外露蜂巢或另加球气囊。
+  // 蜂窝是闭合藻片内部组织，不把真实完整叶片挖成外露蜂巢或另加球气囊。
   return parts;
 }
 

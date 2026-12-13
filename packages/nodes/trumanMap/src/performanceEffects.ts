@@ -39,7 +39,7 @@ function partVisible(mesh: Object3D, source: Object3D) {
 }
 
 export function getPerformanceEffectParts(source: Object3D): { id: string; name: string }[] {
-  // ACT: 索引绑定真实模型子节点及实例槽，不依赖可能重名或被GLTF净化的部件名称。
+  // 索引绑定真实模型子节点及实例槽，不依赖可能重名或被GLTF净化的部件名称。
   return collectParts(source).slice(0, 256).map(({ id, name, instance }) => ({ id, name: name + (instance === undefined ? "" : " · " + (instance + 1)) }));
 }
 
@@ -147,7 +147,7 @@ export function createPerformanceEffects(scene: Scene) {
   geometry.setAttribute("particleSeed", new InstancedBufferAttribute(seeds, 4));
   geometry.instanceCount = 160;
   quad.dispose();
-  // ACT: 效果共享一份160粒子的四边形缓冲及一盏无阴影火光，不引入体积流体或刚体引擎。
+  // 效果共享一份160粒子的四边形缓冲及一盏无阴影火光，不引入体积流体或刚体引擎。
   const light = new PointLight("#ff9335", 0, 30, 2);
   layer.add(light);
   const inverse = new Matrix4();

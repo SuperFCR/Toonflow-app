@@ -115,7 +115,7 @@ function cobraLilyFlower(root: Triple, heading: number): ModelPart[] {
   const body: ModelPart[] = [shellTube("多花麒尾从细基部弯到膨大上部的真实中空花管", [[0, 0, 0], [0, 0.011, 0.0015], [0, 0.026, 0.004], [0, 0.039, 0.004]], [0.0013, 0.0017, 0.0031, 0.0034], 0.0005, ochre)], stamens: ModelPart[] = [], anthers: ModelPart[] = [];
   body.push(curvedTepal("多花麒尾显著长于其余五片的匙形背花被片", ochre, [0, 0.039, 0.007], 90, [[0, 0], [0.012, 0.008], [0.025, 0.005]], 0.0075, [0.3, 1, 0.65]));
   for (const angle of [30, 150, 210, 270, 330]) { const a = angle * Math.PI / 180; body.push(radialBlade("多花麒尾围绕长上片但保持较短的五枚花被片", ochre, [Math.cos(a) * 0.0032, 0.0385, 0.004 + Math.sin(a) * 0.0032], 0.0034, angle === 270 ? 0.01 : 0.013, 74, angle)); }
-  // ACT: 亚毫米花丝复用两段低面实体，保留原弧线弯点和端药位置，免做不可见圆周细分。
+  // 亚毫米花丝复用两段低面实体，保留原弧线弯点和端药位置，免做不可见圆周细分。
   for (const side of [-1, 0, 1]) { const start: Triple = [side * 0.0006, 0.003, 0.002], elbow: Triple = [side * 0.0012, 0.037, 0.007], tip: Triple = [side * 0.0013, 0.059 + (side ? 0 : 0.001), 0.012]; stamens.push(needle("多花麒尾长背片下三枚弧蕊的基部细段", cream, start, elbow, 0.0012), needle("多花麒尾弯点至端药的连续外伸细段", cream, elbow, tip, 0.001)); anthers.push(lobe("多花麒尾三枚长雄蕊端部的独立紫花药", blue, tip, [0.0012, 0.004, 0.0012])); }
   const a = heading * Math.PI / 180, direction: Triple = [Math.cos(a), 0.25, Math.sin(a)];
   return [orientFlower(combineMeshes("多花麒尾保留真实内腔及不等长六被的完整花", ochre, body), root, direction), orientFlower(combineMeshes("多花麒尾背花被片下完整弧伸的三雄蕊", cream, stamens), root, direction), orientFlower(combineMeshes("多花麒尾三枚独立末端紫花药", blue, anthers), root, direction)];

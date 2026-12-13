@@ -12,7 +12,7 @@
 </template>
 
 <script lang="ts">
-// ACT: 工作区视频可能只有原片。分页和可见性筛选后，最多同时读取两份，画布已打开的文件共用宿主 URL。
+// 工作区视频可能只有原片。分页和可见性筛选后，最多同时读取两份，画布已打开的文件共用宿主 URL。
 const previewLanes = [Promise.resolve(), Promise.resolve()];
 function queueRead(read: () => Promise<void>) {
   const task = previewLanes.shift()!.then(read);

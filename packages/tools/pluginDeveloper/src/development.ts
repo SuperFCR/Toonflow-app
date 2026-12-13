@@ -72,7 +72,7 @@ export async function develop(directory: string, input: unknown, host: PluginDev
     const artifact = await projectFile(join("build", fileName));
     await mkdir(dirname(artifact), { recursive: true });
     await writeAtomic(artifact, bytes);
-    // ACT: 仅保留最近 64 个项目的构建记录；重启或被淘汰后须重新构建。
+    // 仅保留最近 64 个项目的构建记录；重启或被淘汰后须重新构建。
     if (receipts.size >= 64) receipts.delete(receipts.keys().next().value!);
     const { type, name, displayName, description } = manifest;
     receipts.set(key, { type, name, displayName, description, version, fileName, hash: createHash("sha256").update(bytes).digest("hex") });
@@ -122,7 +122,7 @@ async function compileProject(projectFile: (path: string) => Promise<string>, ma
 function runBuild(sdkDirectory: string, request: { root: string; outDir: string; manifest: PluginManifest }, signal?: AbortSignal) {
   return new Promise<void>((resolveBuild, reject) => {
     let inputError: Error | undefined;
-    // ACT: 独立进程用于超时和取消，不作为操作系统安全沙箱；构建只加载开发套件的固定配置。
+    // 独立进程用于超时和取消，不作为操作系统安全沙箱；构建只加载开发套件的固定配置。
     const child = execFile(process.execPath, ["--no-install", "--no-macros", "--no-env-file", join(sdkDirectory, "pluginBuild.js")], {
       cwd: sdkDirectory, windowsHide: true, encoding: "utf8", signal, killSignal: "SIGKILL", timeout: 90000, maxBuffer: 1024 * 1024,
       env: { NODE_ENV: "production", PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, TEMP: process.env.TEMP, TMP: process.env.TMP, TMPDIR: process.env.TMPDIR },

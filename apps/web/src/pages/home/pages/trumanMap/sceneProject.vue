@@ -1,5 +1,5 @@
 <template>
-  <!-- ACT: TrumanMap 是画布节点插件：这里只给它搭一个看不见的单节点画布和宿主能力，编辑器自己全屏弹出；退出后整块卸载。 -->
+  <!-- TrumanMap 是画布节点插件：这里只给它搭一个看不见的单节点画布和宿主能力，编辑器自己全屏弹出；退出后整块卸载。 -->
   <div class="sceneProject" inert aria-hidden="true">
     <vue-flow v-if="nodes" :id="flowId" :nodes="nodes" :nodeTypes="nodeTypes" :nodesDraggable="false" :nodesConnectable="false" :elementsSelectable="false" :deleteKeyCode="null" />
   </div>
@@ -179,7 +179,7 @@ async function focusShot(focus: SceneFocus) {
 async function sendRequest(request: SceneRequest, target: ReturnType<typeof useWorkspaceFiles>) {
   const tools = getNodeTools();
   const call = (name: string, args: Record<string, unknown>) => tools.call({ nodeId: nodeId.value, name: `node:${name}`, args }, lifetime.signal);
-  // ACT: 节点函数在节点组件 setup 时注册，挂载时机由 Vue Flow 决定，这里轮询最多 10 秒。
+  // 节点函数在节点组件 setup 时注册，挂载时机由 Vue Flow 决定，这里轮询最多 10 秒。
   for (let tries = 0; !tools.list([nodeId.value], ["node:editorAgentChat"]).next().value; tries++) {
     lifetime.signal.throwIfAborted();
     if (tries >= 200) throw new Error("TrumanMap 插件版本过旧，不支持自动发送描述，请更新插件后重试");

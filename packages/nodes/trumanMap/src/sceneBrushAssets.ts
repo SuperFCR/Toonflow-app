@@ -122,7 +122,7 @@ function pathFrames(points: Vector3Value[]) {
     if (normal.lengthSq() < 0.000001) normal.set(-after.z, 0, after.x);
     normal.normalize();
     const divisor = Math.abs(normal.dot(new Vector3(-after.z, 0, after.x)));
-    // ACT: 最多64个截面，miter限制为半宽的2倍，尖锐回折不产生无限延伸。
+    // 最多64个截面，miter限制为半宽的2倍，尖锐回折不产生无限延伸。
     return normal.multiplyScalar(Math.min(2, 1 / Math.max(0.01, divisor)));
   });
 }
@@ -355,7 +355,7 @@ function makeWall(style: string, points: Vector3Value[], width: number, height: 
   const themed = makeThemeWall(style, points, width, height);
   if (themed) return themed;
   const sample = pathSampler(points);
-  // ACT: 连续墙身与横梁保留全部截面；只限制装饰的全程采样密度，不截断主体，最多117个部件。
+  // 连续墙身与横梁保留全部截面；只限制装饰的全程采样密度，不截断主体，最多117个部件。
   const parts: BrushPart[] = [];
   const masonry: Record<string, { colors: string[]; rows: number; mortar: string }> = {
     brick: { colors: ["#ad806b", "#b98b76", "#a57865", "#b18470"], rows: 6, mortar: "#c7b9a2" },
@@ -608,7 +608,7 @@ function makePaving(style: string, points: Vector3Value[], width: number, height
   const themed = makeThemePaving(style, points, width, height);
   if (themed) return themed;
   const sample = pathSampler(points);
-  // ACT: 所有路面有完整连续基面；细石、砖缝和铺板按全长均匀采样，始终保留64截面且不裁切末端。
+  // 所有路面有完整连续基面；细石、砖缝和铺板按全长均匀采样，始终保留64截面且不裁切末端。
   const colors: Record<string, string> = { flagstone: "#93998f", brick: "#9b735e", gravel: "#96917f", street: "#49504f", fourLane: "#48504f", dividedRoad: "#49504f", oneLane: "#515855", cycleway: "#8f6054", sidewalk: "#c0c0ad", tactileSidewalk: "#b7baab", parkPath: "#b6a888", steppingStone: "#a4a88c", dirt: "#a2906b", sand: "#c8b890", cobble: "#8e9487", herringbone: "#b68d72", granite: "#b2b7ab", slate: "#778681", terracotta: "#b58466", boardwalk: "#8f8163", sleeper: "#9c967e" };
   const parts = [ribbon("连续铺装基面", points, width, height, colors[style]!)];
   const road = ["street", "fourLane", "dividedRoad", "oneLane", "cycleway"].includes(style);
@@ -720,7 +720,7 @@ export function createPathBrushObject(mode: "wall" | "paving", style: string, wo
   const curve = new CatmullRomCurve3(worldPoints.map(point => new Vector3(point.x, 0, point.z)), false, "centripetal");
   const length = curve.getLength();
   if (length < 0.15) return;
-  // ACT: 截面间距最多1米，每笔最多64截面，沿用现有模型顶点预算。
+  // 截面间距最多1米，每笔最多64截面，沿用现有模型顶点预算。
   const count = Math.min(63, Math.max(2, Math.ceil(length / Math.max(0.5, Math.min(1, width * 0.2)))));
   const points = curve.getSpacedPoints(count);
   const center = new Box3().setFromPoints(points).getCenter(new Vector3());

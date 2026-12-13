@@ -43,7 +43,7 @@ export function createSandboxContext({ files, resolvePath }: Pick<ToolContext, "
         files: initialFiles,
         exports: (request.exports ?? []).map(file => file.path),
       };
-      // ACT: Bun 无法可靠终止正在运行 CPython WASM 的线程，用独立进程兜底超时和取消。
+      // Bun 无法可靠终止正在运行 CPython WASM 的线程，用独立进程兜底超时和取消。
       const entry = new URL(import.meta.url.endsWith(".ts") ? "./sandboxProcess.ts" : "./sandboxProcess.js", import.meta.url);
       const output = await new Promise<string>((resolve, reject) => {
         let inputError: Error | undefined;

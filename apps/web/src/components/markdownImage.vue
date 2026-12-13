@@ -11,7 +11,7 @@
 
 <script lang="ts">
 type ImageSize = { width: number; height: number };
-// ACT: 仅保留最近 512 张图片的自然尺寸；淘汰后首次显示仍由图片加载确定高度，不保留 Blob。
+// 仅保留最近 512 张图片的自然尺寸；淘汰后首次显示仍由图片加载确定高度，不保留 Blob。
 const imageSizes = new Map<string, ImageSize>();
 </script>
 
@@ -36,7 +36,7 @@ const resolvedNode = computed(() => workspaceImage.value
 const { parsedNodes, provideContext, imageOptions } = useContext();
 const pendingSize = computed(() => !imageLoaded.value && !error.value && !props.image.node.loading ? imageSize.value : undefined);
 const caption = computed(() => imageOptions.value?.caption === false ? "" : String(props.image.node.title ?? props.image.node.alt ?? ""));
-// ACT: 落盘图片按单张预览；多图切换需集中维护解析后的地址，避免重新请求原网址或相对路径。
+// 落盘图片按单张预览；多图切换需集中维护解析后的地址，避免重新请求原网址或相对路径。
 provideContext({ parsedNodes: computed(() => workspaceImage.value ? [resolvedNode.value] : parsedNodes.value) });
 
 function handleLoad(event: Event) {

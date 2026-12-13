@@ -3,7 +3,7 @@ import { shallowReactive, type Component } from "vue";
 import * as vueRuntime from "vue";
 import * as vueFlowRuntime from "@vue-flow/core";
 import * as elementPlusRuntime from "element-plus";
-// ACT: 节点拿到的是完整 element-plus 运行时，宿主却只按需加载自己用到的组件样式（如滑块样式只在打开界面设置后才有），
+// 节点拿到的是完整 element-plus 运行时，宿主却只按需加载自己用到的组件样式（如滑块样式只在打开界面设置后才有），
 // 节点里的滑块、开关等会不可见；这里随共享运行时加载完整样式。宿主覆盖写在 html:root 下，优先级更高，不受加载顺序影响。
 import "element-plus/theme-chalk/index.css";
 import * as threeRuntime from "three";
@@ -37,7 +37,7 @@ export function loadNodeComponent(name: string, url: string, force = false): Pro
     return Promise.resolve(cached);
   }
   components.delete(name);
-  // ACT: 同名节点只加载一份脚本，所有画布共享进行中的重载，避免互相清除全局导出。
+  // 同名节点只加载一份脚本，所有画布共享进行中的重载，避免互相清除全局导出。
   const request = (async () => {
     const scriptUrl = force ? `${url}${url.includes("?") ? "&" : "?"}reload=${crypto.randomUUID()}` : url;
     const response = await fetch(scriptUrl);

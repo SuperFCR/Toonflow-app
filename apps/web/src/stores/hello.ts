@@ -14,7 +14,7 @@ export const useHelloStore = defineStore("hello", () => {
     try {
       previouslyCompleted = JSON.parse(cached ?? "null")?.completed === true;
     } catch {
-      // ACT: 旧缓存不可读时仍可从已配置的模型恢复。
+      // 旧缓存不可读时仍可从已配置的模型恢复。
     }
     if (previouslyCompleted || customProviders.value.some(provider => typeof provider.apiKey === "string" && provider.apiKey.trim() && provider.models.length))
       await complete();

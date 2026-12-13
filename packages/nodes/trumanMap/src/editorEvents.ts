@@ -3,7 +3,7 @@ import { sceneAtmosphereSchema, sceneLightingSchema, sceneTimeSchema, sceneWeath
 import type { SceneDocument } from "./sceneDocument";
 import { exportItemKeys } from "./exportBundle";
 
-// ACT: 编辑器界面里用户能做的每一件事，都作为一个节点函数（nodeTools）给画布上的外部总 Agent：
+// 编辑器界面里用户能做的每一件事，都作为一个节点函数（nodeTools）给画布上的外部总 Agent：
 // 打开/保存/关闭、读状态、截图、撤销重做、面板、选中、物体与素材、布景、时间天气、播放、机位镜头、演绎、一键分镜、剧本预演、导出、内置 Agent 对话。
 // 参数全用名字和中文词（物体名、机位名、第N镜），弱模型也能直接用；坐标、ID 可选。
 // 这些操作像用户在编辑器里点一样立即生效、可撤销；要先私下打草稿、核验后再采用的大改动仍走 worldBegin → … → worldApply。

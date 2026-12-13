@@ -53,7 +53,7 @@ function riftia(): ModelPart[] {
     meshBatches(parts, "成对层叠而不作放射取食扇的红鳃片", coral, lamellae, 16);
     meshBatches(parts, "巨型管虫鳃冠与鳃片相连的小羽", coral, pinnules, 64);
   }
-  // ACT: 成虫没有口、肠和肛门；外露部分是交换气体的鳃冠，不增加取食口或眼睛。
+  // 成虫没有口、肠和肛门；外露部分是交换气体的鳃冠，不增加取食口或眼睛。
   return parts;
 }
 

@@ -43,7 +43,7 @@ export function useNodeGeneration(outputs: Readonly<Ref<NodeOutputs>>, cancel: (
   const { findNode } = useVueFlow();
   const getPersistence = useNodePersistence();
   const confirmMediaCost = inject<ConfirmMediaCost | undefined>("confirmMediaCost", undefined);
-  // ACT: 单任务仍保存为对象；批量任务（如多段重拍）保存为数组，整批一起成功、失败或取消。
+  // 单任务仍保存为对象；批量任务（如多段重拍）保存为数组，整批一起成功、失败或取消。
   const savedData = computed(() => node.data as { mediaTask?: NodeGenerationTask | NodeGenerationTask[] });
   const savedTasks = () => [savedData.value.mediaTask ?? []].flat();
   const lifetime = new AbortController();
@@ -84,7 +84,7 @@ export function useNodeGeneration(outputs: Readonly<Ref<NodeOutputs>>, cancel: (
   });
 
   function isPending(task: NodeGenerationTask) {
-    // ACT: applied 仅在成功后释放任务；替换输出不能放弃仍可能已接单的任务。
+    // applied 仅在成功后释放任务；替换输出不能放弃仍可能已接单的任务。
     return task.state !== "failed" && task.state !== "cancelled" && (task.state !== "succeeded" || !task.applied);
   }
 
@@ -98,7 +98,7 @@ export function useNodeGeneration(outputs: Readonly<Ref<NodeOutputs>>, cancel: (
       && ["image", "video", "audio"].includes(task.mediaType);
   }
 
-  // ACT: 失败即终态，节点回到可发送状态；卸载或画布已关闭时保留任务，重新打开后按 ID 复查。批量中其余未完成任务一并结束。
+  // 失败即终态，节点回到可发送状态；卸载或画布已关闭时保留任务，重新打开后按 ID 复查。批量中其余未完成任务一并结束。
   async function release() {
     const tasks = savedTasks().filter(isPending);
     const context = getPersistence?.();
@@ -303,7 +303,7 @@ export function useNodeGeneration(outputs: Readonly<Ref<NodeOutputs>>, cancel: (
       const context = getPersistence?.();
       if (options && tasks.length && needsRecovery()) {
         if (!context) throw new Error("工作区已变化，无法取消此节点任务");
-        // ACT: 项目移动后的旧任务仅在当前节点放弃，不请求原目录的后台任务。
+        // 项目移动后的旧任务仅在当前节点放弃，不请求原目录的后台任务。
         await Promise.all(tasks.filter(task => task.directory === context.directory).map(task => options.ai.cancelMedia(task.directory, task.taskId)));
         const current = getPersistence?.();
         if (savedTasks()[0]?.taskId === tasks[0]!.taskId && current?.directory === context.directory && findNode(id) === node) {

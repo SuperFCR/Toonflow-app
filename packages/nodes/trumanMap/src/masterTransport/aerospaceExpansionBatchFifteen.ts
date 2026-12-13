@@ -40,7 +40,7 @@ export const aerospaceExpansionBatchFifteen: TransportDefinition[] = [
       const a = index * Math.PI / 6, b = (index + 1) * Math.PI / 6, x = Math.cos(a) * 6, z = Math.sin(a) * 6, nextX = Math.cos(b) * 6, nextZ = Math.sin(b) * 6;
       parts.push(strut("可展环桁上边的连续周向承力杆", [x, 3.8, z], [nextX, 3.8, nextZ], 0.065), strut("可展环桁下边的连续周向承力杆", [x, 2.5, z], [nextX, 2.5, nextZ], 0.065), strut("可展环桁每个周向节间的第一根剪式斜杆", [x, 2.5, z], [nextX, 3.8, nextZ], 0.055), strut("可展环桁每个周向节间交叉连接的第二根斜杆", [x, 3.8, z], [nextX, 2.5, nextZ], 0.055));
     }
-    // ACT: 以米级开孔网格表现张网结构，不模拟微米金属编织；每4条曲索合批，单mesh≤424顶点。
+    // 以米级开孔网格表现张网结构，不模拟微米金属编织；每4条曲索合批，单mesh≤424顶点。
     for (const base of [2.0, 0.7]) {
       const curves: ModelPart[] = [];
       for (let fixed = -5; fixed <= 5; fixed++) for (const axis of [0, 1]) {

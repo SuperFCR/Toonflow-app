@@ -131,7 +131,7 @@ export async function buildBrowser(root: string, sdkModules: string, manifest: P
     const actual = realpathSync(path);
     if (!isWithin(sdkModules, actual)) throw new Error("TypeScript 编译器必须位于内置 SDK 中");
     const ts = createRequire(join(dirname(sdkModules), "package.json"))(actual);
-    // ACT: Vue 只需配置中的模块解析选项，不做项目类型检查；不扫描 include 目录。
+    // Vue 只需配置中的模块解析选项，不做项目类型检查；不扫描 include 目录。
     return { ...ts, sys: { ...ts.sys, ...typeFiles, readDirectory: () => [] } };
   });
 

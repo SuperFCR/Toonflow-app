@@ -12,7 +12,7 @@ export default router.get("/", async (req, res) => {
   const { skills } = loadSkillsFromDir({ dir: skillsDirectory, source: "user" });
   const items = await Promise.all(skills.map(async (skill) => {
     const { frontmatter } = parseFrontmatter(await readFile(skill.filePath, "utf8"));
-    // ACT: 旧技能没有安装记录，用独占目录创建时间兜底，避免编辑 SKILL.md 后重新排序。
+    // 旧技能没有安装记录，用独占目录创建时间兜底，避免编辑 SKILL.md 后重新排序。
     const baseDir = dirname(skill.filePath);
     const info = await lstat(dirname(baseDir) === skillsDirectory ? baseDir : skill.filePath);
     const metadata = frontmatter.metadata && typeof frontmatter.metadata === "object" && !Array.isArray(frontmatter.metadata)

@@ -37,7 +37,7 @@ function typeFile(path: string) {
 }
 
 function validateStyle(source: string) {
-  // ACT: 工作区只提供无外部引用的普通 CSS。拒绝转义以免 CSS 标识符有多种等价写法。
+  // 工作区只提供无外部引用的普通 CSS。拒绝转义以免 CSS 标识符有多种等价写法。
   if (source.includes("\\") || /sourceMappingURL/i.test(source)
     || /@import\b|(?:url|image-set)\s*\(/i.test(source.replace(/\/\*[\s\S]*?\*\//g, ""))) {
     throw new Error("插件样式仅支持无文件引用和转义的 CSS；请在脚本中 import 资源后绑定到模板");

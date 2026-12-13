@@ -1,6 +1,6 @@
 import type { z } from "@code2verse/nodes-scaffold/runtime";
 
-// ACT: 工具参数不合规时给中文说明（字段路径+原因），不把zod的原始JSON抛给模型或显示给用户。
+// 工具参数不合规时给中文说明（字段路径+原因），不把zod的原始JSON抛给模型或显示给用户。
 export function describeToolArgsError(name: string, error: z.ZodError) {
   const issues = error.issues.slice(0, 6).map(issue => {
     const path = issue.path.length ? issue.path.join(".") : "参数";

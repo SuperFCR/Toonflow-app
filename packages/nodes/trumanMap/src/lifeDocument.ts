@@ -122,7 +122,7 @@ function validateLifeComposition(value: Partial<z.infer<typeof sceneLifeSettings
 
 export const sceneLifeSchema = sceneLifeSettingsSchema.superRefine(validateLifeComposition);
 export const lifePatchSchema = sceneLifeSettingsSchema.partial().superRefine((value, context) => {
-  // ACT: 部分更新缺少另一半配置时由合并后的完整 SceneLife 校验引用和人数。
+  // 部分更新缺少另一半配置时由合并后的完整 SceneLife 校验引用和人数。
   if ((value.groups || value.tracks) && value.scenarios) validateLifeComposition(value, context);
 }).refine(value => Object.keys(value).length > 0, "至少提供一个演绎设置");
 export type SceneNavigation = z.infer<typeof navigationSchema>;

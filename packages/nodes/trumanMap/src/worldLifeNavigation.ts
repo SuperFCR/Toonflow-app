@@ -57,7 +57,7 @@ function roadSegments(document: SceneDocument, settings: SceneLife) {
 
 export function buildLifeRoads(document: SceneDocument, settings: SceneLife, route?: readonly Vector3[]) {
   if (route) {
-    // ACT: 个体已有车道动线，按有序节点执行，不要求环境标记，也不将自交点合并为捷径。
+    // 个体已有车道动线，按有序节点执行，不要求环境标记，也不将自交点合并为捷径。
     const points: Vector3[] = [];
     for (const point of route) if (!points.length || point.distanceToSquared(points[points.length - 1]!) > 1e-8) points.push(point.clone());
     const nodes: LifeRoadNode[] = points.map(position => ({ position, outgoing: [] }));
@@ -79,7 +79,7 @@ export function buildLifeRoads(document: SceneDocument, settings: SceneLife, rou
     return { nodes, edges, truncated: false };
   }
   const allSegments = roadSegments(document, settings);
-  // ACT: 首版路网交点为 O(n²)，只分析活动半径内最多768段；更大路网改为空间分桶再拆段。
+  // 首版路网交点为 O(n²)，只分析活动半径内最多768段；更大路网改为空间分桶再拆段。
   const segments = allSegments.slice(0, 768);
   for (let first = 0; first < segments.length; first++) for (let second = first + 1; second < segments.length; second++) {
     const a = segments[first]!;
@@ -237,7 +237,7 @@ function buildLifeTerrainGeometry(document: SceneDocument, settings: SceneLife, 
     });
     if (points.every(point => point.x < settings.center.x - settings.radius) || points.every(point => point.x > settings.center.x + settings.radius)
       || points.every(point => point.z < settings.center.z - settings.radius) || points.every(point => point.z > settings.center.z + settings.radius)) return;
-    // ACT: 地面与水面沿渲染的同一三角岸线互补裁切；水域保留4厘米深度，32边形限定单组活动区。
+    // 地面与水面沿渲染的同一三角岸线互补裁切；水域保留4厘米深度，32边形限定单组活动区。
     if (wet) points = clipLifePolygon(points, point => surface === "water" ? point.depth - 0.04 : -point.depth - 0.005);
     points = clipLifeArea(points, settings);
     if (points.length < 3) return;
@@ -398,7 +398,7 @@ export function buildLifeNavMesh(document: SceneDocument, settings: SceneLife, g
     }
   }
   if (surface === "water" && !ground.length) return undefined;
-  // ACT: 精度由通行净空决定，不随世界半径变粗；分块栅格避免单张巨型高度场。
+  // 精度由通行净空决定，不随世界半径变粗；分块栅格避免单张巨型高度场。
   const cellSize = 0.1;
   const cellHeight = 0.05;
   const walkableRadiusVoxels = Math.ceil(profile.radius / cellSize - 1e-8);

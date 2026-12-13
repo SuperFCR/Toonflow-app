@@ -166,7 +166,7 @@ export const heritageFurnitureBatchTwoObjects: MasterPrototype[] = [
     const tilt = 23.5 * Math.PI / 180;
     for (const s of [-1, 1]) parts.push(rod("连接球体两极和子午圈的短转轴", [-Math.sin(tilt) * s * .315, .88 + Math.cos(tilt) * s * .315, 0], [-Math.sin(tilt) * s * .38, .88 + Math.cos(tilt) * s * .38, 0], .014));
     for (let i = 0; i < 3; i++) { const angle = i * Math.PI * 2 / 3; parts.push(rod("中柱下向三边展开的木足", [0, .25, 0], [Math.cos(angle) * .31, .025, Math.sin(angle) * .31], .05, material.wood)); }
-    // ACT: 陆块按12度网格概括轮廓，是陈设模型；不作为精确地图或国界数据。
+    // 陆块按12度网格概括轮廓，是陈设模型；不作为精确地图或国界数据。
     const continents: [number, number][][] = [
       [[-168, 70], [-130, 72], [-118, 62], [-60, 50], [-80, 25], [-100, 18], [-122, 48], [-148, 60]],
       [[-80, 12], [-50, 5], [-35, -10], [-54, -55], [-72, -41]],

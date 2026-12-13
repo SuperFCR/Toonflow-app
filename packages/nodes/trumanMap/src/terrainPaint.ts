@@ -25,7 +25,7 @@ function rememberTerrainPaint(paint: TerrainPaintRecord, cached: TerrainPaintCac
   validateTerrainPaintStyles(paint.styles);
   const maxId = paint.styles ? paint.styles.length - 1 : terrainSurfaceMaxId;
   for (let offset = 0; offset < cached.data.length; offset += 4) if (cached.data[offset]! > maxId || cached.data[offset + 1]! > maxId) throw new Error("地表绘图包含未知样式");
-  // ACT: 只保留最近一份已验证内容的不可变副本；新record命中后仍复制像素，绘制与撤销不能共享可变buffer。
+  // 只保留最近一份已验证内容的不可变副本；新record命中后仍复制像素，绘制与撤销不能共享可变buffer。
   lastValidatedPaint = { encoded: paint.data, segments: paint.segments, stylesKey: cached.stylesKey, data: cached.data.slice() };
 }
 function decodeTerrainPaint(paint: TerrainPaintRecord, stylesKey: string): TerrainPaintCache {
@@ -42,7 +42,7 @@ function decodeTerrainPaint(paint: TerrainPaintRecord, stylesKey: string): Terra
   const data = new Uint8Array(expected);
   let decoded = 0;
   let finished = false;
-  // ACT: 以512字节压缩块流式解压，超过固定RGBA预算立即终止；不能相信可伪造的gzip ISIZE后无界解压。
+  // 以512字节压缩块流式解压，超过固定RGBA预算立即终止；不能相信可伪造的gzip ISIZE后无界解压。
   const decoder = new Gunzip((chunk, final) => {
     if (decoded + chunk.length > expected) throw new Error("地表绘图解压数据超出上限");
     data.set(chunk, decoded);
@@ -160,7 +160,7 @@ export function paintTerrainSurface(terrain: SceneTerrain, position: { x: number
     else if (styleIndex === base) mix = oldOpacity * oldMix * (1 - alpha) / opacity;
     else if (styleIndex === top) mix = (oldOpacity * oldMix * (1 - alpha) + alpha) / opacity;
     else {
-      // ACT: 每像素最多两种覆盖材质；第三种以已有覆盖中的主导材质承接旧总覆盖率，再叠新材质，舍弃旧少数材质。
+      // 每像素最多两种覆盖材质；第三种以已有覆盖中的主导材质承接旧总覆盖率，再叠新材质，舍弃旧少数材质。
       base = oldMix >= 0.5 ? top : base;
       top = styleIndex;
       mix = alpha / opacity;

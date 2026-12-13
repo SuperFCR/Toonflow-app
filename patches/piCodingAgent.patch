@@ -210,7 +210,7 @@
  // Cut point detection
  // ============================================================================
  const ESTIMATED_IMAGE_CHARS = 4800;
-+// ACT: CJK text costs about one token per character, not chars/4. Count each CJK character as
++// CJK text costs about one token per character, not chars/4. Count each CJK character as
 +// four chars so compaction triggers and cut points stay accurate for Chinese sessions. Tokenizers
 +// range from about 0.6 to 1.5 tokens per CJK character; use a real tokenizer here if that is too coarse.
 +const cjkPattern = /[\u2E80-\u9FFF\uAC00-\uD7AF\uF900-\uFAFF\uFF00-\uFFEF]/g;

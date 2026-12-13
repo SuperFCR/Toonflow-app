@@ -145,7 +145,7 @@ const maxShots = 64;
 const minDragShot = 0.3;
 const zoomHint = markMessages("Ctrl / ⌘ + 滚轮缩放 · Shift + 滚轮横移");
 const maxFolders = 32;
-// ACT: 缩放从整天总览（约每像素百秒）到逐帧（每秒2400像素，1/24秒约100像素）；内容宽度上限按浏览器可承受的DOM宽度给。
+// 缩放从整天总览（约每像素百秒）到逐帧（每秒2400像素，1/24秒约100像素）；内容宽度上限按浏览器可承受的DOM宽度给。
 const minZoom = 0.01, maxZoom = 2400;
 const frameSeconds = 1 / 24;
 const tickSteps: [number, number][] = [[1 / 24, 1 / 120], [0.1, 1 / 48], [0.25, 1 / 24], [0.5, 0.1], [1, 0.2], [2, 0.5], [5, 1], [10, 2], [15, 5], [30, 5], [60, 10], [120, 30], [300, 60], [600, 120], [900, 300], [1800, 300], [3600, 600], [7200, 1800], [21600, 3600], [43200, 7200], [86400, 14400]];
@@ -218,7 +218,7 @@ watch(() => props.tracks, tracks => {
     if (!previous || previous.startAt !== track.startAt) firstSeen.set(track.id, { time: Number.isFinite(props.worldSeconds) ? props.worldSeconds : initialTime, startAt: track.startAt });
   }
 }, { immediate: true });
-// ACT: 选中镜头段时宿主会定位播放头并提交文档，cameras随之换成新数组；只有拖动中的机位或镜头段真的没了才中断拖动。
+// 选中镜头段时宿主会定位播放头并提交文档，cameras随之换成新数组；只有拖动中的机位或镜头段真的没了才中断拖动。
 watch(() => props.cameras, cameras => {
   const current = shotDrag.value;
   if (!current) return;
@@ -290,7 +290,7 @@ function makeRow(track: PerformanceTrack, start: number): TrackRow {
   const object = props.objects.find(object => object.id === track.objectId);
   const clips = object ? getPerformanceClips(track, object) : [];
   const blocks: Block[] = clips.map((clip, index) => ({ index, offset: clip.trigger ? clipStart(track, clip) - start : clip.start, seconds: getPerformanceClipDuration(clip), label: clip.name, approximate: !!clip.trigger || !track.clips && clip.kind === "move", clip }));
-  // ACT: 时间轴纵深感来自路径点；按move片段边界生成可拖动锚点，与场景里的锚点一一对应。
+  // 时间轴纵深感来自路径点；按move片段边界生成可拖动锚点，与场景里的锚点一一对应。
   // 片段式动线（Agent或剪辑生成）同样按路线点的到达时刻给锚点，和场景里的路径点一一对应。
   const anchors: Anchor[] = track.clips ? (track.controller === "object" ? [] : getClipRouteTiming(track.clips).arrivals.map((offset, index) => ({ index, offset, teleport: false })))
     : getPerformancePointOffsets(clips, track.points.length).map((offset, index) => ({ index, offset, teleport: !!track.teleports?.includes(index) }));
@@ -303,7 +303,7 @@ function makeCameraRow(camera: SceneCamera): CameraRow {
 const cameraMap = computed(() => new Map((props.cameras ?? []).map(camera => [camera.id, camera])));
 const cameraCount = computed(() => props.cameras?.length ?? 0);
 const trackRows = computed(() => props.tracks.map(track => makeRow(track, trackStart(track))));
-// ACT: 面板高度可拖上沿调整（双击恢复默认），宿主保存；行区跟着变高变矮。
+// 面板高度可拖上沿调整（双击恢复默认），宿主保存；行区跟着变高变矮。
 const defaultHeight = 214;
 const panelHeight = computed(() => Math.round(Math.min(Math.max(props.height ?? defaultHeight, 120), Math.max(160, window.innerHeight * 0.8))));
 const resizeDrag = shallowRef<{ pointer: number; y: number; height: number }>();
@@ -356,7 +356,7 @@ const programRow = computed<ProgramRow | undefined>(() => {
   if (!cameras.length) return undefined;
   return { kind: "program", key: "program", id: "program", name: "成片", color: "var(--el-color-danger)", cuts: (() => { const segments = getProgramSegments(cameras, filmLength.value); const numbers = numberProgramSegments(cameras, segments); const routes = new Map(props.tracks.filter(track => track.enabled !== false).map(track => { const object = props.objects.find(item => item.id === track.objectId); return [track.objectId, [...(object ? [{ x: object.position.x, z: object.position.z }] : []), ...track.points.map(point => ({ x: point[0]!, z: point[2]! }))]] as const; })); const crossings = new Set(findAxisCrossings(props.objects, cameras, segments.map((segment, index) => ({ ...segment, number: numbers[index]! })), routes)); return segments.map((segment, index) => ({ ...segment, number: numbers[index]!, crossesAxis: crossings.has(numbers[index]!), ...(camera => { const shots = camera?.shots?.filter(item => item.end > segment.start + 0.001 && item.start < segment.end - 0.001) ?? []; const overrun = Math.max(0, ...shots.map(shot => lineOverrun({ start: shot.start, end: shot.end, shot }) ?? 0)); return { overrun: overrun || undefined, note: shots.find(shot => shot.note)?.note }; })(cameraMap.value.get(segment.cameraId)), name: cameraMap.value.get(segment.cameraId)?.name ?? "", color: performanceColor("camera:" + segment.cameraId) })); })() };
 });
-// ACT: 行的顺序：成片 → 各分组（组头 + 展开时的成员）→ 未分组的机位 → 未分组的动线；组内保持加入分组的先后。
+// 行的顺序：成片 → 各分组（组头 + 展开时的成员）→ 未分组的机位 → 未分组的动线；组内保持加入分组的先后。
 const baseRows = computed<Row[]>(() => {
   const cameraRows = (props.cameras ?? []).map(makeCameraRow);
   const all = new Map<string, TrackRow | CameraRow>([...cameraRows, ...trackRows.value].map(row => [row.key, row]));
@@ -406,7 +406,7 @@ const filmLength = computed(() => Math.max(0, playbackRange.value.end - playback
 const filmNow = computed(() => clampSeek(playhead.value) - filmStart.value);
 const totalLabel = computed(() => clock(Math.max(0, Math.ceil(filmLength.value - 0.05))));
 const origin = computed(() => Math.floor(Math.min(filmStart.value, ...trackRows.value.map(row => row.start))) - 1);
-// ACT: 空时间轴（只等着加机位）也至少铺开minFilmSeconds秒，宽度不会塌成0或NaN。
+// 空时间轴（只等着加机位）也至少铺开minFilmSeconds秒，宽度不会塌成0或NaN。
 const span = computed(() => Math.max(filmStart.value + Math.max(minFilmSeconds, filmLength.value), ...trackRows.value.map(row => row.start + row.length)) - origin.value + 4);
 const maxScale = computed(() => Math.min(maxZoom, 8000000 / span.value));
 const scale = computed(() => Math.min(zoom.value, maxScale.value));
@@ -437,7 +437,7 @@ const rows = computed<Row[]>(() => baseRows.value.map(row => {
   return makeRow({ ...current.row.track, ...patch }, patch.startAt === undefined ? row.start : schedule(patch.startAt, now));
 }));
 const firstRow = computed(() => Math.max(0, Math.floor((scrollY.value - 26) / 34) - 1));
-// ACT: 只渲染看得见的行；行数按行区实际高度算（面板可拖高），多留两行余量，否则下面的动线行会不显示。
+// 只渲染看得见的行；行数按行区实际高度算（面板可拖高），多留两行余量，否则下面的动线行会不显示。
 const visibleRows = computed(() => rows.value.slice(firstRow.value, firstRow.value + Math.ceil(viewportHeight.value / 34) + 3));
 const tickStep = computed(() => tickSteps.find(([step]) => step * scale.value >= 56) ?? [21600, 3600]);
 const minorStep = computed(() => { const size = tickStep.value[1] * scale.value; return size >= 6 ? size : 0; });
@@ -484,7 +484,7 @@ function liveSeconds() {
   const value = props.running && props.clock ? props.clock() : props.worldSeconds;
   return Number.isFinite(value) ? value : props.worldSeconds;
 }
-// ACT: 播放头和已播时间直接写DOM：播放时每帧读一次精确时钟，组件本身只随粗粒度的worldSeconds重渲染。
+// 播放头和已播时间直接写DOM：播放时每帧读一次精确时钟，组件本身只随粗粒度的worldSeconds重渲染。
 function paint() {
   const seconds = clampSeek(liveSeconds());
   const line = needle.value;
@@ -654,7 +654,7 @@ function renameFolder(id: string, name: string) {
   const value = name.trim().slice(0, 40);
   if (value) writeFolders(folderList.value.map(folder => folder.id === id ? { ...folder, name: value } : folder));
 }
-// ACT: 归组用原生拖放：把轨道名拖到组头放进该组，拖到组里的成员上也进同一组，拖到未分组的轨道上就移出分组。
+// 归组用原生拖放：把轨道名拖到组头放进该组，拖到组里的成员上也进同一组，拖到未分组的轨道上就移出分组。
 function dragRow(event: DragEvent, row: Row) {
   if (props.disabled || row.kind === "folder" || row.kind === "program" || !event.dataTransfer) return;
   event.dataTransfer.setData("text/x-timeline-row", row.key);
@@ -729,7 +729,7 @@ function laneTime(clientX: number) {
   const area = scroll.value;
   return area ? origin.value + (clientX - area.getBoundingClientRect().left + area.scrollLeft - 150) / scale.value - filmStart.value : 0;
 }
-// ACT: 在机位轨道空白处拖动框出一段时间就是新镜头段；单击只选中机位并把播放头放到那一刻。
+// 在机位轨道空白处拖动框出一段时间就是新镜头段；单击只选中机位并把播放头放到那一刻。
 function beginLane(event: PointerEvent, row: CameraRow) {
   if (props.disabled || event.button !== 0 || !event.isPrimary || interacting.value) return;
   if (event.shiftKey || event.ctrlKey || event.metaKey) { beginMarquee(event); return; }
@@ -827,7 +827,7 @@ function beginSeek(event: PointerEvent) {
   root.value?.setPointerCapture(event.pointerId);
   emit("seek", position, "start");
 }
-// ACT: 剪辑操作：空白处拖动是框选（机位轨道上按住Shift，因为那里直接拖是框出新镜头段）；Ctrl/Shift点选加减；拖动选中的任一块整组一起移动；
+// 剪辑操作：空白处拖动是框选（机位轨道上按住Shift，因为那里直接拖是框出新镜头段）；Ctrl/Shift点选加减；拖动选中的任一块整组一起移动；
 // 切割工具下点镜头段或片段就在那里切开，Ctrl+B在播放头处切开所选。中键拖动平移时间轴。
 const tool = ref<"select" | "razor">("select");
 const picked = ref<Set<string>>(new Set());
@@ -1304,7 +1304,7 @@ function removeRow(event: KeyboardEvent, row: Row) {
     .timelineRow .shotBlock .grip { width: min(14px, 30%); opacity: 1; }
   }
 }
-// ACT: 时间轴宽度跟着窗口70%走，按自身宽度而不是视口宽度收起次要元素：先藏文字标签，再藏小数和分隔线，最后藏缩放。
+// 时间轴宽度跟着窗口70%走，按自身宽度而不是视口宽度收起次要元素：先藏文字标签，再藏小数和分隔线，最后藏缩放。
 @container performanceTimeline (max-width: 720px) { .performanceTimeline .toolLabel { display: none; } }
 @container performanceTimeline (max-width: 440px) { .performanceTimeline .timeReadout .fraction, .performanceTimeline .headerDivider { display: none; } .performanceTimeline .timelineHeader { gap: 4px; padding: 0 4px; } }
 @container performanceTimeline (max-width: 360px) { .performanceTimeline .zoomGroup { display: none; } .performanceTimeline .collapseAction { margin-inline-start: auto; } }

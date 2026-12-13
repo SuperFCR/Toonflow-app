@@ -46,7 +46,7 @@ function protectHtmlCode(text: string) {
       copied = to;
     }
   }
-  // ACT: 只保护顶层 HTML token 内开始的 pre；代码围栏及引用代码中的字面 HTML 不参与转换。
+  // 只保护顶层 HTML token 内开始的 pre；代码围栏及引用代码中的字面 HTML 不参与转换。
   return segments.length ? segments.join("") + source.slice(copied) : text;
 }
 
@@ -81,7 +81,7 @@ export function captureSourceBlocks(text: string, keys: string[]): SourceBlocks 
 }
 
 // 只替换首尾都未变化的块之间的区段；被替换的第一个块沿用原有间隔，新增块用空行分隔。
-// ACT: 按最长公共前后缀比对，一次会话里相隔很远的两处修改之间的块也会重新序列化；需要更精细时再改为逐块 LCS 对齐。
+// 按最长公共前后缀比对，一次会话里相隔很远的两处修改之间的块也会重新序列化；需要更精细时再改为逐块 LCS 对齐。
 export function mergeSourceBlocks({ leading, trailing, blocks }: SourceBlocks, keys: string[]): SourceBlocks {
   let start = 0;
   while (start < blocks.length && start < keys.length && blocks[start]!.key === keys[start]) start++;

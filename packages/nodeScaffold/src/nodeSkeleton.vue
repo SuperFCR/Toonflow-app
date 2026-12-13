@@ -284,7 +284,7 @@ function mountDocument(target: HTMLElement) {
   };
   const lease = Symbol();
   documentLease = lease;
-  // ACT: 只移动原节点的界面，保留画布中的运行实例和尺寸；同一节点仅允许一个文档显示位置。
+  // 只移动原节点的界面，保留画布中的运行实例和尺寸；同一节点仅允许一个文档显示位置。
   documentContext.targets.set(nodeId, target);
   return () => {
     if (documentLease !== lease) return;
@@ -494,7 +494,7 @@ function zoomCanvas(event: WheelEvent) {
 }
 
 const slotsHiddenByInteraction = ref(false);
-// ACT: 多选只操作节点；未选中的节点仍可通过 v-model 主动打开槽位。
+// 多选只操作节点；未选中的节点仍可通过 v-model 主动打开槽位。
 const slotsVisible = computed(() => !slotsHiddenByInteraction.value && (!node.selected || getSelectedNodes.value.length <= 1));
 onSelectionStart(() => {
   slotsHiddenByInteraction.value = true;
@@ -719,7 +719,7 @@ watch(
 </script>
 
 <style scoped>
-/* ACT: VueFlow 会把保存的 style 宽高写到外层；媒体节点的尺寸由比例决定，外层随内容自适应，避免为旧尺寸改写画布和撤销历史。 */
+/* VueFlow 会把保存的 style 宽高写到外层；媒体节点的尺寸由比例决定，外层随内容自适应，避免为旧尺寸改写画布和撤销历史。 */
 :global(.vue-flow__node:has(> .nodeSkeleton.mediaSized)) {
   width: auto !important;
   height: auto !important;

@@ -123,7 +123,7 @@ export function buildLifePlanningContext(document: SceneDocument, measured: { ob
         const point = grid[index];
         if (!point || point.surface !== "ground" || !unobstructed(point)) continue;
         let dryBuffer = true;
-        // ACT: 固定地形网格上保留一格干地缓冲；这里只筛表面候选，不构建或宣称完整路径可达。
+        // 固定地形网格上保留一格干地缓冲；这里只筛表面候选，不构建或宣称完整路径可达。
         for (let nearZ = -1; nearZ <= 1; nearZ++) for (let nearX = -1; nearX <= 1; nearX++) {
           if (grid[(z + nearZ) * width + x + nearX]?.surface !== "ground") dryBuffer = false;
         }

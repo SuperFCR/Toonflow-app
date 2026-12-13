@@ -289,7 +289,7 @@ function moveEntry(entry: MenuEntry, parentId: string, index: number) {
   saveMenu();
 }
 
-// ACT: 触屏不能依赖原生拖放，只补同级上移、下移；移入或移出子菜单仍用拖动，后续可加「移到…」目标选择。
+// 触屏不能依赖原生拖放，只补同级上移、下移；移入或移出子菜单仍用拖动，后续可加「移到…」目标选择。
 function shiftItem(item: NodeMenuItem, offset: -1 | 1) {
   const entry = menuEntries.value.find(entry => entry.item.id === item.id);
   const index = entry ? entry.index + (offset > 0 ? 2 : -1) : -1;

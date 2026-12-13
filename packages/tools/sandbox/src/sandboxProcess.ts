@@ -77,7 +77,7 @@ try {
       console.error(error.message);
       process.exit(1);
     }
-    // ACT: Bun 下 Python worker 可能未自行退出；结果发送完成后结束整个沙盒进程。
+    // Bun 下 Python worker 可能未自行退出；结果发送完成后结束整个沙盒进程。
     process.exit(0);
   });
 } catch (error) {

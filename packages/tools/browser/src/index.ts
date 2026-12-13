@@ -17,7 +17,7 @@ for (const { parameters } of actionParameters) {
     }
   }
 }
-// ACT: 保留供应商兼容的平铺对象；按操作的字段约束由同一协议生成说明，并在执行前严格校验。
+// 保留供应商兼容的平铺对象；按操作的字段约束由同一协议生成说明，并在执行前严格校验。
 const parameters = {
   type: "object",
   properties: {

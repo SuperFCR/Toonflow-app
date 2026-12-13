@@ -100,7 +100,7 @@ export function createExtConfig(config: ExtMetadata, configUrl: string) {
     define: { "process.env.NODE_ENV": JSON.stringify("production") },
     build: {
       outDir,
-      // ACT: 多个扩展共享目录，构建单包时保留其他扩展产物。
+      // 多个扩展共享目录，构建单包时保留其他扩展产物。
       emptyOutDir: false,
       assetsInlineLimit: Number.MAX_SAFE_INTEGER,
       cssCodeSplit: false,

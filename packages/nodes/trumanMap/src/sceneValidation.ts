@@ -9,7 +9,7 @@ import { terrainSurfaceMaxId } from "./terrainSurfaces";
 import { terrainPaintMaxEncodedLength, validateTerrainPaint } from "./terrainPaint";
 import { validatePerformanceReferences } from "./performanceDocument";
 
-// ACT: 编辑器每次提交都整份校验文档；AI 模型顶点、地形网格动辄几 MB，却几乎每次都原样沿用上一份已校验的对象。
+// 编辑器每次提交都整份校验文档；AI 模型顶点、地形网格动辄几 MB，却几乎每次都原样沿用上一份已校验的对象。
 // 校验结果按对象记下，同一个对象再来直接放行（文档按快照替换，不原地改），新对象照常完整校验、报错路径不变。
 function reuseValidated<T extends z.ZodType>(schema: T) {
   const validated = new WeakSet<object>();

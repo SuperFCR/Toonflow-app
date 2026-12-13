@@ -742,7 +742,7 @@ async function sendMessage(source?: AgentMessage, command?: { prompt: string; go
   const handledCanvasCalls = new Set<string>();
   const pendingQuestions = new Map<string, string>();
   const notifiedQuestions = new Set<string>();
-  // ACT: 保留到本流结束，停止后才读到的缓冲调用也不能再执行。
+  // 保留到本流结束，停止后才读到的缓冲调用也不能再执行。
   const stoppedRunIds = new Set<string>();
   const canvasCalls = new Map<string, { controller: AbortController; runIds: string[]; promise: Promise<void> }>();
   let canvasError: Error | undefined;
@@ -914,7 +914,7 @@ async function sendMessage(source?: AgentMessage, command?: { prompt: string; go
     for (const call of canvasCalls.values()) call.controller.abort();
     await Promise.all([...canvasCalls.values()].map(call => call.promise));
     unlistenStop();
-    // ACT: Bun 的流断开事件可能不触发；主动结束仍在等待的提问，不依赖断开通知。
+    // Bun 的流断开事件可能不触发；主动结束仍在等待的提问，不依赖断开通知。
     for (const callId of pendingQuestions.values()) {
       void fetch("api/agent/answer", {
         method: "POST", headers: { "Accept-Language": locale.value, "Content-Type": "application/json", "x-code2verse-workspace": "1" },

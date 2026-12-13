@@ -21,7 +21,7 @@ const config = new conf<{ settings: Record<string, unknown>; pluginInstalledAt: 
 
 export function removeLegacySettings(settings: Record<string, unknown>) {
   let changed = false;
-  // ACT: 只清理已废弃字段，保留其他设置和插件配置。
+  // 只清理已废弃字段，保留其他设置和插件配置。
   for (const [record, key] of [
     [settings, "developerConfirmed"],
     [settings, "network"],
@@ -74,7 +74,7 @@ export function cleanNodeMenuSettings(settings: Record<string, unknown>) {
   const record = general as Record<string, unknown>;
   const installedTypes = new Set<string>();
   try {
-    // ACT: 仅扫描已安装文件名；禁用节点保留配置，菜单清理与同步存盘间不插入异步等待。
+    // 仅扫描已安装文件名；禁用节点保留配置，菜单清理与同步存盘间不插入异步等待。
     for (const file of readdirSync(resolve(configDirectory, "nodes"), { withFileTypes: true })) {
       if (file.isFile() && /^[a-z][a-zA-Z0-9]*\.umd\.js$/.test(file.name)) installedTypes.add(`remote-${file.name.slice(0, -7)}`);
     }
@@ -115,7 +115,7 @@ if (!config.get("mediaGenerationDisabledOnce", false)) {
       if ((error as NodeJS.ErrnoException).code !== "EEXIST" || !lstatSync(markerPath).isFile()) throw error;
     }
   }
-  // ACT: 只禁用升级前的旧安装一次；后续手动启用、重装和重启均保留用户选择。
+  // 只禁用升级前的旧安装一次；后续手动启用、重装和重启均保留用户选择。
   config.set("mediaGenerationDisabledOnce", true);
 }
 

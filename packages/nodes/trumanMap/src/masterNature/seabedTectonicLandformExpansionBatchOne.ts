@@ -32,7 +32,7 @@ function oceanicDetachmentOutcrop(): ModelPart[] {
 
 // https://doi.org/10.1029/2012GC004075
 // https://www2.whoi.edu/staff/jcanales/projects/seismicinvestigations/
-// ACT: 整个洋壳核杂岩为公里级；本件只复原300×220米可见拆离面露头段。
+// 整个洋壳核杂岩为公里级；本件只复原300×220米可见拆离面露头段。
 // 36米滑移条纹直接属于下盘地形，残余岩楔底面沿同一三角格接触，不以浮条装饰替代构造。
 export const seabedTectonicLandformExpansionBatchOneDesigns: MasterNatureDesign[] = [
   design("striatedOceanicDetachmentOutcrop", "条纹海底拆离面露头", "岩石", oceanicDetachmentOutcrop, ["Oceanic detachment fault outcrop", "低角滚转下盘", "沿滑移方向的真实沟纹", "残余上盘岩楔", "300米可见构造段"]),

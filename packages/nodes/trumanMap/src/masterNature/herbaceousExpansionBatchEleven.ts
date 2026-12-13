@@ -102,7 +102,7 @@ function goldenLeatherFern(): ModelPart[] {
       const t = 0.49 + node * 0.033 + (side < 0 ? 0.009 : 0), p = axisPosition(path, t), b = a + side * 1.1, span = 0.39 - node * 0.014, end: Triple = [p[0] + Math.cos(b) * span, p[1] + 0.037, p[2] + Math.sin(b) * span], width = 0.063 - node * 0.0016;
       leaves.push(flatLeaf("卤蕨全缘而先端钝圆的厚革质长圆羽片", p, end, width, "obovate", 0.0012));
       if (node < 9) continue;
-      // ACT: 微米级密孢子囊层以真实薄面表达，保留中央无囊中肋，不逐粒制造不可见囊体。
+      // 微米级密孢子囊层以真实薄面表达，保留中央无囊中肋，不逐粒制造不可见囊体。
       for (const outline of [left, right]) { const root: Triple = [p[0], p[1] - 0.00013, p[2]], distal: Triple = [end[0], end[1] - 0.00013, end[2]], patch = flatLeaf("卤蕨顶羽叶背遍布孢子囊且避开中肋的真实薄层", root, distal, width * 0.95, outline, 0.00025); patch.color = brown; felt.push(patch); }
     }
     const root = axisPosition(path, 0.965), tip = path[2]!;

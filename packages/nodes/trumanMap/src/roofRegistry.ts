@@ -1,6 +1,6 @@
 import type { ModelPart } from "./assetModelParts";
 
-// ACT: 屋面与墙体生成函数在这里登记尺寸，建筑生成后由 masterArchitecture/chineseDetailing 统一升级。
+// 屋面与墙体生成函数在这里登记尺寸，建筑生成后由 masterArchitecture/chineseDetailing 统一升级。
 // 无运行时导入，避免与 assetModelParts 等基础模块形成循环依赖。
 
 /** tiledRoof 生成的占位屋面（width ≤ depth，脊线沿 z）。 */

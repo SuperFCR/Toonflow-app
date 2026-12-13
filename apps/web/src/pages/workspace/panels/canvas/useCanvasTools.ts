@@ -34,7 +34,7 @@ export function useCanvasTools(options: {
   const getNodeTools = useNodeToolsContext();
   let nodeRevision = 0;
   let edgeRevision = 0;
-  // ACT: 同一实例的所有 Agent/MCP 上下文共用队列；不同画布各自执行，互不等待。
+  // 同一实例的所有 Agent/MCP 上下文共用队列；不同画布各自执行，互不等待。
   let callQueue = Promise.resolve();
   // 只跟踪列表结构，不深读节点 data；批量更新合并到同一 tick。
   watch(options.nodes, () => nodeRevision++);
@@ -102,7 +102,7 @@ export function useCanvasTools(options: {
           }
           if (redirected) return await redirected.call(request, signal);
           canvasSignal.throwIfAborted();
-          // ACT: 转写按音频时长运行，复用 ASR 的停滞与收尾超时，不套用画布操作的总时限。
+          // 转写按音频时长运行，复用 ASR 的停滞与收尾超时，不套用画布操作的总时限。
           callSignal = AbortSignal.any([workspaceSignal, ...(changesCanvas ? [] : [canvasSignal]), ...(request.name === "transcribeAudio" ? [] : [AbortSignal.timeout(request.name === "developPlugin" ? 360000 : 120000)]), ...(signal ? [signal] : [])]);
           callSignal.throwIfAborted();
           const executionSignal = callSignal;
@@ -283,7 +283,7 @@ export function useCanvasTools(options: {
             throw new Error(`连接无效：${connection.source} -> ${connection.target}，请检查端口方向、数据类型以及目标节点的连接规则`);
           }
           const id = crypto.randomUUID();
-          // ACT: 候选边只参与本批校验，全部通过后再一次提交画布。
+          // 候选边只参与本批校验，全部通过后再一次提交画布。
           edges.push({
             ...connection, id, type: "default", selected: false, data: {}, events: {}, sourceNode, targetNode,
             sourceX: sourceNode.computedPosition.x, sourceY: sourceNode.computedPosition.y,

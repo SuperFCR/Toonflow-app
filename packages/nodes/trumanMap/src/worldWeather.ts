@@ -25,7 +25,7 @@ function sampleWind(weather: SceneWeather | undefined, seconds: number) {
   const angle = (weather?.windDirection ?? 45) * Math.PI / 180;
   const speed = 38 * wind ** 1.35;
   const gust = wind ? 1 + 0.24 * Math.sin(time * 0.67) + 0.14 * Math.sin(time * 1.73 + 1.1) + 0.08 * Math.sin(time * 0.23 + 0.7) : 1;
-  // ACT: 阵风解析积分使位移的导数与瞬时风速一致，暂停、跳帧和观察采样不会积累误差。
+  // 阵风解析积分使位移的导数与瞬时风速一致，暂停、跳帧和观察采样不会积累误差。
   const distance = speed * (time + 0.24 * (1 - Math.cos(time * 0.67)) / 0.67
     + 0.14 * (Math.cos(1.1) - Math.cos(time * 1.73 + 1.1)) / 1.73
     + 0.08 * (Math.cos(0.7) - Math.cos(time * 0.23 + 0.7)) / 0.23);
@@ -108,7 +108,7 @@ export function getWeatherLighting(weather?: SceneWeather, time?: SceneTime): Sc
     const nightPosition = periodLighting.night.sunPosition;
     const nightDistance = Math.hypot(nightPosition.x, nightPosition.y, nightPosition.z);
     const fallback = { x: nightPosition.x / nightDistance, y: nightPosition.y / nightDistance, z: nightPosition.z / nightDistance };
-    // ACT: 主光沿用昼夜共用的创作设置；月亮落下时使用原夜景主光，避免真实天体位置把编辑场景关黑。
+    // 主光沿用昼夜共用的创作设置；月亮落下时使用原夜景主光，避免真实天体位置把编辑场景关黑。
     const direction = celestial.sunDirection.y > 0 ? celestial.sunDirection : celestial.moonDirection.y > 0 ? celestial.moonDirection : fallback;
     sunIntensity = base.sunIntensity;
     sunAzimuth = (Math.atan2(direction.z, direction.x) * 180 / Math.PI + 360) % 360;
@@ -216,7 +216,7 @@ export function createWorldWeather() {
   sky.frustumCulled = false;
   group.add(sky);
 
-  // ACT: 固定 26000 条 GPU 雨带分近、中、远体积；只更新 uniforms，不逐帧上传雨点数组。
+  // 固定 26000 条 GPU 雨带分近、中、远体积；只更新 uniforms，不逐帧上传雨点数组。
   const rainCount = 26000;
   const snowCount = 1800;
   const seeds = new Float32Array(rainCount * 4);
@@ -413,7 +413,7 @@ export function createWorldWeather() {
     const lightStorm = storm * baseLighting.weatherInfluence;
     const lightFog = strengths.fog * baseLighting.weatherInfluence;
     const lightDust = dust * baseLighting.weatherInfluence;
-    // ACT: 天气采用艺术化衰减与冷色散射近似，不模拟真实光谱；乘法保留手动强度为0时的关灯语义。
+    // 天气采用艺术化衰减与冷色散射近似，不模拟真实光谱；乘法保留手动强度为0时的关灯语义。
     lighting.sunIntensity *= (1 - lightOvercast * 0.78) * (1 - lightStorm * 0.55);
     lighting.sunColor = mixColor(lighting.sunColor, cycleColor(cycle, "#c1d2df", "#c1d2df", "#91a7c6"), lightOvercast * 0.14 + lightStorm * 0.22 + lightFog * 0.08);
     lighting.ambientIntensity *= (1 + lightOvercast * cycleNumber(cycle, 0.12, 0.12, 0.04) / period.ambientIntensity) * (1 - lightStorm * 0.28);

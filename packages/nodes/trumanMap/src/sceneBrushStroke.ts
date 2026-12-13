@@ -140,7 +140,7 @@ export function createSceneBrushStroke(options: BrushOptions) {
     options.invalidate();
   }
   function trimTemplates() {
-    // ACT: 活跃选集之外最多保留8个近期模板；关闭笔刷立即释放，包括尚未返回的加载结果。
+    // 活跃选集之外最多保留8个近期模板；关闭笔刷立即释放，包括尚未返回的加载结果。
     let spare = [...templateCache].filter(([key, entry]) => !selectedKeys.includes(key) && !entry.loading).length;
     for (const [key, entry] of templateCache) {
       if (spare <= 8) break;

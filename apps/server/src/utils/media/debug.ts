@@ -74,7 +74,7 @@ export async function runProviderSource(
     if (id > 200) return fetch(request, { signal: requestSignal });
     const start = performance.now();
     const log = { id, method: request.method, url: redact(request.url), request: [redact(Object.fromEntries(request.headers)), bodyText(init?.body)].filter(Boolean).join("\n") };
-    // ACT: 日志最多展示 200 次请求，响应正文最多读取 16 KB / 3 秒，避免日志阻塞业务响应。
+    // 日志最多展示 200 次请求，响应正文最多读取 16 KB / 3 秒，避免日志阻塞业务响应。
     const report = (data: Record<string, unknown>) => { send({ type: "log", log: { ...log, ...data } }); };
     report({ state: "running" });
     try {

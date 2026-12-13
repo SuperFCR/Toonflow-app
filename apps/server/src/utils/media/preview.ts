@@ -25,7 +25,7 @@ function acquirePreview(signal: AbortSignal) {
         previewQueue.values().next().value?.();
       });
     };
-    // ACT: 单进程最多并行转换两个媒体；等待最多两分钟，取消即出队，不占用 FFmpeg 或临时磁盘。
+    // 单进程最多并行转换两个媒体；等待最多两分钟，取消即出队，不占用 FFmpeg 或临时磁盘。
     if (runningPreviews < 2) start();
     else {
       previewQueue.add(start);
@@ -53,7 +53,7 @@ export async function createPreview(content: Buffer, kind: PreviewKind, signal: 
     const source = join(directory, "source");
     const output = join(directory, kind === "video" ? "preview.mp4" : kind === "image" ? "preview.png" : "preview.mp3");
     await writeFile(source, content, { flag: "wx", mode: 0o600, signal: active });
-    // ACT: 仅接收自包含媒体；禁止播放列表、文件序列和网络协议，MOV 另禁外部轨道引用。
+    // 仅接收自包含媒体；禁止播放列表、文件序列和网络协议，MOV 另禁外部轨道引用。
     const mov = ["ftyp", "moov", "mdat", "wide", "free", "skip", "pnot"].includes(content.toString("ascii", 4, 8));
     const inputOptions = mov
       ? ["-f", "mov", "-format_whitelist", "mov", "-enable_drefs", "0", "-use_absolute_path", "0"]

@@ -53,7 +53,7 @@ function mediaErrorMessage(value: unknown, config: Record<string, unknown>, dept
     message = value.trim();
     if (/^[\[{]/.test(message)) {
       try { message = mediaErrorMessage(JSON.parse(message), config, depth + 1); }
-      catch { /* ACT: 非 JSON 错误正文按纯文本显示。 */ }
+      catch { /* 非 JSON 错误正文按纯文本显示。 */ }
     }
   } else if (Array.isArray(value)) {
     message = value.slice(0, 10).map(item => mediaErrorMessage(item, config, depth + 1)).filter(Boolean).join("；");
@@ -107,7 +107,7 @@ function parseTaskData(value: unknown, config: Record<string, unknown>): Provide
     if (typeof item === "number" && Number.isFinite(item)) return item;
     if (typeof item === "string") {
       if (/^data:(?:image|audio|video)\/[a-z0-9.+-]+;base64,/i.test(item)) {
-        // ACT: 多阶段任务的参考媒体由宿主外置到私有文件，元数据仍限制 1 MB；沿用单文件 100 MB 上限。
+        // 多阶段任务的参考媒体由宿主外置到私有文件，元数据仍限制 1 MB；沿用单文件 100 MB 上限。
         if (item.length > Math.ceil(100 * 1024 * 1024 / 3) * 4 + 256) invalid("任务恢复素材不能超过 100 MB");
         size += 64;
         return item;
@@ -193,7 +193,7 @@ async function runTerminal(command: unknown, options: unknown, signal?: AbortSig
     stdout: "pipe", stderr: "pipe", windowsHide: true,
     detached: process.platform !== "win32",
   });
-  // ACT: Bun 的 signal/timeout 只结束直接子进程；Windows .cmd 垫片启动的孙进程会残留并占住输出管道，因此按进程树结束。
+  // Bun 的 signal/timeout 只结束直接子进程；Windows .cmd 垫片启动的孙进程会残留并占住输出管道，因此按进程树结束。
   const stop = () => {
     if (child.exitCode !== null || child.signalCode !== null) return;
     if (process.platform === "win32") {
@@ -237,7 +237,7 @@ async function responseErrorMessage(response: Response, config: Record<string, u
   let text = "";
   let size = 0;
   try {
-    // ACT: 错误正文最多读取 16 KB / 3 秒；大响应须由供应商在标准错误字段中提供摘要。
+    // 错误正文最多读取 16 KB / 3 秒；大响应须由供应商在标准错误字段中提供摘要。
     while (size < 16000) {
       const { done, value } = await reader.read();
       if (done) break;
@@ -288,7 +288,7 @@ function literal(value: Expression): z.infer<ReturnType<typeof z.json>> {
   return invalid("供应商元数据和 models 必须直接使用字面量");
 }
 
-// ACT: 只认源码直接写出的 terminal 标识符或字符串（跳过纯类型声明），提醒与运行授权共用此结果；
+// 只认源码直接写出的 terminal 标识符或字符串（跳过纯类型声明），提醒与运行授权共用此结果；
 // 拼接、遍历等间接取得不会被识别，运行时直接拒绝，因此不会绕过安装提醒。
 function usesTerminal(program: object) {
   const typeKeys = new Set(["loc", "typeAnnotation", "returnType", "typeParameters", "typeArguments", "superTypeParameters", "implements"]);
@@ -402,7 +402,7 @@ export function replaceMediaProviderModels(source: string, models: z.infer<typeo
   const start = modelProperty?.type === "ObjectProperty" ? modelProperty.value.start! : object.start! + 1;
   const end = modelProperty?.type === "ObjectProperty" ? modelProperty.value.end! : start;
   const replacement = modelProperty ? formatted : `${newline}  models: ${formatted},`;
-  // ACT: 只替换 models 源码区间，保留供应商函数及其余用户编辑。
+  // 只替换 models 源码区间，保留供应商函数及其余用户编辑。
   return source.slice(0, start) + replacement + source.slice(end);
 }
 
@@ -459,7 +459,7 @@ export async function listMediaProviders() {
         current = await readProvider(path, file.name);
         return metadata(current.fileName, current.source);
       } catch (error) {
-        // ACT: 元数据损坏不影响其他供应商；仍保留原文版本，允许用户明确删除。
+        // 元数据损坏不影响其他供应商；仍保留原文版本，允许用户明确删除。
         const { source, ...file } = current;
         return { ...file, label: current.id, version: "", readme: "", rules: [], models: [], loadError: translateMessage(error instanceof Error ? error.message : "供应商文件无法读取") };
       }
@@ -542,7 +542,7 @@ export async function refreshMediaProviderModels(fileName: string, revision: str
     const type = model.type ?? (requestedType.success ? requestedType.data : previous?.type);
     if (!type) invalid(t`模型 ${id} 缺少 type，请在返回数据或 modelsUrl 的 type 参数中指定`);
     if (requestedType.success && type !== requestedType.data) invalid(t`模型 ${id} 的 type 与请求类型不一致`);
-    // ACT: modelInfo 覆盖已有能力；缺省字段沿用同名配置，新模型不猜测生成能力。
+    // modelInfo 覆盖已有能力；缺省字段沿用同名配置，新模型不猜测生成能力。
     const merged = { ...previous, ...model, ...modelInfo, id, label: model.label ?? previous?.label
       ?? (typeof model.display_name === "string" ? model.display_name : typeof model.displayName === "string" ? model.displayName : id), type };
     Reflect.deleteProperty(merged, "modelInfo");
@@ -570,7 +570,7 @@ export async function loadMediaProviderSource(source: string, config: Record<str
   saveTaskData?: (data: ProviderTaskData) => Promise<void>) {
   signal?.throwIfAborted();
   const { id, terminal } = parseProvider(source);
-  // ACT: VM 只隔离可信供应商的全局上下文；不可信代码需要独立进程等更强隔离。
+  // VM 只隔离可信供应商的全局上下文；不可信代码需要独立进程等更强隔离。
   const context = createContext({
     Buffer, atob, btoa, URL, URLSearchParams, TextEncoder, TextDecoder, Blob,
     AbortController, AbortSignal, setTimeout, clearTimeout,
@@ -662,7 +662,7 @@ export async function loadMediaProviderSource(source: string, config: Record<str
         if (name === "resumeTask") return await generate.call(context, parseTaskData(request, providerConfig));
         const input = request as ImageRequest | VideoRequest | AudioRequest;
         const prepared = definition.processMedia ? await definition.processMedia.call(context, input) : input;
-        // ACT: 预处理沿用原生成类型，在动态分发边界按对应方法收窄请求。
+        // 预处理沿用原生成类型，在动态分发边界按对应方法收窄请求。
         if (name === "generateImage") return await generate.call(context, prepared as ImageRequest);
         if (name === "generateVideo") return await generate.call(context, prepared as VideoRequest);
         return await generate.call(context, prepared as AudioRequest);
@@ -672,7 +672,7 @@ export async function loadMediaProviderSource(source: string, config: Record<str
         if (signal?.aborted || info?.name === "AbortError") throw error;
         let message = mediaErrorMessage(error, provider.config);
         if (!message) throw error;
-        // ACT: 只补充串行请求中匹配的错误；并发时无法精确关联响应，由适配器使用 errorMessage 提取。
+        // 只补充串行请求中匹配的错误；并发时无法精确关联响应，由适配器使用 errorMessage 提取。
         const matchesFailure = failure?.status !== undefined
           ? new RegExp(`\\b(?:HTTP|status(?: code)?)\\s*[:：]?\\s*${failure.status}[)）.。\\s]*$`, "i").test(message)
           : failure?.message.includes(message) || /(?:未返回任务\s*ID|^(?:图片|视频)?生成失败|^素材审核失败)$/.test(message);

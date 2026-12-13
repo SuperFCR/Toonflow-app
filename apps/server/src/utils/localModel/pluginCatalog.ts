@@ -53,7 +53,7 @@ export async function listPluginModelOwners() {
         : file.name.match(kind === "node" ? /^([a-z][a-zA-Z0-9]{0,95})\.umd\.js$/ : /^([a-z][a-zA-Z0-9]{0,95})\.tool\.js$/)?.[1];
       if (name && name.length <= 96) names.add(name);
     }
-    // ACT: 首次按文件读取，限制同时驻留的 20 MB 插件包数量。后续仅按 stat 指纹复用元数据。
+    // 首次按文件读取，限制同时驻留的 20 MB 插件包数量。后续仅按 stat 指纹复用元数据。
     for (const name of [...names].sort()) {
       try { owners.push(await getPluginModelOwner({ kind, name })); }
       catch (error) {

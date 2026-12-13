@@ -34,13 +34,13 @@ export function createSceneCameras() {
   path.geometry.setAttribute("position", pathPoints);
   path.geometry.setAttribute("lineDistance", pathDistances);
   path.frustumCulled = false; path.visible = false; path.renderOrder = 33;
-  // ACT: 轨迹在地面上的影子：和划线时手画的那条线重合，一眼看出机位从哪走到哪。
+  // 轨迹在地面上的影子：和划线时手画的那条线重合，一眼看出机位从哪走到哪。
   const shadow = new Line(path.geometry, new LineBasicMaterial({ transparent: true, opacity: 0.45, depthWrite: false, toneMapped: false, fog: false }));
   shadow.frustumCulled = false; shadow.visible = false; shadow.renderOrder = 32;
   const arrowGeometry = new ConeGeometry(0.1, 0.28, 12);
   const arrow = new Mesh(arrowGeometry, new MeshBasicMaterial({ toneMapped: false, fog: false, depthTest: false, transparent: true }));
   arrow.visible = false; arrow.renderOrder = 34;
-  // ACT: 和演绎里角色脚下的蓝圈一样：机位脚下画一个圈，按住拖动就划出机位轨迹，不需要单独的钢笔工具。
+  // 和演绎里角色脚下的蓝圈一样：机位脚下画一个圈，按住拖动就划出机位轨迹，不需要单独的钢笔工具。
   const ringGeometry = new RingGeometry(0.62, 0.8, 48);
   ringGeometry.rotateX(-Math.PI / 2);
   const ring = new Mesh(ringGeometry, new MeshBasicMaterial({ transparent: true, opacity: 0.95, depthTest: false, depthWrite: false, side: DoubleSide, toneMapped: false, fog: false }));
@@ -61,7 +61,7 @@ export function createSceneCameras() {
   const dropGeometry = new BufferGeometry().setAttribute("position", new Float32BufferAttribute(new Float32Array(48 * 6), 3));
   const drops = new LineSegments(dropGeometry, new LineDashedMaterial({ dashSize: 0.1, gapSize: 0.08, transparent: true, opacity: 0.55, depthWrite: false, toneMapped: false, fog: false }));
   drops.frustumCulled = false; drops.visible = false; drops.renderOrder = 35;
-  // ACT: 和演绎动线一个样子：空中是机位真正走的线，地上是它的投影，两条都是白边粗线，锚点上下各一个圆点，中间竖直虚线连着。
+  // 和演绎动线一个样子：空中是机位真正走的线，地上是它的投影，两条都是白边粗线，锚点上下各一个圆点，中间竖直虚线连着。
   // 地上的点拖动改水平位置，空中的点拖动改高度。
   function fatLine(width: number, order: number, color?: string) {
     const line = new Line2(new LineGeometry(), new LineMaterial({ color: color ?? "#ffffff", linewidth: width, transparent: true, depthTest: false, depthWrite: false, fog: false, toneMapped: false }));
@@ -220,7 +220,7 @@ export function createSceneCameras() {
       const pose = poseOf(entry.value);
       eye.set(pose.position.x, pose.position.y, pose.position.z);
       focus.set(pose.target.x, pose.target.y, pose.target.z);
-      // ACT: 刚从主视角添加的机位就在观察者眼前，标记会糊满整个主画面；离观察者不足1.5米时先隐藏，走开后自然出现。
+      // 刚从主视角添加的机位就在观察者眼前，标记会糊满整个主画面；离观察者不足1.5米时先隐藏，走开后自然出现。
       entry.pivot.visible = viewer.distanceTo(eye) > 1.5 && active(entry.value);
       entry.pivot.position.copy(eye);
       const up = (pose as CameraPose).up;

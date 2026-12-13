@@ -36,7 +36,7 @@ export function piercedPanel(name: string, position: Triple, outline: [number, n
     return ratio > 1e-8 && ratio < 1 - 1e-8 && Math.abs((p.x - a.x) * dy - (p.y - a.y) * dx) <= Math.sqrt(lengthSq) * 1e-8;
   };
   const capFaces: number[][] = [];
-  // ACT: 单片最多256个轮廓点；沿既有共线点分盖面，避免Earcut合并长边后与孔壁形成T接。
+  // 单片最多256个轮廓点；沿既有共线点分盖面，避免Earcut合并长边后与孔壁形成T接。
   for (const face of ShapeUtils.triangulateShape(contour, voids)) {
     const [a, b, c] = face, pa = points[a!]!, pb = points[b!]!, pc = points[c!]!;
     if (Math.abs((pb.x - pa.x) * (pc.y - pa.y) - (pb.y - pa.y) * (pc.x - pa.x)) < 1e-8) continue;
@@ -56,7 +56,7 @@ export function piercedPanel(name: string, position: Triple, outline: [number, n
   }
   for (const [a, b, c] of capFaces) {
     const pa = points[a!]!, pb = points[b!]!, pc = points[c!]!, area = (pb.x - pa.x) * (pc.y - pa.y) - (pb.y - pa.y) * (pc.x - pa.x);
-    // ACT: 对齐孔列会产生共线桥片，仅保留真正围成面积的端面，孔壁另行闭合。
+    // 对齐孔列会产生共线桥片，仅保留真正围成面积的端面，孔壁另行闭合。
     if (Math.abs(area) < 1e-8) continue;
     indices.push(...(area > 0 ? [a!, b!, c!, a! + count, c! + count, b! + count] : [a!, c!, b!, a! + count, b! + count, c! + count]));
   }

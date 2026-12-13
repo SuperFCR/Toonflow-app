@@ -123,7 +123,7 @@ export const logisticsEquipmentBatchOneObjects: MasterPrototype[] = [
   { name: "万向球移载台", theme: "现代", itemType: "设施", build: () => {
     const parts: ModelPart[] = [...legs(1.09, .94, .77, .055), box("承载万向滚珠的平面厚台板", [0, .81, 0], [1.29, .065, 1.14]), ...[-1, 1].map(side => box("桌下长向承载加强筋", [side * .42, .72, 0], [.06, .15, 1.06])), ...[-1, 1].map(side => rod("四脚间下层稳固横撑", [-.545, .26, side * .47], [.545, .26, side * .47], .035))];
     const vertices = [{ x: 0, y: .5, z: 0 }], indices: number[] = [];
-    // ACT: 52毫米承重球以同一8×6经纬球壳复用geometry，保留真正球面和两极；不改变公共球体精度。
+    // 52毫米承重球以同一8×6经纬球壳复用geometry，保留真正球面和两极；不改变公共球体精度。
     for (let latitude = 1; latitude < 6; latitude++) for (let longitude = 0; longitude < 8; longitude++) { const a = longitude * Math.PI / 4, b = latitude * Math.PI / 6; vertices.push({ x: Math.sin(b) * Math.cos(a) * .5, y: Math.cos(b) * .5, z: Math.sin(b) * Math.sin(a) * .5 }); }
     vertices.push({ x: 0, y: -.5, z: 0 });
     for (let i = 0; i < 8; i++) { const next = (i + 1) % 8; indices.push(0, 1 + next, 1 + i, 33 + i, 33 + next, 41); for (let row = 0; row < 4; row++) { const a = 1 + row * 8 + i, b = 1 + row * 8 + next; indices.push(a, b, a + 8, b, b + 8, a + 8); } }

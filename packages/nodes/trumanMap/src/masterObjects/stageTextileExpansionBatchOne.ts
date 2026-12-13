@@ -45,7 +45,7 @@ export function clothWeb(name: string, width: number, start: Triple, end: Triple
 }
 
 export function cageMembers(name: string, segments: [Triple, Triple][], width: number, color = material.steel): ModelPart[] {
-  // ACT: 细线与栅杆按方截面合并；每组最多20段、480顶点，保留单mesh的512顶点上限。
+  // 细线与栅杆按方截面合并；每组最多20段、480顶点，保留单mesh的512顶点上限。
   const faces = [[0, 3, 2, 1], [4, 5, 6, 7], [0, 1, 5, 4], [3, 7, 6, 2], [0, 4, 7, 3], [1, 2, 6, 5]];
   const corners = [[-.5, -.5, -.5], [.5, -.5, -.5], [.5, .5, -.5], [-.5, .5, -.5], [-.5, -.5, .5], [.5, -.5, .5], [.5, .5, .5], [-.5, .5, .5]];
   const pieces = segments.map(([a, b]) => {

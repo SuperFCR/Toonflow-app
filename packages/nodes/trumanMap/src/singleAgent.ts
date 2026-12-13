@@ -48,7 +48,7 @@ export async function answerAgentQuestion(question: Pick<AgentQuestion, "session
 const truncatedReply = /长度限制被截断|output token limit|max(?:imum)? output tokens/i;
 // 工具调用写到一半被截断时，宿主（pi agent）把这条回复里的调用全部判失败、原样让模型重发；模型常常又写一样长、又被截断，每次白等一整段生成。
 const truncatedToolCall = /hit the output token limit|output token limit/i;
-// ACT: 撞到输出上限就自己接着跑：只要接续后还有工具做成（有进展）就继续，连续几次毫无进展才放弃。
+// 撞到输出上限就自己接着跑：只要接续后还有工具做成（有进展）就继续，连续几次毫无进展才放弃。
 const maxContinuations = 12;
 const maxStalledContinuations = 3;
 const continuationPrompt = "上一条回复超出了模型单次输出长度上限，被截断了（这一段没有生效；之前已完成的工具调用和草稿都还在）。请直接从中断处继续完成本轮要求：不重复已完成的步骤；思考和文字保持简短，长内容（源码、大批坐标或关键帧）拆成多次较小的工具调用；全部完成后只用一两句话总结。";
@@ -163,7 +163,7 @@ export async function runHolodeckAgent(input: {
     return { type: "image" as const, mimeType: match[1]!, data: match[2]! };
   });
   if (images.length > 16 || images.reduce((total, image) => total + image.data.length / 4 * 3 - (image.data.endsWith("==") ? 2 : image.data.endsWith("=") ? 1 : 0), 0) > 64 * 1024 * 1024) throw new Error("当前与最近对话的参考图片合计超过 16 张或 64 MiB，请减少图片或等待这些历史对话移出最近上下文后重试");
-  // ACT: 原来整轮限 10 分钟；有了提问卡，等用户回答的时间不能算进去。改成 10 分钟没有任何进展才停，等回答时暂停计时。
+  // 原来整轮限 10 分钟；有了提问卡，等用户回答的时间不能算进去。改成 10 分钟没有任何进展才停，等回答时暂停计时。
   const idle = new AbortController();
   const waitingQuestions = new Set<string>();
   let idleTimer: ReturnType<typeof setTimeout> | undefined;
@@ -263,7 +263,7 @@ export async function runHolodeckAgent(input: {
   }
   try {
     updateStatus("连接创作服务");
-    // ACT: 创建请求最多等待20秒并取回会话ID，再检查取消，避免已创建会话因客户端中途取消而失去关闭句柄。
+    // 创建请求最多等待20秒并取回会话ID，再检查取消，避免已创建会话因客户端中途取消而失去关闭句柄。
     let hostTools = [...new Set(input.hostTools ?? [])];
     const createSession = () => post<{ sessionId: string }>("create", {
       directory: input.directory, systemPrompt: input.systemPrompt + (images.length ? "\n本轮包含用户参考图片。若启动接口不支持直接附图，会在首次成功的 worldRead 工具结果中提供真实图片及编号；先读取图片再处理用户要求。历史与当前图片的归属以用户提示中的编号和名称为准，不将参考图当成生成结果或场景观察截图。" : ""),
@@ -291,7 +291,7 @@ export async function runHolodeckAgent(input: {
     updateStatus("等待模型响应");
     let compact = true;
     let attachImages = true;
-    // ACT: 一轮里几十次工具调用会把上下文撑满：请宿主在接近上限时自动压缩较早的内容；旧宿主不认识这个字段时去掉重试。
+    // 一轮里几十次工具调用会把上下文撑满：请宿主在接近上限时自动压缩较早的内容；旧宿主不认识这个字段时去掉重试。
     let inRunCompaction = true;
     // 每一轮（含截断后的接续）用新的runId；同一会话的历史在宿主里保留。
     let runId = "";
@@ -303,7 +303,7 @@ export async function runHolodeckAgent(input: {
     response = await startRun(input.prompt, input.thinkingLevel, true);
     if (response.status === 400) {
       const error = await response.clone().json().catch(() => null);
-      // ACT: 只对启动前机器可判定的可选字段拒绝重试一次，旧宿主用已有工具图片通道，不丢弃附图。
+      // 只对启动前机器可判定的可选字段拒绝重试一次，旧宿主用已有工具图片通道，不丢弃附图。
       if (Array.isArray(error?.data) && error.data.length > 0 && error.data.every((issue: { code?: unknown; keys?: unknown; path?: unknown }) => issue?.code === "unrecognized_keys" && Array.isArray(issue.path) && issue.path.length === 0 && Array.isArray(issue.keys) && issue.keys.length > 0 && issue.keys.every(key => key === "includeToolResults" || key === "compaction" || key === "images" && images.length > 0))) {
         const rejectedKeys = new Set<string>(error.data.flatMap((issue: { keys: string[] }) => issue.keys));
         legacyReferenceImages = rejectedKeys.has("images");
@@ -479,7 +479,7 @@ export async function runHolodeckAgent(input: {
       reader = current.body.getReader();
       const decoder = new TextDecoder();
       let pending = "";
-      // ACT: 旧宿主complete会回传已提交的工具原图；仅为已限制到16张/64MiB的这一份原图增加有限预算。
+      // 旧宿主complete会回传已提交的工具原图；仅为已限制到16张/64MiB的这一份原图增加有限预算。
       const maxLineCharacters = 32 * 1024 * 1024 + (legacyReferenceImages ? images.reduce((total, image) => total + image.data.length + 2048, 0) : 0);
       for (;;) {
         const chunk = await reader.read();

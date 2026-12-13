@@ -61,7 +61,7 @@ export function getAssetDisplayName(asset: SceneAsset, builtin: boolean): string
     if (!parts || parts.length !== 3 || asset.name !== parts.map(part => typeof part === "string" ? part : `${part.count}${part.unit}`).join("·")) return asset.name;
     const translated = parts.map(translateNaturePart);
     if (translated.some(part => part === undefined)) return asset.name;
-    // ACT: 纯分隔符模板缺译时可原样使用；各语言可提供模板调整顺序。
+    // 纯分隔符模板缺译时可原样使用；各语言可提供模板调整顺序。
     return translate(natureNameTemplate, { 0: translated[0], 1: translated[1], 2: translated[2] });
   }
   if (!asset.recipe) return asset.name;
@@ -69,7 +69,7 @@ export function getAssetDisplayName(asset: SceneAsset, builtin: boolean): string
   const source = sourceAssetsById.get(asset.recipe.sourceId);
   if (!source) return asset.name;
   const sourceName = translate(source.name);
-  // ACT: 旧配方名称按素材、状态和款式生成；素材尚无译文时保留完整原名。繁体名称可能与简体完全相同，仍需转换状态与款式。
+  // 旧配方名称按素材、状态和款式生成；素材尚无译文时保留完整原名。繁体名称可能与简体完全相同，仍需转换状态与款式。
   if (locale.value !== "zh-TW" && sourceName === source.name && /\p{Script=Han}/u.test(sourceName)) return asset.name;
   const parts = [sourceName];
   if (asset.recipe.state !== "原始") parts.push(translate(asset.recipe.state));

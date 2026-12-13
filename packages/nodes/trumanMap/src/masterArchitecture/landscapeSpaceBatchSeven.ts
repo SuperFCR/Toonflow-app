@@ -26,12 +26,12 @@ function roadSolid(name: string, points: Triple[], width: number, top: number, b
     vertices.push(...corners.map(i => ({ ...vertices[offset + i]! })));
     indices.push(n, n + 1, n + 2, n, n + 2, n + 3);
   }
-  // ACT: 380米整体拆为具有独立局部中心的真实闭壳；position与局部顶点仍各在100米预算内。
+  // 380米整体拆为具有独立局部中心的真实闭壳；position与局部顶点仍各在100米预算内。
   return part(name, "mesh", color, [centerX, 0, centerZ], [1, 1, 1], [0, 0, 0], { vertices, indices });
 }
 
 export function roadway(name: string, points: Triple[], width: number, bridge = false, ramp = false): ModelPart[] {
-  // ACT: 匝道交接面高5毫米，避免重叠段共面闪烁；不引入道路布尔或改变场景地形。
+  // 匝道交接面高5毫米，避免重叠段共面闪烁；不引入道路布尔或改变场景地形。
   const parts = [roadSolid(`${name}完整承托体`, points, width, .3, bridge ? -.3 : null, concrete), roadSolid(`${name}连续沥青面`, points, width - .25, ramp ? .325 : .32, .24, asphalt)];
   for (const side of [-1, 1]) {
     const edge = points.map(([x, y, z], i): Triple => { const [nx, nz] = normal(points, i); return [x + nx * side * (width / 2 - .12), y, z + nz * side * (width / 2 - .12)]; });

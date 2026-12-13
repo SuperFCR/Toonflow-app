@@ -146,7 +146,7 @@ export type NodeMediaTaskOptions = {
 type PendingMediaTask = { directory: string; failedAt?: number; resume?: boolean; onStatus?: NodeMediaTaskOptions["onStatus"]; finish: (result: MediaTaskResult) => void; fail: (error: unknown) => void };
 const mediaTasksKey = Symbol.for("code2verse.nodeMediaTasks.v2");
 const mediaTasksHost = globalThis as typeof globalThis & { [mediaTasksKey]?: ReturnType<typeof createMediaTasks> };
-// ACT: 图片、视频等独立 UMD 共用短轮询；每批最多 100 项，不按节点占用长连接。
+// 图片、视频等独立 UMD 共用短轮询；每批最多 100 项，不按节点占用长连接。
 const mediaTasks = mediaTasksHost[mediaTasksKey] ??= createMediaTasks();
 
 function createMediaTasks() {
@@ -191,7 +191,7 @@ function createMediaTasks() {
             for (const id of batch) {
               const task = pending.get(id);
               if (!task || task !== waitingTasks.get(id)) continue;
-              // ACT: 状态查询允许 90 秒临时断线，不因几次快速失败取消已经提交的生成。
+              // 状态查询允许 90 秒临时断线，不因几次快速失败取消已经提交的生成。
               task.failedAt ??= Date.now();
               if (task.failedAt + 90000 <= Date.now()) task.fail(Object.assign(error instanceof Error ? error : new Error("生成状态查询中断"), { mediaTaskDisconnected: true }));
             }
@@ -259,7 +259,7 @@ async function requestModel(input: NodeAiRequest, context: Context, model: Model
         if (message?.role !== "assistant" || !Array.isArray(message.content)) throw new Error("AI 返回的消息不完整，请确认 Code2Verse Studio 服务端已更新后重试。");
         if (message.stopReason === "deferred" || message.stopReason === "pending") throw new Error("AI 返回的任务尚未完成，本次生成未能正常结束。");
         if (message.stopReason === "error" || message.stopReason === "aborted") throw new Error(message.errorMessage || "AI 请求失败");
-        // ACT: 增量直接通知 UI；SDK 只消费完整单轮消息，避免每个 token 传输全量快照。
+        // 增量直接通知 UI；SDK 只消费完整单轮消息，避免每个 token 传输全量快照。
         stream.push({ type: "start", partial: { ...message, content: [], stopReason: "pending" } });
         stream.push({ type: "done", reason: message.stopReason, message });
         break;
@@ -314,7 +314,7 @@ export function useNodeAi(options: { onModelsChanged?: () => unknown } = {}) {
     let entry = prices.get(key);
     if (fresh && !(entry?.fresh && entry.expires === Infinity)) entry = undefined;
     if (!entry) {
-      // ACT: 节流状态跨节点面板重建保留；每个节点最多每 2 秒发起一次新报价。
+      // 节流状态跨节点面板重建保留；每个节点最多每 2 秒发起一次新报价。
       const nodeKey = JSON.stringify([input.directory, input.outputDirectory, input.providerId]);
       const delay = (requestedAt.get(nodeKey) ?? 0) + 2000 - now;
       if (delay > 0) {
@@ -338,7 +338,7 @@ export function useNodeAi(options: { onModelsChanged?: () => unknown } = {}) {
       const hasReferences = !!(input.images?.length || ("videos" in input && input.videos?.length) || ("audios" in input && input.audios?.length)
         || ("firstFrame" in input && input.firstFrame) || ("lastFrame" in input && input.lastFrame));
       const pending = { expires: Infinity, fresh, value: Promise.resolve<NodeMediaPrice | null>(null) };
-      // ACT: 最多缓存 500 条 / 30 秒；参考文件没有前端修订号，只合并进行中的查询，避免同路径覆盖后复用旧价。
+      // 最多缓存 500 条 / 30 秒；参考文件没有前端修订号，只合并进行中的查询，避免同路径覆盖后复用旧价。
       pending.value = fetch("/api/ai/media/price", {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-code2verse-workspace": "1" },

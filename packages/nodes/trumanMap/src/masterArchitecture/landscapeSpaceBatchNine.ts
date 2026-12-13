@@ -21,7 +21,7 @@ function shopBridgeBody(): ModelPart {
     const face = value.indices!.slice(i, i + 3);
     if (face.every(index => index < count) || face.every(index => index >= count)) indices.push(...face);
   }
-  // ACT: 两大片立面保持平面法线，每个拱壁独立四顶点，避免盖面/拱底共顶点产生三角阴影。
+  // 两大片立面保持平面法线，每个拱壁独立四顶点，避免盖面/拱底共顶点产生三角阴影。
   for (let i = 0; i < count; i++) {
     const j = (i + 1) % count, n = vertices.length;
     vertices.push({ ...original[i]! }, { ...original[i + count]! }, { ...original[j + count]! }, { ...original[j]! });

@@ -157,7 +157,7 @@ const previewUrl = files.useFileUrl(
 const imagePreviewUrl = computed(() => editor.value?.previewSrc || previewUrl.value);
 
 nodeEvent.on("save", reason => {
-  // ACT: 普通保存不等待打光和多角度生成，后台任务继续由原画布实例承载。
+  // 普通保存不等待打光和多角度生成，后台任务继续由原画布实例承载。
   if (uploading.value || editor.value?.busy || inpaintPrompt.value?.creating || panorama.value?.busy
     || (reason === "reload" && (lighting.value?.generating || multiAngle.value?.generating))) throw new Error("图片处理中，请完成后再切换或刷新节点");
 });
@@ -262,7 +262,7 @@ async function setImageFile(file: File, canCommit?: () => boolean): Promise<stri
   try {
     const url = await files.uploadFile(file);
     if (canCommit && !canCommit()) return;
-    // ACT: 复制节点可能仍引用旧图片，替换输出不删除共享文件。
+    // 复制节点可能仍引用旧图片，替换输出不删除共享文件。
     outputs.value.image = { dataType: "IMAGE", value: { url, mimeType } };
     return url;
   } catch (error) {

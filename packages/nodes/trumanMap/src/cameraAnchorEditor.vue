@@ -18,7 +18,7 @@
 import { ElButton, ElInputNumber } from "element-plus";
 import { IconTrash, IconX } from "@tabler/icons-vue";
 
-// ACT: 锚点只管机位走到哪、多高；焦段、转向、俯仰、翻滚放在时间轴上的镜头关键点里按时间控制。
+// 锚点只管机位走到哪、多高；焦段、转向、俯仰、翻滚放在时间轴上的镜头关键点里按时间控制。
 const props = defineProps<{ name: string; color: string; index: number; total: number; height: number; disabled?: boolean }>();
 const emit = defineEmits<{ update: [patch: { height?: number }, live: boolean]; remove: []; close: [] }>();
 function changeHeight(value: number | undefined) {

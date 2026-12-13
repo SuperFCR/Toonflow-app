@@ -9,7 +9,7 @@ const limb = "#a7af92";
 const pale = "#c6c9ad";
 const eye = "#465748";
 
-// ACT: 微小动物以毫米书写局部网格、最后换算米；不放大个体或降低公共几何校验阈值。
+// 微小动物以毫米书写局部网格、最后换算米；不放大个体或降低公共几何校验阈值。
 function millimetres(parts: ModelPart[]): ModelPart[] {
   for (const item of parts) {
     for (const axis of ["x", "y", "z"] as const) {

@@ -287,7 +287,7 @@ export function createTerrainMaterial(initial: SceneTerrain) {
         ivec2 cell = ivec2(floor(p));
         vec2 local = fract(p);
         float first = 100.0, second = 100.0;
-        // ACT: 欧氏站点限制在格内0.3–0.7，最近两点始终在3×3邻域，换格不会截断F2。
+        // 欧氏站点限制在格内0.3–0.7，最近两点始终在3×3邻域，换格不会截断F2。
         for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
           ivec2 offset = ivec2(x, y);
           vec2 q = local - vec2(offset) - (0.3 + terrainSaltSite(cell + offset) * 0.4);
@@ -619,7 +619,7 @@ export function createTerrainMaterial(initial: SceneTerrain) {
             terrainUniqueCount++;
           }
         }
-        // ACT: 高度最多256格，绘制图最多1024格；每像素最多旧8+新8层，先去重，纯材质只采样一次。
+        // 高度最多256格，绘制图最多1024格；每像素最多旧8+新8层，先去重，纯材质只采样一次。
         vec3 terrainAlbedo = vec3(0.0);
         float terrainRoughness = 0.0, terrainHeight = 0.0, terrainSaltHeight = 0.0, terrainTotal = 0.0, terrainMetalness = 0.0;
         vec3 terrainEmission = vec3(0.0);

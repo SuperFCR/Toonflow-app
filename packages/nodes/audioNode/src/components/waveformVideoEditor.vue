@@ -35,7 +35,7 @@ const wavePath = computed(() => {
   const buffer = samples.value;
   const tracks = channels.value;
   if (!buffer || !tracks.length) return "";
-  // ACT: 预览每帧取 40 毫秒，用 480 列绘制居中波形。导出由 FFmpeg 按 1280 像素绘制。
+  // 预览每帧取 40 毫秒，用 480 列绘制居中波形。导出由 FFmpeg 按 1280 像素绘制。
   const length = Math.min(buffer.length, Math.ceil(buffer.sampleRate / 25));
   const start = Math.min(buffer.length - length, Math.round(frame.value * buffer.sampleRate / 25));
   const path: string[] = [];

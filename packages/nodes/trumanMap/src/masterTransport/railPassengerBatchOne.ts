@@ -56,7 +56,7 @@ export const railPassengerBatchOne: TransportDefinition[] = [
       if (index === 2 && edge === 3) continue;
       const panel = surface("长鼻机头独立连续承力外蒙皮", transportColors.body, [rings[index]![edge]!, rings[index]![(edge + 1) % 6]!, rings[index + 1]![(edge + 1) % 6]!, rings[index + 1]![edge]!], [0, 1, 2, 0, 2, 3]);
       if (index === 0) {
-        // ACT: 窄鼻尖的薄壳边缘保持硬面，避免跨越薄板两面的平均法线。
+        // 窄鼻尖的薄壳边缘保持硬面，避免跨越薄板两面的平均法线。
         panel.vertices = panel.indices!.map(value => ({ ...panel.vertices![value]! }));
         panel.indices = panel.vertices.map((_, value) => value);
       }

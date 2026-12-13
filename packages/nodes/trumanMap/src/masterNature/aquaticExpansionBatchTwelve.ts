@@ -33,7 +33,7 @@ function stellersSeaCow(): ModelPart[] {
     const z = 3.09 + i * .043;
     ridges.push(beam("角质口板上的斜向咀嚼脊", pale, [-.13, 1.143, z], [.13, 1.143, z + .045], .01, .014), beam("上口板倒悬并与下板错开的斜脊", pale, [-.12, 1.174, z + .024], [.12, 1.174, z + .063], .009, .013));
   }
-  // ACT: 口板斜脊使用实体薄梁，保留两板之间的空气间隙；不以黑色贴片冒充口腔。
+  // 口板斜脊使用实体薄梁，保留两板之间的空气间隙；不以黑色贴片冒充口腔。
   parts.push(...ridges);
   for (const side of [-1, 1]) {
     parts.push(tapered("大海牛没有指骨的短粗钩状前肢", skin, [[side * .7, .98, 1.75], [side * 1.14, .45, 1.52], [side * 1.27, .29, 1.55], [side * 1.3, .32, 1.79]], [.2, .18, .14, .065]), lobe("短钩鳍末端厚角质掌垫", pale, [side * 1.28, .27, 1.61], [.24, .12, .34]), lobe("大海牛肥厚而向前外伸的上唇", skin, [side * .16, 1.295, 3.46], [.34, .25, .2]), lobe("高位成对鼻孔的深凹口", dark, [side * .082, 1.6, 3.2], [.065, .018, .09]));
@@ -69,7 +69,7 @@ function peregocetus(): ModelPart[] {
   }
   parts.push(combineMeshes("秘鲁走鲸前后足末端独立小蹄", dark, hoofTips));
   for (let i = 0; i < teeth.length; i += 18) parts.push(combineMeshes("秘鲁走鲸留在真实开口中的异型牙列", tooth, teeth.slice(i, i + 18)));
-  // ACT: 尾端未保存，不补现代鲸尾叶；足蹼按指趾形态作保守软组织复原。
+  // 尾端未保存，不补现代鲸尾叶；足蹼按指趾形态作保守软组织复原。
   return parts;
 }
 

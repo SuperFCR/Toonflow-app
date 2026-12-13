@@ -87,7 +87,7 @@ export async function runImageAlignment(context: MediaToolContext) {
     context.reportProgress?.(2, 3);
     let inliers: Match[] = [];
     const tolerance = Math.max(3, Math.hypot(reference.width, reference.height) / 130) ** 2;
-    // ACT: 两点确定平移、旋转及一致缩放。对前 48 个互相匹配的特征完整枚举，避免重复纹理支配变换。
+    // 两点确定平移、旋转及一致缩放。对前 48 个互相匹配的特征完整枚举，避免重复纹理支配变换。
     for (let i = 0; i < Math.min(matches.length, 48); i++) for (let j = 0; j < i; j++) {
       const { c, s, dx, dy } = fit([matches[i]!, matches[j]!]);
       const valid = matches.filter(({ a, b }) => (c * a.x - s * a.y + dx - b.x) ** 2 + (s * a.x + c * a.y + dy - b.y) ** 2 <= tolerance);

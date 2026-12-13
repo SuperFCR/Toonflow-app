@@ -15,7 +15,7 @@ export const periodPublicSpaceBatchOneDesigns: ArchitecturePrototype[] = [
 ];
 
 export function tiledRoof(name: string, width: number, depth: number, ceiling: number, position: [number, number], color = tiles): ModelPart {
-  // ACT: 常见影视整屋采用封闭顶棚，隐藏的椽架按整体阁顶体积表达；需要可进入阁楼时再拆分梁架与屋面。
+  // 常见影视整屋采用封闭顶棚，隐藏的椽架按整体阁顶体积表达；需要可进入阁楼时再拆分梁架与屋面。
   if (width > depth) return turn([tiledRoof(name, depth, width, ceiling, [0, 0], color)], 90, [position[0], 0, position[1]])[0]!;
   // 凹曲屋面：檐口翘起、屋脊起压脊瓦条；顶点高度仍为 width*.2，调用方自加的屋脊条可继续对位。
   const rise = width * .2, w = width / 2 + .6, lift = .34, ridge = .3;

@@ -28,13 +28,13 @@ export function getQuoteTotal(price: string | number, details = "") {
   if (typeof price === "number") return !unitRate.test(details) && Number.isFinite(price) && price >= 0 && price <= Number.MAX_SAFE_INTEGER ? price : undefined;
   if (price.length > 128) return undefined;
   const match = displayedTotal.exec(price.trim());
-  // ACT: 明确的预估总价可附带单价明细；无前缀的数字若只说明了费率，不能当作本次总额。
+  // 明确的预估总价可附带单价明细；无前缀的数字若只说明了费率，不能当作本次总额。
   if (!match || (!match[1] && unitRate.test(details))) return undefined;
   const [whole, fraction = ""] = match[2]!.replaceAll(",", "").split(".");
   const digits = fraction.replace(/0+$/, "");
   const normalized = whole!.replace(/^0+(?=\d)/, "") + (digits ? "." + digits : "");
   const value = Number(normalized);
-  // ACT: 避免长小数被舍入后恰好落在提醒线以下。
+  // 避免长小数被舍入后恰好落在提醒线以下。
   return value >= 0 && value <= Number.MAX_SAFE_INTEGER
     && value.toLocaleString("en-US", { useGrouping: false, maximumSignificantDigits: 21 }) === normalized ? value : undefined;
 }

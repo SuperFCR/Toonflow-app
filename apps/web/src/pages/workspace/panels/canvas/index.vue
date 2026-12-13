@@ -255,9 +255,9 @@ const defaultDragPan = computed(() => getShortcutBindings(generalSettings.value.
 const selectedTool = defineModel<"move" | "hand" | "select">("selectedTool", { default: "move" });
 const handMode = computed(() => props.active && !props.settingsVisible && (selectedTool.value === "hand" || panKeyPressed.value));
 const selectMode = computed(() => selectedTool.value === "select");
-// ACT: pointerover 先于 pointerdown 单独派发，Vue Flow 在按下前已拿到新的拖动配置；触屏单指默认平移画布。
+// pointerover 先于 pointerdown 单独派发，Vue Flow 在按下前已拿到新的拖动配置；触屏单指默认平移画布。
 const touchInput = ref(false);
-// ACT: 框选工具下单指用于框选，Vue Flow 会拒绝触摸平移和双指缩放；需要缩放时切回移动工具。
+// 框选工具下单指用于框选，Vue Flow 会拒绝触摸平移和双指缩放；需要缩放时切回移动工具。
 const panOnDrag = computed(() => handMode.value || (touchInput.value && !selectMode.value) ? true : !selectMode.value && defaultDragPan.value ? [0, 1] : [1]);
 let pointerPosition: XYPosition | undefined;
 const pressedCodes = new Set<string>();
@@ -497,7 +497,7 @@ const { createCanvasContext, getNodeRevision } = useCanvasTools({
   flushSave: flushCanvasSave,
   async reloadPlugin(type, name) {
     const event = new CustomEvent("code2verse:plugin-installed", { detail: { type, name } });
-    // ACT: 当前画布等待目标节点加载，其他监听者仍通过安装事件刷新，避免本画布重复请求。
+    // 当前画布等待目标节点加载，其他监听者仍通过安装事件刷新，避免本画布重复请求。
     handledPluginEvents.add(event);
     window.dispatchEvent(event);
     if (type === "node") await loadRemoteNodes(name, true);
@@ -904,7 +904,7 @@ let saveRevision = 0;
 const saveCanvas = debounce((directory: string, fileName: string) => {
   const flow = mediaResults.getSnapshot();
   const revision = saveRevision;
-  // ACT: 同页保存按顺序完成，防止慢请求覆盖后续修改；不处理多个客户端的并发编辑。
+  // 同页保存按顺序完成，防止慢请求覆盖后续修改；不处理多个客户端的并发编辑。
   saving = saving.then(async () => {
     try {
       // C2D: keep the layout version the sidecar wrote instead of forcing 2 (a stale tab would otherwise
@@ -960,7 +960,7 @@ const nodeRuntimeFields = new Set([
   "events",
 ]);
 const edgeRuntimeFields = new Set(["data", "selected", "sourceNode", "targetNode", "sourceX", "sourceY", "targetX", "targetY", "events"]);
-// ACT: 仅增删、替换元素时扫描列表；位移与 data 各自监听，单个节点变化不遍历其余节点。
+// 仅增删、替换元素时扫描列表；位移与 data 各自监听，单个节点变化不遍历其余节点。
 watch(
   () => [...persistentNodes.value, ...flow.edges.value.filter(mediaResults.isPersistent)],
   (elements, previous) => {
@@ -1016,7 +1016,7 @@ watch(
             dimensionsChanged ||= width !== previousWidth || height !== previousHeight;
             if (!dimensionsChanged || interacting) return;
             dimensionsChanged = false;
-            // ACT: 尺寸变化延后到拖动、缩放结束贴合，只调整祖先分组，不改变节点归属。
+            // 尺寸变化延后到拖动、缩放结束贴合，只调整祖先分组，不改变节点归属。
             const groups = new Set(parents.value.filter(node => node.type === "canvasGroup"));
             if (groups.size) fitGroupBounds(flow.getNodes.value, groups);
           },
@@ -1068,7 +1068,7 @@ watch(
   { flush: "sync" }
 );
 
-// ACT: 切换显示面板不会卸载画布；仅清理交互，不中断本轮工具调用。
+// 切换显示面板不会卸载画布；仅清理交互，不中断本轮工具调用。
 watch(() => props.active, (active) => {
   if (!active) assetsVisible.value = false;
   edgeDisconnect.value = undefined;
@@ -1078,7 +1078,7 @@ watch(() => props.active, (active) => {
 }, { flush: "sync" });
 
 function flushCanvasSave(action?: () => Promise<void>): Promise<void> {
-  // ACT: 完整保存及其文件操作串行执行，重命名暂停期间的显式保存也必须等待。
+  // 完整保存及其文件操作串行执行，重命名暂停期间的显式保存也必须等待。
   const next = flushing.then(() => saveCanvasState(action)).then(() => { canvasSaveError.value = ""; }, error => {
     canvasSaveError.value = axios.isAxiosError<{ message?: string }>(error) ? error.response?.data.message || error.message : error instanceof Error ? error.message : "画布保存失败";
     throw error;
@@ -1107,7 +1107,7 @@ async function saveCanvasState(action?: () => Promise<void>) {
       await saving;
       if (saveError) throw saveError;
       await nextTick();
-      // ACT: 只有写入期间的变化才再保存一轮；保存事件自身写回节点数据的改动（如运行中的时钟）不计入，
+      // 只有写入期间的变化才再保存一轮；保存事件自身写回节点数据的改动（如运行中的时钟）不计入，
       // 否则每次保存都改数据的节点会让循环永不结束。最后一次保存事件带来的改动交给自动保存落盘。
       changed = revision !== saveRevision;
       // 画布写入期间节点可能完成生成，等新增落盘后重新保存变化。
@@ -1142,7 +1142,7 @@ function canUseCanvasClipboard(event: Event) {
 function beforeClipboard(event: Event) {
   if (!canUseCanvasClipboard(event)) return;
   if (event.type === "beforecopy" && (!flow.getSelectedNodes.value.length || window.getSelection()?.toString())) return;
-  // ACT: WKWebView 通过 beforecopy/beforepaste 判定非输入区能否使用原生编辑菜单。
+  // WKWebView 通过 beforecopy/beforepaste 判定非输入区能否使用原生编辑菜单。
   event.preventDefault();
 }
 
@@ -1305,7 +1305,7 @@ function zoomCanvas(event: WheelEvent | (Event & { scale: number })) {
     factor = event.type === "gesturechange" && gestureScale !== undefined ? event.scale / gestureScale : 1;
     gestureScale = event.type === "gestureend" ? undefined : event.scale;
   } else {
-    // ACT: 失焦时收不到实体 Ctrl 的按键事件，悬停收到的 Ctrl+滚轮按普通步长处理。WebKit 仍以原生手势为准。
+    // 失焦时收不到实体 Ctrl 的按键事件，悬停收到的 Ctrl+滚轮按普通步长处理。WebKit 仍以原生手势为准。
     const pinching = event.ctrlKey && (gestureScale !== undefined
       || document.hasFocus() && !pressedCodes.has("ControlLeft") && !pressedCodes.has("ControlRight"));
     const explicitZoom = shortcutPressed(event, wheelZoomShortcut.value, pressedCodes);
@@ -1321,7 +1321,7 @@ function zoomCanvas(event: WheelEvent | (Event & { scale: number })) {
     } else if (pinching) {
       factor = 2 ** (-event.deltaY * 0.02);
     } else {
-      // ACT: 捏合已单独处理；实体滚轮只按 deltaMode 换算，避免 Vue Flow 基于 UA 的额外倍率。
+      // 捏合已单独处理；实体滚轮只按 deltaMode 换算，避免 Vue Flow 基于 UA 的额外倍率。
       const delta = -event.deltaY * (event.deltaMode === 1 ? 0.05 : event.deltaMode ? 1 : 0.002);
       factor = 2 ** delta;
     }
@@ -1508,11 +1508,11 @@ async function loadNode(name: string, url: string, force = false): Promise<void>
   if (!force && nodeTypes.value[nodeType] && !nodeErrors.value[nodeType]) return;
   if (force) {
     signal.throwIfAborted();
-    // ACT: 复用画布修订号收敛等待期间的编辑；持续修改画布时延后刷新，不额外维护节点修订状态。
+    // 复用画布修订号收敛等待期间的编辑；持续修改画布时延后刷新，不额外维护节点修订状态。
     let revision: number;
     do {
       const saved = Promise.all(flow.getNodes.value.filter(node => node.type === nodeType).map(node => useNodeEvent(node.id, flow).emit("save", "reload")));
-      // ACT: 保存事件同步写回节点数据的改动（如运行中的时钟）先计入基准，不算等待期间的编辑，
+      // 保存事件同步写回节点数据的改动（如运行中的时钟）先计入基准，不算等待期间的编辑，
       // 否则这类节点永远无法刷新；异步写回数据的节点仍会延后刷新。
       await nextTick();
       revision = saveRevision;
@@ -1567,7 +1567,7 @@ async function loadRemoteNodes(reloadName?: string, requireReload = false) {
     nodeOptions.value = enabledNodes.map(node => ({ type: `remote-${node.name}`, label: node.displayName }))
       .sort((left, right) => left.type.localeCompare(right.type));
     if (requireReload && !enabledNodes.some(node => node.name === reloadName)) throw new Error("节点类型未启用或尚未加载，请先查询 getCanvas");
-    // ACT: 安装事件合并到最新列表请求，避免连续更新不同节点时丢失较早的刷新名称。
+    // 安装事件合并到最新列表请求，避免连续更新不同节点时丢失较早的刷新名称。
     const reloadNames = new Set(nodeReloads);
     nodeReloads.clear();
     await Promise.all(

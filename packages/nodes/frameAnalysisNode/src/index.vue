@@ -216,7 +216,7 @@ nodeEvent.on("save", reason => {
   if (uploading.value) throw new Error("视频上传中，请稍后切换画布或删除节点");
   if (player.value?.capturing) throw new Error("截图保存中，请稍后切换画布或删除节点");
 });
-// ACT: 结果文件由多个生成节点及撤销历史引用，删除本节点仅停止任务，保留已提交素材。
+// 结果文件由多个生成节点及撤销历史引用，删除本节点仅停止任务，保留已提交素材。
 nodeEvent.on("delete", cancelAndWait);
 nodeEvent.on("copy", () => ({ frameAnalysis: { ...settings, source: uploadedSource.value, lastResult: lastResult.value, resultSource: resultSource.value } }));
 

@@ -35,7 +35,7 @@ export function getAssetPlacementScale(asset: SceneAsset, size: { x: number; y: 
     [/\b(?:cup|mug|glass|bottle|can)\b/, 0.23, "height"],
   ];
   const rule = rules.find(([pattern]) => pattern.test(words));
-  // ACT: Objaverse没有可靠米制单位，按明确品类给初始估算；保留自由缩放，不能当作实测尺寸。
+  // Objaverse没有可靠米制单位，按明确品类给初始估算；保留自由缩放，不能当作实测尺寸。
   if (rule) return rule[1] / (rule[2] === "height" ? Math.max(size.y, extent * 0.05) : extent);
   const nominalExtent: Partial<Record<AssetItemType, number>> = { 建筑: 8, 家具: 1.4, 交通: 4.4, 灯具: 1.6, 植物: 2, 岩石: 1.5, 构件: 2, 人物: 1.75, 动物: 1, 食品: 0.25, 服饰: 0.7, 乐器: 1, 运动用品: 0.7, 电子设备: 0.5 };
   return (nominalExtent[getAssetItemType(asset)] ?? 1) / extent;

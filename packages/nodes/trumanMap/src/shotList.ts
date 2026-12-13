@@ -1,7 +1,7 @@
 import { filmAspect, getFilmFrameHeight, isPinnedShot, type CameraShot, type SceneCamera } from "./cameraDocument";
 import { estimateLineSeconds } from "./shotCoverage";
 
-/** ACT: 台词说不完：这镜的台词按语速估的时长比镜头长0.3秒以上（手动剪短镜头后常见），返回估计秒数。 */
+/** 台词说不完：这镜的台词按语速估的时长比镜头长0.3秒以上（手动剪短镜头后常见），返回估计秒数。 */
 export function lineOverrun(row: { start: number; end: number; shot?: CameraShot }) {
   const note = row.shot?.note;
   const match = note?.match(/^[^：:]{1,20}[：:](.+)$/);
@@ -10,7 +10,7 @@ export function lineOverrun(row: { start: number; end: number; shot?: CameraShot
   return seconds > row.end - row.start + 0.3 ? seconds : undefined;
 }
 
-// ACT: 预演交付：把成片按镜头导出成镜头表（分镜表）——每个镜头一张机位画面截图，加镜号、机位、起止时间、时长、景别、焦段、运动方式。
+// 预演交付：把成片按镜头导出成镜头表（分镜表）——每个镜头一张机位画面截图，加镜号、机位、起止时间、时长、景别、焦段、运动方式。
 // 生成一个自包含HTML（图片内嵌），直接打开、打印或另存PDF交给导演、摄影、美术；不依赖网络。
 
 export type ShotListRow = {
@@ -107,7 +107,7 @@ const escape = (value: string) => value.replace(/[&<>"']/g, char => ({ "&": "&am
 export type InventoryRow = { name: string; kind: string; count: number };
 
 /** 镜头表CSV（UTF-8带BOM，Excel直接打开不乱码）：镜号、机位、景别、焦段、运动、主体、开始、结束、时长、备注。 */
-/** ACT: 画面描述（可直接当AI出图、出视频的提示词）：场景，景别（焦段），运镜，画面里的人，台词或说明。 */
+/** 画面描述（可直接当AI出图、出视频的提示词）：场景，景别（焦段），运镜，画面里的人，台词或说明。 */
 export function describeShotPrompt(row: ShotListRow, scene = "") {
   const cast = castText(row.cast);
   return [scene, `${describeShotSize(row.camera, row.focalLength)}（${Math.round(row.focalLength)}mm）`, row.angle ?? "", describeMovement(row.camera, row.shot), cast ? `画面里：${cast}` : "", row.shot?.note ?? ""].filter(Boolean).join("，");
@@ -115,7 +115,7 @@ export function describeShotPrompt(row: ShotListRow, scene = "") {
 
 export interface EdlEvent { start: number; end: number; label: string; note?: string }
 /**
- * ACT: 剪辑表（CMX3600 EDL）：每个成片镜头一条剪辑事件，源素材就是导出的预演小样（clip 名对上文件名，剪辑软件按名字关联），
+ * 剪辑表（CMX3600 EDL）：每个成片镜头一条剪辑事件，源素材就是导出的预演小样（clip 名对上文件名，剪辑软件按名字关联），
  * 源时间码=成片时间（预演小样从00:00:00:00开始），记录时间码从01:00:00:00起；镜号景别机位写成标记（LOC），台词写进注释。
  * 剪辑师在 Premiere / Resolve 里导入后，预演小样按镜头切开，后面实拍素材进来逐镜替换。
  */
@@ -212,7 +212,7 @@ export type PlanCamera = { number: string; name: string; x: number; z: number; t
 export type PlanRoute = { points: { x: number; z: number }[]; lead: boolean };
 
 /**
- * ACT: 机位平面图（俯视，SVG）：陈设占地灰块、群演小点、主演红点和名字、走位路线、机位三角和视野扇形，旁边标它负责的镜号。
+ * 机位平面图（俯视，SVG）：陈设占地灰块、群演小点、主演红点和名字、走位路线、机位三角和视野扇形，旁边标它负责的镜号。
  * 视图按所有内容的包围盒取景，正上方为-Z（场景北），给摄影、灯光、美术对位用。
  */
 export function createFloorPlanSvg(items: PlanItem[], cameras: PlanCamera[], routes: PlanRoute[]) {

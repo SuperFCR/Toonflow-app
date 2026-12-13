@@ -26,7 +26,7 @@ import { describeStage, diagnoseWalk, planStageActs, resolveStageRef, stageLabel
 import { editProgramShots, parseFilmFormat, parsePace, performanceBeats, planExplicitShots, planPerformanceCoverage, stagePoseAt, tidyShotOverlaps } from "./stageShots";
 import type { StageGeometry } from "./stageSeats";
 
-// ACT: 成片段带上镜号（和时间轴成片行、导出的镜头表同一套编号）和这一段对应的镜头段id、备注：用户说“第5镜改成特写”时直接按number找到cameraId+shotId改。
+// 成片段带上镜号（和时间轴成片行、导出的镜头表同一套编号）和这一段对应的镜头段id、备注：用户说“第5镜改成特写”时直接按number找到cameraId+shotId改。
 function numberedProgram(cameras: readonly SceneCamera[], seconds: number, objects: readonly SceneObject[] = [], routes?: ReadonlyMap<string, readonly { x: number; z: number }[]>, poseAt?: (objectId: string, time: number) => { x: number; z: number } | undefined) {
   const segments = getProgramSegments(cameras, seconds);
   const numbers = numberProgramSegments(cameras, segments);
@@ -186,7 +186,7 @@ function assetIdentity(asset: SceneAsset) {
   ]);
 }
 
-// ACT: 导演工具（弱模型也能用的“技能”）：参数全是名字和中文词，坐标、时长、动作id、片段字段由stageDirector/stageShots算。
+// 导演工具（弱模型也能用的“技能”）：参数全是名字和中文词，坐标、时长、动作id、片段字段由stageDirector/stageShots算。
 // 动作条目用looseObject：模型写成action/target/text/duration等近义字段也认（见normalizeStageAction）。
 const stageActionSchema = z.looseObject({
   who: z.string().trim().min(1).max(80).describe("谁：stageRead里的人名或物体名；“食客们”=所有名字带“食客”的人"),
@@ -332,7 +332,7 @@ export function createHolodeckDraft(options: DraftOptions) {
     signal?.throwIfAborted();
   }
 
-  // ACT: 草稿预览按工具合并：一个工具里提交几次（stageShots的画幅、分镜、镜头、改镜）只在工具做完后刷新一次界面，
+  // 草稿预览按工具合并：一个工具里提交几次（stageShots的画幅、分镜、镜头、改镜）只在工具做完后刷新一次界面，
   // 预演进行中也不刷新——界面同步要载入模型、重建导航，会和预演抢主线程，拖慢整轮。
   let previewDepth = 0, previewPending = false;
   function previewDraft() {
@@ -362,9 +362,9 @@ export function createHolodeckDraft(options: DraftOptions) {
     if (!rehearsalCurrent() || !lastRehearsal) throw new Error("最新演绎草稿尚未取得真实预演反馈，未覆盖原动线");
     const report = lastRehearsal;
     if (changedIds.some(id => !report.tracks.some(track => track.trackId === id))) throw new Error("真实预演未覆盖本轮修改且启用的全部轨道，未覆盖原动线");
-    // ACT: 预演是校验，不是交付的前提：大村子、几百秒的戏常常在预算内跑不完，预演没跑起来也不该把整轮排好的表演作废；
+    // 预演是校验，不是交付的前提：大村子、几百秒的戏常常在预算内跑不完，预演没跑起来也不该把整轮排好的表演作废；
     // 照常交付，由getRehearsalSummary在交付说明里写明验证到哪、哪里没验证。
-    // ACT: 个别人走不通（去处被家具挡住等）不再让整轮作废：照常交付，交付说明里由getRehearsalSummary写明谁被挡住、卡在哪，用户可以直接拖改。
+    // 个别人走不通（去处被家具挡住等）不再让整轮作废：照常交付，交付说明里由getRehearsalSummary写明谁被挡住、卡在哪，用户可以直接拖改。
   }
 
   function validateSnapshot(value: unknown, catalog = assets) {
@@ -477,7 +477,7 @@ export function createHolodeckDraft(options: DraftOptions) {
 
   function validateLifeScope(next: SceneDocument) {
     if (!lifeOnly) return;
-    // ACT: 演绎模块包括动线/片段、机位与镜头段、时间轴分组，以及新增群演/NPC等演员；已有物体、地形、时间、天气等仍不在本轮范围。
+    // 演绎模块包括动线/片段、机位与镜头段、时间轴分组，以及新增群演/NPC等演员；已有物体、地形、时间、天气等仍不在本轮范围。
     const acceptedIds = new Set(accepted.objects.map(object => object.id));
     const cast = next.objects.filter(object => !acceptedIds.has(object.id));
     const stranger = cast.find(object => !isLifeCastAsset(object.asset));
@@ -643,7 +643,7 @@ export function createHolodeckDraft(options: DraftOptions) {
       signal?.throwIfAborted();
       if (cursor && inspect) throw new Error("真实模型检查须从worldRead({section:'life',inspect:true})首屏开始，不能沿用轻量读取的游标");
       if (inspect && !options.inspect) throw new Error("当前会话没有真实模型检查能力，不能取得爆炸effectParts；乘坐位置可用readModelParts读取已有座椅定义");
-      // ACT: 普通读取只序列化草稿；只有显式inspect才等待整场真实模型加载。
+      // 普通读取只序列化草稿；只有显式inspect才等待整场真实模型加载。
       const context = inspect ? await options.inspect!(clone(draft), signal) : undefined;
       requireCurrent(current);
       const payload = lifeState(context);
@@ -713,7 +713,7 @@ export function createHolodeckDraft(options: DraftOptions) {
     if (section === "assets") {
       await loadCatalog(signal);
       const current = revision();
-      // ACT: 大目录每个修订只序列化一次，仅保留当前修订的元数据 JSON，不还原模型。
+      // 大目录每个修订只序列化一次，仅保留当前修订的元数据 JSON，不还原模型。
       if (!assetReadCache || assetReadCache.revision !== current || assetReadCache.catalogVersion !== catalogVersion) {
         assetReadCache = { revision: current, catalogVersion, json: JSON.stringify([...assets.values()].filter(asset => !isCatalogDerivative(asset)).map(assetDetails)) };
       }
@@ -817,7 +817,7 @@ export function createHolodeckDraft(options: DraftOptions) {
     const scoped = scopedObjectId ? getPerformanceTracks(draft.life, draft.objects).find(track => track.objectId === scopedObjectId) : undefined;
     const changedIds = getChangedPerformanceTrackIds();
     const defaultIds = changedIds.length ? changedIds : scoped ? [scoped.id] : undefined;
-    // ACT: 群演多时按maxRehearsalTracks分批预演并合并报告，交付检查仍覆盖本轮全部修改的轨道。
+    // 群演多时按maxRehearsalTracks分批预演并合并报告，交付检查仍覆盖本轮全部修改的轨道。
     const snapshot = clone(validateSnapshot(draft));
     const requested = params.trackIds ?? defaultIds ?? getPerformanceTracks(draft.life, draft.objects, draft.objectGroups).filter(track => track.enabled !== false && draft.objects.some(object => object.id === track.objectId && object.visible)).map(track => track.id);
     const batches: string[][] = [];
@@ -853,7 +853,7 @@ export function createHolodeckDraft(options: DraftOptions) {
     return { removed: [...removing], ...(missing.length ? { notFound: missing } : {}) };
   });
 
-  // ACT: 机位与镜头段：按id整体新增/替换或删除机位，附带时间轴分组；草稿里实时预览，宿主统一校验。
+  // 机位与镜头段：按id整体新增/替换或删除机位，附带时间轴分组；草稿里实时预览，宿主统一校验。
   const worldCameras = tool("worldCameras", "新增、整体替换或删除机位（含镜头段、轨迹锚点、镜头关键点、跟踪、手持、成片优先级），可同时整体替换时间轴分组。用户要“分镜/拍成片/给这场戏排镜头/正反打”时优先用coverage一步排好，再按要求用upsert微调个别镜头。用户说“第N镜”指成片program里number=N的那段（和界面时间轴成片行、导出的镜头表同一套镜号），按它的cameraId和shotId修改。先worldRead life读取cameras与film.program；upsert给完整机位对象，未列出的机位保持不变。", holodeckSchemas.worldCameras, ({ upsert, remove, folders, coverage, moves, format }) => {
     requireRead();
     let cameras = [...(draft.cameras ?? [])];
@@ -1158,7 +1158,7 @@ export function createHolodeckDraft(options: DraftOptions) {
     return { baseRevision, revision: revision(), advisory: true, visuallyApproved: false, observedRevision, canCommit: true, lifeStatus: observedLifeStatus ?? null, objects: draft.objects.length, visibleObjects: visible.length, time: getSceneTime(draft), weather: draft.weather ? clone(draft.weather) : null, life: performanceSummary(), findings: findings.slice(0, 100), placementChecked: !!observedPlacement, limitations: ["网格穿插按真实部件包围盒近似，薄片铺装、关掉重力的悬挂物和植物互相交叠不报", "没有逐帧验证整段演绎行为", "图片只证明本次载入与构图，advisory不代表审美批准"] };
   });
 
-  // ACT: 一步交付：提交、观察、核对合成一次调用，模型少等两次往返；三步各自的校验照旧，任一步失败就整体报错。
+  // 一步交付：提交、观察、核对合成一次调用，模型少等两次往返；三步各自的校验照旧，任一步失败就整体报错。
   const worldSubmit = tool("worldSubmit", "改完后一步提交并核对（等于worldPropose(useCurrentDraft)→worldObserve→worldCheck）：返回真实视口截图和findings（穿插、被托高、走不到的路径点、演绎阻塞）。按findings改完再调用一次；没问题就直接用一两句话总结。简单的删除、改名、显隐、挪动、换款式可以不调用，结束时系统自动补齐。", holodeckSchemas.worldSubmit, async ({ summary }, signal) => {
     requireRead();
     if (proposedRevision !== revision()) await worldPropose.execute({ baseRevision, useCurrentDraft: true, summary: summary || "提交本轮草稿" }, signal);
@@ -1255,7 +1255,7 @@ export function createHolodeckDraft(options: DraftOptions) {
     },
   }));
 
-  // ACT: 通用批量：弱模型常常一条回复只发一个工具调用，几件互不依赖的操作（删几件、改几件、换时间天气、最后核对）合成一次调用，少几次往返。
+  // 通用批量：弱模型常常一条回复只发一个工具调用，几件互不依赖的操作（删几件、改几件、换时间天气、最后核对）合成一次调用，少几次往返。
   // 按顺序执行，默认某件失败也继续；预览在整批做完后刷新一次。
   let batchTargets = new Map<string, NodeAiTool>();
   const batch = tool("batch", "批量执行：把几件互不依赖的操作合成一次调用，按顺序执行，例如calls:[{tool:'removeObject',args:{ids:['a','b']}},{tool:'updateObject',args:{items:[{id:'c',visible:false}]}},{tool:'setTime',args:{hour:18}},{tool:'worldSubmit',args:{}}]。args和单独调用该工具时一样。默认某件失败也继续执行后面的，结果逐条返回ok/error。需要前一件结果（比如新物体的id）才能写的操作不要放进同一批。", holodeckSchemas.batch, async ({ calls, stopOnError }, signal) => {
@@ -1325,7 +1325,7 @@ export function createHolodeckDraft(options: DraftOptions) {
         return;
       }
       let current = revision();
-      // ACT: 模型结束回复后补齐漏掉的交付步骤，仍取得真实视口证据，不代替审美或视觉质量批准。
+      // 模型结束回复后补齐漏掉的交付步骤，仍取得真实视口证据，不代替审美或视觉质量批准。
       if (proposedRevision !== current) {
         const staged = await worldPropose.execute({ baseRevision, useCurrentDraft: true, summary: "保留本轮完整草稿并完成交付校验" }, signal) as { revision: string };
         current = staged.revision;
@@ -1349,7 +1349,7 @@ export function createHolodeckDraft(options: DraftOptions) {
   };
 }
 
-// ACT: 演绎与镜头的“技能卡”：给弱模型（DeepSeek Flash 这一档）的固定做法和例子放在提示词最前面；坐标、时长、动作id、片段字段都由导演工具算。
+// 演绎与镜头的“技能卡”：给弱模型（DeepSeek Flash 这一档）的固定做法和例子放在提示词最前面；坐标、时长、动作id、片段字段都由导演工具算。
 // 快：舞台简报附在用户消息里（不用先调stageRead），表演和镜头在同一条回复里连着调用，一轮只要两次往返。
 const stageSkillInstruction = (briefAttached: boolean) => `## 演绎和镜头（不用ID、不用算坐标）
 1. ${briefAttached ? "用户消息末尾附了“当前舞台”（人名、物件名、已有镜头第N镜），直接用里面的name，不用再调用stageRead。" : "stageRead()：看舞台，记下人名、物件名（name字段）和已有镜头（第N镜）。"}

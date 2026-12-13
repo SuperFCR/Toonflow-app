@@ -8,7 +8,7 @@ import { isStageActor, resolveStageRef, stageLabels } from "./stageDirector";
 import { footprintOf, sightProbeFor, type StageGeometry } from "./stageSeats";
 
 /*
- * ACT: 导演工具·摆镜头（给弱模型用）：模型只说“拍谁、景别、角度、哪一侧、运镜”，机位坐标、焦段、跟踪点由这里算；
+ * 导演工具·摆镜头（给弱模型用）：模型只说“拍谁、景别、角度、哪一侧、运镜”，机位坐标、焦段、跟踪点由这里算；
  * 景别/角度/运镜和界面取景窗、worldCameras.moves 同一套算法。改镜头按成片镜号（和时间轴成片行、镜头表同一套编号）。
  */
 
@@ -156,7 +156,7 @@ export function performanceBeats(document: SceneDocument): PerformanceBeats {
 }
 
 /**
- * ACT: 跟着表演一键分镜：按演绎里每句台词真实开始、结束的时刻切到说话的人（有对象就过肩），台词之间有人走动就跟拍走动的人，
+ * 跟着表演一键分镜：按演绎里每句台词真实开始、结束的时刻切到说话的人（有对象就过肩），台词之间有人走动就跟拍走动的人，
  * 开场大全景交代、结尾大全景升起收尾，从0秒一直排到演绎结束，中间不留黑场。原来按台词估时长从2.5秒一句句往后排，
  * 和表演对不上，走动的戏和最后一句之后全是黑场（2026-11-16 用户：几百秒的戏只分到138秒）。who给了就只给这几个人单独镜头。
  */

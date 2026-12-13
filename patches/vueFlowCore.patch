@@ -85,7 +85,7 @@ index c8213e0..ad7f65b 100644
 +  const reach = radius + 250;
 +  let best;
 +  let distance = radius * radius;
-+  // ACT: 格子至少与吸附半径等宽，只查邻近九格。端口完全重叠时仍按原有优先级逐个比较。
++  // 格子至少与吸附半径等宽，只查邻近九格。端口完全重叠时仍按原有优先级逐个比较。
 +  for (let dy = -1; dy <= 1; dy++) {
 +    for (let dx = -1; dx <= 1; dx++) {
 +      const bucket = index.cells.get(`${col + dx},${row + dy}`);
@@ -761,7 +761,7 @@ index 96b8e8d..c14ebe6 100644
 +  const reach = radius + 250;
 +  let best;
 +  let distance = radius * radius;
-+  // ACT: 格子至少与吸附半径等宽，只查邻近九格。端口完全重叠时仍按原有优先级逐个比较。
++  // 格子至少与吸附半径等宽，只查邻近九格。端口完全重叠时仍按原有优先级逐个比较。
 +  for (let dy = -1; dy <= 1; dy++) {
 +    for (let dx = -1; dx <= 1; dx++) {
 +      const bucket = index.cells.get(`${col + dx},${row + dy}`);

@@ -7,7 +7,7 @@ import type { AgentEvent } from "@/agent/runtime/types";
 type CanvasResult = { result?: unknown; error?: string; cancelled?: boolean; unavailable?: boolean; workspaceUnavailable?: boolean };
 type PendingCall = { cwd: string; finish(response: CanvasResult): void };
 
-// ACT: 回传仅在当前 Server 进程存活期间有效；多进程部署需共享请求通道。
+// 回传仅在当前 Server 进程存活期间有效；多进程部署需共享请求通道。
 const pendingCalls = new Map<string, PendingCall>();
 
 export function createCanvasContext(cwd: string, canvas: CanvasInfo, send: (event: Extract<AgentEvent, { type: "canvasCall" }>) => void, onCancel: (reason: Error) => void) {
@@ -26,7 +26,7 @@ export function createCanvasContext(cwd: string, canvas: CanvasInfo, send: (even
       const args = schema.parse(request.args);
       const canvasId = "canvasId" in args && typeof args.canvasId === "string" ? args.canvasId : defaultCanvasId;
       const isExclusive = ["addCanvas", "switchCanvas", "renameCanvas", "developPlugin", "transcribeAudio"].includes(request.name);
-      // ACT: 同画布等待前一调用完成再发送和计时；跨对话的互斥由前端画布实例统一负责。
+      // 同画布等待前一调用完成再发送和计时；跨对话的互斥由前端画布实例统一负责。
       const previous = isExclusive ? Promise.all([exclusive, ...queues.values()]) : Promise.all([exclusive, queues.get(canvasId)]);
       const pending = previous.then(() => {
         if (disposed) throw new Error("画布调用所属对话已结束");
@@ -53,7 +53,7 @@ export function createCanvasContext(cwd: string, canvas: CanvasInfo, send: (even
             }
           };
           const abort = () => finish({ error: signal?.reason instanceof Error ? signal.reason.message : "画布调用已取消" });
-          // ACT: 音频按实际时长播放，转写由浏览器检测停滞与收尾超时，仍接受本轮取消。
+          // 音频按实际时长播放，转写由浏览器检测停滞与收尾超时，仍接受本轮取消。
           const timer = request.name === "transcribeAudio" ? undefined : setTimeout(() => finish({ error: "画布调用超时，请确认画布仍然打开", unavailable: true }), request.name === "developPlugin" ? 360000 : 120000);
           pendingCalls.set(callId, { cwd, finish });
           activeCalls.add(callId);

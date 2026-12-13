@@ -91,7 +91,7 @@ const progress = computed(() => duration.value ? Math.min(100, Math.max(0, curre
 let animationFrame = 0;
 let disposed = false;
 
-// ACT: 裸 PCM 没有可靠元数据，仅使用用户本次会话明确填写的参数，不猜测声道、位深或端序。
+// 裸 PCM 没有可靠元数据，仅使用用户本次会话明确填写的参数，不猜测声道、位深或端序。
 watch([() => src, isPcm, () => pcmOptions.value.sampleRate, () => pcmOptions.value.channels, () => pcmOptions.value.format], async ([value, rawPcm], _previous, onCleanup) => {
   const controller = new AbortController();
   let url = "";
@@ -133,14 +133,14 @@ watch(playbackSrc, async (value, _previous, onCleanup) => {
     if (!response.ok) throw new Error("无法读取音频");
     const content = await response.arrayBuffer();
     controller.signal.throwIfAborted();
-    // ACT: 播放器只保存 128 个峰值，波形视频预览复用这一次解码取得游标附近的实际采样。
+    // 播放器只保存 128 个峰值，波形视频预览复用这一次解码取得游标附近的实际采样。
     const context = new OfflineAudioContext(1, 1, 48000);
     const buffer = await context.decodeAudioData(content);
     controller.signal.throwIfAborted();
     peaks.value = getWaveformPeaks(Array.from({ length: buffer.numberOfChannels }, (_, index) => buffer.getChannelData(index)));
     emit("decoded", buffer);
   } catch {
-    // ACT: 浏览器能播放但不能解码的格式仍保留播放和定位，波形区域提示不可用。
+    // 浏览器能播放但不能解码的格式仍保留播放和定位，波形区域提示不可用。
   } finally {
     if (!controller.signal.aborted) waveformLoading.value = false;
   }
@@ -316,7 +316,7 @@ function mediaError(event: Event) {
         margin: 0;
         opacity: 0;
         appearance: none;
-        // ACT: 只让位置线附近的滑块接收拖动，波形其余区域交给节点拖拽。
+        // 只让位置线附近的滑块接收拖动，波形其余区域交给节点拖拽。
         pointer-events: none;
         touch-action: none;
         &.fullTrack:not(:disabled) { pointer-events: auto; cursor: crosshair; }

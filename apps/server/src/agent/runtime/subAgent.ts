@@ -51,7 +51,7 @@ export async function runSubAgent(options: SubAgentModel & {
       async execute(...args: Parameters<ToolDefinition["execute"]>) {
         const toolSignal = args[2] ? AbortSignal.any([signal, args[2]]) : signal;
         toolSignal.throwIfAborted();
-        // ACT: SDK 在整批工具结束后才停轮；提出问题后不再执行本批后续操作。
+        // SDK 在整批工具结束后才停轮；提出问题后不再执行本批后续操作。
         if (inputRequired?.()) throw new Error("任务正在等待调用方补充输入，不能继续执行工具");
         if (tool.name !== "askUser" || !onTool) return tool.execute(args[0], args[1], toolSignal, args[3], args[4]);
         // 子会话的模型调用 ID 可能重复，提问卡片与回答通道使用独立 ID。

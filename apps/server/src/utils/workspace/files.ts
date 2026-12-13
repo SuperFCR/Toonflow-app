@@ -30,7 +30,7 @@ export async function copyWorkspaceFile(source: string, target: string) {
       },
     });
   } catch (cause) {
-    // ACT: 失败保留已复制内容，不递归回滚删除可能被外部加入文件的目标目录。
+    // 失败保留已复制内容，不递归回滚删除可能被外部加入文件的目标目录。
     throw Object.assign(new Error(t`复制未完成，已复制的内容保留在 ${target}。${cause instanceof Error ? translateError(cause) : translateMessage("请检查文件权限后重试")}`, { cause }), { code: "ECOPYINCOMPLETE" });
   }
 }
@@ -48,7 +48,7 @@ export async function renameWorkspaceFile(source: string, target: string) {
     return;
   }
   await copyFile(source, target, constants.COPYFILE_EXCL);
-  // ACT: 目标完整写入后才移除源文件；移除失败只回滚本次目标。
+  // 目标完整写入后才移除源文件；移除失败只回滚本次目标。
   try { await unlink(source); }
   catch (err) {
     await unlink(target).catch(error => console.warn(`重命名回滚失败：${target}`, error));
@@ -82,7 +82,7 @@ async function hasCanvasFile(path: string, excludedPath?: string): Promise<boole
     const { bytesRead } = await file.read(buffer, 0, buffer.length, 0);
     const header = buffer.toString("utf8", 0, bytesRead);
     if (!/^\s*\{/.test(header)) return false;
-    // ACT: 与前端一致，只快速识别根对象首字段；其他顺序完整解析，避免嵌套标记误判。
+    // 与前端一致，只快速识别根对象首字段；其他顺序完整解析，避免嵌套标记误判。
     if (/^\s*\{\s*"code2verseCanvas"\s*:\s*true\s*[,}]/.test(header)) return true;
     // 兼容快速识别旧版画布文件首字段中的 toonflowCanvas 标记
     if (/^\s*\{\s*"toonflowCanvas"\s*:\s*true\s*[,}]/.test(header)) return true;
@@ -101,7 +101,7 @@ export async function removeWorkspaceFile(directory: string, path: string, recur
   const ignored = relative(directory, path).split(sep).some(part => ["assets", ".agent"].includes(part.toLowerCase()));
   if (ignored || !await hasCanvasFile(path)) return rm(path, { recursive });
   const key = process.platform === "win32" ? directory.toLowerCase() : directory;
-  // ACT: 单进程内仅协调画布删除，避免锁根目录影响 Agent 会话及并行素材清理；多进程需共享此锁。
+  // 单进程内仅协调画布删除，避免锁根目录影响 Agent 会话及并行素材清理；多进程需共享此锁。
   if (deletingCanvases.has(key)) throw Object.assign(new Error("画布正在删除，请稍后重试"), { status: 409, code: "EBUSY" });
   deletingCanvases.add(key);
   try {
@@ -150,7 +150,7 @@ export function lockWorkspaceFiles(paths: string[]) {
   return () => keys.forEach(path => busyFiles.delete(path));
 }
 
-// ACT: 媒体元素不能附带工作区请求头，用进程内随机密钥签名已授权的文件地址；无状态、随进程重启失效，多实例部署需改为共享密钥。
+// 媒体元素不能附带工作区请求头，用进程内随机密钥签名已授权的文件地址；无状态、随进程重启失效，多实例部署需改为共享密钥。
 const fileLinkSecret = randomBytes(32);
 export function signFileLink(directory: string, path: string) {
   return createHmac("sha256", fileLinkSecret).update(`${directory}\0${path}`).digest("base64url");

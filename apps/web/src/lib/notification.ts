@@ -8,7 +8,7 @@ export function getNotificationPermission(): NotificationPermission | "unsupport
 
 export async function requestNotificationPermission() {
   const permission = getNotificationPermission();
-  // ACT: 仅由设置中的点击事件请求授权，Agent 的后台事件不会弹出权限请求。
+  // 仅由设置中的点击事件请求授权，Agent 的后台事件不会弹出权限请求。
   return permission === "default" ? Notification.requestPermission() : permission;
 }
 

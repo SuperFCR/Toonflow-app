@@ -10,7 +10,7 @@ import { createSceneObject, type SceneAsset, type SceneDocument, type SceneObjec
 import { disposeObject } from "./sceneResources";
 import { getTerrainHeight, worldSizeLimits } from "./terrainModel";
 
-// ACT: 影棚布景：按真实占地和素材自己的正面成组摆放（沿墙、围成环、阵列、沿线、围坐），再放成群的胶囊人。
+// 影棚布景：按真实占地和素材自己的正面成组摆放（沿墙、围成环、阵列、沿线、围坐），再放成群的胶囊人。
 // 弱模型逐件猜坐标和朝向会散乱、穿插；这里按确定规则摆，Agent只需决定摆什么、摆在哪片区域、朝向哪里。
 
 type Planar = { x: number; z: number };
@@ -579,7 +579,7 @@ export function placeSceneCrowd(document: SceneDocument, assetMap: Map<string, S
 }
 
 /**
- * ACT: 替换素材（界面“替换”和Agent replaceAsset共用）：ids里的物体换成asset，保留ID、位置、缩放、动线和集合关系；
+ * 替换素材（界面“替换”和Agent replaceAsset共用）：ids里的物体换成asset，保留ID、位置、缩放、动线和集合关系；
  * 朝向按两件素材各自识别的正面校正，换完仍朝同一方向；名字里带旧素材名的换成新素材名。
  */
 export function replaceObjectsAsset(objects: SceneObject[], ids: ReadonlySet<string>, asset: SceneAsset): SceneObject[] {

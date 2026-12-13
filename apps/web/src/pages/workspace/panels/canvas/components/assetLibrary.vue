@@ -411,7 +411,7 @@ async function saveAsset() {
   }
   if (saving.value || saveFolderName.value !== undefined || (!batch.length && (!output || !name || /[\\/]/.test(name)))) return;
   const directory = saveDirectory.value;
-  // ACT: 批量保存按已加载的目录列表顺延编号，服务端仍拒绝覆盖；列表过期导致的同名冲突按单项失败提示，不自动重试。
+  // 批量保存按已加载的目录列表顺延编号，服务端仍拒绝覆盖；列表过期导致的同名冲突按单项失败提示，不自动重试。
   const names = new Set((directory === "." ? entries.value : findEntry(entries.value, directory)?.children ?? []).map(item => item.name.toLocaleLowerCase()));
   const items = batch.map(item => {
     const base = item.label.replace(/[\\/]/g, "_");

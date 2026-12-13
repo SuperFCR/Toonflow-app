@@ -11,7 +11,7 @@ function openFunnel(name: string, position: Triple, lowerRadius: number, upperRa
 
 function hardPanel(...parameters: Parameters<typeof piercedPanel>): ModelPart {
   const { indices, ...value } = piercedPanel(...parameters);
-  // ACT: 本模块六角壳/窗/套筒展开后各不超过144v，使折面保留独立法线，不影响公共孔板或球体。
+  // 本模块六角壳/窗/套筒展开后各不超过144v，使折面保留独立法线，不影响公共孔板或球体。
   return { ...value, vertices: indices!.map(index => value.vertices![index]!) };
 }
 

@@ -6,7 +6,7 @@ import { getActiveAgentSession } from "@/agent/runtime/sessions";
 import type { SubAgentResult, emptyUsage } from "@/agent/runtime/subAgent";
 import { resolveWorkspacePath } from "@/utils/workspace/files";
 
-// ACT: 仅协调单进程内的唤醒初始化；就绪后立即放行后续消息，不等待整个模型回合。
+// 仅协调单进程内的唤醒初始化；就绪后立即放行后续消息，不等待整个模型回合。
 const startingAgents = new Map<string, Promise<void>>();
 
 export function agentMessageContent(message: AgentPeerMessage) {
@@ -71,7 +71,7 @@ export function createAgentTeamTools(cwd: string, file: string, resume: (
         active.send({ type: "agentMessage", ...message });
         return { content: [{ type: "text", text: JSON.stringify({ id: message.id, target, delivery: "queued" }) }], details: {} };
       }
-      // ACT: 空闲队友复用委派生命周期并等待本轮结束；互发给运行中的调用方只入队，不相互等待。
+      // 空闲队友复用委派生命周期并等待本轮结束；互发给运行中的调用方只入队，不相互等待。
       const ready = Promise.withResolvers<void>();
       startingAgents.set(key, ready.promise);
       const onReady = () => {

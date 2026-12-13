@@ -117,7 +117,7 @@ const props = withDefaults(defineProps<{
   // 朗读台词开关：只在总监看上给（"on"/"off"），不给就不显示。
   aspect?: number; format?: string; formats?: { key: string; name: string; aspect: number }[];
 }>(), { format: "16:9", formats: () => [], aspect: 16 / 9, hasPath: false, recording: false, disabled: false, speed: 6, roll: 0, keyActive: false, tracking: "", trackName: "", trackPicking: false, drawingPath: false, trackSmooth: 0.4, trackDeadzone: 0, trackLimit: 180, trackStabilize: 0.5, shake: 0, shakeRate: 1, hasShot: false, easeInOut: true, pinned: false, monitor: false, storageKey: "trumanMap.viewfinder", defaultRight: 16, defaultTop: 68 });
-// ACT: 一键运镜：给这段镜头写入轨迹或关键点（不是开关），写完可在时间轴、取景窗里继续改。
+// 一键运镜：给这段镜头写入轨迹或关键点（不是开关），写完可在时间轴、取景窗里继续改。
 const cameraMoves = markMessages([
   { kind: "push", name: "推近", title: "推：机位沿视线向前移，画面逐渐变紧" }, { kind: "pull", name: "拉远", title: "拉：机位沿视线后退，逐渐交代环境" },
   { kind: "truckLeft", name: "左移", title: "移：机位横向向左平移" }, { kind: "truckRight", name: "右移", title: "移：机位横向向右平移" },
@@ -152,7 +152,7 @@ function onViewfinderKey(event: KeyboardEvent) {
   if (event.repeat || props.disabled || !props.hasShot) return;
   emit("addKey");
 }
-// ACT: 精确焦段：输入数值或点常用定焦，走和滚轮变焦同一条手势通道（选中关键点时改关键点，否则改这段镜头）。
+// 精确焦段：输入数值或点常用定焦，走和滚轮变焦同一条手势通道（选中关键点时改关键点，否则改这段镜头）。
 const primeLenses = [18, 24, 35, 50, 85, 135] as const;
 function setFocal(value: number) {
   if (props.disabled || !Number.isFinite(value) || value <= 0 || !(props.focalLength > 0)) return;
@@ -180,13 +180,13 @@ const canvasElement = ref<HTMLCanvasElement>();
 
 function clamp(value: number, min: number, max: number) { return Math.min(max, Math.max(min, value)); }
 
-// ACT: 位置记成“贴靠哪一侧 + 离那一侧多远”：编辑器变宽变窄时窗口跟着那条边走，缩放手柄也总在朝向编辑器中央的下角。
+// 位置记成“贴靠哪一侧 + 离那一侧多远”：编辑器变宽变窄时窗口跟着那条边走，缩放手柄也总在朝向编辑器中央的下角。
 const anchorRight = ref(true);
 const offsetX = ref(props.defaultRight);
 const offsetY = ref(props.defaultTop);
 const width = ref(336);
 const bounds = shallowRef({ width: 0, height: 0 });
-// ACT: width存的是画面长边：横画面是宽，竖画面（9:16）是高；画面宽高 = 长边 × (wx, wy)。
+// width存的是画面长边：横画面是宽，竖画面（9:16）是高；画面宽高 = 长边 × (wx, wy)。
 const aspect = computed(() => Number.isFinite(props.aspect) && props.aspect > 0 ? props.aspect : 16 / 9);
 const edge = computed(() => aspect.value >= 1 ? { x: 1, y: 1 / aspect.value } : { x: aspect.value, y: 1 });
 function edgeLimit(left: number, top: number) { return Math.min(widthLimits.max, (left - inset * 2) / edge.value.x, (top - headerHeight - inset) / edge.value.y); }
@@ -216,7 +216,7 @@ function measureParent(parent: HTMLElement) {
   if (next.width !== bounds.value.width || next.height !== bounds.value.height) bounds.value = next;
 }
 
-// ACT: 画布像素尺寸按成片画幅取整（宽取偶数，高按比例），宿主按它渲染时不会拉伸。
+// 画布像素尺寸按成片画幅取整（宽取偶数，高按比例），宿主按它渲染时不会拉伸。
 function sizeCanvas(cssWidth: number) {
   const element = canvasElement.value;
   if (!element || !(cssWidth > 0)) return;
@@ -318,7 +318,7 @@ let loopFrame = 0, loopTime = 0;
 const heldKeys = new Set<string>();
 const gestureKind = ref<"" | "look" | "truck">("");
 const zooming = ref(false);
-// ACT: 云台阻尼：右键拖动先累积目标转角，每帧按70ms时间常数吐出一部分，松手后余量继续滑完，手感像真实的稳定器云台。
+// 云台阻尼：右键拖动先累积目标转角，每帧按70ms时间常数吐出一部分，松手后余量继续滑完，手感像真实的稳定器云台。
 let pendingYaw = 0, pendingPitch = 0, releasing = false;
 
 function push(delta: ViewfinderDelta) {
@@ -443,7 +443,7 @@ function stopLoop() {
   loopFrame = 0; loopTime = 0; heldKeys.clear();
 }
 
-// ACT: 按键在window捕获阶段截下：宿主自己的按键处理会拿WASD去飞主视角、拿Esc去关面板。
+// 按键在window捕获阶段截下：宿主自己的按键处理会拿WASD去飞主视角、拿Esc去关面板。
 function onWindowKeyDown(event: KeyboardEvent) {
   if (event.key === "Escape") {
     if (started) { event.preventDefault(); event.stopPropagation(); }

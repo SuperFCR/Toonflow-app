@@ -154,7 +154,7 @@ export function createWorldLife(scene: Scene) {
     if (!performanceTracks.has(group.id)) return { center: group.center, radius: group.radius };
     const center = { x: Math.round(group.center.x / 16) * 16, y: 0, z: Math.round(group.center.z / 16) * 16 };
     const extent = group.radius + Math.hypot(group.center.x - center.x, group.center.z - center.z);
-    // ACT: 邻近独立动线共享固定块导航，避免一个个体生成一张 Navcat 网；超大区域仍受既有网格精度限制。
+    // 邻近独立动线共享固定块导航，避免一个个体生成一张 Navcat 网；超大区域仍受既有网格精度限制。
     return { center, radius: Math.max(16, 16 * 2 ** Math.ceil(Math.log2(extent / 16))) };
   }
   function navigationProfile(group: LifeGroup, sideways = false) {
@@ -221,7 +221,7 @@ export function createWorldLife(scene: Scene) {
     const points = object.navigation.points.map(point => new Vector3(point.x, point.y, point.z).applyMatrix4(matrix)).filter((point, index, values) => !index || point.distanceToSquared(values[index - 1]!) > 0.01);
     if (points.length < 2) return;
     const anchors = points.map(point => ({ kind: "point" as const, position: { x: point.x, y: point.y, z: point.z } }));
-    // ACT: 内部路线来自最多256个真实导航点，完整保留顺序；不写回用户的24个via输入上限。
+    // 内部路线来自最多256个真实导航点，完整保留顺序；不写回用户的24个via输入上限。
     routePlans.set(group.id, { summary: "沿绑定线路依次往返", loop: true, steps: [
       { id: "routeReturn", label: "线路起点", anchor: anchors[0]!, via: anchors.slice(1, -1).reverse(), spread: Math.max(1.7, object.navigation.width * Math.min(object.scale.x, object.scale.z) / 3), duration: 0.5, action: "wait" },
       { id: "routeForward", label: "线路终点", anchor: anchors[anchors.length - 1]!, via: anchors.slice(1, -1), spread: Math.max(1.7, object.navigation.width * Math.min(object.scale.x, object.scale.z) / 3), duration: 0.5, action: "wait" },
@@ -472,7 +472,7 @@ export function createWorldLife(scene: Scene) {
   function newActivity(): LifeActivityState { return { step: 0, leg: 0, phase: "travel", until: 0, retryAt: 0, blocked: "", slot: 0, roadPath: [], roadCursor: 0, roadGoalEdge: -1, roadGoalDistance: 0, checked: false, loopCount: 0, transferredAt: -1 }; }
   function hasPointPrefix(points: PerformanceTrack["points"], prefix: PerformanceTrack["points"]) {
     if (points.length < prefix.length) return false;
-    // ACT: 首点允许移动/瞬移；续播与追加画线只要求首点之后的路段一致，避免移动首点后演绎从头重播。
+    // 首点允许移动/瞬移；续播与追加画线只要求首点之后的路段一致，避免移动首点后演绎从头重播。
     for (let index = 1; index < prefix.length; index++) {
       for (let axis = 0; axis < 3; axis++) if (Math.abs(prefix[index]![axis]! - points[index]![axis]!) > 0.0001) return false;
     }
@@ -579,7 +579,7 @@ export function createWorldLife(scene: Scene) {
     const parents = new Map<number, number>();
     const queue = [start];
     parents.set(start, -1);
-    // ACT: 计划用有向道路 BFS 保证真实可达；按边数选路，尚不按交通耗时求最短路线。
+    // 计划用有向道路 BFS 保证真实可达；按边数选路，尚不按交通耗时求最短路线。
     for (let index = 0; index < queue.length && !parents.has(end); index++) {
       for (const edgeIndex of roads.nodes[queue[index]!]!.outgoing) {
         const next = roads.edges[edgeIndex]!.to;
@@ -610,7 +610,7 @@ export function createWorldLife(scene: Scene) {
       return road ? { point: road.point, road, nearest: undefined } : undefined;
     }
     if (actor.group.locomotion === "air") {
-      // ACT: 沿线轨道：路径点直接贴到地形上，不检查与其他物体相交，画到哪走到哪。
+      // 沿线轨道：路径点直接贴到地形上，不检查与其他物体相交，画到哪走到哪。
       if (actor.group.groundFollow) { point.y = getTerrainHeight(document?.terrain, point.x, point.z); return { point, road: undefined, nearest: undefined }; }
       if (clampTarget(actor.group, point.clone()).distanceTo(point) > 0.05 || airObstructed(point, point, actor.radius)) return undefined;
       return { point, road: undefined, nearest: undefined };
@@ -646,7 +646,7 @@ export function createWorldLife(scene: Scene) {
   function bodyMovementClear(actor: LifeActor, from: Vector3, to: Vector3, heading: number, movingOnly = false, walking = false) {
     const shape = bodyShape(actor.group)!;
     const bounds = shape.bounds.clone().translate(new Vector3(-actor.bodyOffset.x, -shape.bounds.min.y, -actor.bodyOffset.z));
-    // ACT: Navcat已验证完整步行走廊，腿部采用同一≤0.45米踏步余量；躯干仍碰门墙，跳攀扫全身，非足部IK。
+    // Navcat已验证完整步行走廊，腿部采用同一≤0.45米踏步余量；躯干仍碰门墙，跳攀扫全身，非足部IK。
     // 站在导航点上（原地转身、起跳站位、片段起点）也按 walking 传入；其余全身检查脚底留 0.1 米，
     // 导航面高度有体素误差（一格 0.05 米加细节误差），会比真实楼板低几厘米，不能算“脚插进地板”。
     bounds.min.y += walking ? Math.min(0.45, shape.profile.height * 0.25) + 0.05 : 0.1;
@@ -688,7 +688,7 @@ export function createWorldLife(scene: Scene) {
     const clip = rawPerformanceTracks.find(track => track.id === actor.group.id)?.clips?.find(clip => clip.id === activity.clipId && clip.kind === "move");
     return clip?.kind === "move" ? clip.traversal ?? "auto" : "auto";
   }
-  // ACT: 飞檐走壁（演绎轨道parkour）：点可以落在屋顶、屋脊、墙头上；走不通或要绕远的段直接飞身过去。
+  // 飞檐走壁（演绎轨道parkour）：点可以落在屋顶、屋脊、墙头上；走不通或要绕远的段直接飞身过去。
   function canParkour(actor: LifeActor) { return actor.group.parkour === true && actor.group.locomotion === "ground"; }
   /** 没有导航面的落脚处（屋脊、墙头、陡瓦面边）：脚下有真实顶面、头顶没有东西压着就能站。 */
   function perchSite(actor: LifeActor, point: Vector3): LifeSite | undefined {
@@ -802,7 +802,7 @@ export function createWorldLife(scene: Scene) {
       if (kind !== "jump" && kind !== "climb" && kind !== "vault" || kind === "climb" && (rise < 0.3 || rise > 1.8 || distance > 1.8) || kind !== "climb" && (rise > 1.1 || rise < -1 || distance > 3.2)) continue;
       const heading = Math.atan2(landing.x - takeoff.x, landing.z - takeoff.z);
       const path: Vector3[] = [];
-      // ACT: 仅处理3.2米内已证实的局部跨越；每段扫掠真实身体，落地仍须属于通向目标的导航面。
+      // 仅处理3.2米内已证实的局部跨越；每段扫掠真实身体，落地仍须属于通向目标的导航面。
       for (let index = 0; index <= 32; index++) {
         const t = index / 32;
         const point = kind === "climb" ? t < 0.55
@@ -907,7 +907,7 @@ export function createWorldLife(scene: Scene) {
     if (activity.face && !resolveAnchor(activity.face, false)) { blockActivity(actor, `“${activity.label}”的朝向对象不可用。`); return; }
     const segmentIndex = Number(activity.id.slice(5)) - 1;
     if (segmentIndex >= 0 && actor.track.teleports?.includes(segmentIndex)) {
-      // ACT: 瞬移段不走导航，直接把演员放到下一点；时间轴按0秒通过，与菱形锚点重合。
+      // 瞬移段不走导航，直接把演员放到下一点；时间轴按0秒通过，与菱形锚点重合。
       stopActor(actor);
       if (actor.region && actor.agentId) crowd.removeAgent(regions.get(actor.region)!.simulation, actor.agentId);
       actor.agentId = actor.region = undefined;
@@ -927,7 +927,7 @@ export function createWorldLife(scene: Scene) {
       actor.mind.machine.changeTo("move");
       return;
     }
-    // ACT: 飞檐走壁：站在没有导航面的顶面上时原地到达；走不通或绕远就从当前位置直接飞身到这一点。
+    // 飞檐走壁：站在没有导航面的顶面上时原地到达；走不通或绕远就从当前位置直接飞身到这一点。
     const pointIndex = Number(activity.id.slice(5)) - (activity.via?.length ?? 0) + state.leg;
     if (canParkour(actor) && pointIndex > 0) {
       const perched = !actor.agentId && actor.current.distanceTo(site.point) <= 0.3;
@@ -1127,7 +1127,7 @@ export function createWorldLife(scene: Scene) {
     if (state.phase === "travel" && !actor.mind.machine.in("move") && tree.active()) beginActivity(actor);
     tree.activateIfInactive();
     tree.execute();
-    // ACT: 途经点通过后同一步激活下一叶；按剩余节点数有界，活动事件仍由一次转移门禁控制。
+    // 途经点通过后同一步激活下一叶；按剩余节点数有界，活动事件仍由一次转移门禁控制。
     const viaCount = planFor(actor.group)!.steps[state.step]!.via?.length ?? 0;
     for (let index = 0; index < viaCount && tree.active() && (tree.currentSubgoal() as LifeGoal | null)?.completed() && (tree.currentSubgoal() as LifeGoal).node < viaCount; index++) tree.execute();
     if (dispatchActivityEvent(actor) || actor.mind.tree !== tree) return;
@@ -1227,7 +1227,7 @@ export function createWorldLife(scene: Scene) {
   function bindInitialPoint(actor: LifeActor) {
     actor.initialPoint = undefined;
     const first = actor.track.points[0]!;
-    // ACT: 演绎以模型开始位置为起点；起点若因移动模型或存档与模型位置不一致，直接瞬移到起点，避免先走一段导致时间轴错位。
+    // 演绎以模型开始位置为起点；起点若因移动模型或存档与模型位置不一致，直接瞬移到起点，避免先走一段导致时间轴错位。
     if (performanceTracks.has(actor.group.id)) {
       const start = new Vector3(first[0], first[1], first[2]);
       if (actor.group.locomotion === "ground") start.y = Math.max(start.y, getTerrainHeight(document?.terrain, start.x, start.z));
@@ -1311,7 +1311,7 @@ export function createWorldLife(scene: Scene) {
     if (continuing) {
       actor.activity.loopCount = progress.loopCount;
       actor.initialPoint = performanceTracks.has(group.id) ? new Vector3(...actor.track.points[0]!) : progress.initialPoint?.clone();
-      // ACT: 停用/移动后再启用的演绎从停下的位置继续，不再从模型初始位置走向当前点，避免时间轴错位。
+      // 停用/移动后再启用的演绎从停下的位置继续，不再从模型初始位置走向当前点，避免时间轴错位。
       if (progress.current) {
         actor.current.copy(progress.current);
         actor.previous.copy(progress.previous ?? progress.current);
@@ -1326,7 +1326,7 @@ export function createWorldLife(scene: Scene) {
     stoppedProgress.delete(group.id);
     actors.push(actor);
     actor.mind.machine.changeTo("idle");
-    // ACT: 演绎起点就是模型开始位置；首点若不同则直接瞬移过去，普通生命群组仍从模型当前位置出发。
+    // 演绎起点就是模型开始位置；首点若不同则直接瞬移过去，普通生命群组仍从模型当前位置出发。
     if (!continuing) bindInitialPoint(actor);
     const connected = connectActorNavigation(actor);
     if (!connected) blockActivity(actor, "当前位置没有可通行表面，请调整原模型位置或动线。");
@@ -1415,7 +1415,7 @@ export function createWorldLife(scene: Scene) {
       if (member.visual.group.userData.performanceTrackId === actor.group.id) delete member.visual.group.userData.performanceTrackId;
     }
     for (const member of members) member.visual.group.userData.performanceTrackId = group.id;
-    // ACT: 成员变化只重接组合碰撞和导航，保留主物体排期、当前路段及停留时间；脱组成员停在当前摆放。
+    // 成员变化只重接组合碰撞和导航，保留主物体排期、当前路段及停留时间；脱组成员停在当前摆放。
     actor.members = members;
     actor.radius = shape.radius;
     actor.height = shape.height;
@@ -1436,7 +1436,7 @@ export function createWorldLife(scene: Scene) {
       const rebindFailed = !!group && isGroupEnabled(group) && actor.index < group.count
         && actor.bindingSignature !== bindingSignature(group) && !rebindActor(actor, group);
       if (!group || !isGroupEnabled(group) || actor.index >= group.count || rebindFailed) {
-        // ACT: 移动模型导致的重新绑定也要保留演出进度、位置与排期，避免回到起点并错过原定开始时间。
+        // 移动模型导致的重新绑定也要保留演出进度、位置与排期，避免回到起点并错过原定开始时间。
         if (settings.enabled && group && (!group.enabled || performanceTracks.has(group.id))) stoppedProgress.set(group.id, { points: actor.track.points, point: activityPointIndex(actor), loopCount: actor.activity?.loopCount ?? 0, initialPoint: actor.initialPoint?.clone(), current: actor.current.clone(), previous: actor.previous.clone(), heading: actor.heading, speed: actor.speed, startAt: actor.track.startAt, scheduledAt: actor.scheduledAt, started: actor.started });
         removeActor(actor);
         return false;
@@ -1639,7 +1639,7 @@ export function createWorldLife(scene: Scene) {
     direction.copy(destination).sub(actor.current);
     const travelSquared = direction.lengthSq();
     if (travelSquared > 1e-10) flightRay.set(actor.current, direction.normalize());
-    // ACT: 飞行采用三维转向和连续盒体拦截，尚不求解全局三维绕障；计划受阻明确等待，普通漫游才重选目标。
+    // 飞行采用三维转向和连续盒体拦截，尚不求解全局三维绕障；计划受阻明确等待，普通漫游才重选目标。
     if (travelSquared > 1e-10 && obstacles.some(box => {
       flightBounds.copy(box).expandByScalar(actor.radius);
       const hit = flightRay.intersectBox(flightBounds, flightHit);
@@ -1675,7 +1675,7 @@ export function createWorldLife(scene: Scene) {
         const agent = regions.get(actor.region)!.simulation.agents[actor.agentId];
         if (agent) {
           agent.maxSpeed = movementSpeed(actor);
-          // ACT: 演绎轨道惯性为0时用高加速度，转向和急停不再拖出长弧线；普通生命群组保持原平滑手感。
+          // 演绎轨道惯性为0时用高加速度，转向和急停不再拖出长弧线；普通生命群组保持原平滑手感。
           if (performanceTracks.has(actor.group.id)) agent.maxAcceleration = 40 - movementInertia(actor) * 35;
         }
       }
@@ -1709,7 +1709,7 @@ export function createWorldLife(scene: Scene) {
     }
   }
   function groundSupport(point: Vector3) {
-    // ACT: 只修正导航体素附近的真实支撑面；跨层或没有真实踏面时保留导航高度，不吸附动态姿态。
+    // 只修正导航体素附近的真实支撑面；跨层或没有真实踏面时保留导航高度，不吸附动态姿态。
     const tolerance = 0.15;
     const terrain = getTerrainHeight(document?.terrain, point.x, point.z);
     const terrainSupported = Math.abs(terrain - point.y) <= tolerance;
@@ -1854,7 +1854,7 @@ export function createWorldLife(scene: Scene) {
       if (actor.sideways && !motion) applySidePose(group);
       group.updateWorldMatrix(false, false);
       actor.worldMatrix.copy(group.matrixWorld);
-      // ACT: 一组只运行一份导航，成员复用主物体的刚性变换；不改父层级、不逐帧重算几何。
+      // 一组只运行一份导航，成员复用主物体的刚性变换；不改父层级、不逐帧重算几何。
       for (const member of actor.members) {
         const source = member.visual.group;
         memberMatrix.multiplyMatrices(group.matrixWorld, member.relative);
@@ -1880,7 +1880,7 @@ export function createWorldLife(scene: Scene) {
     }
     const heading = bodyShape(actor.group)!.heading;
     const firstPoint = actor.track.points[0]!;
-    // ACT: 演绎的定位起点就是首点，避免时间轴定位时先从模型编辑位置走向首点。
+    // 演绎的定位起点就是首点，避免时间轴定位时先从模型编辑位置走向首点。
     const origin = performanceTracks.has(actor.group.id) ? new Vector3(firstPoint[0], firstPoint[1], firstPoint[2]) : actor.editTransform.position.clone();
     if (!performanceTracks.has(actor.group.id)) {
       actor.visual.group.parent?.localToWorld(origin);
@@ -1953,7 +1953,7 @@ export function createWorldLife(scene: Scene) {
         }
       } else if (site && mode === "air" && !airObstructed(previous.point, site.point, actor.radius)) path = [previous.point.clone(), site.point.clone()];
       const teleport = index > 0 && !!actor.track.teleports?.includes(index - 1);
-      // ACT: 飞檐走壁：起点站在屋脊、墙头上也算站好；之后每段走不通或绕远就换成飞身的抛物线（和live播放同一套判断）。
+      // 飞檐走壁：起点站在屋脊、墙头上也算站好；之后每段走不通或绕远就换成飞身的抛物线（和live播放同一套判断）。
       let leapSeconds: number | undefined;
       if (site && !teleport && canParkour(actor)) {
         if (index === 0 && !path.length && previous.point.distanceTo(site.point) <= 0.3) path = [previous.point.clone(), site.point.clone()];
@@ -1979,7 +1979,7 @@ export function createWorldLife(scene: Scene) {
     actor.seekPlan = plan;
     return plan;
   }
-  // ACT: 演绎动线实际走的路：导航绕行后的折线（上楼梯、绕栏杆、进门），按经过的路径点分腿；走不到时 blocked 为真，最后一腿就是走不到的那个点。
+  // 演绎动线实际走的路：导航绕行后的折线（上楼梯、绕栏杆、进门），按经过的路径点分腿；走不到时 blocked 为真，最后一腿就是走不到的那个点。
   function getWalkRoute(trackId: string): { legs: { target: [number, number, number]; path: [number, number, number][] }[]; blocked: boolean } | undefined {
     const actor = actors.find(item => item.group.id === trackId);
     if (!actor || !performanceTracks.has(trackId) || actor.group.locomotion === "air" || !bodyShape(actor.group)) return undefined;
@@ -2010,7 +2010,7 @@ export function createWorldLife(scene: Scene) {
     end = Math.max(end, baseline + objectAnimation.duration());
     return { start, end };
   }
-  // ACT: 跳转按导航路段和事件采样，不重演历史拥堵；恢复播放继续使用 Navcat 实时避障。
+  // 跳转按导航路段和事件采样，不重演历史拥堵；恢复播放继续使用 Navcat 实时避障。
   function seek(worldSeconds: number, starts?: Record<string, number>, preview = false) {
     if (disposed || !Number.isFinite(worldSeconds)) return false;
     lastWorldClock ??= worldSeconds;
@@ -2022,7 +2022,7 @@ export function createWorldLife(scene: Scene) {
     if (!range) return false;
     const baseline = lastWorldClock - targetTime;
     lastWorldClock = worldSeconds;
-    // ACT: 内部允许负的预卷时间，回到较早轨道起点时不能重定义世界时间基准。
+    // 内部允许负的预卷时间，回到较早轨道起点时不能重定义世界时间基准。
     steppedTime = targetTime = worldSeconds - baseline;
     objectAnimation.setClock(worldSeconds, targetTime);
     objectAnimation.reset(true);
@@ -2038,7 +2038,7 @@ export function createWorldLife(scene: Scene) {
       if (pending.length) {
         samplingSeekContacts = true;
         try {
-          // ACT: 只采有效拾取窗口的17个真实姿态点，不补演漫长历史；每个点仍执行同一个0.35米接触检查。
+          // 只采有效拾取窗口的17个真实姿态点，不补演漫长历史；每个点仍执行同一个0.35米接触检查。
           for (const contact of pending) for (let index = 0; index <= 16; index++) {
             if (!objectAnimation.getContactRequests(requestedTime).some(item => item.trackId === contact.trackId && item.clipId === contact.clipId)) break;
             const at = MathUtils.lerp(contact.start, contact.end, index / 16);
@@ -2243,7 +2243,7 @@ export function createWorldLife(scene: Scene) {
     if (!next.enabled || seekRequested) stoppedProgress.clear();
     for (const id of stoppedProgress.keys()) if (!performanceTracks.has(id)) stoppedProgress.delete(id);
     for (const id of bodyShapes.keys()) if (!performanceTracks.has(id)) bodyShapes.delete(id);
-    // ACT: 只有世界通行几何改变才重建共享导航；方案开关、追加群组及播放设置不能重置其它活动。
+    // 只有世界通行几何改变才重建共享导航；方案开关、追加群组及播放设置不能重置其它活动。
     const signature = JSON.stringify([value.terrain, value.objects.filter(object => object.visible && object.navigation).map(object => [object.id, object.position, object.rotation, object.scale, object.navigation]), boxesSignature(blocked), navigationGeometry.models.map(model => [model.uuid, model.matrixWorld.elements])]);
     const rebuild = signature !== structuralSignature;
     document = value;
@@ -2276,7 +2276,7 @@ export function createWorldLife(scene: Scene) {
     syncSupportIndex(movingObjects, rebuild);
     drawActors();
   }
-  // ACT: 只读探测：按将要同步的文档推出需要哪些导航网格，登记其中还没算过的块；不动个体、物件动画和已建好的网格。
+  // 只读探测：按将要同步的文档推出需要哪些导航网格，登记其中还没算过的块；不动个体、物件动画和已建好的网格。
   // 推导与 sync 里准备导航的那段保持一致（不一致也只是少预热几块，真正 sync 时照旧同步补齐）。探测时临时换上新文档的状态，结束后原样换回。
   let probedSignature = "";
   const probedRegions = new Set<string>();
@@ -2310,7 +2310,7 @@ export function createWorldLife(scene: Scene) {
         if (!planFor(group) && group.routeObjectId && group.locomotion === "ground" || awaitingPlan(group)) continue;
         const sourceObjectId = group.visual.kind === "object" ? group.visual.objectId : undefined;
         if (sourceObjectId && (!sources.has(sourceObjectId) || !value.objects.some(object => object.id === sourceObjectId))) continue;
-        // ACT: 侧身网格（窄处侧身通过用）也一起预热：restore 每次都要建它，不预热时第一次截图、导出会在这里同步卡住好几秒。
+        // 侧身网格（窄处侧身通过用）也一起预热：restore 每次都要建它，不预热时第一次截图、导出会在这里同步卡住好几秒。
         for (const sideways of [false, true]) {
           const key = regionKey(group, sideways);
           if (probedRegions.has(key)) continue;
@@ -2345,13 +2345,13 @@ export function createWorldLife(scene: Scene) {
         if (actor.started) actor.scheduledAt = worldClock;
         else scheduleActor(actor);
       }
-      // ACT: 场景时间被文档改动跳变（换氛围、一键布景、按场次标题定日夜、AI提案）：没指定开演时刻的路线整体跟着平移同样的时长，
+      // 场景时间被文档改动跳变（换氛围、一键布景、按场次标题定日夜、AI提案）：没指定开演时刻的路线整体跟着平移同样的时长，
       // 相对进度不变；否则成片区间还锚在旧时刻，时间轴会从旧时刻一直拉到新时刻（例如8小时）、监看落在黑场。拖动定位、预览时不改。
       else if (clockJump && !paused && previous !== undefined && actor.track.startAt === undefined) actor.scheduledAt += worldClock - previous;
       if (clockJump && actor.scheduledAt !== undefined && worldClock >= actor.scheduledAt) actor.started = true;
     }
     if (paused || !settings.enabled || !settings.running || previous === undefined || clockJump) return false;
-    // ACT: 每帧最多 10 个 0.05 世界秒的物理步；超高世界倍率下运动慢于时钟，丢弃超预算路程，避免补帧卡死或瞬移。
+    // 每帧最多 10 个 0.05 世界秒的物理步；超高世界倍率下运动慢于时钟，丢弃超预算路程，避免补帧卡死或瞬移。
     const elapsed = Math.max(0, Math.min(fixedStep * 10, worldClock - previous));
     if (!elapsed) return false;
     advanceTo(targetTime + elapsed, previous, worldClock);

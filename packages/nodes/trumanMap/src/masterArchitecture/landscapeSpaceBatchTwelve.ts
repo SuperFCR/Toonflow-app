@@ -96,7 +96,7 @@ export const landscapeSpaceBatchTwelveDesigns = [
         parts.push(rail(a, b, .5, stone));
       }
     }
-    // ACT: 两层共用同一位置的门墩，保留两层横梁，避免叠放两根重合柱浪费体积。
+    // 两层共用同一位置的门墩，保留两层横梁，避免叠放两根重合柱浪费体积。
     for (const p of columns.values()) parts.push(box("位于低位车道外侧的连续多层高架门墩", p.x, p.height / 2, p.z, 1.1, p.height, 1.1, stone));
     return parts;
   }, "设施", "现代"),

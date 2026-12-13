@@ -122,7 +122,7 @@ export function createWorldObjectAnimation(scene: Scene) {
       }
       orderedRecords.push(record);
     }
-    // ACT: 引用校验已拒绝循环附着；目标先采样，使车辆和乘客在同一世界帧更新。
+    // 引用校验已拒绝循环附着；目标先采样，使车辆和乘客在同一世界帧更新。
     for (const record of records.values()) visit(record);
     if (!enabled) reset();
   }
@@ -143,7 +143,7 @@ export function createWorldObjectAnimation(scene: Scene) {
     }
   }
   /**
-   * ACT: 演绎“从头重演”时内部时间从time（一般是0）重新开始：直接控制的轨道也要排到同一个起点，
+   * 演绎“从头重演”时内部时间从time（一般是0）重新开始：直接控制的轨道也要排到同一个起点，
    * 否则还按旧的时间基准排期，重演、拖时间轴时会比导航的人晚开演（坐下、起身、物件动画都等不到）。
    */
   function reschedule(time: number) {
@@ -246,7 +246,7 @@ export function createWorldObjectAnimation(scene: Scene) {
         .sort((left, right) => left.start - right.start).at(-1);
       if (selected?.clip.kind === "transform") transform(record, selected.clip, getPerformanceClipSourceTime(selected.clip, time - selected.start));
       else if (selected?.clip.kind === "attach") attach(record, selected.clip);
-      // ACT: 爆点按片段开始时刻重采样；attach目标沿用当前姿态，不补演整个世界的历史。
+      // 爆点按片段开始时刻重采样；attach目标沿用当前姿态，不补演整个世界的历史。
       return record.source.matrixWorld.clone();
     } finally { writeTransform(record.source, current); record.error = error; }
   }
@@ -295,7 +295,7 @@ export function createWorldObjectAnimation(scene: Scene) {
     if (record.poseKey === key && record.poseTime === sourceTime) return;
     const root = readTransform(record.source);
     try {
-      // ACT: 根变换由transform/attach独占；骨骼从借用时的基态绝对采样，跳时不依赖上一帧。
+      // 根变换由transform/attach独占；骨骼从借用时的基态绝对采样，跳时不依赖上一帧。
       restorePose(record);
       const action: LifeAction = clip.action === "wait" ? "idle" : clip.action === "observe" ? "alert" : clip.action ?? "idle";
       const motion = clip.motion ? { motion: clip.motion, time: sourceTime, duration: clip.motion.keyframes.at(-1)!.time } : undefined;
@@ -318,7 +318,7 @@ export function createWorldObjectAnimation(scene: Scene) {
     if (allowStart) for (const record of records.values()) record.ready = true;
     const navigationChanged = new Set<string>();
     if (!playing || !document) { effects.render([]); return navigationChanged; }
-    // ACT: 对象片段可相互触发，最多按对象数传播；不执行脚本、不修改父子层级。
+    // 对象片段可相互触发，最多按对象数传播；不执行脚本、不修改父子层级。
     for (let round = 0; round <= records.size; round++) {
       const count = starts.size;
       for (const record of orderedRecords) {

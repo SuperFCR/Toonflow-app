@@ -39,7 +39,7 @@ export function compressNode(): Plugin {
         encoded.push(alphabet[buffer % 90]!);
         if (bits > 7 || buffer >= 90) encoded.push(alphabet[Math.floor(buffer / 90)]!);
       }
-      // ACT: 脚手架在压缩后添加明文安装头并校验最终文件大小；这里只打包本次构建的可信 UMD。
+      // 脚手架在压缩后添加明文安装头并校验最终文件大小；这里只打包本次构建的可信 UMD。
       // 同步解包以兼容旧宿主的 script.onload 注册协议；需要宿主允许动态脚本执行。
       // 宿主按脚本文本是否含 code2verseTiptapHost 决定先加载 marked/DOMPurify；压缩会藏住这个标记，解包器需显式引用它。
       const tiptapHost = source.includes("code2verseTiptapHost");

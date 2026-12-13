@@ -55,7 +55,7 @@ export function resizeTerrain(terrain: SceneTerrain | undefined, size: number): 
   if (!Number.isFinite(size) || size < worldSizeLimits.min || size > worldSizeLimits.max) throw new RangeError(`世界边长须为 ${worldSizeLimits.min}–${worldSizeLimits.max} 米`);
   const source = terrain ?? createTerrain();
   if (source.size === size) return source;
-  // ACT: 按原世界坐标重采样，最多256格；超出320米后格距逐渐增大，细于格距的旧地貌会损失细节。
+  // 按原世界坐标重采样，最多256格；超出320米后格距逐渐增大，细于格距的旧地貌会损失细节。
   const segments = Math.min(256, Math.max(64, 2 ** Math.ceil(Math.log2(size / 1.25))));
   const count = (segments + 1) ** 2;
   const next: SceneTerrain = { size, segments, heights: Array(count).fill(0), surfaces: Array(count).fill(38), seed: source.seed };
@@ -112,7 +112,7 @@ export function getTerrainHeight(terrain: SceneTerrain | undefined, x: number, z
   const b = a + terrain.segments + 1;
   const d = a + 1;
   const c = b + 1;
-  // ACT: 与渲染网格的 a/b/d、b/c/d 三角划分一致，避免双线性采样在山坡产生悬空或穿透。
+  // 与渲染网格的 a/b/d、b/c/d 三角划分一致，避免双线性采样在山坡产生悬空或穿透。
   return u + v <= 1
     ? terrain.heights[a]! + (terrain.heights[d]! - terrain.heights[a]!) * u + (terrain.heights[b]! - terrain.heights[a]!) * v
     : terrain.heights[c]! + (terrain.heights[b]! - terrain.heights[c]!) * (1 - u) + (terrain.heights[d]! - terrain.heights[c]!) * (1 - v);
@@ -158,7 +158,7 @@ export function reconcileTerrainWater(terrain: SceneTerrain) {
   const width = terrain.segments + 1;
   const visited = new Uint8Array(levels.length);
   const active = levels.map((_, index) => getTerrainWaterLevel(terrain, index));
-  // ACT: 最多257×257网格仅对同水位连通片做最低岸口泄水；坡河保留分段水位，不求解流体质量与惯性。
+  // 最多257×257网格仅对同水位连通片做最低岸口泄水；坡河保留分段水位，不求解流体质量与惯性。
   for (let start = 0; start < levels.length; start++) {
     const level = active[start]!;
     if (visited[start] || level === null) continue;
@@ -207,7 +207,7 @@ function paintTerrainRamp(terrain: SceneTerrain, radius: number, strength: numbe
   const spacing = terrain.size / terrain.segments;
   const startHeight = clamp(stroke.startHeight, -12, 40);
   let changed = false;
-  // ACT: 坡道是起终点之间的直线走廊，每帧从本笔快照重绘；网格不保留转向前的旧走廊。
+  // 坡道是起终点之间的直线走廊，每帧从本笔快照重绘；网格不保留转向前的旧走廊。
   for (let row = 0; row <= terrain.segments; row++) for (let column = 0; column <= terrain.segments; column++) {
     const index = row * (terrain.segments + 1) + column;
     if (lengthSquared > 0.000001) {

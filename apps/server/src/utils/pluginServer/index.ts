@@ -72,7 +72,7 @@ export function createConnection(req: Request) {
       owner.response?.end();
     },
   };
-  // ACT: 未打开事件流的握手仅保留30秒；所有服务为当前进程内租约，不写数据库或工作区。
+  // 未打开事件流的握手仅保留30秒；所有服务为当前进程内租约，不写数据库或工作区。
   const pending = setTimeout(() => { if (!owner.response) owner.close(); }, 30000);
   pending.unref();
   heartbeat = setInterval(() => {

@@ -27,7 +27,7 @@ export function extPaths(name: string, directory = extDirectory) {
 
 export async function resolveExtPath(name: string, directory = extDirectory) {
   const paths = extPaths(name, directory);
-  // ACT: 旧安装文件只读兼容；新格式优先，不在读取或启动时删除旧文件。
+  // 旧安装文件只读兼容；新格式优先，不在读取或启动时删除旧文件。
   for (const path of paths) {
     const file = await lstat(path).catch((error: NodeJS.ErrnoException) => { if (error.code !== "ENOENT") throw error; });
     if (file) return path;
@@ -137,7 +137,7 @@ export function validateExtConfig(rules: z.infer<typeof configRulesSchema>, conf
     } else if (rule.type === "switch" && value !== (props.activeValue ?? true) && value !== (props.inactiveValue ?? false)) {
       message = t`${label}的开关值无效`;
     }
-    // ACT: 仅校验已支持的标准控件；自定义控件保留其值，新增控件时再补对应规则。
+    // 仅校验已支持的标准控件；自定义控件保留其值，新增控件时再补对应规则。
     if (message) throw Object.assign(new Error(message), { status: 400 });
   }
   return parsed;
