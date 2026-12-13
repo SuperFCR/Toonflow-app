@@ -1,4 +1,9 @@
-import type { ElectrobunConfig } from "./.hutch/devkit/api/config/ElectrobunConfig.ts";
+type ElectrobunConfig = {
+  app: { name: string; identifier: string; version: string; urlSchemes?: string[] };
+  build: { artifactFolder: string; bun?: Record<string, unknown>; [key: string]: unknown };
+  release: { baseUrl: string; [key: string]: unknown };
+  scripts?: Record<string, string>;
+};
 import runtimeInfo from "./apps/desktop/runtimeInfo.json" with { type: "json" };
 
 const startupTarget = process.platform === "darwin" ? (process.arch === "x64" ? "macX64" : "macArm64")
