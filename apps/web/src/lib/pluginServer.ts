@@ -59,7 +59,7 @@ export function createPluginServerHost() {
       const stream = async () => {
         try {
           const response = await fetch(`api/pluginServer/events?connectionId=${encodeURIComponent(current.connectionId)}`, {
-            headers: { Authorization: `Bearer ${current.token}`, "x-toonflow-workspace": "1", "Accept-Language": locale.value }, signal,
+            headers: { Authorization: `Bearer ${current.token}`, "x-code2verse-workspace": "1", "Accept-Language": locale.value }, signal,
           });
           if (!response.ok || !response.body) throw new Error(t`插件服务连接失败（${response.status}）`);
           const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();

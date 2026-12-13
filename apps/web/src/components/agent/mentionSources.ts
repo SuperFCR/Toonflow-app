@@ -12,7 +12,7 @@ export function useMentionSources(getDirectory: () => string | undefined) {
     const directory = getDirectory();
     if (!directory) throw new Error("请先打开工作区");
     const { data } = await axios.get<{ data: T }>("/api/agent/mentionSource", {
-      params: { directory, operation, ...args }, signal, headers: { "x-toonflow-workspace": "1" },
+      params: { directory, operation, ...args }, signal, headers: { "x-code2verse-workspace": "1" },
     }).catch(error => {
       const message = axios.isAxiosError<{ message?: string }>(error) ? error.response?.data?.message : undefined;
       if (message) throw new Error(message, { cause: error });

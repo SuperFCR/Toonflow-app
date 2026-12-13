@@ -108,7 +108,7 @@ type FfmpegStatus = {
 };
 
 const props = withDefaults(defineProps<{ visible?: boolean; downloadOnOpen?: boolean }>(), { visible: true, downloadOnOpen: false });
-const headers = { "x-toonflow-workspace": "1" };
+const headers = { "x-code2verse-workspace": "1" };
 const toolNames = ["ffmpeg", "ffprobe"] as const;
 const modeDescriptions = {
   auto: "优先使用已下载的版本；未下载时，从当前 Code2Verse Studio 服务的系统 PATH 查找。",

@@ -50,7 +50,7 @@ export function listExtensions(refresh = false): Promise<InstalledExtension[]> {
   if (!installed) {
     const requestedRevision = revision;
     const requestedConfigRevision = configRevision;
-    installed = axios.get<{ data: InstalledExtension[] }>("/api/ext/list", { headers: { "x-toonflow-workspace": "1" } })
+    installed = axios.get<{ data: InstalledExtension[] }>("/api/ext/list", { headers: { "x-code2verse-workspace": "1" } })
       .then(({ data }): InstalledExtension[] | Promise<InstalledExtension[]> => {
         if (requestedRevision !== revision) return listExtensions();
         definitions.value = data.data.map(extension => {
@@ -143,7 +143,7 @@ export function updateExtensionConfig(id: string, config: Record<string, unknown
 export function saveExtensionConfig(name: string, config: Record<string, unknown>) {
   const snapshot = structuredClone(vue.toRaw(config));
   const saving = (configSaves.get(name) ?? Promise.resolve()).catch(() => {}).then(async () => {
-    const { data } = await axios.put<{ data: Record<string, unknown> }>("/api/ext/save", { name, config: snapshot }, { headers: { "x-toonflow-workspace": "1" } });
+    const { data } = await axios.put<{ data: Record<string, unknown> }>("/api/ext/save", { name, config: snapshot }, { headers: { "x-code2verse-workspace": "1" } });
     window.dispatchEvent(new CustomEvent("code2verse:ext-config-updated", { detail: { name, config: data.data } }));
   });
   configSaves.set(name, saving);

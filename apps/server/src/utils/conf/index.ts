@@ -6,10 +6,11 @@ import type { A2aSettings } from "@/agent/a2a/settings";
 import { normalizeNodeMenu, serializeNodeMenu } from "@/lib/nodeMenu";
 import type { SavedMcpServer } from "@code2verse/mcp/client";
 
-const dataDirectory = process.env.TOONFLOW_DATA_DIR ?? resolve(import.meta.dirname, "../../../../../data");
+// 兼容旧启动脚本设置的 TOONFLOW_DATA_DIR 环境变量
+const dataDirectory = process.env.CODE2VERSE_DATA_DIR ?? process.env.TOONFLOW_DATA_DIR ?? resolve(import.meta.dirname, "../../../../../data");
 mkdirSync(dataDirectory, { recursive: true });
 const configDirectory = realpathSync(dataDirectory);
-process.env.TOONFLOW_DATA_DIR = configDirectory;
+process.env.CODE2VERSE_DATA_DIR = configDirectory;
 
 const config = new conf<{ settings: Record<string, unknown>; pluginInstalledAt: Record<string, number>; mediaGenerationDisabledOnce: boolean; disabledSkills: string[]; mcpServers: SavedMcpServer[]; mcpBundles: Record<string, string>; toolConfigs: Record<string, Record<string, unknown>>; nodeConfigs: Record<string, Record<string, unknown>>; extConfigs: Record<string, Record<string, unknown>>; remoteConnections: Record<string, RemoteTeam>; a2a: A2aSettings }>({
   cwd: configDirectory,

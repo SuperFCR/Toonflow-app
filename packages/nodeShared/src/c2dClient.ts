@@ -53,8 +53,8 @@ export async function c2dRequest<T>(routeName: string, init: { query?: Record<st
   const response = await fetch(`api/c2d/${routeName}${search ? `?${search}` : ""}`, {
     method: init.body === undefined ? "GET" : "POST",
     headers: init.body === undefined
-      ? { "x-toonflow-workspace": "1" }
-      : { "Content-Type": "application/json", "x-toonflow-workspace": "1" },
+      ? { "x-code2verse-workspace": "1" }
+      : { "Content-Type": "application/json", "x-code2verse-workspace": "1" },
     body: init.body === undefined ? undefined : JSON.stringify(init.body),
     signal: init.signal,
   });

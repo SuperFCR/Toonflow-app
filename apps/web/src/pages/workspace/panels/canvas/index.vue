@@ -1546,7 +1546,7 @@ async function loadRemoteNodes(reloadName?: string, requireReload = false) {
   try {
     const { data } = await axios.get<{ code: number; data: { name: string; displayName: string; url: string; enabled?: boolean; config?: Record<string, unknown> }[] }>(
       "api/nodes/get",
-      { headers: { "Cache-Control": "no-cache", "x-toonflow-workspace": "1" } }
+      { headers: { "Cache-Control": "no-cache", "x-code2verse-workspace": "1" } }
     );
     if (requestId !== loadRequest) {
       if (requireReload) throw new Error("画布正在加载或编辑，请稍后重试");

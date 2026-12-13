@@ -100,7 +100,7 @@ const moving = ref(false);
 const confirming = ref(false);
 const drafts = new Map<string, string>();
 const dirtyPaths = ref(new Set<string>());
-const headers = { "x-toonflow-workspace": "1" };
+const headers = { "x-code2verse-workspace": "1" };
 let controller = new AbortController();
 
 const markdownEditor = defineAsyncComponent(markdownExtension.load);

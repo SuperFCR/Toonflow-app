@@ -149,7 +149,7 @@ type DocumentResponse = { code: number; data: DocumentContent; message?: string 
 
 const props = defineProps<{ visible: boolean }>();
 const maxLength = 20000;
-const headers = { "x-toonflow-workspace": "1" };
+const headers = { "x-code2verse-workspace": "1" };
 const conflictMessage = msg`文件已被其他操作修改。当前草稿已保留，请先复制需要保留的内容，再重新加载最新版本。`;
 const document = reactive<DocumentState>({
   content: "",

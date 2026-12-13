@@ -167,13 +167,15 @@ subscribeNodeModels(type => {
 
 export async function loadSettings() {
   if (settingsReady) return;
-  const { data, headers } = await axios.get("/api/settings/get", { headers: { "Cache-Control": "no-cache", "x-toonflow-workspace": "1" } });
+  const { data, headers } = await axios.get("/api/settings/get", { headers: { "Cache-Control": "no-cache", "x-code2verse-workspace": "1" } });
   if (settingsReady) return;
   if (data.code !== 200 || !data.data || typeof data.data !== "object" || Array.isArray(data.data)) {
     throw new Error("读取设置失败");
   }
   settings.value = data.data;
-  settingsRevision = headers["x-toonflow-settings-revision"] === undefined ? undefined : Number(headers["x-toonflow-settings-revision"]);
+  // 兼容旧服务端返回的 x-toonflow-settings-revision 响应头
+  const initialRevision = headers["x-code2verse-settings-revision"] ?? headers["x-toonflow-settings-revision"];
+  settingsRevision = initialRevision === undefined ? undefined : Number(initialRevision);
   await refreshModelChoices();
   // 等初始化引发的监听执行完，再允许自动保存。
   await nextTick();
@@ -191,11 +193,13 @@ export function saveSettings(update?: (current: Record<string, unknown>) => Reco
     const requestedProviders = providerFields.map(field => JSON.stringify(requestedSettings[field]));
     const requestedNodeMenu = JSON.stringify(((patch?.general ?? settings.value.general) as { nodeMenu?: unknown } | undefined)?.nodeMenu);
     const { data, headers } = await axios.put<{ code: number; data: { customProviders?: CustomProvider[]; mediaProviderConfigs?: Record<string, unknown>; nodeMenu?: StoredNodeMenuItem[] | null; aiModels?: ResolvedAiModel[] } | null }>(
-      "/api/settings/save", { settings: requestedSettings, ...(settingsRevision === undefined ? {} : { expectedRevision: settingsRevision }) }, { signal, headers: { "x-toonflow-workspace": "1" } },
+      "/api/settings/save", { settings: requestedSettings, ...(settingsRevision === undefined ? {} : { expectedRevision: settingsRevision }) }, { signal, headers: { "x-code2verse-workspace": "1" } },
     );
     signal?.throwIfAborted();
     if (data.code !== 200) throw new Error("保存设置失败");
-    if (headers["x-toonflow-settings-revision"] !== undefined) settingsRevision = Number(headers["x-toonflow-settings-revision"]);
+    // 兼容旧服务端返回的 x-toonflow-settings-revision 响应头
+    const savedRevision = headers["x-code2verse-settings-revision"] ?? headers["x-toonflow-settings-revision"];
+    if (savedRevision !== undefined) settingsRevision = Number(savedRevision);
     const savedPatch = { ...patch };
     providerFields.forEach((field, index) => {
       const value = data.data?.[field];

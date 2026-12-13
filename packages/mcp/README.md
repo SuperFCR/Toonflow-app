@@ -71,8 +71,8 @@ stdio 配置绑定所选数据目录内的实际端口，不会自动跟随某�
   "mcpServers": {
     "code2verse-studio": {
       "command": "node",
-      "args": ["<build/mcp/stdio.js 绝对路径>", "--url", "https://<服务域名>/mcp", "--token-env", "TOONFLOW_MCP_TOKEN"],
-      "env": { "TOONFLOW_MCP_TOKEN": "<访问凭证>" }
+      "args": ["<build/mcp/stdio.js 绝对路径>", "--url", "https://<服务域名>/mcp", "--token-env", "CODE2VERSE_MCP_TOKEN"],
+      "env": { "CODE2VERSE_MCP_TOKEN": "<访问凭证>" }
     }
   }
 }

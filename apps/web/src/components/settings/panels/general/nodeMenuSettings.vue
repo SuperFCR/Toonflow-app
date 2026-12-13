@@ -368,7 +368,7 @@ async function loadNodes() {
   loading.value = true;
   try {
     const { data } = await axios.get<{ code: number; data: { name: string; displayName: string; enabled?: boolean }[] }>("/api/nodes/get", {
-      headers: { "Cache-Control": "no-cache", "x-toonflow-workspace": "1" },
+      headers: { "Cache-Control": "no-cache", "x-code2verse-workspace": "1" },
     });
     if (request !== loadRequest) return;
     if (data.code !== 200 || !Array.isArray(data.data) || data.data.some(node => !node || typeof node.name !== "string" || !/^[a-z][a-zA-Z0-9]*$/.test(node.name))) {

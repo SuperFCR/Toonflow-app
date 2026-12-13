@@ -27,7 +27,8 @@ export type DownloadState = {
 };
 
 // OHOS Bun 目前报告 linux，宿主显式标识平台，避免下载不能运行的 Linux FFmpeg。
-const platform = process.platform === "linux" && process.env.TOONFLOW_PLATFORM === "ohos" ? "ohos" : process.platform;
+// 兼容旧环境设置的 TOONFLOW_PLATFORM 环境变量
+const platform = process.platform === "linux" && (process.env.CODE2VERSE_PLATFORM ?? process.env.TOONFLOW_PLATFORM) === "ohos" ? "ohos" : process.platform;
 export const target = `${platform}-${process.arch}`;
 // ACT: 上游尚无 Windows ARM64 包，复用 Windows 11 的 x64 仿真；有已校验原生包后再切换。
 const downloadTarget = platform === "win32" && process.arch === "arm64" ? "win32-x64" : target;

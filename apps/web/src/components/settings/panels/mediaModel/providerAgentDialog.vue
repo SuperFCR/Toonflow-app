@@ -174,7 +174,7 @@ const submitTool: SingleAgentTool = {
     const source = args.source;
     const providerId = editingProvider.value?.id;
     if (typeof source !== "string" || !source.trim() || new Blob([source]).size > 1024 * 1024) throw new Error("请提交不超过 1 MB 的完整供应商源码");
-    const { data } = await axios.post<{ code: number; data: MediaProvider; message?: string }>("/api/providers/media/validate", { source }, { headers: { "x-toonflow-workspace": "1" }, signal });
+    const { data } = await axios.post<{ code: number; data: MediaProvider; message?: string }>("/api/providers/media/validate", { source }, { headers: { "x-code2verse-workspace": "1" }, signal });
     signal.throwIfAborted();
     if (data.code !== 200 || !data.data || data.data.loadError) throw new Error(data.data?.loadError || data.message || "供应商文件检查失败");
     if (providerId && data.data.id !== providerId) throw new Error(`修改供应商时必须保留原有 ID：${providerId}`);
@@ -217,7 +217,7 @@ watch([visible, activePane, generatedSource], async ([opened, pane]) => {
   try {
     const { data } = await axios.post<{ code: number; data: MediaProvider; message?: string }>("/api/providers/media/validate", {
       source: initialSource.value,
-    }, { headers: { "x-toonflow-workspace": "1" }, signal: controller.signal });
+    }, { headers: { "x-code2verse-workspace": "1" }, signal: controller.signal });
     if (controller.signal.aborted) return;
     if (data.code !== 200 || !data.data || data.data.loadError) throw new Error(data.data?.loadError || data.message || "供应商文件检查失败");
     if (editingProvider.value && data.data.id !== editingProvider.value.id) throw new Error(`修改供应商时必须保留原有 ID：${editingProvider.value.id}`);

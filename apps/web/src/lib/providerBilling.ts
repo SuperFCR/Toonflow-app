@@ -11,7 +11,7 @@ async function getProviderBalance(providerId: string, signal?: AbortSignal) {
   const entry = providerBalances.value.find(item => item.id === providerId);
   const { data } = await axios.post<{ code: number; data: BalanceSnapshot; message?: string }>("/api/ai/media/balance", {
     providerId,
-  }, { signal, timeout: 25000, headers: { "x-toonflow-workspace": "1" } });
+  }, { signal, timeout: 25000, headers: { "x-code2verse-workspace": "1" } });
   if (data.code !== 200) throw new Error(data.message || "余额查询失败，请重试");
   if (entry && !signal?.aborted && providerBalances.value.includes(entry)) {
     if (entry.accountId !== data.data.accountId) entry.revision = -1;

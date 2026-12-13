@@ -18,7 +18,7 @@ const nodeSource = (name: string, version: string, body = "") =>
 
 beforeAll(async () => {
   scratch = realpathSync(mkdtempSync(join(tmpdir(), "c2d-pinned-")));
-  process.env.TOONFLOW_DATA_DIR = join(scratch, "data");
+  process.env.CODE2VERSE_DATA_DIR = join(scratch, "data");
   nodes = join(scratch, "data", "nodes");
   install = await import("../src/utils/plugins/install");
   pinned = await import("../src/utils/plugins/pinnedNodes");

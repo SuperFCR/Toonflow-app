@@ -142,7 +142,7 @@ async function loadSource(fileName: string) {
   loadingSource.value = true;
   try {
     const { data } = await axios.get<{ code: number; data: { source: string; revision: string }; message?: string }>("/api/providers/media/source", {
-      params: { fileName }, headers: { "x-toonflow-workspace": "1" }, signal: controller.signal,
+      params: { fileName }, headers: { "x-code2verse-workspace": "1" }, signal: controller.signal,
     });
     if (controller.signal.aborted) return;
     if (data.code !== 200 || !data.data) throw new Error(data.message || "读取供应商代码失败");
@@ -210,7 +210,7 @@ async function addProvider() {
     if (provider) {
       const response = await withTerminalConfirm(allowTerminal => axios.put<{ code: number; data: MediaProvider; message?: string }>("/api/providers/media/save", {
         fileName: provider.fileName, revision: revision.value, source: code.value, allowTerminal,
-      }, { headers: { "x-toonflow-workspace": "1" } }));
+      }, { headers: { "x-code2verse-workspace": "1" } }));
       if (!response) return;
       const { data } = response;
       if (data.code !== 200 || !data.data) throw new Error(data.message || "保存供应商代码失败");

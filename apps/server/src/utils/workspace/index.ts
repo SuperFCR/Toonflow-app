@@ -5,7 +5,10 @@ import conf from "@/utils/conf";
 import { getRuntimePlatform } from "@/lib/platform";
 
 export function isLocalHostRequest(req: Request) {
-  const localAddress = ["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(req.socket.remoteAddress ?? "") && req.get("x-toonflow-local-client") !== "0";
+  // 兼容网关与旧反向代理注入的 x-toonflow-local-client 请求头；任一头显式为 "0" 均视为非本机请求
+  const localAddress = ["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(req.socket.remoteAddress ?? "")
+    && req.get("x-code2verse-local-client") !== "0"
+    && req.get("x-toonflow-local-client") !== "0";
   const localHost = ["localhost", "127.0.0.1", "[::1]"].includes(req.hostname);
   return localAddress && localHost;
 }
@@ -32,7 +35,9 @@ export function isLocalWorkspaceRequest(req: Request) {
   const origin = req.get("origin");
   const localOrigin = `${req.protocol}://${req.get("host")}`;
   const sameOrigin = origin === undefined ? req.get("referer")?.startsWith(`${localOrigin}/`) : origin === localOrigin;
-  return isLocalHostRequest(req) && sameOrigin && req.get("x-toonflow-workspace") === "1";
+  // 兼容旧版客户端或脚本发送的 x-toonflow-workspace 请求头
+  const workspaceHeader = req.get("x-code2verse-workspace") ?? req.get("x-toonflow-workspace");
+  return isLocalHostRequest(req) && sameOrigin && workspaceHeader === "1";
 }
 
 export async function resolveWorkspace(req: Request, path: string) {

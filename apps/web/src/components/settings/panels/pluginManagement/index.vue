@@ -236,7 +236,7 @@ const selectedPlugin = ref<Plugin>();
 const selectedSkill = ref<Plugin>();
 const detailsVisible = ref(false);
 const messageMarkdown = defineAsyncComponent(() => import("@/components/messageMarkdown.vue"));
-const requestHeaders = { "x-toonflow-workspace": "1" };
+const requestHeaders = { "x-code2verse-workspace": "1" };
 
 const searchQuery = ref("");
 const appliedQuery = ref("");

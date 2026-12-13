@@ -18,7 +18,7 @@ bun run build:server
 bun run start:server
 ```
 
-服务默认把设置、插件和工作区放在仓库根目录的 `data/`（已被 Git 忽略）。端口、监听地址和数据目录可以分别用 `TOONFLOW_SERVER_PORT`、`TOONFLOW_SERVER_HOST`、`TOONFLOW_DATA_DIR` 指定。服务没有独立的登录鉴权，不要把端口直接开放到公网。
+服务默认把设置、插件和工作区放在仓库根目录的 `data/`（已被 Git 忽略）。端口、监听地址和数据目录可以分别用 `CODE2VERSE_SERVER_PORT`、`CODE2VERSE_SERVER_HOST`、`CODE2VERSE_DATA_DIR` 指定。服务没有独立的登录鉴权，不要把端口直接开放到公网。
 
 类型检查和构建按工作区分别执行，例如 `bun run --cwd apps/web typecheck`、`bun run --cwd apps/server build`。
 

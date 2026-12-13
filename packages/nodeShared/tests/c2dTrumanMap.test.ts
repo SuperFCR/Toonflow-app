@@ -15,7 +15,7 @@ function answerWith(reply: (call: Call) => Envelope | Promise<Envelope>) {
   calls = [];
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const headers = new Headers(init?.headers);
-    const call = { url: String(input), method: init?.method ?? "GET", body: init?.body ? JSON.parse(String(init.body)) : undefined, workspaceHeader: headers.get("x-toonflow-workspace") };
+    const call = { url: String(input), method: init?.method ?? "GET", body: init?.body ? JSON.parse(String(init.body)) : undefined, workspaceHeader: headers.get("x-code2verse-workspace") };
     calls.push(call);
     const envelope = await reply(call);
     return new Response(JSON.stringify(envelope), { status: envelope.code, headers: { "Content-Type": "application/json" } });

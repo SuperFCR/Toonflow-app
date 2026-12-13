@@ -111,7 +111,7 @@ const messageList = ref<HTMLElement>();
 const tools = computed<ToolCall[]>(() => msgList.value.flatMap(message => message.parts?.flatMap(part => part.type === "tool" ? [part.tool] : []) ?? []));
 const reasoningEffort = computed({ get: () => thinkingLevel.value ?? "", set: (value: string) => { thinkingLevel.value = value ? value as ThinkingLevel : undefined; } });
 const statusLabels = { idle: "", running: "执行中", pausing: "等待当前操作结束…", paused: "已暂停，可人工操作" };
-const requestHeaders = { "x-toonflow-workspace": "1" };
+const requestHeaders = { "x-code2verse-workspace": "1" };
 let lifecycle = new AbortController();
 let turnController: AbortController | undefined;
 let turnId: string | undefined;

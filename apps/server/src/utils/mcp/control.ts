@@ -59,7 +59,8 @@ export function authorizeMcp(req: Request) {
 
 export function assertAppRequest(req: Request) {
   getAppOrigin(req);
-  if (req.get("x-toonflow-workspace") !== "1") throw Object.assign(new Error("只允许 Code2Verse Studio 页面访问控制连接"), { status: 403 });
+  // 兼容旧版客户端或脚本发送的 x-toonflow-workspace 请求头
+  if ((req.get("x-code2verse-workspace") ?? req.get("x-toonflow-workspace")) !== "1") throw Object.assign(new Error("只允许 Code2Verse Studio 页面访问控制连接"), { status: 403 });
 }
 
 export function assertControlRequest(req: Request) {

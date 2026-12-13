@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync } from "node:
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-// The guard's default root is the data directory the server resolved at start-up (TOONFLOW_DATA_DIR, made real by conf).
+// The guard's default root is the data directory the server resolved at start-up (CODE2VERSE_DATA_DIR, made real by conf).
 // Point it at a throwaway folder reached through a symlink before the workspace module, and with it conf, is loaded.
 type WorkspaceModule = typeof import("../src/utils/workspace");
 let workspace: WorkspaceModule;
@@ -15,7 +15,7 @@ beforeAll(async () => {
   data = join(scratch, "data");
   mkdirSync(join(data, "workspaces", "pride_web_previs_demo"), { recursive: true });
   symlinkSync(data, join(scratch, "data-link"));
-  process.env.TOONFLOW_DATA_DIR = join(scratch, "data-link");
+  process.env.CODE2VERSE_DATA_DIR = join(scratch, "data-link");
   workspace = await import("../src/utils/workspace");
 });
 

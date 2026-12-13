@@ -172,7 +172,7 @@ function createMediaTasks() {
           const waitingTasks = new Map(batch.map(id => [id, pending.get(id)]));
           try {
             const results = await fetch("/api/ai/media/tasks/status", {
-              method: "POST", headers: { "Content-Type": "application/json", "x-toonflow-workspace": "1" },
+              method: "POST", headers: { "Content-Type": "application/json", "x-code2verse-workspace": "1" },
               body: JSON.stringify({ directory, taskIds: batch, ...(resume ? { resume: true } : {}) }), signal: AbortSignal.timeout(10000),
             }).then(readResult<NodeMediaTaskStatus[]>);
             const byId = new Map(results.map(result => [result.taskId, result]));
@@ -240,7 +240,7 @@ async function requestModel(input: NodeAiRequest, context: Context, model: Model
   try {
     signal.throwIfAborted();
     const response = await fetch("/api/ai/generate", {
-      method: "POST", headers: { "Content-Type": "application/json", "x-toonflow-workspace": "1" },
+      method: "POST", headers: { "Content-Type": "application/json", "x-code2verse-workspace": "1" },
       body: JSON.stringify({ providerId, modelId, context, directory, references, requestId: crypto.randomUUID() }), signal,
     });
     if (!response.ok) await readResult(response);
@@ -341,7 +341,7 @@ export function useNodeAi(options: { onModelsChanged?: () => unknown } = {}) {
       // ACT: 最多缓存 500 条 / 30 秒；参考文件没有前端修订号，只合并进行中的查询，避免同路径覆盖后复用旧价。
       pending.value = fetch("/api/ai/media/price", {
         method: "POST",
-        headers: { "Content-Type": "application/json", "x-toonflow-workspace": "1" },
+        headers: { "Content-Type": "application/json", "x-code2verse-workspace": "1" },
         body: JSON.stringify(fresh ? { ...input, fresh } : input),
         signal: AbortSignal.timeout(15000),
       }).then(readResult<NodeMediaPrice | null>).then(price => {
@@ -379,7 +379,7 @@ export function useNodeAi(options: { onModelsChanged?: () => unknown } = {}) {
     // 提交使用独立超时；断线或卸载只结束等待，任务仍可按提交前保存的 ID 查询。
     const submitted = fetch("/api/ai/media/generate", {
       method: "POST",
-      headers: { "Content-Type": "application/json", "x-toonflow-workspace": "1" },
+      headers: { "Content-Type": "application/json", "x-code2verse-workspace": "1" },
       body: JSON.stringify({ ...input, mediaType, taskId, nodeId: options.nodeId, canvasPath: options.canvasPath }), signal: AbortSignal.timeout(30000),
     }).then(response => readResult<{ taskId: string }>(response).catch(error => {
       // 仅标记提交响应的明确拒绝；取消请求和后续状态查询失败不能释放任务身份。
@@ -438,7 +438,7 @@ export function useNodeAi(options: { onModelsChanged?: () => unknown } = {}) {
 
   async function cancelMedia(directory: string, taskId: string) {
     await fetch("/api/ai/media/tasks/cancel", {
-      method: "POST", headers: { "Content-Type": "application/json", "x-toonflow-workspace": "1" },
+      method: "POST", headers: { "Content-Type": "application/json", "x-code2verse-workspace": "1" },
       body: JSON.stringify({ directory, taskIds: [taskId] }), signal: AbortSignal.timeout(10000),
     }).then(readResult);
   }

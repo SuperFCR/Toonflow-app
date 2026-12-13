@@ -45,7 +45,7 @@ async function saveConfig() {
       await saveExtensionConfig(plugin.name, formApi.value.formData());
       plugin.config = extensionConfig(plugin.name);
     } else {
-      const { data } = await axios.put(`/api/${path}/save`, { name: plugin.name, config: formApi.value.formData() }, { headers: { "x-toonflow-workspace": "1" } });
+      const { data } = await axios.put(`/api/${path}/save`, { name: plugin.name, config: formApi.value.formData() }, { headers: { "x-code2verse-workspace": "1" } });
       if (data.code !== 200) throw new Error(data.message || "保存插件配置失败");
       plugin.config = data.data;
     }

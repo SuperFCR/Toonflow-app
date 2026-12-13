@@ -132,7 +132,7 @@ async function testModel(index: number) {
     const config = structuredClone(toRaw(formApi.value?.formData() ?? formValues.value));
     const modelId = model.id;
     const { data } = await axios.get<{ code: number; data: { source: string; revision: string }; message?: string }>("/api/providers/media/source", {
-      params: { fileName: currentProvider.fileName }, headers: { "x-toonflow-workspace": "1" }, signal: controller.signal,
+      params: { fileName: currentProvider.fileName }, headers: { "x-code2verse-workspace": "1" }, signal: controller.signal,
     });
     if (controller.signal.aborted) return;
     if (data.code !== 200 || !data.data) throw new Error(data.message || "读取供应商代码失败");

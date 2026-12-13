@@ -125,7 +125,7 @@ watch([visible, () => props.directory, () => props.running, () => props.commands
   try {
     const { data } = await axios.get("/api/agent/skills", {
       params: { directory: props.directory }, signal: controller.signal,
-      headers: { "x-toonflow-workspace": "1" },
+      headers: { "x-code2verse-workspace": "1" },
     });
     if (controller.signal.aborted) return;
     if (data.code !== 200) throw new Error(data.message || "加载技能失败");

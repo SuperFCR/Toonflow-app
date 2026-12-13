@@ -13,7 +13,7 @@ function t(strings: TemplateStringsArray, ...values: unknown[]) { return transla
 async function main() {
   const { values } = parseArgs({ options: {
     url: { type: "string" },
-    "token-env": { type: "string", default: "TOONFLOW_MCP_TOKEN" },
+    "token-env": { type: "string" },
     runtime: { type: "string" },
     help: { type: "boolean" },
   } });
@@ -23,7 +23,8 @@ async function main() {
   }
   if (Boolean(values.url) === Boolean(values.runtime)) throw new Error("请指定 --url 或 --runtime，二者只能选择一个");
   let endpoint = values.url;
-  let token = process.env[values["token-env"]];
+  // 兼容未指定 --token-env 时读取旧环境变量 TOONFLOW_MCP_TOKEN
+  let token = values["token-env"] ? process.env[values["token-env"]] : (process.env.CODE2VERSE_MCP_TOKEN ?? process.env.TOONFLOW_MCP_TOKEN);
   if (values.runtime) {
     const info = await stat(values.runtime);
     if (process.platform !== "win32" && ((info.mode & 0o077) !== 0 || info.uid !== process.getuid?.())) {

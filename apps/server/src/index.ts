@@ -5,12 +5,14 @@ import rootPackage from "../../../package.json" with { type: "json" };
 const appVersion = process.env.appVersion ?? rootPackage.version;
 
 const startTime = Date.now();
-const realPort = Number(process.env.TOONFLOW_SERVER_PORT || 3000);
-if (!Number.isInteger(realPort) || realPort < 1 || realPort > 65535) throw new Error("TOONFLOW_SERVER_PORT 必须是 1–65535 之间的整数");
+// 兼容旧启动脚本设置的 TOONFLOW_SERVER_PORT 环境变量
+const realPort = Number(process.env.CODE2VERSE_SERVER_PORT || process.env.TOONFLOW_SERVER_PORT || 3000);
+if (!Number.isInteger(realPort) || realPort < 1 || realPort > 65535) throw new Error("CODE2VERSE_SERVER_PORT 必须是 1–65535 之间的整数");
 // 源码位于 apps/server/src，生产构建位于 build/server，均从文件位置定位根目录。
 const fromSource = import.meta.path.endsWith(".ts");
 const appDirectory = resolve(import.meta.dirname, fromSource ? "../../.." : "../..");
-const dataDirectory = process.env.TOONFLOW_DATA_DIR ?? resolve(appDirectory, "data");
+// 兼容旧启动脚本设置的 TOONFLOW_DATA_DIR 环境变量
+const dataDirectory = process.env.CODE2VERSE_DATA_DIR ?? process.env.TOONFLOW_DATA_DIR ?? resolve(appDirectory, "data");
 const app = await createApp({
   webRoot: resolve(appDirectory, "build/web"),
   appVersion,
@@ -26,7 +28,8 @@ const app = await createApp({
 });
 const { initializeMcpRuntime } = await import("./utils/mcp/runtime");
 const { startAutomations, stopAutomations } = await import("./agent/runtime/automations");
-const realHost = process.env.TOONFLOW_SERVER_HOST || "127.0.0.1";
+// 兼容旧启动脚本设置的 TOONFLOW_SERVER_HOST 环境变量
+const realHost = process.env.CODE2VERSE_SERVER_HOST || process.env.TOONFLOW_SERVER_HOST || "127.0.0.1";
 const server = app.listen(realPort, realHost, async (error?: Error) => {
   if (error) throw error;
   await initializeMcpRuntime(app, `http://127.0.0.1:${realPort}`, resolve(appDirectory, fromSource ? "packages/mcp/src/stdio.ts" : "build/mcp/stdio.js"));

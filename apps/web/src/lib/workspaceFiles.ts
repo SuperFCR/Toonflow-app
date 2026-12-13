@@ -5,7 +5,7 @@ import { registerApiLanguage } from "@/lib/i18n";
 
 type WorkspaceEntry = { name: string; path: string; type: "file" | "directory" };
 export type TextSnapshot = { text: string; revision: string; encoding: "utf-8" | "utf-8-bom" | "utf-16le" | "utf-16be" };
-const client = axios.create({ baseURL: "api/workspaces/files", headers: { "x-toonflow-workspace": "1" } });
+const client = axios.create({ baseURL: "api/workspaces/files", headers: { "x-code2verse-workspace": "1" } });
 client.interceptors.request.use(config => {
   if (typeof config.url === "string" && config.url.startsWith("/")) config.url = config.url.slice(1);
   if (typeof config.baseURL === "string" && config.baseURL.startsWith("/")) config.baseURL = config.baseURL.slice(1);

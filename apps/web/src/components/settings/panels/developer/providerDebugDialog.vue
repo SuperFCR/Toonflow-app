@@ -62,7 +62,7 @@ async function refreshProvider(signal: AbortSignal) {
   errorMessage.value = "";
   const file = await readSource(signal);
   signal.throwIfAborted();
-  const { data } = await axios.post<{ data: DebugProvider }>("/api/providers/debug/inspect", { source: file.source }, { headers: { "x-toonflow-workspace": "1" }, signal });
+  const { data } = await axios.post<{ data: DebugProvider }>("/api/providers/debug/inspect", { source: file.source }, { headers: { "x-code2verse-workspace": "1" }, signal });
   signal.throwIfAborted();
   provider.value = data.data;
   fileName.value = file.name;

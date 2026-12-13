@@ -89,7 +89,7 @@ type McpStatus = {
   error: string | null;
 };
 
-const headers = { "x-toonflow-workspace": "1" };
+const headers = { "x-code2verse-workspace": "1" };
 const mcpSettings = computed(() => {
   const raw = settings.value.mcp;
   const value = raw && typeof raw === "object" && !Array.isArray(raw) ? raw as Record<string, unknown> : {};

@@ -8,7 +8,8 @@ import rootPackage from "../../package.json" with { type: "json" };
 import postcssConfig from "../../postcss.config.ts";
 import { i18nPlugin } from "@code2verse/i18n/vite";
 
-const serverOrigin = `http://127.0.0.1:${process.env.TOONFLOW_SERVER_PORT || 3000}`;
+// 兼容旧开发环境设置的 TOONFLOW_SERVER_PORT 环境变量
+const serverOrigin = `http://127.0.0.1:${process.env.CODE2VERSE_SERVER_PORT || process.env.TOONFLOW_SERVER_PORT || 3000}`;
 
 export default defineConfig(({ command }) => ({
   base: "./",
@@ -25,7 +26,7 @@ export default defineConfig(({ command }) => ({
         changeOrigin: false,
         configure(proxy) {
           proxy.on("proxyReq", (request, incoming) => {
-            request.setHeader("x-toonflow-local-client", ["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(incoming.socket.remoteAddress ?? "") ? "1" : "0");
+            request.setHeader("x-code2verse-local-client", ["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(incoming.socket.remoteAddress ?? "") ? "1" : "0");
           });
         },
       },
