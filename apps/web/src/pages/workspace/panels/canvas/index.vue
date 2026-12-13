@@ -147,7 +147,7 @@
 </template>
 
 <script setup lang="ts">
-import { t, translate } from "@toonflow/i18n/vue";
+import { t, translate } from "@code2verse/i18n/vue";
 import { computed, inject, markRaw, nextTick, onBeforeUnmount, onMounted, onScopeDispose, provide, ref, shallowReactive, shallowRef, watch, type ShallowRef } from "vue";
 import axios from "axios";
 import { debounce } from "lodash-es";
@@ -172,7 +172,7 @@ import {
 } from "@vue-flow/core";
 import { Background } from "@vue-flow/background";
 import { useCanvasTools } from "./useCanvasTools";
-import type { CanvasContext } from "@toonflow/tool-canvas/runtime";
+import type { CanvasContext } from "@code2verse/tool-canvas/runtime";
 import { loadNodeComponent } from "./loadNodeComponent";
 import { useCanvasHistory } from "./useCanvasHistory";
 import { useMediaToolResults } from "./useMediaToolResults";
@@ -190,13 +190,13 @@ import groupNode from "./components/groupNode.vue";
 import selectionToolbar from "./components/selectionToolbar.vue";
 import nodeSearch from "./components/nodeSearch.vue";
 import { finishGroupDrag, fitGroupBounds, getSelectionTree } from "./selectionNodes";
-import type { NodeOutput } from "@toonflow/nodes-scaffold/values";
-import { getAssetOutputs, validateConnection, type NodeConnectionFeedback, type NodeHandle } from "@toonflow/nodes-scaffold/connection";
-import { acceptsMediaFile, getMediaMimeType } from "@toonflow/node-shared/mediaTypes";
-import type { PickNodeAssets } from "@toonflow/nodes-scaffold/runtime";
-import { useNodeEvent } from "@toonflow/nodes-scaffold/nodeEvent";
-import type { NodeDocumentContext, NodeDocumentState } from "@toonflow/nodes-scaffold/nodeDocument";
-import { useNodeToolsContext } from "@toonflow/nodes-scaffold/nodeTools";
+import type { NodeOutput } from "@code2verse/nodes-scaffold/values";
+import { getAssetOutputs, validateConnection, type NodeConnectionFeedback, type NodeHandle } from "@code2verse/nodes-scaffold/connection";
+import { acceptsMediaFile, getMediaMimeType } from "@code2verse/node-shared/mediaTypes";
+import type { PickNodeAssets } from "@code2verse/nodes-scaffold/runtime";
+import { useNodeEvent } from "@code2verse/nodes-scaffold/nodeEvent";
+import type { NodeDocumentContext, NodeDocumentState } from "@code2verse/nodes-scaffold/nodeDocument";
+import { useNodeToolsContext } from "@code2verse/nodes-scaffold/nodeTools";
 import { useWorkspaceStore } from "@/stores/workspace";
 import { generalSettings, settingsStorage } from "@/stores/settings";
 import { getShortcutBindings, shortcutLabel, shortcutMatches, shortcutPressed } from "@/lib/canvasShortcuts";

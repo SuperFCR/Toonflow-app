@@ -177,7 +177,7 @@
 
 <script setup lang="ts">
 import axios from "axios";
-import { t, translate } from "@toonflow/i18n/vue";
+import { t, translate } from "@code2verse/i18n/vue";
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { ElMessage } from "element-plus";
 import { IconPlus, IconFileCode, IconPackage, IconCircleCheck, IconAlertCircle, IconLoader2 } from "@tabler/icons-vue";

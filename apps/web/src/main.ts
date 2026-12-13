@@ -1,7 +1,7 @@
 import axios from "axios";
 import { createApp, h, nextTick, type App } from "vue";
 import { ElButton, ElResult } from "element-plus";
-import { isRtlLocale } from "@toonflow/i18n";
+import { isRtlLocale } from "@code2verse/i18n";
 import "@/assets/main.scss";
 import "element-plus/es/components/message-box/style/css";
 import "element-plus/es/components/button/style/css";
@@ -9,7 +9,7 @@ import "element-plus/es/components/result/style/css";
 import "element-plus/theme-chalk/dark/css-vars.css";
 
 import { createCreationApp } from "@/bootstrap/creation";
-import { detectLocale, locale, setLocale, translate } from "@toonflow/i18n/vue";
+import { detectLocale, locale, setLocale, translate } from "@code2verse/i18n/vue";
 
 setLocale(detectLocale(navigator.languages));
 axios.interceptors.request.use(config => {

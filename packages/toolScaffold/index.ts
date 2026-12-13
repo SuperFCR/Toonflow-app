@@ -1,11 +1,11 @@
-import { copyFile, mkdir, readFile } from "@toonflow/file";
-import { file, write } from "@toonflow/file/bun";
+import { copyFile, mkdir, readFile } from "@code2verse/file";
+import { file, write } from "@code2verse/file/bun";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build, type PluginOption } from "vite";
 import type { BunPlugin } from "bun";
 import vue from "@vitejs/plugin-vue";
-import { pluginI18n, readPluginCatalogs } from "@toonflow/i18n/plugin";
+import { pluginI18n, readPluginCatalogs } from "@code2verse/i18n/plugin";
 import postcssConfig from "../../postcss.config.ts";
 import { toolMetadataSchema, type ToolMetadata } from "./src/runtime";
 
@@ -117,8 +117,8 @@ export async function createToolConfig(
     }, {
       name: "toolI18n",
       setup(build) {
-        // 服务端代码 import { t } from "@toonflow/i18n" 时，使用工具自带字典，按当前请求语言翻译。
-        build.onResolve({ filter: /^@toonflow\/i18n$/ }, () => ({ path: "i18n", namespace: "toolI18n" }));
+        // 服务端代码 import { t } from "@code2verse/i18n" 时，使用工具自带字典，按当前请求语言翻译。
+        build.onResolve({ filter: /^@code2verse\/i18n$/ }, () => ({ path: "i18n", namespace: "toolI18n" }));
         build.onLoad({ filter: /^i18n$/, namespace: "toolI18n" }, async () => ({
           contents: `module.exports = require("toonflow:tool-i18n").createTranslator(${JSON.stringify((await readPluginCatalogs(root))?.catalogs ?? {})});`,
           loader: "js",

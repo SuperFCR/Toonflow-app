@@ -73,13 +73,13 @@
 </template>
 
 <script setup lang="ts">
-import { translate } from "@toonflow/i18n/vue";
+import { translate } from "@code2verse/i18n/vue";
 import axios from "axios";
 import { computed, defineAsyncComponent, onBeforeUnmount, ref, shallowRef, watch, type Component } from "vue";
 import { IconFileCode, IconCode, IconFolderOpen, IconCopy, IconSparkles, IconLink } from "@tabler/icons-vue";
 import { ElMessage } from "element-plus";
-import { invalidateNodeModels } from "@toonflow/nodes-scaffold/nodeAi";
-import type { MediaProvider } from "@toonflow/provider-web/types";
+import { invalidateNodeModels } from "@code2verse/nodes-scaffold/nodeAi";
+import type { MediaProvider } from "@code2verse/provider-web/types";
 import { providerPrompt } from "./providerPrompt";
 import { modelChoices } from "@/stores/settings";
 import { writeClipboardText } from "@/lib/clipboard";

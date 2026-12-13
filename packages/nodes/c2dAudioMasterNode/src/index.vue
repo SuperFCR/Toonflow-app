@@ -146,7 +146,7 @@
 import { computed, ref, useTemplateRef, watch, watchEffect } from "vue";
 import { IconMusic } from "@tabler/icons-vue";
 import { ElButton, ElDialog, ElInput, ElMessage, ElTag } from "element-plus";
-import { nodeSkeleton, nodeTools, useNode, z, type NodeHandle } from "@toonflow/nodes-scaffold/runtime";
+import { nodeSkeleton, nodeTools, useNode, z, type NodeHandle } from "@code2verse/nodes-scaffold/runtime";
 import {
   c2dErrorText,
   c2dGet,
@@ -157,10 +157,10 @@ import {
   readFileAsDataUrl,
   toRelativeApiUrl,
   useC2dRunState,
-} from "@toonflow/node-shared/c2dClient";
-import c2dSpendConfirm from "@toonflow/node-shared/c2dSpendConfirm";
-import c2dProvenance, { type C2dProvenance } from "@toonflow/node-shared/c2dProvenance";
-import { cardVersionLabel, enumLabel, hasEnumLabel } from "@toonflow/node-shared/c2dLabels";
+} from "@code2verse/node-shared/c2dClient";
+import c2dSpendConfirm from "@code2verse/node-shared/c2dSpendConfirm";
+import c2dProvenance, { type C2dProvenance } from "@code2verse/node-shared/c2dProvenance";
+import { cardVersionLabel, enumLabel, hasEnumLabel } from "@code2verse/node-shared/c2dLabels";
 
 type LyricCue = {
   lineId?: string;

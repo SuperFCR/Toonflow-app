@@ -1,5 +1,5 @@
 {
-  "name": "@toonflow/node-c2d-visual-card",
+  "name": "@code2verse/node-c2d-visual-card",
   "version": "1.0.0",
   "private": true,
   "type": "module",
@@ -17,8 +17,8 @@
     "@tabler/icons-vue": "^3.46.0"
   },
   "devDependencies": {
-    "@toonflow/node-shared": "workspace:*",
-    "@toonflow/nodes-scaffold": "workspace:*",
+    "@code2verse/node-shared": "workspace:*",
+    "@code2verse/nodes-scaffold": "workspace:*",
     "typescript": "~6.0.3",
     "vite": "^8.2.2",
     "vue-tsc": "^3.3.11"

@@ -11,7 +11,7 @@
 import { onActivated, onBeforeUnmount, onDeactivated, ref, shallowReactive, shallowRef, watch } from "vue";
 import { DockviewVue, type DockviewApi, type DockviewReadyEvent } from "dockview-vue";
 import { ElMessage } from "element-plus";
-import type { ExtResource } from "@toonflow/ext-scaffold/runtime";
+import type { ExtResource } from "@code2verse/ext-scaffold/runtime";
 import { useWorkspaceStore } from "@/stores/workspace";
 import { settings, settingsStorage } from "@/stores/settings";
 import useWorkspaceFiles from "@/lib/workspaceFiles";
@@ -25,7 +25,7 @@ import workspaceSearch from "./components/workspaceSearch.vue";
 import editorHost from "./editorHost.vue";
 import { createDocumentSession, documentError, type DocumentSession, type EditorParams, type EditorView, type TabAction } from "./documentSession";
 import { theme } from "./theme";
-import { locale, t } from "@toonflow/i18n/vue";
+import { locale, t } from "@code2verse/i18n/vue";
 import { extensionCandidates, extensionRevision, listExtensions, resolveExtension } from "./extensions";
 import "dockview-vue/dist/styles/dockview.css";
 

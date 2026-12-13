@@ -1,5 +1,5 @@
 {
-  "name": "toonflow",
+  "name": "code2verse-studio",
   "version": "2.0.0",
   "description": "Code2Verse Studio 多镜头短片创作与全自动流水线工作台。",
   "author": "Code2Verse",
@@ -20,22 +20,22 @@
     "packages/ext/*"
   ],
   "scripts": {
-    "dev": "bun run --filter '@toonflow/web' --filter '@toonflow/server' dev",
-    "dev:web": "bun run --filter '@toonflow/web' dev",
-    "dev:server": "bun run --filter '@toonflow/server' dev",
+    "dev": "bun run --filter '@code2verse/web' --filter '@code2verse/server' dev",
+    "dev:web": "bun run --filter '@code2verse/web' dev",
+    "dev:server": "bun run --filter '@code2verse/server' dev",
     "dev:plugins": "NODE_ENV=dev bun run --filter './packages/tools/*' --filter './packages/nodes/*' --filter './packages/ext/*' build",
     "start:server": "bun run --cwd apps/server start",
     "build:server": "bun apps/server/scripts/buildStandalone.ts",
-    "build": "bun run build:tools && bun run build:ext && bun run --filter '@toonflow/web' --filter '@toonflow/server' build",
-    "build:nodes": "bun -e \"import { rmSync } from '@toonflow/file'; import { resolve } from 'node:path'; rmSync(resolve('build/nodes'), { recursive: true, force: true });\" && NODE_ENV=production bun run --filter './packages/nodes/*' build",
+    "build": "bun run build:tools && bun run build:ext && bun run --filter '@code2verse/web' --filter '@code2verse/server' build",
+    "build:nodes": "bun -e \"import { rmSync } from '@code2verse/file'; import { resolve } from 'node:path'; rmSync(resolve('build/nodes'), { recursive: true, force: true });\" && NODE_ENV=production bun run --filter './packages/nodes/*' build",
     "create:ext": "bun packages/extScaffold/create.ts",
-    "build:ext": "bun -e \"import { rmSync } from '@toonflow/file'; import { resolve } from 'node:path'; rmSync(resolve('build/ext'), { recursive: true, force: true });\" && NODE_ENV=production bun run --filter './packages/ext/*' build",
-    "build:mcp": "bun run --filter '@toonflow/mcp' build",
-    "typecheck": "bun run --filter '@toonflow/*' typecheck",
-    "build:tools": "bun -e \"import { rmSync } from '@toonflow/file'; import { resolve } from 'node:path'; rmSync(resolve('build/tools'), { recursive: true, force: true });\" && NODE_ENV=production bun run --filter './packages/tools/*' build"
+    "build:ext": "bun -e \"import { rmSync } from '@code2verse/file'; import { resolve } from 'node:path'; rmSync(resolve('build/ext'), { recursive: true, force: true });\" && NODE_ENV=production bun run --filter './packages/ext/*' build",
+    "build:mcp": "bun run --filter '@code2verse/mcp' build",
+    "typecheck": "bun run --filter '@code2verse/*' typecheck",
+    "build:tools": "bun -e \"import { rmSync } from '@code2verse/file'; import { resolve } from 'node:path'; rmSync(resolve('build/tools'), { recursive: true, force: true });\" && NODE_ENV=production bun run --filter './packages/tools/*' build"
   },
   "devDependencies": {
-    "@toonflow/file": "workspace:*",
+    "@code2verse/file": "workspace:*",
     "@types/bun": "^1.4.5",
     "@types/postcss-pxtorem": "^6.1.0",
     "postcss": "^8.5.28",

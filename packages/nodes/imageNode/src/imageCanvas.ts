@@ -1,5 +1,5 @@
-import type { MediaToolContext } from "@toonflow/node-shared/mediaTools";
-import { createMediaPreview } from "@toonflow/node-shared/mediaPreview";
+import type { MediaToolContext } from "@code2verse/node-shared/mediaTools";
+import { createMediaPreview } from "@code2verse/node-shared/mediaPreview";
 
 export function fallbackImageFormat(path: string, mimeType?: string) {
   const type = mimeType?.split(";")[0]?.trim().match(/^image\/(avif|heic|heif)(?:-sequence)?$/i)?.[1];

@@ -120,35 +120,35 @@
 </template>
 
 <script setup lang="ts">
-import mediaNodePreview from "@toonflow/node-shared/mediaNodePreview";
+import mediaNodePreview from "@code2verse/node-shared/mediaNodePreview";
 import { computed, nextTick, onMounted, onScopeDispose, ref, shallowRef, watch } from "vue";
 import { ElButton, ElCard, ElOption, ElOptionGroup, ElImageViewer } from "element-plus";
 import { IconCheck, IconPhotoAi, IconSparkles, IconArrowUp, IconPlayerStop, IconTransfer, IconLayoutGrid, IconBrush, IconPencil, IconSun, IconCameraRotate, IconPanoramaHorizontal, IconChevronDown } from "@tabler/icons-vue";
-import { findNodeModel, getNodeModelIdentity, getNodeModelKey, nodeSkeleton, nodeTools, useNode, useNodeModelMemory, useNodeModelSelection, z, type NodeMediaModel, type NodeImageRequest, type NodeHandle } from "@toonflow/nodes-scaffold/runtime";
-import { groupNodeModels } from "@toonflow/node-shared/groupNodeModels";
-import { getMediaMimeType } from "@toonflow/node-shared/mediaTypes";
-import mediaToolMenu from "@toonflow/node-shared/mediaToolMenu";
-import mediaToolDialog from "@toonflow/node-shared/mediaToolDialog";
-import type { MediaToolSelection } from "@toonflow/node-shared/mediaTools";
-import { imageTools, runImageTool } from "@toonflow/node-image/imageTools";
-import modelLabel from "@toonflow/node-shared/modelLabel";
-import modelSelect from "@toonflow/node-shared/modelSelect";
-import { showNodeError } from "@toonflow/node-shared/showNodeError";
-import { useNodeGeneration } from "@toonflow/node-shared/useNodeGeneration";
-import { useNodeReferences } from "@toonflow/node-shared/useNodeReferences";
-import { getModelFormValues, useImageModelForm } from "@toonflow/node-shared/useModelForm";
-import promptInput from "@toonflow/node-shared/promptInput";
-import referenceItem from "@toonflow/node-shared/referenceItem";
-import mediaHistory from "@toonflow/node-shared/mediaHistory";
-import mediaPrice from "@toonflow/node-shared/mediaPrice";
-import { useMediaPrice } from "@toonflow/node-shared/useMediaPrice";
-import imageGridSplit from "@toonflow/node-image/imageGridSplit";
-import imageEditor from "@toonflow/node-image/imageEditor";
-import { buildInpaintRequest, useImageInpaint, type ImageInpaint } from "@toonflow/node-image/imageInpaint";
-import imageLighting from "@toonflow/node-image/imageLighting";
-import imagePanorama from "@toonflow/node-image/imagePanorama";
-import imageMultiAngle from "@toonflow/node-image/imageMultiAngle";
-import imageGenerationSettings from "@toonflow/node-shared/imageGenerationSettings";
+import { findNodeModel, getNodeModelIdentity, getNodeModelKey, nodeSkeleton, nodeTools, useNode, useNodeModelMemory, useNodeModelSelection, z, type NodeMediaModel, type NodeImageRequest, type NodeHandle } from "@code2verse/nodes-scaffold/runtime";
+import { groupNodeModels } from "@code2verse/node-shared/groupNodeModels";
+import { getMediaMimeType } from "@code2verse/node-shared/mediaTypes";
+import mediaToolMenu from "@code2verse/node-shared/mediaToolMenu";
+import mediaToolDialog from "@code2verse/node-shared/mediaToolDialog";
+import type { MediaToolSelection } from "@code2verse/node-shared/mediaTools";
+import { imageTools, runImageTool } from "@code2verse/node-image/imageTools";
+import modelLabel from "@code2verse/node-shared/modelLabel";
+import modelSelect from "@code2verse/node-shared/modelSelect";
+import { showNodeError } from "@code2verse/node-shared/showNodeError";
+import { useNodeGeneration } from "@code2verse/node-shared/useNodeGeneration";
+import { useNodeReferences } from "@code2verse/node-shared/useNodeReferences";
+import { getModelFormValues, useImageModelForm } from "@code2verse/node-shared/useModelForm";
+import promptInput from "@code2verse/node-shared/promptInput";
+import referenceItem from "@code2verse/node-shared/referenceItem";
+import mediaHistory from "@code2verse/node-shared/mediaHistory";
+import mediaPrice from "@code2verse/node-shared/mediaPrice";
+import { useMediaPrice } from "@code2verse/node-shared/useMediaPrice";
+import imageGridSplit from "@code2verse/node-image/imageGridSplit";
+import imageEditor from "@code2verse/node-image/imageEditor";
+import { buildInpaintRequest, useImageInpaint, type ImageInpaint } from "@code2verse/node-image/imageInpaint";
+import imageLighting from "@code2verse/node-image/imageLighting";
+import imagePanorama from "@code2verse/node-image/imagePanorama";
+import imageMultiAngle from "@code2verse/node-image/imageMultiAngle";
+import imageGenerationSettings from "@code2verse/node-shared/imageGenerationSettings";
 
 defineOptions({
   inheritAttrs: false,

@@ -2,14 +2,14 @@ import logger from "morgan";
 import express from "express";
 import cors from "cors";
 import { resolve } from "node:path";
-import { readdir } from "@toonflow/file";
+import { readdir } from "@code2verse/file";
 import type { Request, Response, NextFunction } from "express";
 import buildRoute from "@/core";
 import { errorFromCause } from "@/lib/responseFormat";
 import { getRuntimePlatform } from "@/lib/platform";
 import initializePlugins from "@/utils/plugins/initialize";
 import { languageRequest, setLocaleFallback, translateError, translateMessage } from "@/lib/i18n";
-import { detectLocale, normalizeLocale } from "@toonflow/i18n";
+import { detectLocale, normalizeLocale } from "@code2verse/i18n";
 import type { ResolveModelRunner } from "@/types/localModels";
 import { configureModelRunners } from "@/utils/localModel/runners";
 
@@ -85,7 +85,7 @@ export async function createApp({
   const router = await import("@/router");
   router.default(app);
   const [{ createMcpRouter }, { getMcpTools, runInMcpRequest }, { authorizeMcp }, { skillResources }] = await Promise.all([
-    import("@toonflow/mcp"),
+    import("@code2verse/mcp"),
     import("@/utils/mcp/tools"),
     import("@/utils/mcp/control"),
     import("@/utils/mcp/resources"),

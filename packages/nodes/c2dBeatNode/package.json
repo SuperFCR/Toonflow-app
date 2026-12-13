@@ -1,5 +1,5 @@
 {
-  "name": "@toonflow/node-c2d-beat",
+  "name": "@code2verse/node-c2d-beat",
   "version": "1.0.0",
   "private": true,
   "type": "module",
@@ -18,8 +18,8 @@
     "@tabler/icons-vue": "^3.46.0"
   },
   "devDependencies": {
-    "@toonflow/node-shared": "workspace:*",
-    "@toonflow/nodes-scaffold": "workspace:*",
+    "@code2verse/node-shared": "workspace:*",
+    "@code2verse/nodes-scaffold": "workspace:*",
     "@types/three": "0.184.0",
     "three": "0.184.0",
     "typescript": "~6.0.3",

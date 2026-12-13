@@ -28,7 +28,7 @@ import { computed, nextTick, ref, useId, watch } from "vue";
 import axios from "axios";
 import { IconArrowsMinimize, IconBook, IconCalendarClock, IconClock, IconListDetails, IconTarget } from "@tabler/icons-vue";
 import { ClickOutside as vClickOutside } from "element-plus";
-import { translate } from "@toonflow/i18n/vue";
+import { translate } from "@code2verse/i18n/vue";
 
 const props = defineProps<{ directory?: string; active: boolean; disabled: boolean; commandsEnabled: boolean; commandsOnly?: boolean; running: boolean; query?: string; editor?: HTMLElement }>();
 const emit = defineEmits<{ select: [token: string]; dismiss: [] }>();

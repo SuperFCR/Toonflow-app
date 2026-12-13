@@ -40,14 +40,14 @@
 </template>
 
 <script setup lang="ts">
-import { translate } from "@toonflow/i18n/vue";
+import { translate } from "@code2verse/i18n/vue";
 import axios from "axios";
 import { computed, defineAsyncComponent, onMounted, onBeforeUnmount, ref, shallowRef, type Component } from "vue";
 import { ElMessage } from "element-plus";
 import { IconPlus, IconEdit, IconTrash, IconDownload, IconCode } from "@tabler/icons-vue";
-import type { MediaProvider } from "@toonflow/provider-web/types";
+import type { MediaProvider } from "@code2verse/provider-web/types";
 import { saveSettings } from "@/stores/settings";
-import { invalidateNodeModels } from "@toonflow/nodes-scaffold/nodeAi";
+import { invalidateNodeModels } from "@code2verse/nodes-scaffold/nodeAi";
 import providerCostSettings from "./providerCostSettings.vue";
 
 defineProps<{ visible?: boolean }>();

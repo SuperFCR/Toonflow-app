@@ -1,9 +1,9 @@
 import { IconAdjustments, IconArrowsJoin, IconArrowBackUp, IconChartBar, IconEar, IconFilter, IconGauge, IconMicrophone, IconMusic, IconRepeat, IconScissors, IconVolume, IconWaveSine } from "@tabler/icons-vue";
-import type { BrowserFfmpegFactory } from "@toonflow/ffmpeg/browser";
-import { markMessages } from "@toonflow/i18n/vue";
-import { runCommand } from "@toonflow/node-shared/mediaCommands";
-import type { MediaTool, ToolField } from "@toonflow/node-shared/mediaTools";
-import type { PcmOptions } from "@toonflow/node-shared/pcmPreview";
+import type { BrowserFfmpegFactory } from "@code2verse/ffmpeg/browser";
+import { markMessages } from "@code2verse/i18n/vue";
+import { runCommand } from "@code2verse/node-shared/mediaCommands";
+import type { MediaTool, ToolField } from "@code2verse/node-shared/mediaTools";
+import type { PcmOptions } from "@code2verse/node-shared/pcmPreview";
 import { audioDuration, audioInputOptions, normalizePath, probeAudio, tempoFilter } from "./audioProcessing";
 
 function control(key: string, label: string, value: number, min: number, max: number, step = 1): ToolField {

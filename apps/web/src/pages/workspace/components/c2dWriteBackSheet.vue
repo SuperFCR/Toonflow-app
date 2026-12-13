@@ -65,10 +65,10 @@ import {
   clearDeskDraft,
   previsApplyErrorLabel,
   saveDeskDraft,
-} from "@toonflow/node-shared/c2dCameraEdit";
-import { emitC2dRefresh } from "@toonflow/node-shared/c2dClient";
-import type { TrumanMapPull, TrumanMapPullRow } from "@toonflow/node-shared/c2dTrumanMap";
-import { issueLabel, wbTerm } from "@toonflow/node-shared/c2dWhitebox";
+} from "@code2verse/node-shared/c2dCameraEdit";
+import { emitC2dRefresh } from "@code2verse/node-shared/c2dClient";
+import type { TrumanMapPull, TrumanMapPullRow } from "@code2verse/node-shared/c2dTrumanMap";
+import { issueLabel, wbTerm } from "@code2verse/node-shared/c2dWhitebox";
 import { readableError, stageBarLabel } from "./c2dStageBarLabels";
 
 // The write-back sheet (TrumanMap board -> 03): shown when a closed board changed 03 shots (GET trumanMapPull). Ticked

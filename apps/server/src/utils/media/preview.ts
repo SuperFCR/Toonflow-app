@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, realpath, rm, stat, writeFile } from "@toonflow/file";
+import { mkdtemp, readFile, realpath, rm, stat, writeFile } from "@code2verse/file";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { prepareWorkspaceFfmpeg } from "@/utils/ffmpeg";

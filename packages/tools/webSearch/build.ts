@@ -1,4 +1,4 @@
-import { createToolConfig } from "@toonflow/tools-scaffold";
+import { createToolConfig } from "@code2verse/tools-scaffold";
 
 await createToolConfig({
   name: "webSearch",

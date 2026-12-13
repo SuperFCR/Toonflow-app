@@ -1,4 +1,4 @@
-import { z, type NodeAiTool } from "@toonflow/nodes-scaffold/runtime";
+import { z, type NodeAiTool } from "@code2verse/nodes-scaffold/runtime";
 import { parseToolArgs } from "./toolArgs";
 import { createAiSceneDraft, defaultHumanInstruction, heightFromPosition, localEditInstruction, sceneToolNames, setDressingInstruction, setRecipesInstruction, snapshotSceneAnchor, streetLayoutInstruction } from "./aiScene";
 import { treeBrushAssets } from "./sceneBrushAssets";

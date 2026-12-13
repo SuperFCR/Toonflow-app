@@ -327,10 +327,10 @@ import {
   ElRadioGroup,
   ElTag,
 } from "element-plus";
-import { c2dReadOnlyTip, emitC2dRefresh, useC2dRunState } from "@toonflow/node-shared/c2dClient";
-import { costClassLabel, formatCost, type C2dCostClass, type C2dCostRange } from "@toonflow/node-shared/c2dCost";
-import { issueLabel, needsCameraPrepare, wbTerm } from "@toonflow/node-shared/c2dWhitebox";
-import { callLabel, shotLabel, takeLabel } from "@toonflow/node-shared/c2dLabels";
+import { c2dReadOnlyTip, emitC2dRefresh, useC2dRunState } from "@code2verse/node-shared/c2dClient";
+import { costClassLabel, formatCost, type C2dCostClass, type C2dCostRange } from "@code2verse/node-shared/c2dCost";
+import { issueLabel, needsCameraPrepare, wbTerm } from "@code2verse/node-shared/c2dWhitebox";
+import { callLabel, shotLabel, takeLabel } from "@code2verse/node-shared/c2dLabels";
 import {
   C2dApiError,
   failureTypeLabels,
@@ -367,8 +367,8 @@ import {
   type FixStepName,
   type RevisionRow,
   type RevisionUndoJobResult,
-} from "@toonflow/node-shared/c2dCameraEdit";
-import { useVideoSegment } from "@toonflow/node-shared/useVideoSegment";
+} from "@code2verse/node-shared/c2dCameraEdit";
+import { useVideoSegment } from "@code2verse/node-shared/useVideoSegment";
 import cameraDesk from "./cameraDesk.vue";
 import { clearDeskDraft } from "./deskCamera";
 

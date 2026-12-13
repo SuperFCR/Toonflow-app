@@ -21,12 +21,12 @@
 </template>
 
 <script setup lang="ts">
-import { translate } from "@toonflow/i18n/vue";
+import { translate } from "@code2verse/i18n/vue";
 import axios from "axios";
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { ElMessage } from "element-plus";
-import type { ThinkingLevel } from "@toonflow/server/modelReasoning";
-import { useNodeModelSelection } from "@toonflow/nodes-scaffold/nodeAi";
+import type { ThinkingLevel } from "@code2verse/server/modelReasoning";
+import { useNodeModelSelection } from "@code2verse/nodes-scaffold/nodeAi";
 import modelPopover from "@/components/modelPopover.vue";
 import workspacePicker from "@/pages/home/workspacePicker.vue";
 import { modelChoices } from "@/stores/settings";

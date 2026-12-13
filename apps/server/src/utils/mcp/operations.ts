@@ -1,6 +1,6 @@
 import { getLocale, t, validationOptions } from "@/lib/i18n";
 import { z } from "zod";
-import { toolNameSchema } from "@toonflow/tools-scaffold/runtime";
+import { toolNameSchema } from "@code2verse/tools-scaffold/runtime";
 import { addMediaProvider, mediaModelsSchema, mediaProviderFileSchema, validateMediaProviderSource } from "@/utils/media/provider";
 import { getAppRequestHeaders, getMcpRuntime } from "@/utils/mcp/runtime";
 import { installNode, installRemotePlugin, installSkill, installTool } from "@/utils/plugins/install";

@@ -1,8 +1,8 @@
-import { msg } from "@toonflow/i18n";
-import { messageError } from "@toonflow/i18n/errors";
+import { msg } from "@code2verse/i18n";
+import { messageError } from "@code2verse/i18n/errors";
 import { createHash } from "node:crypto";
-import { createReadStream, createWriteStream, chmod, lstat, mkdir, mkdtemp, realpath, rename, rm } from "@toonflow/file";
-import { file } from "@toonflow/file/bun";
+import { createReadStream, createWriteStream, chmod, lstat, mkdir, mkdtemp, realpath, rename, rm } from "@code2verse/file";
+import { file } from "@code2verse/file/bun";
 import { basename, dirname, join, resolve } from "node:path";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";

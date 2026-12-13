@@ -1,6 +1,6 @@
 import { join } from "node:path";
-import { open } from "@toonflow/file";
-import { packLocalTensor, unpackLocalTensor, type LocalModelTensor } from "@toonflow/plugin-server/localModelClient";
+import { open } from "@code2verse/file";
+import { packLocalTensor, unpackLocalTensor, type LocalModelTensor } from "@code2verse/plugin-server/localModelClient";
 import type { AudioModelOptions } from "@/routes/localModels/processAudio";
 import { runLocalModel } from "@/utils/localModel/inference";
 import { runAudioCommand } from "@/utils/localModel/audio/command";

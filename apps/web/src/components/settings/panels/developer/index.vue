@@ -92,7 +92,7 @@
 </template>
 
 <script setup lang="ts">
-import { locale, msg, translate, type MessageDescriptor } from "@toonflow/i18n/vue";
+import { locale, msg, translate, type MessageDescriptor } from "@code2verse/i18n/vue";
 import { computed, defineAsyncComponent, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import { useDeveloperStore } from "@/stores/developer";

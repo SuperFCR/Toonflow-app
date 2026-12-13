@@ -38,7 +38,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { IconMovieOff } from "@tabler/icons-vue";
-import { c2dGet } from "@toonflow/node-shared/c2dClient";
+import { c2dGet } from "@code2verse/node-shared/c2dClient";
 import { useStudioRunStore } from "@/stores/studioRun";
 import { useWorkspaceStore } from "@/stores/workspace";
 

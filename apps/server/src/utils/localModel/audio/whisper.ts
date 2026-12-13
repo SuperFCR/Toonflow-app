@@ -1,9 +1,9 @@
 import { tmpdir } from "node:os";
 import { createHash } from "node:crypto";
 import { join } from "node:path";
-import { mkdtemp, open, readFile, rm, writeFile } from "@toonflow/file";
+import { mkdtemp, open, readFile, rm, writeFile } from "@code2verse/file";
 import { unzipSync } from "fflate";
-import { pcmToWav } from "@toonflow/node-shared/pcmPreview";
+import { pcmToWav } from "@code2verse/node-shared/pcmPreview";
 import type { ModelRunner } from "@/types/localModels";
 import { resolveInstalledModel } from "@/utils/localModel";
 import { runLocalModel } from "@/utils/localModel/inference";

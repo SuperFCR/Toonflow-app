@@ -1,11 +1,11 @@
 import { t, translateMessage, validationOptions } from "@/lib/i18n";
 
 import { createHash } from "node:crypto";
-import { lstat, mkdir, readFile, readdir, unlink } from "@toonflow/file";
+import { lstat, mkdir, readFile, readdir, unlink } from "@code2verse/file";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { createContext, SourceTextModule } from "node:vm";
-import type { AudioConvertOptions, Provider, ProviderTaskData, ProviderTools } from "@toonflow/providers";
+import type { AudioConvertOptions, Provider, ProviderTaskData, ProviderTools } from "@code2verse/providers";
 import { parse, parseExpression } from "@babel/parser";
 import { z } from "zod";
 import { getRuntimePlatform } from "@/lib/platform";

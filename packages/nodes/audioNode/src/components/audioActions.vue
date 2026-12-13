@@ -4,12 +4,12 @@
 
 <script setup lang="ts">
 import { computed, provide, ref } from "vue";
-import { t } from "@toonflow/i18n/vue";
-import type { NodeMediaValue } from "@toonflow/nodes-scaffold/runtime";
-import type { MediaTool, MediaToolRunner, MediaToolSelection } from "@toonflow/node-shared/mediaTools";
-import mediaToolDialog from "@toonflow/node-shared/mediaToolDialog";
-import { getPcmOptions, isPcmMimeType, pcmToWav, type PcmOptions } from "@toonflow/node-shared/pcmPreview";
-import { audioSourceTools, runAudioSourceTool } from "@toonflow/node-video/soundTools";
+import { t } from "@code2verse/i18n/vue";
+import type { NodeMediaValue } from "@code2verse/nodes-scaffold/runtime";
+import type { MediaTool, MediaToolRunner, MediaToolSelection } from "@code2verse/node-shared/mediaTools";
+import mediaToolDialog from "@code2verse/node-shared/mediaToolDialog";
+import { getPcmOptions, isPcmMimeType, pcmToWav, type PcmOptions } from "@code2verse/node-shared/pcmPreview";
+import { audioSourceTools, runAudioSourceTool } from "@code2verse/node-video/soundTools";
 import { audioEffects, audioGroups, clipTool, renderAudioEffect, speedTool, splitTool } from "../audioEffects";
 import { audioPresets } from "../audioPresets";
 import { processAudio, splitAudio, type AudioSegment } from "../audioProcessing";

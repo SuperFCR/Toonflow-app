@@ -1,5 +1,5 @@
-import type { BrowserFfmpegFactory, NodeMediaValue, WorkspaceFiles } from "@toonflow/nodes-scaffold/runtime";
-import type { LocalModelClient } from "@toonflow/nodes-scaffold/nodeModel";
+import type { BrowserFfmpegFactory, NodeMediaValue, WorkspaceFiles } from "@code2verse/nodes-scaffold/runtime";
+import type { LocalModelClient } from "@code2verse/nodes-scaffold/nodeModel";
 import { computed, inject, type Component } from "vue";
 import type { Node } from "@vue-flow/core";
 

@@ -76,7 +76,7 @@
 <script setup lang="ts">
 import { computed, reactive, useTemplateRef, watch } from "vue";
 import { ElButton, ElDialog, ElMessage, ElTag } from "element-plus";
-import { c2dPost, c2dReadOnlyTip, type C2dRunTarget } from "@toonflow/node-shared/c2dClient";
+import { c2dPost, c2dReadOnlyTip, type C2dRunTarget } from "@code2verse/node-shared/c2dClient";
 import {
   costClassLabel,
   estimateNothingToRun,
@@ -88,9 +88,9 @@ import {
   type C2dBlocker,
   type C2dCostClass,
   type C2dEstimateResponse,
-} from "@toonflow/node-shared/c2dCost";
-import type { C2dJob } from "@toonflow/node-shared/c2dCameraEdit";
-import c2dSpendConfirm from "@toonflow/node-shared/c2dSpendConfirm";
+} from "@code2verse/node-shared/c2dCost";
+import type { C2dJob } from "@code2verse/node-shared/c2dCameraEdit";
+import c2dSpendConfirm from "@code2verse/node-shared/c2dSpendConfirm";
 import { callLabel, errorMessage, hasChinese } from "./c2dStageBarLabels";
 
 // D7 A1: the only two ways to run (一键出片 / 先出预演给我看), or 开始出片 after a previs. Both call

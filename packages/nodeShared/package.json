@@ -1,5 +1,5 @@
 {
-  "name": "@toonflow/node-shared",
+  "name": "@code2verse/node-shared",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -53,15 +53,15 @@
   "dependencies": {
     "@form-create/element-ui": "^3",
     "@tabler/icons-vue": "^3.46.0",
-    "@toonflow/i18n": "workspace:*",
-    "@toonflow/model-icons": "workspace:*",
-    "@toonflow/providers": "workspace:*",
+    "@code2verse/i18n": "workspace:*",
+    "@code2verse/model-icons": "workspace:*",
+    "@code2verse/providers": "workspace:*",
     "eventsource-parser": "3.1.1",
     "vue-draggable-plus": "^0.6.1",
     "x-sender": "1.4.6"
   },
   "devDependencies": {
-    "@toonflow/nodes-scaffold": "workspace:*",
+    "@code2verse/nodes-scaffold": "workspace:*",
     "typescript": "~6.0.3",
     "vite": "^8.2.2",
     "vue-tsc": "^3.3.11"

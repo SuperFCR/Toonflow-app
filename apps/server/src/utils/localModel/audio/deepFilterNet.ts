@@ -1,9 +1,9 @@
 import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { mkdtemp, readFile, rm, writeFile } from "@toonflow/file";
-import { packLocalTensor, unpackLocalTensor, type LocalModelRunRequest, type LocalModelRunResult } from "@toonflow/plugin-server/localModelClient";
-import { pcmToWav } from "@toonflow/node-shared/pcmPreview";
+import { mkdtemp, readFile, rm, writeFile } from "@code2verse/file";
+import { packLocalTensor, unpackLocalTensor, type LocalModelRunRequest, type LocalModelRunResult } from "@code2verse/plugin-server/localModelClient";
+import { pcmToWav } from "@code2verse/node-shared/pcmPreview";
 import { resolveInstalledModel } from "@/utils/localModel";
 import { runAudioCommand } from "@/utils/localModel/audio/command";
 

@@ -1,5 +1,5 @@
 import type { Edge, GraphEdge, GraphNode, Node } from "@vue-flow/core";
-import { isNodeOutput } from "@toonflow/nodes-scaffold/values";
+import { isNodeOutput } from "@code2verse/nodes-scaffold/values";
 import { writeClipboardText } from "@/lib/clipboard";
 import { clipboardDbName, legacyClipboardDbName } from "@/lib/storageMigration";
 

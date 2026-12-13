@@ -1,5 +1,5 @@
 {
-  "name": "@toonflow/node-c2d-storyline",
+  "name": "@code2verse/node-c2d-storyline",
   "version": "1.0.0",
   "private": true,
   "type": "module",
@@ -13,8 +13,8 @@
     "@vue-flow/core": "^1.48.2"
   },
   "devDependencies": {
-    "@toonflow/node-shared": "workspace:*",
-    "@toonflow/nodes-scaffold": "workspace:*",
+    "@code2verse/node-shared": "workspace:*",
+    "@code2verse/nodes-scaffold": "workspace:*",
     "typescript": "~6.0.3",
     "vite": "^8.2.2",
     "vue-tsc": "^3.3.11"

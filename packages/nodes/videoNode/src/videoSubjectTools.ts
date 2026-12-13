@@ -1,4 +1,4 @@
-import { markMessages } from "@toonflow/i18n/vue";
+import { markMessages } from "@code2verse/i18n/vue";
 import { IconBlur, IconFocusCentered } from "@tabler/icons-vue";
 import videoSubjectEditor from "./components/videoSubjectEditor.vue";
 import { choice, numeric, tool } from "./videoToolJob";

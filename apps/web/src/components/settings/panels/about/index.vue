@@ -20,7 +20,7 @@
 </template>
 
 <script setup lang="ts">
-import logoUrl from "@toonflow/assets/logo.svg";
+import logoUrl from "@code2verse/assets/logo.svg";
 
 const currentVersion = import.meta.env.appVersion;
 </script>

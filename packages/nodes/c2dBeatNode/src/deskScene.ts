@@ -8,7 +8,7 @@ import type {
   DeskFrame,
   DeskLocation,
   Vec3,
-} from "@toonflow/node-shared/c2dCameraEdit";
+} from "@code2verse/node-shared/c2dCameraEdit";
 
 // TS port of Code2Verse tools/previs_web job_scene.mjs + components.mjs + visibility.mjs (the official whitebox renderer),
 // so the desk shows the same geometry, colours, cutaways and camera model. Differences on purpose: the desk owns its

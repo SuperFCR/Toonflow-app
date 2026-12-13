@@ -1,5 +1,5 @@
-import { createBrowserRuntime } from "@toonflow/tool-browser/host";
-import type { ToolContext } from "@toonflow/tools-scaffold/runtime";
+import { createBrowserRuntime } from "@code2verse/tool-browser/host";
+import type { ToolContext } from "@code2verse/tools-scaffold/runtime";
 import { getRuntimePlatform } from "@/lib/platform";
 
 export const browserRuntime = createBrowserRuntime();

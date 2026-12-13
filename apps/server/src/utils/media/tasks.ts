@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
 import { dirname, join, relative } from "node:path";
-import { lstat, mkdir, readFile, realpath, writeAtomic } from "@toonflow/file";
-import type { ProviderTaskData } from "@toonflow/providers";
-import type { GeneratedMedia, MediaGenerationRequest } from "@toonflow/tools-scaffold/runtime";
+import { lstat, mkdir, readFile, realpath, writeAtomic } from "@code2verse/file";
+import type { ProviderTaskData } from "@code2verse/providers";
+import type { GeneratedMedia, MediaGenerationRequest } from "@code2verse/tools-scaffold/runtime";
 import { audioGenerationSchema, imageGenerationSchema, videoGenerationSchema } from "@/utils/media/schemas";
 import { z } from "zod";
 import { error, errorFromCause, success } from "@/lib/responseFormat";

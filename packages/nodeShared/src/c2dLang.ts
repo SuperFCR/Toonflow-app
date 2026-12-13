@@ -1,9 +1,9 @@
 import { computed } from "vue";
-import { locale } from "@toonflow/i18n/vue";
+import { locale } from "@code2verse/i18n/vue";
 
 // Language of the Code2Verse Studio labels (c2d cards, story frames, stage bar). The c2d label tables carry
 // Chinese and English (English terms from Code2Verse docs/c2d2v/glossary.yaml); English when the host locale
-// is English, Chinese for every other locale. In a node plugin build `@toonflow/i18n/vue` is the host's own
+// is English, Chinese for every other locale. In a node plugin build `@code2verse/i18n/vue` is the host's own
 // translator (pluginI18n), so this follows the host's language switch.
 
 export type C2dLang = "zh" | "en";

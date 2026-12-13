@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { SessionManager, ToolDefinition } from "@earendil-works/pi-coding-agent";
-import type { QuestionContext } from "@toonflow/tools-scaffold/runtime";
+import type { QuestionContext } from "@code2verse/tools-scaffold/runtime";
 import type { AgentPlan } from "@/agent/runtime/types";
 import { translateMessage } from "@/lib/i18n";
 

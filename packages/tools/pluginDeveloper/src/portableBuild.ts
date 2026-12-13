@@ -1,15 +1,15 @@
 import { isBuiltin } from "node:module";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { lstat, mkdir, readFile, realpath, writeAtomic } from "@toonflow/file";
-import { toolMetadataSchema } from "@toonflow/tools-scaffold/runtime";
+import { lstat, mkdir, readFile, realpath, writeAtomic } from "@code2verse/file";
+import { toolMetadataSchema } from "@code2verse/tools-scaffold/runtime";
 import { z } from "zod";
 import { buildBrowser, validateImports } from "./browserBuild";
 import { pluginManifestSchema } from "./runtime";
 
 const sdkDirectory = dirname(fileURLToPath(import.meta.url));
 const supportedPackages = new Set([
-  "@toonflow/nodes-scaffold", "@toonflow/tools-scaffold", "@toonflow/node-shared", "@toonflow/asr", "@toonflow/ffmpeg", "@toonflow/file", "@toonflow/plugin-server",
+  "@code2verse/nodes-scaffold", "@code2verse/tools-scaffold", "@code2verse/node-shared", "@code2verse/asr", "@code2verse/ffmpeg", "@code2verse/file", "@code2verse/plugin-server",
   "@tabler/icons-vue", "@form-create/element-ui", "vue-draggable-plus", "x-sender", "eventsource-parser", "zod",
 ]);
 

@@ -1,11 +1,11 @@
 import type { Component } from "vue";
 import type { Rule } from "@form-create/element-ui";
-import type { PluginServer } from "@toonflow/plugin-server";
-import type { LocalModelDefinition } from "@toonflow/plugin-server/localModels";
+import type { PluginServer } from "@code2verse/plugin-server";
+import type { LocalModelDefinition } from "@code2verse/plugin-server/localModels";
 
-export { createServerClient } from "@toonflow/plugin-server/client";
-export * from "@toonflow/plugin-server/localModelClient";
-export type { PluginServer } from "@toonflow/plugin-server";
+export { createServerClient } from "@code2verse/plugin-server/client";
+export * from "@code2verse/plugin-server/localModelClient";
+export type { PluginServer } from "@code2verse/plugin-server";
 
 export type ExtResource =
   | { kind: "file"; directory: string; path: string; label: string }

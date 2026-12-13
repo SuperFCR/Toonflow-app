@@ -126,7 +126,7 @@
 </template>
 
 <script setup lang="ts">
-import { msg, translate } from "@toonflow/i18n/vue";
+import { msg, translate } from "@code2verse/i18n/vue";
 import { computed, onActivated, reactive, ref, watch } from "vue";
 import axios from "axios";
 import { ElMessage, ElMessageBox } from "element-plus";

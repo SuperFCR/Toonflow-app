@@ -177,7 +177,7 @@ import {
   clipName, edlNoteFor, filmLines, fmtSec, issueRaw, issueText, overlapNote, planHandleTitle, transitionTagText, transitionTitle, trimSourceText,
   type FinalCutData, type QcIssue, type TimelineClip,
 } from "./cutModel";
-import { enumLabel, hasChinese, takeLabel } from "@toonflow/node-shared/c2dLabels";
+import { enumLabel, hasChinese, takeLabel } from "@code2verse/node-shared/c2dLabels";
 import { buildDeskTracks, type DeskItem, type TrackKey } from "./deskTracks";
 
 // `focus`: select this clip (a new object each time another card asks); `readOnly`: the project is running.

@@ -72,13 +72,13 @@
 </template>
 
 <script setup lang="ts">
-import { locale, translate } from "@toonflow/i18n/vue";
+import { locale, translate } from "@code2verse/i18n/vue";
 import { computed, inject, nextTick, onBeforeUnmount, reactive, ref, watch } from "vue";
 import axios from "axios";
 import { IconCornerDownRight, IconListDetails, IconLoader2, IconPencil, IconTrash } from "@tabler/icons-vue";
 import { ElMessage } from "element-plus";
-import { getReadableFileExtension, getReadableFileMimeType } from "@toonflow/server/documentFormats";
-import { useNodeModelSelection } from "@toonflow/nodes-scaffold/nodeAi";
+import { getReadableFileExtension, getReadableFileMimeType } from "@code2verse/server/documentFormats";
+import { useNodeModelSelection } from "@code2verse/nodes-scaffold/nodeAi";
 import useWorkspaceFiles from "@/lib/workspaceFiles";
 import http from "@/lib/http";
 import { onAgentStopped, stopAgent } from "@/lib/agentControl";
@@ -88,10 +88,10 @@ import { modelChoices, refreshModelChoices } from "@/stores/settings";
 import { useStudioRunStore } from "@/stores/studioRun";
 import { useWorkspaceStore } from "@/stores/workspace";
 import type { AgentAttachment, AgentAutomationEntry, AgentConversation, AgentMessage } from "./types";
-import type { AgentAutomation, AgentCommand, AgentEvent, AgentGoal, AgentPlan, AgentQueue, AgentQueuedMessage } from "@toonflow/server/agent/types";
+import type { AgentAutomation, AgentCommand, AgentEvent, AgentGoal, AgentPlan, AgentQueue, AgentQueuedMessage } from "@code2verse/server/agent/types";
 import { createConversationStream, createReplyStream, readAgentEvents } from "./replyStream";
 import { mentionPlainText } from "./mentionText";
-import type { CanvasContext } from "@toonflow/tool-canvas/runtime";
+import type { CanvasContext } from "@code2verse/tool-canvas/runtime";
 import messageList from "./conversation/messageList.vue";
 import messageInput from "./conversation/messageInput.vue";
 import goalBar from "./conversation/goalBar.vue";

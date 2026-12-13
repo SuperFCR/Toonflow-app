@@ -24,10 +24,10 @@ import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from "vue
 import axios from "axios";
 import { ElMessage } from "element-plus";
 import { IconFolderOpen, IconRefresh, IconDownload } from "@tabler/icons-vue";
-import { invalidateNodeModels } from "@toonflow/nodes-scaffold/nodeAi";
+import { invalidateNodeModels } from "@code2verse/nodes-scaffold/nodeAi";
 import { withTerminalConfirm } from "@/lib/pluginInstallConfirmation";
 import providerTestPanel from "../mediaModel/providerTestPanel.vue";
-import type { MediaProvider } from "@toonflow/provider-web/types";
+import type { MediaProvider } from "@code2verse/provider-web/types";
 
 type DebugProvider = Pick<MediaProvider, "id" | "label" | "rules" | "models">;
 type FileHandle = { getFile(): Promise<File>; requestPermission?(options: { mode: "read" }): Promise<PermissionState> };

@@ -1,4 +1,4 @@
-import { c2dFormat, c2dLang, type C2dTerm } from "@toonflow/node-shared/c2dLang";
+import { c2dFormat, c2dLang, type C2dTerm } from "@code2verse/node-shared/c2dLang";
 
 // zh/en labels of the 02B shot card (English terms from Code2Verse docs/c2d2v/glossary.yaml: 运镜 = Camera move).
 // Follows the host language; Chinese by default.

@@ -20,9 +20,9 @@ import {
   emitC2dRefresh,
   type C2dOpenRunDialogDetail,
   type C2dRunTarget,
-} from "@toonflow/node-shared/c2dClient";
-import type { C2dJob } from "@toonflow/node-shared/c2dCameraEdit";
-import c2dSpendConfirm from "@toonflow/node-shared/c2dSpendConfirm";
+} from "@code2verse/node-shared/c2dClient";
+import type { C2dJob } from "@code2verse/node-shared/c2dCameraEdit";
+import c2dSpendConfirm from "@code2verse/node-shared/c2dSpendConfirm";
 import c2dRunDialog from "@/pages/workspace/components/c2dRunDialog.vue";
 import { useStudioRunStore, type LaunchSpendTier } from "@/stores/studioRun";
 import { useWorkspaceStore } from "@/stores/workspace";

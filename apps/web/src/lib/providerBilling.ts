@@ -1,7 +1,7 @@
-import { translate } from "@toonflow/i18n/vue";
+import { translate } from "@code2verse/i18n/vue";
 import axios from "axios";
 import { onScopeDispose, ref, watch } from "vue";
-import type { ProviderBalance } from "@toonflow/providers";
+import type { ProviderBalance } from "@code2verse/providers";
 import { settings } from "@/stores/settings";
 import { useWorkspaceStore } from "@/stores/workspace";
 

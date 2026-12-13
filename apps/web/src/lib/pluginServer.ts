@@ -1,7 +1,7 @@
-import { createPluginServer } from "@toonflow/plugin-server";
-import { pluginServerLimits, type PluginServerTransport, type ToHostMessage, type ToPluginMessage } from "@toonflow/plugin-server/protocol";
-import { reactivePluginServer } from "@toonflow/plugin-server/vue";
-import { locale, t } from "@toonflow/i18n/vue";
+import { createPluginServer } from "@code2verse/plugin-server";
+import { pluginServerLimits, type PluginServerTransport, type ToHostMessage, type ToPluginMessage } from "@code2verse/plugin-server/protocol";
+import { reactivePluginServer } from "@code2verse/plugin-server/vue";
+import { locale, t } from "@code2verse/i18n/vue";
 import http from "@/lib/http";
 
 type OwnerConnection = {

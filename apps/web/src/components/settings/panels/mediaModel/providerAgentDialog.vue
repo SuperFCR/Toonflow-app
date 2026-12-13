@@ -89,14 +89,14 @@
 
 <script setup lang="ts">
 import axios from "axios";
-import { translate } from "@toonflow/i18n/vue";
+import { translate } from "@code2verse/i18n/vue";
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from "vue";
 import { ElMessage } from "element-plus";
 import { IconBrowser, IconDownload, IconFileCode, IconInfoCircle } from "@tabler/icons-vue";
-import type { ToolCall } from "@toonflow/tools-scaffold/runtime";
-import type { SingleAgentStatus } from "@toonflow/server/singleAgent/types";
-import browserPanel from "@toonflow/tool-browser/panel";
-import { isBrowserTool } from "@toonflow/tool-browser/client";
+import type { ToolCall } from "@code2verse/tools-scaffold/runtime";
+import type { SingleAgentStatus } from "@code2verse/server/singleAgent/types";
+import browserPanel from "@code2verse/tool-browser/panel";
+import { isBrowserTool } from "@code2verse/tool-browser/client";
 import singleAgentDialog, { type SingleAgentTool } from "@/components/singleAgentDialog.vue";
 import type { AgentMessage } from "@/components/agent/types";
 import toolMessage from "@/components/agent/toolMessage.vue";
@@ -105,7 +105,7 @@ import { writeClipboardText } from "@/lib/clipboard";
 import { settings } from "@/stores/settings";
 import providerTestPanel from "./providerTestPanel.vue";
 import { providerPrompt } from "./providerPrompt";
-import type { MediaProvider } from "@toonflow/provider-web/types";
+import type { MediaProvider } from "@code2verse/provider-web/types";
 
 const props = defineProps<{ askUserEnabled: boolean; provider?: MediaProvider; source?: string }>();
 const visible = defineModel<boolean>({ default: false });

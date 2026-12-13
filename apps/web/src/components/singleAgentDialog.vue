@@ -54,7 +54,7 @@
 </template>
 
 <script lang="ts">
-import type { SingleAgentToolDescriptor, SingleAgentToolReference, SingleAgentToolResult, SingleAgentResult } from "@toonflow/server/singleAgent/types";
+import type { SingleAgentToolDescriptor, SingleAgentToolReference, SingleAgentToolResult, SingleAgentResult } from "@code2verse/server/singleAgent/types";
 import type { AgentMessage } from "./agent/types";
 
 export type SingleAgentTool = SingleAgentToolReference | (SingleAgentToolDescriptor & {
@@ -65,14 +65,14 @@ export type SingleAgentDialogResult = SingleAgentResult & { messages: AgentMessa
 
 <script setup lang="ts">
 import axios from "axios";
-import { translate } from "@toonflow/i18n/vue";
+import { translate } from "@code2verse/i18n/vue";
 import { computed, nextTick, onBeforeUnmount, reactive, ref, useSlots, watch } from "vue";
 import { ElMessage } from "element-plus";
 import { IconArrowUp, IconChevronRight, IconPlayerPause, IconPlayerPlay, IconPlayerStopFilled } from "@tabler/icons-vue";
-import type { SingleAgentEvent } from "@toonflow/server/singleAgent/types";
-import type { ThinkingLevel } from "@toonflow/server/modelReasoning";
-import type { ToolCall } from "@toonflow/tools-scaffold/runtime";
-import { useNodeModelSelection } from "@toonflow/nodes-scaffold/nodeAi";
+import type { SingleAgentEvent } from "@code2verse/server/singleAgent/types";
+import type { ThinkingLevel } from "@code2verse/server/modelReasoning";
+import type { ToolCall } from "@code2verse/tools-scaffold/runtime";
+import { useNodeModelSelection } from "@code2verse/nodes-scaffold/nodeAi";
 import modelPopover from "@/components/modelPopover.vue";
 import messageMarkdown from "@/components/messageMarkdown.vue";
 import toolMessage from "./agent/toolMessage.vue";

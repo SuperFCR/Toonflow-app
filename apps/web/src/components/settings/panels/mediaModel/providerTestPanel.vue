@@ -107,14 +107,14 @@
 </template>
 
 <script setup lang="ts">
-import { locale, translate } from "@toonflow/i18n/vue";
+import { locale, translate } from "@code2verse/i18n/vue";
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from "vue";
 import axios from "axios";
 import { IconPlus, IconX, IconMusic, IconPlayerPlay, IconPlayerStop } from "@tabler/icons-vue";
-import { getVideoRatios, type Provider } from "@toonflow/providers";
+import { getVideoRatios, type Provider } from "@code2verse/providers";
 import videoPlayer from "@/components/videoPlayer.vue";
-import formCreate, { copyProviderRules, type Api, type Options } from "@toonflow/provider-web/formCreate";
-import type { MediaProvider, MediaProviderModel } from "@toonflow/provider-web/types";
+import formCreate, { copyProviderRules, type Api, type Options } from "@code2verse/provider-web/formCreate";
+import type { MediaProvider, MediaProviderModel } from "@code2verse/provider-web/types";
 
 type DebugLog = { id: number; method: string; url: string; state: string; status?: number; duration?: number; request?: string; response?: string; error?: string };
 const props = defineProps<{

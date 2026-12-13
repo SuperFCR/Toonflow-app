@@ -141,9 +141,9 @@ import { computed, onBeforeUnmount, onMounted, ref, watch, watchEffect } from "v
 import { useVueFlow } from "@vue-flow/core";
 import { IconScissors } from "@tabler/icons-vue";
 import { ElButton, ElDialog, ElMessage, ElMessageBox, ElTag } from "element-plus";
-import { nodeSkeleton, nodeTools, useNode, z, type NodeHandle } from "@toonflow/nodes-scaffold/runtime";
-import { c2dPost, c2dReadOnlyTip, emitC2dOpenRevise, emitC2dRefresh, isProjectRunningError, toRelativeApiUrl, useC2dRunState } from "@toonflow/node-shared/c2dClient";
-import { takeLabel } from "@toonflow/node-shared/c2dLabels";
+import { nodeSkeleton, nodeTools, useNode, z, type NodeHandle } from "@code2verse/nodes-scaffold/runtime";
+import { c2dPost, c2dReadOnlyTip, emitC2dOpenRevise, emitC2dRefresh, isProjectRunningError, toRelativeApiUrl, useC2dRunState } from "@code2verse/node-shared/c2dClient";
+import { takeLabel } from "@code2verse/node-shared/c2dLabels";
 import CutDesk from "./CutDesk.vue";
 import {
   checkLabel, checkStatusText, checkTitle, clipName, fmtSec, issueClip as issueClipIn, issueRaw, issueText as issueTextIn,

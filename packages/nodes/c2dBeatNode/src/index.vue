@@ -224,7 +224,7 @@ import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch, watch
 import { useVueFlow } from "@vue-flow/core";
 import { IconCamera } from "@tabler/icons-vue";
 import { ElButton, ElDialog, ElImage, ElMessage, ElTag, ElTooltip } from "element-plus";
-import { nodeSkeleton, useNode, type NodeHandle } from "@toonflow/nodes-scaffold/runtime";
+import { nodeSkeleton, useNode, type NodeHandle } from "@code2verse/nodes-scaffold/runtime";
 import {
   c2dReadOnlyTip,
   emitC2dOpenPeerCard,
@@ -235,8 +235,8 @@ import {
   toRelativeApiUrl,
   useC2dRunState,
   type C2dOpenReviseDetail,
-} from "@toonflow/node-shared/c2dClient";
-import c2dSpendConfirm from "@toonflow/node-shared/c2dSpendConfirm";
+} from "@code2verse/node-shared/c2dClient";
+import c2dSpendConfirm from "@code2verse/node-shared/c2dSpendConfirm";
 import {
   cameraEditReasonLabel,
   cameraEditStateLabel,
@@ -259,17 +259,17 @@ import {
   wbTerm,
   whiteboxNotice,
   type BeatMediaFields,
-} from "@toonflow/node-shared/c2dWhitebox";
+} from "@code2verse/node-shared/c2dWhitebox";
 import {
   activeSceneReviewJob,
   preparePrevisSnapshot,
   startSceneReview,
   waitC2dJob,
   type SceneReviewJobResult,
-} from "@toonflow/node-shared/c2dCameraEdit";
-import { callLabel, enumLabel, hasChinese, sceneLabel, shotLabel } from "@toonflow/node-shared/c2dLabels";
-import { emitC2dTrumanMapChanged, loadTrumanMapStatus, readTrumanMapStatus, trumanMapLocationOfShot } from "@toonflow/node-shared/c2dTrumanMap";
-import { useVideoSegment } from "@toonflow/node-shared/useVideoSegment";
+} from "@code2verse/node-shared/c2dCameraEdit";
+import { callLabel, enumLabel, hasChinese, sceneLabel, shotLabel } from "@code2verse/node-shared/c2dLabels";
+import { emitC2dTrumanMapChanged, loadTrumanMapStatus, readTrumanMapStatus, trumanMapLocationOfShot } from "@code2verse/node-shared/c2dTrumanMap";
+import { useVideoSegment } from "@code2verse/node-shared/useVideoSegment";
 import { beatLabel } from "./beatLabels";
 import cameraDesk from "./cameraDesk.vue";
 import reviseDialog, { type ReviseNavigate } from "./reviseDialog.vue";

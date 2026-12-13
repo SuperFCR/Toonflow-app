@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { readFile } from "@toonflow/file";
+import { readFile } from "@code2verse/file";
 import { parseSessionEntries, SessionManager } from "@earendil-works/pi-coding-agent";
 import type { FileEntry } from "@earendil-works/pi-coding-agent";
 import { getActiveAgentSession, getSubAgentInfo } from "@/agent/runtime/sessions";

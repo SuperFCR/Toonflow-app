@@ -50,7 +50,7 @@ import { ElMessage } from "element-plus";
 import { IconArrowLeft } from "@tabler/icons-vue";
 import { customProviders } from "@/stores/settings";
 import { useHelloStore } from "@/stores/hello";
-import logoSvg from "@toonflow/assets/logo.svg?raw";
+import logoSvg from "@code2verse/assets/logo.svg?raw";
 import languageSelect from "@/components/languageSelect.vue";
 
 const languageModel = defineAsyncComponent(() => import("@/components/settings/panels/languageModel/index.vue"));

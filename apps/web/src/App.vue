@@ -17,7 +17,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, watchEffect } from "vue";
 import { useZIndex } from "element-plus";
-import { elementLocales } from "@toonflow/i18n/elementPlus";
+import { elementLocales } from "@code2verse/i18n/elementPlus";
 import { ConfigProvider, type GlobalConfigProvider } from "tdesign-vue-next";
 import tdesignZhCn from "tdesign-vue-next/es/locale/zh_CN";
 import tdesignZhTw from "tdesign-vue-next/es/locale/zh_TW";
@@ -26,7 +26,7 @@ import tdesignJa from "tdesign-vue-next/es/locale/ja_JP";
 import tdesignRu from "tdesign-vue-next/es/locale/ru_RU";
 import tdesignKo from "tdesign-vue-next/es/locale/ko_KR";
 import tdesignAr from "tdesign-vue-next/es/locale/ar_KW";
-import { locale } from "@toonflow/i18n/vue";
+import { locale } from "@code2verse/i18n/vue";
 import { chatLocale } from "@/lib/i18n";
 import { registerAppearance } from "@/lib/appearance";
 import { useWorkspaceStore } from "@/stores/workspace";

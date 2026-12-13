@@ -1,5 +1,5 @@
 import { $ } from "bun";
-import { cp, mkdir, realpath, rm } from "@toonflow/file";
+import { cp, mkdir, realpath, rm } from "@code2verse/file";
 import { dirname, resolve } from "node:path";
 import rootPackage from "../../../package.json" with { type: "json" };
 

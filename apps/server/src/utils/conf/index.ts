@@ -1,10 +1,10 @@
 import conf from "conf";
-import { lstatSync, mkdirSync, readdirSync, realpathSync, writeFileSync } from "@toonflow/file";
+import { lstatSync, mkdirSync, readdirSync, realpathSync, writeFileSync } from "@code2verse/file";
 import { resolve } from "node:path";
 import type { RemoteTeam } from "@/utils/teams";
 import type { A2aSettings } from "@/agent/a2a/settings";
 import { normalizeNodeMenu, serializeNodeMenu } from "@/lib/nodeMenu";
-import type { SavedMcpServer } from "@toonflow/mcp/client";
+import type { SavedMcpServer } from "@code2verse/mcp/client";
 
 const dataDirectory = process.env.TOONFLOW_DATA_DIR ?? resolve(import.meta.dirname, "../../../../../data");
 mkdirSync(dataDirectory, { recursive: true });

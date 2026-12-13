@@ -1,4 +1,4 @@
-import { c2dFormat, c2dLang, type C2dTerm } from "@toonflow/node-shared/c2dLang";
+import { c2dFormat, c2dLang, type C2dTerm } from "@code2verse/node-shared/c2dLang";
 
 // zh/en labels of the Code2Verse stage bar (English terms from Code2Verse docs/c2d2v/glossary.yaml: 01 Script,
 // 02A Assets, 02B Storyboard, 03 Blockout, 04 Video, 05 Final cut, 成片 = Final film, 场景框 = story frame).
@@ -261,7 +261,7 @@ export function stageName(id: string): string {
 }
 
 // ---- Readable labels for ids, enum values and errors ----
-// A local copy of the parts of @toonflow/node-shared/c2dLabels the stage bar needs (the web app's typecheck resolves
+// A local copy of the parts of @code2verse/node-shared/c2dLabels the stage bar needs (the web app's typecheck resolves
 // node-shared from the runtime checkout); keep the wording in step with it.
 
 const HAN_RE = /\p{Script=Han}/u;

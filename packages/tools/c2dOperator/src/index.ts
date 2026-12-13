@@ -1,6 +1,6 @@
 import { basename } from "node:path";
 import { z } from "zod";
-import type { QuestionContext, ToolPlugin } from "@toonflow/tools-scaffold/runtime";
+import type { QuestionContext, ToolPlugin } from "@code2verse/tools-scaffold/runtime";
 
 // D7: no global offline/live switch and no "auto-approve paid operations". Anything that may cost money is estimated
 // first (POST estimate, read-only) and confirmed by the user through the question channel, with the amount in the

@@ -1,6 +1,6 @@
 import type { ImageContent, TextContent } from "@earendil-works/pi-ai";
 import { formatDimensionNote, resizeImage } from "@earendil-works/pi-coding-agent";
-import { mkdir, readFile, realpath, stat, writeAtomic } from "@toonflow/file";
+import { mkdir, readFile, realpath, stat, writeAtomic } from "@code2verse/file";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { resolveWorkspacePath } from "@/utils/workspace/files";

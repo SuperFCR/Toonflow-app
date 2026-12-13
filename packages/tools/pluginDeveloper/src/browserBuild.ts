@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
 import { createRequire, isBuiltin } from "node:module";
 import { dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
-import { readFile, readFileSync, realpath, realpathSync, statSync } from "@toonflow/file";
-import { file } from "@toonflow/file/bun";
+import { readFile, readFileSync, realpath, realpathSync, statSync } from "@code2verse/file";
+import { file } from "@code2verse/file/bun";
 import { babelParse, compileScript, compileStyle, compileTemplate, parse, registerTS } from "vue/compiler-sfc";
 import pxtorem from "postcss-pxtorem";
 import type { Loader } from "bun";
@@ -95,7 +95,7 @@ export async function buildBrowser(root: string, sdkModules: string, manifest: P
   }
   const packageName = (source: string) => source.startsWith("@") ? source.split("/").slice(0, 2).join("/") : source.split("/")[0]!;
   const supportedPackages = new Set([
-    "@toonflow/nodes-scaffold", "@toonflow/tools-scaffold", "@toonflow/node-shared", "@toonflow/asr", "@toonflow/ffmpeg", "@toonflow/file", "@toonflow/plugin-server",
+    "@code2verse/nodes-scaffold", "@code2verse/tools-scaffold", "@code2verse/node-shared", "@code2verse/asr", "@code2verse/ffmpeg", "@code2verse/file", "@code2verse/plugin-server",
     "@tabler/icons-vue", "@form-create/element-ui", "vue-draggable-plus", "x-sender", "eventsource-parser", "zod",
     ...Object.keys(registry.node).map(packageName), ...Object.keys(registry.tool).map(packageName),
   ]);

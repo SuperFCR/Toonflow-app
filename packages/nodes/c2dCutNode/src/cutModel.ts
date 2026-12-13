@@ -1,5 +1,5 @@
 // Cut desk data shapes (from the sidecar's finalCut05) and the wording shared by the card and the cut desk.
-import { callLabel, enumLabel, hasChinese, hasEnumLabel, takeLabel } from "@toonflow/node-shared/c2dLabels";
+import { callLabel, enumLabel, hasChinese, hasEnumLabel, takeLabel } from "@code2verse/node-shared/c2dLabels";
 
 export type ClipTake = {
   takeId: string;

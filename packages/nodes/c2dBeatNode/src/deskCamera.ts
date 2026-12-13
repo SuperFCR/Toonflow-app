@@ -1,4 +1,4 @@
-import type { DeskCamera, DeskKeyframe, Vec3 } from "@toonflow/node-shared/c2dCameraEdit";
+import type { DeskCamera, DeskKeyframe, Vec3 } from "@code2verse/node-shared/c2dCameraEdit";
 
 // Camera gestures and keyframe edits of the previs desk. Y-up world in metres, vertical fov in degrees, roll in degrees
 // (positive = picture tilts right, as job_scene's rotateZ(-roll)). Gesture math adapted from TrumanMap cameraDocument.ts.
@@ -167,4 +167,4 @@ export function seedKeyframesFrom(times: readonly number[], cameras: readonly De
 
 // ---- Unapplied draft, kept in this browser ----
 // Lives in node-shared since the stage bar's write-back sheet (TrumanMap board -> 03) saves drafts for the desk too.
-export { clearDeskDraft, deskDraftKey, loadDeskDraft, saveDeskDraft, type DeskDraft } from "@toonflow/node-shared/c2dCameraEdit";
+export { clearDeskDraft, deskDraftKey, loadDeskDraft, saveDeskDraft, type DeskDraft } from "@code2verse/node-shared/c2dCameraEdit";

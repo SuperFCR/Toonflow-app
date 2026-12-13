@@ -7,10 +7,10 @@ import * as elementPlusRuntime from "element-plus";
 // 节点里的滑块、开关等会不可见；这里随共享运行时加载完整样式。宿主覆盖写在 html:root 下，优先级更高，不受加载顺序影响。
 import "element-plus/theme-chalk/index.css";
 import * as threeRuntime from "three";
-import * as modelIcons from "@toonflow/model-icons";
+import * as modelIcons from "@code2verse/model-icons";
 import { runAgentLoop } from "@earendil-works/pi-agent-core";
 import { createAssistantMessageEventStream } from "@earendil-works/pi-ai";
-import { createTranslator } from "@toonflow/i18n/vue";
+import { createTranslator } from "@code2verse/i18n/vue";
 
 type NodeComponent = Exclude<NodeTypesObject[string], string>;
 

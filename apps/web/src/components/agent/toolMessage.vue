@@ -29,10 +29,10 @@
 
 <script setup lang="ts">
 import { computed, onErrorCaptured, ref, shallowRef, watch, type Component } from "vue";
-import { getCachedToolComponent, loadToolComponent } from "@toonflow/tools-scaffold/client";
+import { getCachedToolComponent, loadToolComponent } from "@code2verse/tools-scaffold/client";
 import { IconChevronDown, IconChevronRight, IconCopy, IconTool } from "@tabler/icons-vue";
 import chatReasoning from "@tdesign-vue-next/chat/es/chat-reasoning";
-import type { AgentToolCall } from "@toonflow/server/agent/types";
+import type { AgentToolCall } from "@code2verse/server/agent/types";
 import messageMarkdown from "@/components/messageMarkdown.vue";
 
 const { tool, directory, toolSessionId } = defineProps<{ tool: AgentToolCall; directory?: string; toolSessionId?: string }>();

@@ -50,11 +50,11 @@
 import { computed, ref, shallowRef, useId, watch } from "vue";
 import { ElInput, ElRadioButton, ElRadioGroup } from "element-plus";
 import { IconLayoutColumns, IconLayoutRows } from "@tabler/icons-vue";
-import type { NodeMediaValue } from "@toonflow/nodes-scaffold/runtime";
-import type { MediaTool, MediaToolAttachment } from "@toonflow/node-shared/mediaTools";
-import { useMediaPreview } from "@toonflow/node-shared/mediaPreview";
+import type { NodeMediaValue } from "@code2verse/nodes-scaffold/runtime";
+import type { MediaTool, MediaToolAttachment } from "@code2verse/node-shared/mediaTools";
+import { useMediaPreview } from "@code2verse/node-shared/mediaPreview";
 import { drawOverlayText, layerOffset } from "../videoOverlay";
-import { useMediaToolAttachment } from "@toonflow/node-shared/useMediaToolAttachment";
+import { useMediaToolAttachment } from "@code2verse/node-shared/useMediaToolAttachment";
 import videoPlayer from "./videoPlayer.vue";
 
 const props = defineProps<{ tool: MediaTool; source: NodeMediaValue; src: string; values: Record<string, string | number>; attachments?: MediaToolAttachment[] }>();

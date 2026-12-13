@@ -1,6 +1,6 @@
 import { defineStore } from "pinia";
 import { ref } from "vue";
-import { toRelativeApiUrl } from "@toonflow/node-shared/c2dClient";
+import { toRelativeApiUrl } from "@code2verse/node-shared/c2dClient";
 import http from "@/lib/http";
 
 export type ArtifactTabId = "canvas" | "film" | "unfinished";

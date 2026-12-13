@@ -1,7 +1,7 @@
-import { lstat, readFile } from "@toonflow/file";
+import { lstat, readFile } from "@code2verse/file";
 import { dirname, resolve } from "node:path";
 import { z } from "zod";
-import { localModelDefinitionsSchema } from "@toonflow/plugin-server/localModels";
+import { localModelDefinitionsSchema } from "@code2verse/plugin-server/localModels";
 import { parse } from "@babel/parser";
 import { t } from "@/lib/i18n";
 import conf from "@/utils/conf";

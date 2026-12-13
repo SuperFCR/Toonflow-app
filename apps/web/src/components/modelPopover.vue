@@ -60,10 +60,10 @@
 <script setup lang="ts">
 import { computed, inject, ref, useId, watch } from "vue";
 import { IconChevronDown, IconChevronUp } from "@tabler/icons-vue";
-import { modelIcon } from "@toonflow/model-icons";
-import { useNodeModelSelection } from "@toonflow/nodes-scaffold/nodeAi";
-import modelLabel from "@toonflow/node-shared/modelLabel";
-import type { ThinkingLevel } from "@toonflow/server/modelReasoning";
+import { modelIcon } from "@code2verse/model-icons";
+import { useNodeModelSelection } from "@code2verse/nodes-scaffold/nodeAi";
+import modelLabel from "@code2verse/node-shared/modelLabel";
+import type { ThinkingLevel } from "@code2verse/server/modelReasoning";
 import { modelChoices, refreshModelChoices } from "@/stores/settings";
 
 const selectedModel = defineModel<string>({ default: "" });

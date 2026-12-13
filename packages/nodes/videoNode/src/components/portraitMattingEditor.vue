@@ -17,7 +17,7 @@
 <script setup lang="ts">
 import { onScopeDispose, ref, shallowRef, watch } from "vue";
 import { ElButton, ElRadioButton, ElRadioGroup } from "element-plus";
-import { useNodeModel } from "@toonflow/nodes-scaffold/nodeModel";
+import { useNodeModel } from "@code2verse/nodes-scaffold/nodeModel";
 import videoPlayer from "./videoPlayer.vue";
 import { createPortraitMatting } from "../portraitMatting";
 

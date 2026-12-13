@@ -1,4 +1,4 @@
-import { markMessages } from "@toonflow/i18n/vue";
+import { markMessages } from "@code2verse/i18n/vue";
 
 type AudioPreset = [label: string, values: Record<string, number>];
 

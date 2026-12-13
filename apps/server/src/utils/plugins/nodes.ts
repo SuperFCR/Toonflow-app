@@ -1,9 +1,9 @@
 import { t } from "@/lib/i18n";
 import { createHash } from "node:crypto";
-import { lstat, mkdir, readFile, readdir, writeAtomic } from "@toonflow/file";
+import { lstat, mkdir, readFile, readdir, writeAtomic } from "@code2verse/file";
 import { dirname, resolve } from "node:path";
 import { z } from "zod";
-import { mergeLocalModelDeclarations } from "@toonflow/plugin-server/localModels";
+import { mergeLocalModelDeclarations } from "@code2verse/plugin-server/localModels";
 import conf from "@/utils/conf";
 import { loadToolModule, parseTool, validateToolConfig } from "./tools";
 

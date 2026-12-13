@@ -137,31 +137,31 @@
 </template>
 
 <script setup lang="ts">
-import mediaNodePreview from "@toonflow/node-shared/mediaNodePreview";
+import mediaNodePreview from "@code2verse/node-shared/mediaNodePreview";
 import { computed, nextTick, onMounted, onScopeDispose, ref, shallowRef, watch } from "vue";
 import { ElButton, ElCard, ElOption, ElOptionGroup, ElDropdown, ElDropdownMenu, ElDropdownItem } from "element-plus";
 import { IconCameraAi, IconSparkles, IconArrowUp, IconPlayerStop, IconPlayerPlay, IconPlayerPause, IconTrash, IconTransfer, IconMusic, IconLayersSubtract, IconScissors, IconMovie, IconPhotoScan, IconPlayerSkipBack, IconPlayerSkipForward } from "@tabler/icons-vue";
-import { findNodeModel, getNodeModelIdentity, getNodeModelKey, nodeSkeleton, nodeTools, useNode, useNodeModelMemory, useNodeModelSelection, z, type NodeMediaModel, type NodeMediaResult, type NodeVideoRequest, type NodeHandle } from "@toonflow/nodes-scaffold/runtime";
-import { groupNodeModels } from "@toonflow/node-shared/groupNodeModels";
-import { getVideoRatios } from "@toonflow/providers";
-import modelLabel from "@toonflow/node-shared/modelLabel";
-import modelSelect from "@toonflow/node-shared/modelSelect";
-import { showNodeError } from "@toonflow/node-shared/showNodeError";
-import { useNodeGeneration } from "@toonflow/node-shared/useNodeGeneration";
-import { getModelFormValues, useModelForm } from "@toonflow/node-shared/useModelForm";
-import { useNodeReferences } from "@toonflow/node-shared/useNodeReferences";
-import { getPromptText } from "@toonflow/node-shared/promptText";
-import promptInput from "@toonflow/node-shared/promptInput";
-import videoPlayer from "@toonflow/node-video/videoPlayer";
-import videoFilmstrip from "@toonflow/node-video/videoFilmstrip";
-import { processVideo, spliceVideo } from "@toonflow/node-video/videoProcessing";
-import { getMediaMimeType } from "@toonflow/node-shared/mediaTypes";
-import mediaToolMenu from "@toonflow/node-shared/mediaToolMenu";
-import videoActions from "@toonflow/node-video/videoActions";
-import referenceItem from "@toonflow/node-shared/referenceItem";
-import mediaHistory from "@toonflow/node-shared/mediaHistory";
-import mediaPrice from "@toonflow/node-shared/mediaPrice";
-import { useMediaPrice } from "@toonflow/node-shared/useMediaPrice";
+import { findNodeModel, getNodeModelIdentity, getNodeModelKey, nodeSkeleton, nodeTools, useNode, useNodeModelMemory, useNodeModelSelection, z, type NodeMediaModel, type NodeMediaResult, type NodeVideoRequest, type NodeHandle } from "@code2verse/nodes-scaffold/runtime";
+import { groupNodeModels } from "@code2verse/node-shared/groupNodeModels";
+import { getVideoRatios } from "@code2verse/providers";
+import modelLabel from "@code2verse/node-shared/modelLabel";
+import modelSelect from "@code2verse/node-shared/modelSelect";
+import { showNodeError } from "@code2verse/node-shared/showNodeError";
+import { useNodeGeneration } from "@code2verse/node-shared/useNodeGeneration";
+import { getModelFormValues, useModelForm } from "@code2verse/node-shared/useModelForm";
+import { useNodeReferences } from "@code2verse/node-shared/useNodeReferences";
+import { getPromptText } from "@code2verse/node-shared/promptText";
+import promptInput from "@code2verse/node-shared/promptInput";
+import videoPlayer from "@code2verse/node-video/videoPlayer";
+import videoFilmstrip from "@code2verse/node-video/videoFilmstrip";
+import { processVideo, spliceVideo } from "@code2verse/node-video/videoProcessing";
+import { getMediaMimeType } from "@code2verse/node-shared/mediaTypes";
+import mediaToolMenu from "@code2verse/node-shared/mediaToolMenu";
+import videoActions from "@code2verse/node-video/videoActions";
+import referenceItem from "@code2verse/node-shared/referenceItem";
+import mediaHistory from "@code2verse/node-shared/mediaHistory";
+import mediaPrice from "@code2verse/node-shared/mediaPrice";
+import { useMediaPrice } from "@code2verse/node-shared/useMediaPrice";
 import generationSettings from "./components/generationSettings.vue";
 
 defineOptions({

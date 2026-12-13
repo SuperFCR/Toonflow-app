@@ -24,7 +24,7 @@
 </template>
 
 <script setup lang="ts">
-import { markMessages, translate } from "@toonflow/i18n/vue";
+import { markMessages, translate } from "@code2verse/i18n/vue";
 import { computed } from "vue";
 import { IconPointer, IconHandStop, IconMarquee2, IconPlus, IconSearch, IconFolders } from "@tabler/icons-vue";
 import { touchScreen } from "@/lib/platform";

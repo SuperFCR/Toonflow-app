@@ -151,8 +151,8 @@ import {
   IconPlus,
   IconSettings,
 } from "@tabler/icons-vue";
-import logoUrl from "@toonflow/assets/logo.svg";
-import { formatSpent } from "@toonflow/node-shared/c2dCost";
+import logoUrl from "@code2verse/assets/logo.svg";
+import { formatSpent } from "@code2verse/node-shared/c2dCost";
 import http from "@/lib/http";
 import { useStudioRunStore, type CenterSectionId, type PastRunEntry } from "@/stores/studioRun";
 import { useWorkspaceStore } from "@/stores/workspace";

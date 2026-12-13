@@ -1,7 +1,7 @@
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
-import { constants, copyFile, lstat, mkdtemp, open, rm, writeFile } from "@toonflow/file";
-import { sampleRate, separateVocalChunks, stride } from "@toonflow/node-audio/vocalChunks";
+import { constants, copyFile, lstat, mkdtemp, open, rm, writeFile } from "@code2verse/file";
+import { sampleRate, separateVocalChunks, stride } from "@code2verse/node-audio/vocalChunks";
 import type { AudioModelOptions } from "@/routes/localModels/processAudio";
 import { prepareWorkspaceFfmpeg } from "@/utils/ffmpeg";
 import { runLocalModel } from "@/utils/localModel/inference";

@@ -1,14 +1,14 @@
 import axios from "axios";
-import { normalizeLocale } from "@toonflow/i18n";
+import { normalizeLocale } from "@code2verse/i18n";
 import { computed, nextTick, ref, watch } from "vue";
 import { ElMessage } from "element-plus";
-import { getNodeModelKey, invalidateNodeModels, readNodeModels, subscribeNodeModels } from "@toonflow/nodes-scaffold/nodeAi";
+import { getNodeModelKey, invalidateNodeModels, readNodeModels, subscribeNodeModels } from "@code2verse/nodes-scaffold/nodeAi";
 import { canvasShortcutFields, defaultCanvasShortcuts, getShortcutBindings, isShortcutAllowed, normalizeShortcut, type CanvasShortcuts } from "@/lib/canvasShortcuts";
 import { resolveCanvasLayout } from "@/lib/canvasLayouts";
-import { normalizeNodeMenu, type StoredNodeMenuItem } from "@toonflow/server/nodeMenu";
-import { nodeToolPermissionsSchema } from "@toonflow/tool-canvas/runtime";
+import { normalizeNodeMenu, type StoredNodeMenuItem } from "@code2verse/server/nodeMenu";
+import { nodeToolPermissionsSchema } from "@code2verse/tool-canvas/runtime";
 import { legacyStorageKey, readMigratedLocalStorage } from "@/lib/storageMigration";
-import type { ReasoningEfforts, ThinkingLevel } from "@toonflow/server/modelReasoning";
+import type { ReasoningEfforts, ThinkingLevel } from "@code2verse/server/modelReasoning";
 import "element-plus/es/components/message/style/css";
 
 export const settings = ref<Record<string, unknown>>({});

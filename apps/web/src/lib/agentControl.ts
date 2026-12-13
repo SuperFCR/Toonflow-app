@@ -1,4 +1,4 @@
-import { locale } from "@toonflow/i18n/vue";
+import { locale } from "@code2verse/i18n/vue";
 
 const stopListeners = new Set<(runIds: string[]) => void>();
 

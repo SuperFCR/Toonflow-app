@@ -60,8 +60,8 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from "vue";
 import { IconDownload, IconRefresh, IconUpload } from "@tabler/icons-vue";
-import { translate } from "@toonflow/i18n/vue";
-import type { LocalModelItem } from "@toonflow/server/localModels";
+import { translate } from "@code2verse/i18n/vue";
+import type { LocalModelItem } from "@code2verse/server/localModels";
 import { formatModelSize, getModelSource, installModelAsset, installPhaseLabel, modelTitle, useModelCatalog } from "./modelInstallation";
 import modelInstallProgress from "./modelInstallProgress.vue";
 

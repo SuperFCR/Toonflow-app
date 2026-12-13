@@ -151,11 +151,11 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref, useTemplateRef, wa
 import { useVueFlow } from "@vue-flow/core";
 import { IconMovie } from "@tabler/icons-vue";
 import { ElButton, ElDialog, ElInput, ElMessage, ElMessageBox, ElOption, ElSelect, ElTag } from "element-plus";
-import { nodeSkeleton, nodeTools, useNode, z, type NodeHandle } from "@toonflow/nodes-scaffold/runtime";
-import { c2dPost, c2dReadOnlyTip, emitC2dRefresh, isProjectRunningError, toRelativeApiUrl, useC2dRunState } from "@toonflow/node-shared/c2dClient";
-import { getC2dEstimate, type C2dEstimateResponse } from "@toonflow/node-shared/c2dCost";
-import c2dSpendConfirm from "@toonflow/node-shared/c2dSpendConfirm";
-import { callLabel, enumLabel, hasChinese, sceneLabel, shotLabel, takeLabel as c2dTakeLabel } from "@toonflow/node-shared/c2dLabels";
+import { nodeSkeleton, nodeTools, useNode, z, type NodeHandle } from "@code2verse/nodes-scaffold/runtime";
+import { c2dPost, c2dReadOnlyTip, emitC2dRefresh, isProjectRunningError, toRelativeApiUrl, useC2dRunState } from "@code2verse/node-shared/c2dClient";
+import { getC2dEstimate, type C2dEstimateResponse } from "@code2verse/node-shared/c2dCost";
+import c2dSpendConfirm from "@code2verse/node-shared/c2dSpendConfirm";
+import { callLabel, enumLabel, hasChinese, sceneLabel, shotLabel, takeLabel as c2dTakeLabel } from "@code2verse/node-shared/c2dLabels";
 
 type TakeItem = {
   takeId: string;

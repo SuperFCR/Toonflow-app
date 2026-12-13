@@ -1,7 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import type { Request, Response } from "express";
 import { z } from "zod";
-import { canvasOperations } from "@toonflow/tool-canvas/runtime";
+import { canvasOperations } from "@code2verse/tool-canvas/runtime";
 import conf from "@/utils/conf";
 import { getRuntimePlatform } from "@/lib/platform";
 

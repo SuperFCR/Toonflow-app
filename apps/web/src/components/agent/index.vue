@@ -59,7 +59,7 @@ const fallbackReads = new Map<string, string>();
 <script setup lang="ts">
 import { computed, h, nextTick, onBeforeUnmount, ref, watch, type ComponentPublicInstance } from "vue";
 import axios from "axios";
-import { translate } from "@toonflow/i18n/vue";
+import { translate } from "@code2verse/i18n/vue";
 import { ElButton, ElMessage, ElMessageBox, ElNotification } from "element-plus";
 import { IconCalendarClock } from "@tabler/icons-vue";
 import { useWorkspaceStore } from "@/stores/workspace";
@@ -69,7 +69,7 @@ import useWorkspaceFiles from "@/lib/workspaceFiles";
 import http from "@/lib/http";
 import { stopAgent } from "@/lib/agentControl";
 import type { AgentAutomationEntry, AgentConversation, AgentHistory, AgentMessage } from "./types";
-import type { AgentAutomation, AgentAutomationCommand, AgentEvent, AgentSubAgent } from "@toonflow/server/agent/types";
+import type { AgentAutomation, AgentAutomationCommand, AgentEvent, AgentSubAgent } from "@code2verse/server/agent/types";
 import agentMenu from "./menu.vue";
 import conversation from "./conversation.vue";
 import automationDialog from "./automationDialog.vue";

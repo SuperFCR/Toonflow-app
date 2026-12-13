@@ -1,7 +1,7 @@
 import { createApp, type App } from "vue";
 import { createPinia } from "pinia";
 import { createPersistedState } from "pinia-plugin-persistedstate";
-import { pluginServerKey } from "@toonflow/plugin-server/vue";
+import { pluginServerKey } from "@code2verse/plugin-server/vue";
 import { createPluginServerHost } from "@/lib/pluginServer";
 
 export async function createCreationApp(): Promise<App<Element>> {

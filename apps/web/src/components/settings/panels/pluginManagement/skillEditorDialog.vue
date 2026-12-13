@@ -70,7 +70,7 @@ import axios from "axios";
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, reactive, ref } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { IconChevronRight, IconFile, IconFilePlus, IconFolder, IconFolderOpen } from "@tabler/icons-vue";
-import markdownExtension, { type MarkdownEditorContext } from "@toonflow/ext-md";
+import markdownExtension, { type MarkdownEditorContext } from "@code2verse/ext-md";
 import { writeClipboardText } from "@/lib/clipboard";
 import type { Plugin } from "./types";
 

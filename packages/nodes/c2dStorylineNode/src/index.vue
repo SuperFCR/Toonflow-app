@@ -67,16 +67,16 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { Handle, Position, useNode } from "@vue-flow/core";
-import { c2dFormat, c2dLang, type C2dLang, type C2dTerm } from "@toonflow/node-shared/c2dLang";
-import { sceneLabel } from "@toonflow/node-shared/c2dLabels";
-import { c2dReadOnlyTip, emitC2dOpenTrumanMap, useC2dRunState } from "@toonflow/node-shared/c2dClient";
+import { c2dFormat, c2dLang, type C2dLang, type C2dTerm } from "@code2verse/node-shared/c2dLang";
+import { sceneLabel } from "@code2verse/node-shared/c2dLabels";
+import { c2dReadOnlyTip, emitC2dOpenTrumanMap, useC2dRunState } from "@code2verse/node-shared/c2dClient";
 import {
   emitC2dPrepareCameraEdit,
   trumanMapEntries,
   useTrumanMapStatus,
   type TrumanMapEntry,
   type TrumanMapLocation,
-} from "@toonflow/node-shared/c2dTrumanMap";
+} from "@code2verse/node-shared/c2dTrumanMap";
 
 type Pending = { blocked?: number; decide?: number; stale?: number; running?: number };
 /** Film range of a frame or section (sidecar storyline.span_times). */

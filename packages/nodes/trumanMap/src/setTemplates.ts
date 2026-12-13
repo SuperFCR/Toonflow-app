@@ -1,4 +1,4 @@
-import { markMessages } from "@toonflow/i18n/vue";
+import { markMessages } from "@code2verse/i18n/vue";
 import { builtinAssets } from "./assetLibrary";
 import { catalogAssets } from "./assetCatalog";
 import { getSceneLife } from "./lifeDocument";

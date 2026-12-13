@@ -1,5 +1,5 @@
 {
-  "name": "@toonflow/tool-c2d-operator",
+  "name": "@code2verse/tool-c2d-operator",
   "version": "1.0.0",
   "private": true,
   "type": "module",
@@ -11,6 +11,6 @@
     "zod": "^4.6.2"
   },
   "devDependencies": {
-    "@toonflow/tools-scaffold": "workspace:*"
+    "@code2verse/tools-scaffold": "workspace:*"
   }
 }

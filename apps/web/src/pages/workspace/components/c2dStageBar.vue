@@ -314,8 +314,8 @@ import {
   type C2dRunLock,
   type C2dRunTarget,
   type C2dSpend,
-} from "@toonflow/node-shared/c2dClient";
-import { formatSpent } from "@toonflow/node-shared/c2dCost";
+} from "@code2verse/node-shared/c2dClient";
+import { formatSpent } from "@code2verse/node-shared/c2dCost";
 import {
   countIssues,
   formatPrimitives,
@@ -325,8 +325,8 @@ import {
   wbTerm,
   whiteboxNotice,
   type BeatMediaFields,
-} from "@toonflow/node-shared/c2dWhitebox";
-import { useVideoSegment } from "@toonflow/node-shared/useVideoSegment";
+} from "@code2verse/node-shared/c2dWhitebox";
+import { useVideoSegment } from "@code2verse/node-shared/useVideoSegment";
 import {
   callLabel,
   cameraMoveLabel,
@@ -341,8 +341,8 @@ import {
 } from "./c2dStageBarLabels";
 import c2dRunDialog from "./c2dRunDialog.vue";
 import c2dWriteBackSheet from "./c2dWriteBackSheet.vue";
-import { CAMERA_PREPARE_EVENT, getTrumanMapPull, type TrumanMapPull } from "@toonflow/node-shared/c2dTrumanMap";
-import { preparePrevisSnapshot } from "@toonflow/node-shared/c2dCameraEdit";
+import { CAMERA_PREPARE_EVENT, getTrumanMapPull, type TrumanMapPull } from "@code2verse/node-shared/c2dTrumanMap";
+import { preparePrevisSnapshot } from "@code2verse/node-shared/c2dCameraEdit";
 import { installAiFence } from "./c2dAiFence";
 import { useStudioRunStore } from "@/stores/studioRun";
 import { useWorkspaceStore } from "@/stores/workspace";
@@ -1332,7 +1332,7 @@ function handleOpenReviseEvent(ev: Event) {
 // trumanMapPull lists the 03 shots whose camera move the board changed and the write-back sheet lets the user write
 // them back (the desk's own free apply, shot by shot); nothing flows back unasked.
 // Local copies of node-shared's C2dOpenTrumanMapDetail and TrumanMapPrepared (the fields used here): the web app's
-// typecheck resolves @toonflow/node-shared from the runtime checkout.
+// typecheck resolves @code2verse/node-shared from the runtime checkout.
 type TrumanMapOpenDetail = { projectId?: string; locationId?: string; sceneId?: string; boardIssue?: string | null; shotId?: string };
 type TrumanMapBoardCamera = { shotId: string; cameraId: string; boardShotIds?: string[]; window?: [number, number] | null };
 type TrumanMapBoard = {
@@ -1346,7 +1346,7 @@ type TrumanMapBoard = {
 };
 // sceneProject.vue's `focus`: the shot's camera, its first seeded camera shot, and the 03 window start on the board.
 type TrumanMapFocus = { cameraId: string; shotId?: string; start?: number };
-// Same name as TRUMANMAP_CHANGED_EVENT in @toonflow/node-shared/c2dTrumanMap: the story frames reload the board status.
+// Same name as TRUMANMAP_CHANGED_EVENT in @code2verse/node-shared/c2dTrumanMap: the story frames reload the board status.
 const TRUMANMAP_CHANGED_EVENT = "c2dTrumanMapChanged";
 const TRUMANMAP_NOTICE_KEY = "c2d.trumanMapNotice.v1";
 const trumanMapScene = defineAsyncComponent(() => import("@/pages/home/pages/trumanMap/sceneProject.vue").catch((err: unknown) => {

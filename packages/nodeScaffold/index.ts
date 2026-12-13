@@ -1,10 +1,10 @@
-import { copyFile, mkdir, readFile, rename, rm } from "@toonflow/file";
+import { copyFile, mkdir, readFile, rename, rm } from "@code2verse/file";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 import vue from "@vitejs/plugin-vue";
-import { pluginI18n } from "@toonflow/i18n/plugin";
-import { localModelDefinitionsSchema, mergeLocalModelDeclarations, type LocalModelDefinition } from "@toonflow/plugin-server/localModels";
+import { pluginI18n } from "@code2verse/i18n/plugin";
+import { localModelDefinitionsSchema, mergeLocalModelDeclarations, type LocalModelDefinition } from "@code2verse/plugin-server/localModels";
 import type { Rule } from "@form-create/element-ui";
 import { z } from "zod";
 import postcssConfig from "../../postcss.config.ts";
@@ -135,7 +135,7 @@ export function createNodeConfig(config: NodeConfig, configUrl: string, options:
         fileName: () => fileName,
       },
       rolldownOptions: {
-        external: ["vue", "@vue/runtime-core", "@vue/runtime-dom", "@vue-flow/core", "element-plus", "three", "@toonflow/model-icons", "@earendil-works/pi-agent-core", "@earendil-works/pi-ai", ...Object.keys(tiptapGlobals)],
+        external: ["vue", "@vue/runtime-core", "@vue/runtime-dom", "@vue-flow/core", "element-plus", "three", "@code2verse/model-icons", "@earendil-works/pi-agent-core", "@earendil-works/pi-ai", ...Object.keys(tiptapGlobals)],
         output: {
           exports: "default",
           globals: {
@@ -146,7 +146,7 @@ export function createNodeConfig(config: NodeConfig, configUrl: string, options:
             "@vue-flow/core": "toonflowNodeHost.vueFlow",
             "element-plus": "toonflowNodeHost.elementPlus",
             three: "toonflowNodeHost.three",
-            "@toonflow/model-icons": "toonflowNodeHost.modelIcons",
+            "@code2verse/model-icons": "toonflowNodeHost.modelIcons",
             "@earendil-works/pi-agent-core": "toonflowNodeHost.ai",
             "@earendil-works/pi-ai": "toonflowNodeHost.ai",
             "toonflow:i18n": "toonflowNodeHost.i18n",

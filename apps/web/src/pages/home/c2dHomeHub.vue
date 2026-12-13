@@ -125,7 +125,7 @@
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import { ElButton, ElInput, ElMessage, ElTooltip } from "element-plus";
-import { formatSpent } from "@toonflow/node-shared/c2dCost";
+import { formatSpent } from "@code2verse/node-shared/c2dCost";
 import http from "@/lib/http";
 import { useWorkspaceStore } from "@/stores/workspace";
 

@@ -41,10 +41,10 @@
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { ElButton, ElInputNumber, ElRadioButton, ElRadioGroup, ElSlider } from "element-plus";
 import { IconPlayerPause, IconPlayerPlay } from "@tabler/icons-vue";
-import { useNodeFfmpeg, type NodeMediaValue } from "@toonflow/nodes-scaffold/runtime";
-import { probeMedia } from "@toonflow/node-shared/mediaCommands";
-import { useMediaPreview } from "@toonflow/node-shared/mediaPreview";
-import type { MediaTool } from "@toonflow/node-shared/mediaTools";
+import { useNodeFfmpeg, type NodeMediaValue } from "@code2verse/nodes-scaffold/runtime";
+import { probeMedia } from "@code2verse/node-shared/mediaCommands";
+import { useMediaPreview } from "@code2verse/node-shared/mediaPreview";
+import type { MediaTool } from "@code2verse/node-shared/mediaTools";
 import videoFilmstrip from "./videoFilmstrip.vue";
 
 const props = defineProps<{ tool: MediaTool; source: NodeMediaValue; src: string; values: Record<string, string | number> }>();

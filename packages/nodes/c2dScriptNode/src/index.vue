@@ -73,7 +73,7 @@
 import { computed, ref, useTemplateRef, watchEffect } from "vue";
 import { IconScript } from "@tabler/icons-vue";
 import { ElButton, ElDialog, ElInput, ElMessage, ElTag } from "element-plus";
-import { nodeSkeleton, nodeTools, useNode, z, type NodeHandle } from "@toonflow/nodes-scaffold/runtime";
+import { nodeSkeleton, nodeTools, useNode, z, type NodeHandle } from "@code2verse/nodes-scaffold/runtime";
 import {
   c2dErrorText,
   c2dPost,
@@ -82,9 +82,9 @@ import {
   emitC2dRefresh,
   isProjectRunningError,
   useC2dRunState,
-} from "@toonflow/node-shared/c2dClient";
-import c2dSpendConfirm from "@toonflow/node-shared/c2dSpendConfirm";
-import { enumLabel } from "@toonflow/node-shared/c2dLabels";
+} from "@code2verse/node-shared/c2dClient";
+import c2dSpendConfirm from "@code2verse/node-shared/c2dSpendConfirm";
+import { enumLabel } from "@code2verse/node-shared/c2dLabels";
 
 type ScriptData = {
   projectId?: string;

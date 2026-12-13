@@ -1,5 +1,5 @@
-import type { BrowserFfmpegFactory } from "@toonflow/ffmpeg/browser";
-import { probeMedia, runCommand } from "@toonflow/node-shared/mediaCommands";
+import type { BrowserFfmpegFactory } from "@code2verse/ffmpeg/browser";
+import { probeMedia, runCommand } from "@code2verse/node-shared/mediaCommands";
 import { fitSize, tempo, videoFrameRate } from "./videoToolJob";
 
 export type VideoProcessingOptions = {

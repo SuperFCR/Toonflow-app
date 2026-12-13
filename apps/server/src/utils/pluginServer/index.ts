@@ -1,7 +1,7 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import type { Application, Request, Response } from "express";
 import { z } from "zod";
-import { base64ToBytes, normalizeServicePath, pluginServerLimits, validateSocketClose } from "@toonflow/plugin-server/protocol";
+import { base64ToBytes, normalizeServicePath, pluginServerLimits, validateSocketClose } from "@code2verse/plugin-server/protocol";
 import { translateError, translateMessage } from "@/lib/i18n";
 import { assertAppRequest, getAppOrigin } from "@/utils/mcp/control";
 import { closeService, scheduleGatewayStop, serviceUrl } from "./gateway";

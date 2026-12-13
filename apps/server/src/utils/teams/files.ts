@@ -1,8 +1,8 @@
 import { t, validationOptions } from "@/lib/i18n";
 import { createHash } from "node:crypto";
-import { lstat, readFile, readdir, realpath } from "@toonflow/file";
+import { lstat, readFile, readdir, realpath } from "@code2verse/file";
 import { dirname, resolve } from "node:path";
-import { teamLimits, teamNameSchema, teamSchema, validateTeamResources } from "@toonflow/teams-scaffold/runtime";
+import { teamLimits, teamNameSchema, teamSchema, validateTeamResources } from "@code2verse/teams-scaffold/runtime";
 import conf from "@/utils/conf";
 import { decodeText, skillPath } from "@/utils/plugins/install";
 import { parseTool } from "@/utils/plugins/tools";

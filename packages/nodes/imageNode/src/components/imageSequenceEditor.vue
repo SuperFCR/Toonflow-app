@@ -26,9 +26,9 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { IconChevronLeft, IconChevronRight, IconPlayerPause, IconPlayerPlay } from "@tabler/icons-vue";
-import { t, translate } from "@toonflow/i18n/vue";
-import type { NodeMediaValue } from "@toonflow/nodes-scaffold/runtime";
-import type { MediaTool, MediaToolAttachment } from "@toonflow/node-shared/mediaTools";
+import { t, translate } from "@code2verse/i18n/vue";
+import type { NodeMediaValue } from "@code2verse/nodes-scaffold/runtime";
+import type { MediaTool, MediaToolAttachment } from "@code2verse/node-shared/mediaTools";
 import imageSlideFrame from "./imageSlideFrame.vue";
 import imageSequenceOptions from "./imageSequenceOptions.vue";
 import { getSequenceFrame } from "../imageSequenceTools";

@@ -1,8 +1,8 @@
-import { locale } from "@toonflow/i18n/vue";
+import { locale } from "@code2verse/i18n/vue";
 import { onScopeDispose, shallowRef, watch, type WatchSource } from "vue";
 import { useRouter } from "vue-router";
-import type { NodeToolInfo } from "@toonflow/tools-scaffold/runtime";
-import { invalidateNodeModels } from "@toonflow/nodes-scaffold/nodeAi";
+import type { NodeToolInfo } from "@code2verse/tools-scaffold/runtime";
+import { invalidateNodeModels } from "@code2verse/nodes-scaffold/nodeAi";
 import { saveSettings, settings } from "@/stores/settings";
 import { useWorkspaceStore } from "@/stores/workspace";
 import { confirmPluginInstall } from "@/lib/pluginInstallConfirmation";

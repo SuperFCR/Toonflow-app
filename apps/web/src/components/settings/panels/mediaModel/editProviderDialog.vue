@@ -61,17 +61,17 @@
 </template>
 
 <script setup lang="ts">
-import { translate } from "@toonflow/i18n/vue";
+import { translate } from "@code2verse/i18n/vue";
 
 import axios from "axios";
 import { computed, defineAsyncComponent, onBeforeUnmount, ref, shallowRef, toRaw, watch, type Component } from "vue";
 import { IconPlus, IconTrash, IconDeviceFloppy, IconEdit, IconPlayerPlay } from "@tabler/icons-vue";
-import formCreate, { copyProviderRules, type Api, type Options } from "@toonflow/provider-web/formCreate";
-import { modelIcon } from "@toonflow/model-icons";
+import formCreate, { copyProviderRules, type Api, type Options } from "@code2verse/provider-web/formCreate";
+import { modelIcon } from "@code2verse/model-icons";
 import messageMarkdown from "@/components/messageMarkdown.vue";
-import type { MediaProvider, MediaProviderModel } from "@toonflow/provider-web/types";
+import type { MediaProvider, MediaProviderModel } from "@code2verse/provider-web/types";
 import { settings, saveSettings } from "@/stores/settings";
-import { invalidateNodeModels } from "@toonflow/nodes-scaffold/nodeAi";
+import { invalidateNodeModels } from "@code2verse/nodes-scaffold/nodeAi";
 import providerTestPanel from "./providerTestPanel.vue";
 
 const { provider } = defineProps<{ provider?: MediaProvider }>();
@@ -159,7 +159,7 @@ function modelTags(model: MediaProviderModel) {
 }
 
 function editModel(index?: number) {
-  modelEditorDialog.value ??= defineAsyncComponent(() => import("@toonflow/provider-web/modelEditor"));
+  modelEditorDialog.value ??= defineAsyncComponent(() => import("@code2verse/provider-web/modelEditor"));
   editingModelIndex.value = index;
   modelEditorVisible.value = true;
 }

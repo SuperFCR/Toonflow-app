@@ -162,7 +162,7 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { TransformControls } from "three/addons/controls/TransformControls.js";
 import { ElButton, ElDialog, ElMessage, ElMessageBox, ElTag, ElTooltip } from "element-plus";
-import { c2dReadOnlyTip, emitC2dOpenPeerCard, emitC2dOpenRunDialog, emitC2dRefresh, useC2dRunState } from "@toonflow/node-shared/c2dClient";
+import { c2dReadOnlyTip, emitC2dOpenPeerCard, emitC2dOpenRunDialog, emitC2dRefresh, useC2dRunState } from "@code2verse/node-shared/c2dClient";
 import {
   cameraEditStateLabel,
   cameraSourceLabel,
@@ -173,8 +173,8 @@ import {
   severityLabel,
   wbTerm,
   type CameraEditState,
-} from "@toonflow/node-shared/c2dWhitebox";
-import { callLabel, enumLabel, shotLabel } from "@toonflow/node-shared/c2dLabels";
+} from "@code2verse/node-shared/c2dWhitebox";
+import { callLabel, enumLabel, shotLabel } from "@code2verse/node-shared/c2dLabels";
 import {
   applyDeskPath,
   getPrevisDesk,
@@ -187,7 +187,7 @@ import {
   type DeskKeyframeError,
   type DeskPreview,
   type PrevisDeskResponse,
-} from "@toonflow/node-shared/c2dCameraEdit";
+} from "@code2verse/node-shared/c2dCameraEdit";
 import { DeskScene, PORTED_FROM_SHA, configureRenderer } from "./deskScene";
 import {
   checkKeyframes,

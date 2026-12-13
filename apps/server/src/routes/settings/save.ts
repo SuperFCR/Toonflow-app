@@ -6,7 +6,7 @@ import { success } from "@/lib/responseFormat";
 import { maxSystemPromptLength } from "@/agent/runtime/prompt";
 import { t } from "@/lib/i18n";
 import { providerSchema } from "@/utils/ai";
-import { nodeToolPermissionsSchema } from "@toonflow/tool-canvas/runtime";
+import { nodeToolPermissionsSchema } from "@code2verse/tool-canvas/runtime";
 
 const router = Router();
 let saveQueue = Promise.resolve();

@@ -1,14 +1,14 @@
 import { createTranslator, t, translateMessage, validationOptions } from "@/lib/i18n";
 import { createHash } from "node:crypto";
-import { lstat, readFile, readdir } from "@toonflow/file";
+import { lstat, readFile, readdir } from "@code2verse/file";
 import { dirname, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import * as zod from "zod";
-import { toolMetadataSchema, toolNameSchema, type ToolMetadata, type ToolPlugin } from "@toonflow/tools-scaffold/runtime";
+import { toolMetadataSchema, toolNameSchema, type ToolMetadata, type ToolPlugin } from "@code2verse/tools-scaffold/runtime";
 import conf from "@/utils/conf";
 import type { ModelPlugin } from "./modelContext";
 
-export { toolNameSchema } from "@toonflow/tools-scaffold/runtime";
+export { toolNameSchema } from "@code2verse/tools-scaffold/runtime";
 
 const { z } = zod;
 

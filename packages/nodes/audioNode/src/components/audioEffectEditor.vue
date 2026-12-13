@@ -56,12 +56,12 @@
 import { computed, inject, nextTick, onScopeDispose, ref, watch, type Ref } from "vue";
 import { ElButton, ElInputNumber, ElSlider } from "element-plus";
 import { IconHeadphones } from "@tabler/icons-vue";
-import { translate } from "@toonflow/i18n/vue";
-import { useNodeFfmpeg, useNodeFiles, type NodeMediaValue } from "@toonflow/nodes-scaffold/runtime";
-import type { MediaTool, MediaToolAttachment, ToolField } from "@toonflow/node-shared/mediaTools";
-import { useMediaToolAttachment } from "@toonflow/node-shared/useMediaToolAttachment";
-import { getPcmOptions, isPcmMimeType, type PcmOptions } from "@toonflow/node-shared/pcmPreview";
-import { showNodeError } from "@toonflow/node-shared/showNodeError";
+import { translate } from "@code2verse/i18n/vue";
+import { useNodeFfmpeg, useNodeFiles, type NodeMediaValue } from "@code2verse/nodes-scaffold/runtime";
+import type { MediaTool, MediaToolAttachment, ToolField } from "@code2verse/node-shared/mediaTools";
+import { useMediaToolAttachment } from "@code2verse/node-shared/useMediaToolAttachment";
+import { getPcmOptions, isPcmMimeType, type PcmOptions } from "@code2verse/node-shared/pcmPreview";
+import { showNodeError } from "@code2verse/node-shared/showNodeError";
 import { renderAudioEffect } from "../audioEffects";
 import type { AudioSegment } from "../audioProcessing";
 import audioClipEditor from "./audioClipEditor.vue";
