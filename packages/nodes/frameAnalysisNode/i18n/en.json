@@ -1,7 +1,6 @@
 {
   "· 原音轨": "· Original audio track",
   "{0} 个镜头": "{0} shots",
-  "{0} 秒": "{0} seconds",
   "按镜头边界切割视频片段": "Cut the video into clips at shot boundaries",
   "保留完整原声，包含人声、音乐和环境声": "Keep the complete original sound, including voices, music and ambience",
   "本地分析": "Local analysis",
@@ -55,7 +54,6 @@
   "每个镜头提取一张关键帧": "Extract one keyframe per shot",
   "请勾选关键帧或视频片段后重新分析": "Select keyframes or video clips and analyze again.",
   "请填写有效的画面变化幅度和最短镜头时长": "Please enter a valid amount of visual change and minimum shot duration",
-  "请先启用{0}节点插件": "Please enable the {0} node plugin first",
   "请先选择有效工作区并完成本地分析": "Please select a valid workspace and finish the local analysis first",
   "请先选择支持图片输入的 AI 模型": "Please select an AI model that supports image input first",
   "请先在设置中添加模型": "Add a model in Settings first",

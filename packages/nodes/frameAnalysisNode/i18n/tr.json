@@ -1,7 +1,6 @@
 {
   "· 原音轨": "· Orijinal ses parçası",
   "{0} 个镜头": "{0} çekim",
-  "{0} 秒": "{0} saniye",
   "按镜头边界切割视频片段": "Videoyu çekim sınırlarından kliplere böl",
   "保留完整原声，包含人声、音乐和环境声": "Konuşma, müzik ve ortam sesleri dahil orijinal sesin tamamını koru",
   "本地分析": "Yerel analiz",
@@ -55,7 +54,6 @@
   "每个镜头提取一张关键帧": "Her çekimde bir ana kareyi çıkarın",
   "请勾选关键帧或视频片段后重新分析": "Anahtar kareleri veya video kliplerini seçip analizi tekrarlayın.",
   "请填写有效的画面变化幅度和最短镜头时长": "Lütfen geçerli bir kesme eşiği ve minimum atış süresi girin",
-  "请先启用{0}节点插件": "Önce {0} düğümü eklentisini etkinleştirin",
   "请先选择有效工作区并完成本地分析": "Lütfen geçerli bir çalışma alanı seçin ve önce yerel analizi tamamlayın",
   "请先选择支持图片输入的 AI 模型": "Önce görsel girişini destekleyen bir AI modeli seçin",
   "请先在设置中添加模型": "Önce Ayarlar'da bir model ekleyin",

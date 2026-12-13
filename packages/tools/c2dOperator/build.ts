@@ -10,7 +10,7 @@ await createToolConfig({
 3. 会花钱的操作（出片、生成或重抽 02A 卡、再拍一条）都会先估价，再由用户在提问里点带金额的确认选项；用户没确认就什么都不做。不要替用户确认，也不要反复追问。
 4. 尊重 02A 锁定卡片与 user_ref 保护：重抽父卡绝不会覆盖已锁子卡；切换历史版本优先用免费的 c2dCardOp(op="revert_version")。`,
   author: "Code2Verse",
-  github: "https://github.com/SuperFCR/Toonflow-app",
+  github: "",
   configRules: [
     {
       type: "input",

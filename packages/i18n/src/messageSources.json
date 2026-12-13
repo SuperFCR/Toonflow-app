@@ -34,8 +34,7 @@
     "apps/web/src/lib/canvasShortcuts.ts"
   ],
   "滚轮缩放": [
-    "apps/web/src/lib/canvasShortcuts.ts",
-    "apps/web/src/components/updateBox/updateNotes.ts"
+    "apps/web/src/lib/canvasShortcuts.ts"
   ],
   "画布平移": [
     "apps/web/src/lib/canvasShortcuts.ts"
@@ -61,13 +60,11 @@
   "撤销": [
     "apps/web/src/lib/canvasShortcuts.ts",
     "apps/web/src/pages/workspace/panels/canvas/components/nodeMenu.vue",
-    "apps/web/src/components/settings/panels/deviceLink/index.vue",
-    "apps/desktop/src/index.ts"
+    "apps/web/src/components/settings/panels/deviceLink/index.vue"
   ],
   "重做": [
     "apps/web/src/lib/canvasShortcuts.ts",
-    "apps/web/src/pages/workspace/panels/canvas/components/nodeMenu.vue",
-    "apps/desktop/src/index.ts"
+    "apps/web/src/pages/workspace/panels/canvas/components/nodeMenu.vue"
   ],
   "画布节点搜索": [
     "apps/web/src/lib/canvasShortcuts.ts",
@@ -88,8 +85,6 @@
     "apps/web/src/components/settings/panels/mediaModel/editProviderDialog.vue",
     "apps/web/src/components/settings/panels/mediaModel/index.vue",
     "apps/web/src/components/settings/panels/pluginMarket/mcpServers.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue",
-    "apps/web/src/components/settings/panels/account/subAccounts.vue",
     "apps/web/src/components/settings/panels/developer/index.vue"
   ],
   "复制到剪贴板": [
@@ -98,8 +93,7 @@
   "粘贴": [
     "apps/web/src/lib/canvasShortcuts.ts",
     "apps/web/src/pages/workspace/panels/document/components/fileTree.vue",
-    "apps/web/src/pages/workspace/panels/canvas/components/nodeMenu.vue",
-    "apps/desktop/src/index.ts"
+    "apps/web/src/pages/workspace/panels/canvas/components/nodeMenu.vue"
   ],
   "无需按键": [
     "apps/web/src/lib/canvasShortcuts.ts",
@@ -157,7 +151,6 @@
     "apps/web/src/lib/pluginInstallConfirmation.ts",
     "apps/web/src/components/agent/mentionMenu.vue",
     "apps/web/src/components/settings/panels/pluginMarket/index.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/uploadPluginDialog.vue",
     "apps/web/src/components/settings/panels/developer/index.vue",
     "apps/server/src/utils/plugins/install.ts"
   ],
@@ -165,14 +158,12 @@
     "apps/web/src/lib/pluginInstallConfirmation.ts",
     "apps/web/src/pages/workspace/panels/document/components/openWithDialog.vue",
     "apps/web/src/components/settings/panels/pluginMarket/index.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/uploadPluginDialog.vue",
     "apps/web/src/components/settings/panels/developer/index.vue",
     "apps/server/src/utils/plugins/install.ts"
   ],
   "工具": [
     "apps/web/src/lib/pluginInstallConfirmation.ts",
     "apps/web/src/components/settings/panels/pluginMarket/index.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/uploadPluginDialog.vue",
     "apps/web/src/components/settings/panels/developer/index.vue",
     "apps/server/src/utils/plugins/install.ts"
   ],
@@ -180,7 +171,6 @@
     "apps/web/src/lib/pluginInstallConfirmation.ts",
     "apps/web/src/components/agent/skillMenu.vue",
     "apps/web/src/components/settings/panels/pluginMarket/index.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/uploadPluginDialog.vue",
     "apps/web/src/components/settings/panels/developer/index.vue",
     "apps/server/src/utils/plugins/install.ts"
   ],
@@ -215,13 +205,13 @@
     "apps/web/src/pages/workspace/panels/canvas/components/canvasMenu.vue",
     "apps/web/src/pages/workspace/components/workspaceMenu.vue",
     "apps/web/src/pages/workspace/components/c2dStageBar.vue",
+    "apps/web/src/pages/shell/index.vue",
     "apps/web/src/components/agent/nodeToolsDialog.vue",
     "apps/web/src/components/agent/menu.vue",
     "apps/web/src/components/agent/automationDialog.vue",
     "apps/web/src/components/agent/conversation/goalBar.vue",
     "apps/web/src/components/agent/conversation/messageInput.vue",
     "apps/web/src/components/agent/conversation/messageList.vue",
-    "apps/web/src/components/agent/marketInstallApproval.vue",
     "apps/web/src/components/desktopQuit.vue",
     "apps/web/src/components/settings/panels/languageModel/index.vue",
     "apps/web/src/components/settings/panels/languageModel/addCustomProviderDialog.vue",
@@ -237,14 +227,10 @@
     "apps/web/src/components/settings/panels/pluginMarket/ffmpeg.vue",
     "apps/web/src/components/settings/panels/pluginMarket/agentConnectDialog.vue",
     "apps/web/src/components/settings/panels/pluginMarket/index.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/uploadPluginDialog.vue",
-    "apps/web/src/components/settings/panels/account/forgotPasswordDialog.vue",
-    "apps/web/src/components/settings/panels/account/subAccounts.vue",
     "apps/web/src/components/settings/panels/developer/systemPromptDialog.vue",
     "apps/web/src/components/settings/panels/developer/index.vue",
     "apps/web/src/components/settings/panels/multiTenant/index.vue",
     "apps/web/src/components/generationCostDialog.vue",
-    "apps/desktop/src/index.ts",
     "packages/multiTenant/adminWeb/pages/models.vue",
     "packages/multiTenant/adminWeb/pages/providers.vue",
     "packages/multiTenant/adminWeb/pages/prices.vue",
@@ -266,13 +252,11 @@
   ],
   "安装插件": [
     "apps/web/src/lib/pluginInstallConfirmation.ts",
-    "apps/web/src/components/agent/toolMessage.vue",
     "apps/web/src/components/settings/panels/pluginMarket/index.vue",
     "apps/server/src/utils/mcp/tools.ts"
   ],
   "确认安装": [
-    "apps/web/src/lib/pluginInstallConfirmation.ts",
-    "apps/web/src/components/agent/marketInstallApproval.vue"
+    "apps/web/src/lib/pluginInstallConfirmation.ts"
   ],
   "停止生成失败，请重试": [
     "apps/web/src/lib/agentControl.ts",
@@ -281,23 +265,6 @@
   ],
   "发送系统通知失败": [
     "apps/web/src/lib/notification.ts"
-  ],
-  "供应商源码响应格式不正确": [
-    "apps/web/src/lib/builtinProviders.ts",
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "供应商列表格式不正确": [
-    "apps/web/src/lib/builtinProviders.ts"
-  ],
-  "获取供应商列表失败": [
-    "apps/web/src/lib/builtinProviders.ts"
-  ],
-  "读取供应商代码失败": [
-    "apps/web/src/lib/builtinProviders.ts",
-    "apps/web/src/components/settings/panels/mediaModel/editProviderDialog.vue",
-    "apps/web/src/components/settings/panels/mediaModel/addCustomProviderDialog.vue",
-    "packages/multiTenant/adminWeb/pages/providers.vue",
-    "packages/providerWeb/providerEditor.vue"
   ],
   "工作区已切换，本次调用已停止": [
     "apps/web/src/lib/mcpControl.ts",
@@ -312,8 +279,7 @@
   "安装插件失败": [
     "apps/web/src/lib/mcpControl.ts",
     "apps/web/src/lib/desktopProtocol.ts",
-    "apps/web/src/components/settings/installPluginFile.ts",
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
+    "apps/web/src/components/settings/installPluginFile.ts"
   ],
   "工作区已切换，请重新读取应用状态": [
     "apps/web/src/lib/mcpControl.ts"
@@ -360,8 +326,7 @@
     "apps/web/src/components/agent/automationDialog.vue",
     "apps/web/src/components/agent/replyStream.ts",
     "apps/web/src/components/agent/conversation/planReview.vue",
-    "apps/web/src/components/agent/index.vue",
-    "apps/web/src/components/agent/marketInstallApproval.vue"
+    "apps/web/src/components/agent/index.vue"
   ],
   "请求超时，请重试": [
     "apps/web/src/lib/http.ts"
@@ -394,8 +359,7 @@
     "apps/web/src/lib/workspaceFiles.ts"
   ],
   "待确认的安装请求过多，请稍后重试": [
-    "apps/web/src/lib/desktopProtocol.ts",
-    "apps/desktop/src/index.ts"
+    "apps/web/src/lib/desktopProtocol.ts"
   ],
   "正在安装插件…": [
     "apps/web/src/lib/desktopProtocol.ts"
@@ -404,8 +368,7 @@
     "apps/web/src/lib/desktopProtocol.ts"
   ],
   "安装接口未返回有效的插件名称，请先检查插件列表，确认插件是否已安装。": [
-    "apps/web/src/lib/desktopProtocol.ts",
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
+    "apps/web/src/lib/desktopProtocol.ts"
   ],
   "{0}已安装": [
     "apps/web/src/lib/desktopProtocol.ts",
@@ -432,8 +395,7 @@
   "预览": [
     "apps/web/src/lib/i18n.ts",
     "apps/web/src/pages/workspace/panels/canvas/components/assetBrowser.vue",
-    "apps/web/src/components/settings/panels/general/ui.vue",
-    "apps/web/src/components/updateBox/updateNotes.ts"
+    "apps/web/src/components/settings/panels/general/ui.vue"
   ],
   "代码": [
     "apps/web/src/lib/i18n.ts"
@@ -445,8 +407,7 @@
     "apps/web/src/lib/i18n.ts",
     "apps/web/src/pages/workspace/panels/document/components/fileTree.vue",
     "apps/web/src/components/settings/panels/deviceLink/index.vue",
-    "apps/web/src/components/settings/panels/mcp/index.vue",
-    "apps/desktop/src/index.ts"
+    "apps/web/src/components/settings/panels/mcp/index.vue"
   ],
   "已复制": [
     "apps/web/src/lib/i18n.ts",
@@ -456,8 +417,7 @@
   "下载": [
     "apps/web/src/lib/i18n.ts",
     "apps/web/src/pages/workspace/panels/canvas/components/assetMenuItems.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/localModels.vue",
-    "apps/desktop/src/update/linuxDebUpdater.ts"
+    "apps/web/src/components/settings/panels/pluginMarket/localModels.vue"
   ],
   "最小化": [
     "apps/web/src/lib/i18n.ts"
@@ -587,8 +547,7 @@
   "设备互联": [
     "apps/web/src/lib/mobile.ts",
     "apps/web/src/components/mobileConnect.vue",
-    "apps/web/src/components/settings/index.vue",
-    "apps/web/src/components/updateBox/updateNotes.ts"
+    "apps/web/src/components/settings/index.vue"
   ],
   "已连接设备 · 版本不一致": [
     "apps/web/src/lib/mobile.ts"
@@ -615,8 +574,7 @@
     "apps/web/src/lib/mobile.ts"
   ],
   "请先在设置 → 设备互联中关闭“允许其他设备连接”": [
-    "apps/web/src/lib/mobile.ts",
-    "apps/desktop/src/connection.ts"
+    "apps/web/src/lib/mobile.ts"
   ],
   "请使用 Code2Verse Studio 桌面端或移动客户端连接其他设备": [
     "apps/web/src/lib/mobile.ts"
@@ -703,19 +661,11 @@
   ],
   "当前供应商配置格式无效": [
     "apps/web/src/stores/settings.ts",
-    "apps/web/src/components/settings/panels/mediaModel/editProviderDialog.vue",
-    "apps/web/src/components/settings/panels/mediaModel/addCustomProviderDialog.vue"
+    "apps/web/src/components/settings/panels/mediaModel/editProviderDialog.vue"
   ],
   "媒体供应商配置格式无效": [
     "apps/web/src/stores/settings.ts",
-    "apps/web/src/components/settings/panels/mediaModel/editProviderDialog.vue",
-    "apps/web/src/components/settings/panels/mediaModel/addCustomProviderDialog.vue"
-  ],
-  "安装账号供应商失败": [
-    "apps/web/src/stores/settings.ts"
-  ],
-  "安装账号供应商失败，请刷新重试": [
-    "apps/web/src/stores/settings.ts"
+    "apps/web/src/components/settings/panels/mediaModel/editProviderDialog.vue"
   ],
   "读取模型推理等级失败": [
     "apps/web/src/stores/settings.ts"
@@ -738,21 +688,11 @@
   "工作目录校验失败": [
     "apps/web/src/stores/workspace.ts"
   ],
-  "暂时无法确认更新结果，请稍后重新读取状态，或重新打开客户端。": [
-    "apps/web/src/stores/desktopUpdate.ts"
-  ],
-  "连接其他设备时无法更新本机客户端，请断开并独立运行后重试。": [
-    "apps/web/src/stores/desktopUpdate.ts"
-  ],
-  "请在桌面客户端中检查更新。": [
-    "apps/web/src/stores/desktopUpdate.ts"
-  ],
   "选择工作目录": [
     "apps/web/src/pages/home/workspacePicker.vue"
   ],
   "工作目录": [
-    "apps/web/src/pages/home/workspacePicker.vue",
-    "apps/web/src/components/updateBox/updateNotes.ts"
+    "apps/web/src/pages/home/workspacePicker.vue"
   ],
   "选择手机工作目录": [
     "apps/web/src/pages/home/workspacePicker.vue"
@@ -789,7 +729,6 @@
   ],
   "操作": [
     "apps/web/src/pages/home/workspacePicker.vue",
-    "apps/web/src/components/settings/panels/account/subAccounts.vue",
     "packages/multiTenant/adminWeb/pages/models.vue",
     "packages/multiTenant/adminWeb/pages/providers.vue",
     "packages/multiTenant/adminWeb/pages/prices.vue",
@@ -844,7 +783,6 @@
     "apps/web/src/pages/workspace/panels/canvas/components/assetBrowser.vue",
     "apps/web/src/pages/workspace/panels/canvas/components/assetLibrary.vue",
     "apps/web/src/components/settings/panels/pluginMarket/skillEditorDialog.vue",
-    "apps/web/src/components/settings/panels/account/subAccounts.vue",
     "packages/multiTenant/adminWeb/pages/users.vue"
   ],
   "保存": [
@@ -889,7 +827,8 @@
     "apps/web/src/pages/home/c2dHomeHub.vue"
   ],
   "体验示例项目": [
-    "apps/web/src/pages/home/c2dHomeHub.vue"
+    "apps/web/src/pages/home/c2dHomeHub.vue",
+    "apps/web/src/pages/shell/newProjectChat.vue"
   ],
   "继续最近项目": [
     "apps/web/src/pages/home/c2dHomeHub.vue"
@@ -937,7 +876,8 @@
     "apps/web/src/pages/home/c2dHomeHub.vue"
   ],
   "打开示例项目失败": [
-    "apps/web/src/pages/home/c2dHomeHub.vue"
+    "apps/web/src/pages/home/c2dHomeHub.vue",
+    "apps/web/src/pages/shell/newProjectChat.vue"
   ],
   "打开项目画布失败": [
     "apps/web/src/pages/home/c2dHomeHub.vue"
@@ -947,7 +887,9 @@
   ],
   "新建项目": [
     "apps/web/src/pages/home/pages/projects/projectLaunchCard.vue",
-    "apps/web/src/pages/workspace/components/c2dStageBar.vue"
+    "apps/web/src/pages/workspace/components/c2dStageBar.vue",
+    "apps/web/src/pages/shell/leftNav.vue",
+    "apps/web/src/pages/shell/newProjectChat.vue"
   ],
   "或打开已有项目": [
     "apps/web/src/pages/home/pages/projects/projectLaunchCard.vue"
@@ -995,13 +937,11 @@
     "apps/web/src/pages/home/pages/trumanMap/sceneComposer.vue"
   ],
   "预演描述": [
-    "apps/web/src/pages/home/pages/trumanMap/sceneComposer.vue",
-    "apps/web/src/components/updateBox/previsPreview.vue"
+    "apps/web/src/pages/home/pages/trumanMap/sceneComposer.vue"
   ],
   "画面比例": [
     "apps/web/src/pages/home/pages/trumanMap/sceneComposer.vue",
-    "apps/web/src/components/settings/panels/mediaModel/providerTestPanel.vue",
-    "apps/web/src/components/updateBox/updateNotes.ts"
+    "apps/web/src/components/settings/panels/mediaModel/providerTestPanel.vue"
   ],
   "预演时长": [
     "apps/web/src/pages/home/pages/trumanMap/sceneComposer.vue"
@@ -1057,7 +997,8 @@
     "apps/web/src/pages/workspace/panels/canvas/components/assetBrowser.vue",
     "apps/web/src/pages/workspace/panels/canvas/components/assetLibrary.vue",
     "apps/web/src/pages/workspace/components/canvasToolButtons.vue",
-    "apps/web/src/components/updateBox/updateNotes.ts"
+    "apps/web/src/pages/shell/leftNav.vue",
+    "apps/web/src/pages/shell/index.vue"
   ],
   "作品": [
     "apps/web/src/pages/home/index.vue"
@@ -1066,34 +1007,38 @@
     "apps/web/src/pages/home/index.vue"
   ],
   "项目“{0}”的文件夹不存在，是否重新选择文件夹？": [
-    "apps/web/src/pages/home/index.vue"
+    "apps/web/src/pages/home/index.vue",
+    "apps/web/src/pages/shell/index.vue"
   ],
   "工作目录不存在": [
-    "apps/web/src/pages/home/index.vue"
+    "apps/web/src/pages/home/index.vue",
+    "apps/web/src/pages/shell/index.vue"
   ],
   "重新选择": [
-    "apps/web/src/pages/home/index.vue"
+    "apps/web/src/pages/home/index.vue",
+    "apps/web/src/pages/shell/index.vue"
   ],
   "无法打开项目，请重试": [
-    "apps/web/src/pages/home/index.vue"
+    "apps/web/src/pages/home/index.vue",
+    "apps/web/src/pages/shell/index.vue"
   ],
   "该文件夹不为空，请重新选择空文件夹；已有项目请使用“新建项目”入口或点击项目列表打开。": [
     "apps/web/src/pages/home/index.vue"
   ],
   "无法打开或创建项目，请重试": [
-    "apps/web/src/pages/home/index.vue"
+    "apps/web/src/pages/home/index.vue",
+    "apps/web/src/pages/shell/index.vue"
   ],
-  "账号与余额": [
+  "账号": [
     "apps/web/src/pages/home/homeAccount.vue",
-    "apps/web/src/pages/workspace/panels/canvas/components/toonflowBalance.vue",
-    "apps/web/src/components/settings/index.vue"
+    "apps/web/src/components/settings/index.vue",
+    "packages/multiTenant/adminWeb/pages/users.vue",
+    "packages/multiTenant/userWeb/index.vue"
   ],
   "更多": [
     "apps/web/src/pages/home/homeAccount.vue",
     "apps/web/src/pages/workspace/panels/canvas/components/assetLibrary.vue",
-    "apps/web/src/pages/workspace/panels/canvas/components/canvasMenu.vue",
-    "apps/web/src/components/updateBox/updateNotes.ts",
-    "apps/web/src/components/updateBox/menuPreview.vue"
+    "apps/web/src/pages/workspace/panels/canvas/components/canvasMenu.vue"
   ],
   "余额": [
     "apps/web/src/pages/home/homeAccount.vue",
@@ -1103,49 +1048,19 @@
   "设置": [
     "apps/web/src/pages/home/homeAccount.vue",
     "apps/web/src/pages/workspace/components/workspaceMenu.vue",
+    "apps/web/src/pages/shell/leftNav.vue",
     "apps/web/src/components/settings/panels/general/index.vue",
     "apps/web/src/components/settings/index.vue"
   ],
   "退出登录": [
     "apps/web/src/pages/home/homeAccount.vue",
-    "apps/web/src/components/settings/panels/account/index.vue",
     "packages/multiTenant/userWeb/account.vue"
   ],
-  "登录": [
-    "apps/web/src/pages/home/homeAccount.vue",
-    "apps/web/src/components/settings/panels/account/index.vue",
-    "packages/multiTenant/adminWeb/index.vue",
-    "packages/multiTenant/userWeb/index.vue"
-  ],
-  "正在下载": [
-    "apps/web/src/pages/home/homeAccount.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/localModels.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/ffmpeg.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/modelInstallation.ts"
-  ],
-  "发现新版本": [
-    "apps/web/src/pages/home/homeAccount.vue",
-    "apps/web/src/components/settings/panels/about/index.vue"
-  ],
-  "新版": [
-    "apps/web/src/pages/home/homeAccount.vue"
-  ],
-  "未登录": [
-    "apps/web/src/pages/home/homeAccount.vue"
-  ],
   "加载余额失败，请刷新重试": [
-    "apps/web/src/pages/home/homeAccount.vue",
-    "apps/web/src/pages/workspace/panels/canvas/components/toonflowBalance.vue",
-    "apps/web/src/components/settings/panels/account/index.vue",
-    "apps/web/src/components/settings/panels/account/rechargeDialog.vue"
-  ],
-  "已退出登录": [
-    "apps/web/src/pages/home/homeAccount.vue",
-    "apps/web/src/components/settings/panels/account/index.vue"
+    "apps/web/src/pages/home/homeAccount.vue"
   ],
   "退出登录失败": [
-    "apps/web/src/pages/home/homeAccount.vue",
-    "apps/web/src/components/settings/panels/account/index.vue"
+    "apps/web/src/pages/home/homeAccount.vue"
   ],
   "文档操作失败": [
     "apps/web/src/pages/workspace/panels/document/documentSession.ts"
@@ -1311,10 +1226,6 @@
     "apps/web/src/components/settings/panels/pluginMarket/a2aSettingsDialog.vue",
     "apps/web/src/components/settings/panels/pluginMarket/index.vue",
     "apps/web/src/components/settings/panels/pluginMarket/modelInstallDialog.vue",
-    "apps/web/src/components/settings/panels/about/index.vue",
-    "apps/web/src/components/settings/panels/account/walletBonus.vue",
-    "apps/web/src/components/settings/panels/account/wallet.vue",
-    "apps/web/src/components/settings/panels/account/taskRecords.vue",
     "apps/web/src/components/videoPlayer.vue",
     "apps/web/src/components/languageSelect.vue",
     "packages/multiTenant/adminWeb/pages/users.vue"
@@ -1462,18 +1373,9 @@
     "apps/web/src/main.ts",
     "apps/web/src/components/agent/mentionMenu.vue",
     "apps/web/src/components/agent/automationDialog.vue",
-    "apps/web/src/components/settings/panels/languageModel/addProviderDialog.vue",
-    "apps/web/src/components/settings/panels/languageModel/addCustomProviderDialog.vue",
     "apps/web/src/components/settings/panels/personalization/index.vue",
-    "apps/web/src/components/settings/panels/mediaModel/addCustomProviderDialog.vue",
     "apps/web/src/components/settings/panels/general/nodeMenuSettings.vue",
     "apps/web/src/components/settings/panels/pluginMarket/mcpServers.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue",
-    "apps/web/src/components/settings/panels/account/modelCatalog.vue",
-    "apps/web/src/components/settings/panels/account/walletBonus.vue",
-    "apps/web/src/components/settings/panels/account/wallet.vue",
-    "apps/web/src/components/settings/panels/account/taskRecords.vue",
-    "apps/web/src/components/settings/panels/account/subAccounts.vue",
     "apps/web/src/components/settings/panels/developer/systemPromptDialog.vue",
     "apps/server/src/remoteConnection.ts",
     "packages/providerWeb/providerEditor.vue"
@@ -1543,8 +1445,7 @@
     "apps/web/src/components/agent/mentionMenu.vue"
   ],
   "剪切": [
-    "apps/web/src/pages/workspace/panels/document/components/fileTree.vue",
-    "apps/desktop/src/index.ts"
+    "apps/web/src/pages/workspace/panels/document/components/fileTree.vue"
   ],
   "工作区文件树": [
     "apps/web/src/pages/workspace/panels/document/components/fileTree.vue"
@@ -1600,7 +1501,8 @@
     "apps/web/src/pages/workspace/panels/document/components/fileTree.vue",
     "apps/web/src/pages/workspace/panels/canvas/useCanvasHistory.ts",
     "apps/web/src/pages/workspace/panels/canvas/canvasHost.vue",
-    "apps/web/src/pages/workspace/index.vue"
+    "apps/web/src/pages/workspace/index.vue",
+    "apps/web/src/pages/shell/index.vue"
   ],
   "不能将文件夹粘贴到自身或其子目录": [
     "apps/web/src/pages/workspace/panels/document/components/fileTree.vue"
@@ -1788,6 +1690,9 @@
     "apps/web/src/pages/workspace/panels/canvas/useCanvasTools.ts"
   ],
   "请先选择画布": [
+    "apps/web/src/pages/workspace/panels/canvas/useCanvasTools.ts"
+  ],
+  "线上插件市场已移除，请导出本地插件文件分享": [
     "apps/web/src/pages/workspace/panels/canvas/useCanvasTools.ts"
   ],
   "安装接口未返回有效的插件名称": [
@@ -2139,16 +2044,12 @@
   "全部": [
     "apps/web/src/pages/workspace/panels/canvas/components/assetBrowser.vue",
     "apps/web/src/components/settings/panels/pluginMarket/index.vue",
-    "apps/web/src/components/settings/panels/account/modelCatalog.vue",
     "packages/multiTenant/adminWeb/pages/users.vue"
   ],
   "图片": [
     "apps/web/src/pages/workspace/panels/canvas/components/assetBrowser.vue",
     "apps/web/src/components/agent/mentionMenu.vue",
     "apps/web/src/components/settings/panels/mediaModel/editProviderDialog.vue",
-    "apps/web/src/components/settings/panels/account/modelCatalog.vue",
-    "apps/web/src/components/updateBox/menuPreview.vue",
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts",
     "apps/server/src/utils/media/generation.ts",
     "packages/providerWeb/modelEditorDialog.vue"
   ],
@@ -2156,8 +2057,6 @@
     "apps/web/src/pages/workspace/panels/canvas/components/assetBrowser.vue",
     "apps/web/src/components/agent/mentionMenu.vue",
     "apps/web/src/components/settings/panels/mediaModel/editProviderDialog.vue",
-    "apps/web/src/components/settings/panels/account/modelCatalog.vue",
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts",
     "apps/server/src/utils/media/generation.ts",
     "packages/providerWeb/modelEditorDialog.vue"
   ],
@@ -2165,8 +2064,6 @@
     "apps/web/src/pages/workspace/panels/canvas/components/assetBrowser.vue",
     "apps/web/src/components/agent/mentionMenu.vue",
     "apps/web/src/components/settings/panels/mediaModel/editProviderDialog.vue",
-    "apps/web/src/components/settings/panels/account/modelCatalog.vue",
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts",
     "apps/server/src/utils/media/generation.ts",
     "packages/providerWeb/modelEditorDialog.vue"
   ],
@@ -2216,8 +2113,7 @@
     "apps/web/src/pages/workspace/panels/canvas/components/selectionToolbar.vue"
   ],
   "上传": [
-    "apps/web/src/pages/workspace/panels/canvas/components/nodeMenu.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
+    "apps/web/src/pages/workspace/panels/canvas/components/nodeMenu.vue"
   ],
   "粘贴中…": [
     "apps/web/src/pages/workspace/panels/canvas/components/nodeMenu.vue"
@@ -2465,9 +2361,7 @@
     "apps/web/src/pages/workspace/panels/canvas/components/assetMenu.vue"
   ],
   "插入到画布": [
-    "apps/web/src/pages/workspace/panels/canvas/components/assetMenuItems.vue",
-    "apps/web/src/components/updateBox/updateNotes.ts",
-    "apps/web/src/components/updateBox/assetMenuPreview.vue"
+    "apps/web/src/pages/workspace/panels/canvas/components/assetMenuItems.vue"
   ],
   "分组名称": [
     "apps/web/src/pages/workspace/panels/canvas/components/groupNode.vue",
@@ -2507,16 +2401,14 @@
   ],
   "视频生成": [
     "apps/web/src/pages/workspace/panels/canvas/components/canvasEmpty.vue",
-    "apps/web/src/components/agent/nodeToolsDialog.vue",
-    "apps/web/src/components/updateBox/updateNotes.ts"
+    "apps/web/src/components/agent/nodeToolsDialog.vue"
   ],
   "音频生成": [
     "apps/web/src/pages/workspace/panels/canvas/components/canvasEmpty.vue",
     "apps/web/src/components/agent/nodeToolsDialog.vue"
   ],
   "白模预演": [
-    "apps/web/src/pages/workspace/panels/canvas/components/canvasEmpty.vue",
-    "apps/web/src/components/updateBox/updateNotes.ts"
+    "apps/web/src/pages/workspace/panels/canvas/components/canvasEmpty.vue"
   ],
   "重新加载节点": [
     "apps/web/src/pages/workspace/panels/canvas/components/remoteNode.vue"
@@ -2660,41 +2552,6 @@
   "关闭提示": [
     "apps/web/src/pages/workspace/panels/canvas/components/canvasViewportHint.vue"
   ],
-  "账户余额": [
-    "apps/web/src/pages/workspace/panels/canvas/components/toonflowBalance.vue",
-    "packages/multiTenant/adminWeb/pages/users.vue"
-  ],
-  "可用赠送金": [
-    "apps/web/src/pages/workspace/panels/canvas/components/toonflowBalance.vue",
-    "apps/web/src/components/settings/panels/account/index.vue"
-  ],
-  "本金余额": [
-    "apps/web/src/pages/workspace/panels/canvas/components/toonflowBalance.vue",
-    "apps/web/src/components/settings/panels/account/index.vue"
-  ],
-  "刷新": [
-    "apps/web/src/pages/workspace/panels/canvas/components/toonflowBalance.vue",
-    "apps/web/src/components/agent/automationDialog.vue",
-    "apps/web/src/components/settings/panels/deviceLink/index.vue",
-    "apps/web/src/components/settings/panels/account/walletBonus.vue",
-    "apps/web/src/components/settings/panels/account/wallet.vue",
-    "apps/web/src/components/settings/panels/account/index.vue",
-    "apps/web/src/components/settings/panels/mcp/index.vue",
-    "packages/multiTenant/adminWeb/pages/users.vue",
-    "packages/multiTenant/userWeb/account.vue"
-  ],
-  "充值": [
-    "apps/web/src/pages/workspace/panels/canvas/components/toonflowBalance.vue",
-    "apps/web/src/components/settings/toonflowProviderCard.vue",
-    "apps/web/src/components/settings/panels/account/wallet.vue",
-    "apps/web/src/components/settings/panels/account/index.vue",
-    "apps/web/src/components/settings/panels/account/rechargeDialog.vue",
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "累计消费金额": [
-    "apps/web/src/pages/workspace/panels/canvas/components/toonflowBalance.vue",
-    "apps/web/src/components/settings/panels/account/index.vue"
-  ],
   "搜索节点名称或类型": [
     "apps/web/src/pages/workspace/panels/canvas/components/nodeSearch.vue"
   ],
@@ -2722,9 +2579,9 @@
   ],
   "画布": [
     "apps/web/src/pages/workspace/index.vue",
+    "apps/web/src/pages/shell/artifactPane.vue",
     "apps/web/src/components/agent/mentionMenu.vue",
-    "apps/web/src/components/settings/panels/mcp/index.vue",
-    "apps/web/src/components/updateBox/updateNotes.ts"
+    "apps/web/src/components/settings/panels/mcp/index.vue"
   ],
   "文档": [
     "apps/web/src/pages/workspace/index.vue",
@@ -2767,9 +2624,6 @@
     "apps/web/src/pages/workspace/index.vue"
   ],
   "退出项目": [
-    "apps/web/src/pages/workspace/components/workspaceMenu.vue"
-  ],
-  "设置，有新版本可用": [
     "apps/web/src/pages/workspace/components/workspaceMenu.vue"
   ],
   "是否退出当前项目并返回首页？": [
@@ -2815,7 +2669,9 @@
     "apps/web/src/pages/workspace/components/c2dRunDialog.vue"
   ],
   "开始制作": [
-    "apps/web/src/pages/workspace/components/c2dRunDialog.vue"
+    "apps/web/src/pages/workspace/components/c2dRunDialog.vue",
+    "apps/web/src/pages/shell/newProjectChat.vue",
+    "apps/web/src/components/agent/conversation/messageInput.vue"
   ],
   "01 剧本": [
     "apps/web/src/pages/workspace/components/c2dRunDialog.vue"
@@ -2865,38 +2721,7 @@
   "打开素材库": [
     "apps/web/src/pages/workspace/components/canvasToolButtons.vue"
   ],
-  "帮助": [
-    "apps/web/src/pages/workspace/components/canvasToolButtons.vue"
-  ],
-  "使用教程": [
-    "apps/web/src/pages/workspace/components/canvasToolButtons.vue"
-  ],
-  "Toonflow 需求/BUG反馈表": [
-    "apps/web/src/pages/workspace/components/canvasToolButtons.vue"
-  ],
-  "汇报 BUG": [
-    "apps/web/src/pages/workspace/components/canvasToolButtons.vue"
-  ],
-  "加入交流群": [
-    "apps/web/src/pages/workspace/components/canvasToolButtons.vue"
-  ],
-  "商务合作": [
-    "apps/web/src/pages/workspace/components/canvasToolButtons.vue",
-    "apps/web/src/components/settings/panels/multiTenant/developmentNotice.vue"
-  ],
-  "{0}二维码": [
-    "apps/web/src/pages/workspace/components/canvasToolButtons.vue"
-  ],
   "框选与多选": [
-    "apps/web/src/pages/workspace/components/canvasToolButtons.vue",
-    "apps/web/src/components/updateBox/updateNotes.ts",
-    "apps/web/src/components/updateBox/canvasSelectionPreview.vue"
-  ],
-  "Toonflow 是为爱发电的开源项目。欢迎文明交流、友善反馈；回复可能需要一些时间，请避免责问或命令式沟通，感谢你的理解与尊重。": [
-    "apps/web/src/pages/workspace/components/canvasToolButtons.vue",
-    "apps/web/src/components/settings/panels/about/index.vue"
-  ],
-  "此联系方式仅用于商务合作接洽，不提供问题答疑。使用问题欢迎在交流群交流，需求与 BUG 可通过反馈表提交。感谢理解。": [
     "apps/web/src/pages/workspace/components/canvasToolButtons.vue"
   ],
   "仅保存剧本原文与画幅设置，不会触发生成或计费。创建后可选择「全流程出片」或「先出预演」。": [
@@ -2929,22 +2754,294 @@
   "作品已创建（还没有生成任何东西），请选择出片方式": [
     "apps/web/src/pages/workspace/components/c2dStageBar.vue"
   ],
-  "配置第三方模型": [
+  "没修好的清单": [
+    "apps/web/src/pages/shell/unfinishedTab.vue"
+  ],
+  "没修好的清单（{0} 条）": [
+    "apps/web/src/pages/shell/unfinishedTab.vue"
+  ],
+  "全自动运行中未能完全修好、改用保底做法顶上的镜头或环节。点击任意一条即可切回画布并定位对应卡片。": [
+    "apps/web/src/pages/shell/unfinishedTab.vue"
+  ],
+  "当前没有遗留的清单项": [
+    "apps/web/src/pages/shell/unfinishedTab.vue"
+  ],
+  "该项目还没有全自动清单记录": [
+    "apps/web/src/pages/shell/unfinishedTab.vue"
+  ],
+  "本次全自动运行的各个环节均已通过，无需保底顶替。": [
+    "apps/web/src/pages/shell/unfinishedTab.vue"
+  ],
+  "使用「全自动」方式运行项目后，任何改用保底顶替的镜头都会列在这里。": [
+    "apps/web/src/pages/shell/unfinishedTab.vue"
+  ],
+  "保留当前可用结果": [
+    "apps/web/src/pages/shell/unfinishedTab.vue"
+  ],
+  "保底：{0}": [
+    "apps/web/src/pages/shell/unfinishedTab.vue"
+  ],
+  "在画布定位 →": [
+    "apps/web/src/pages/shell/unfinishedTab.vue"
+  ],
+  "这一处需要人工复核": [
+    "apps/web/src/pages/shell/unfinishedTab.vue"
+  ],
+  "自动处理与参考件提醒（{0} 条）": [
+    "apps/web/src/pages/shell/unfinishedTab.vue"
+  ],
+  "处理：{0}": [
+    "apps/web/src/pages/shell/unfinishedTab.vue"
+  ],
+  "在画布查看 →": [
+    "apps/web/src/pages/shell/unfinishedTab.vue"
+  ],
+  "已自动处理": [
+    "apps/web/src/pages/shell/unfinishedTab.vue"
+  ],
+  "已开始{0}。上方「运行记录」会实时更新每一步进度。": [
+    "apps/web/src/pages/shell/centerRunLauncher.vue"
+  ],
+  "请先打开或创建一个项目": [
+    "apps/web/src/pages/shell/centerRunLauncher.vue"
+  ],
+  "项目正在运行（只读），停止后可发起新的运行": [
+    "apps/web/src/pages/shell/centerRunLauncher.vue"
+  ],
+  "成片播放": [
+    "apps/web/src/pages/shell/finalFilmTab.vue"
+  ],
+  "当前项目成片": [
+    "apps/web/src/pages/shell/finalFilmTab.vue"
+  ],
+  "切换到配乐成片": [
+    "apps/web/src/pages/shell/finalFilmTab.vue"
+  ],
+  "无配乐对照版": [
+    "apps/web/src/pages/shell/finalFilmTab.vue"
+  ],
+  "下载成片": [
+    "apps/web/src/pages/shell/finalFilmTab.vue"
+  ],
+  "这个项目还没有生成成片": [
+    "apps/web/src/pages/shell/finalFilmTab.vue"
+  ],
+  "完成视频拍摄与终剪交片后，可以在这里直接播放和检查成片。": [
+    "apps/web/src/pages/shell/finalFilmTab.vue"
+  ],
+  "主导航与项目列表": [
+    "apps/web/src/pages/shell/leftNav.vue"
+  ],
+  "展开左栏": [
+    "apps/web/src/pages/shell/leftNav.vue"
+  ],
+  "收起左栏": [
+    "apps/web/src/pages/shell/leftNav.vue"
+  ],
+  "项目列表 ({0})": [
+    "apps/web/src/pages/shell/leftNav.vue"
+  ],
+  "运行中 {0}": [
+    "apps/web/src/pages/shell/leftNav.vue"
+  ],
+  "搜索项目": [
+    "apps/web/src/pages/shell/leftNav.vue"
+  ],
+  "共 {0} 条同源记录": [
+    "apps/web/src/pages/shell/leftNav.vue"
+  ],
+  "历次运行": [
+    "apps/web/src/pages/shell/leftNav.vue"
+  ],
+  "暂无匹配项目": [
+    "apps/web/src/pages/shell/leftNav.vue"
+  ],
+  "辅助栏目": [
+    "apps/web/src/pages/shell/leftNav.vue"
+  ],
+  "最近打开的本地目录": [
+    "apps/web/src/pages/shell/leftNav.vue",
+    "apps/web/src/pages/shell/index.vue"
+  ],
+  "最近": [
+    "apps/web/src/pages/shell/leftNav.vue"
+  ],
+  "打开项目失败": [
+    "apps/web/src/pages/shell/leftNav.vue"
+  ],
+  "新建项目：说一句话": [
+    "apps/web/src/pages/shell/newProjectChat.vue"
+  ],
+  "写下你想拍的故事梗概或粘贴现成剧本，选好运行方式与花钱档位后即可发起制作；所有计费步骤在开始前都会弹出费用确认框。": [
+    "apps/web/src/pages/shell/newProjectChat.vue"
+  ],
+  "例如：雨夜老式居民楼 302 室，外卖员林川送餐时发现门缝渗水、屋内传来求救声……": [
+    "apps/web/src/pages/shell/newProjectChat.vue"
+  ],
+  "运行方式与花钱档位": [
+    "apps/web/src/pages/shell/newProjectChat.vue",
+    "apps/web/src/components/agent/conversation/messageInput.vue"
+  ],
+  "运行方式": [
+    "apps/web/src/pages/shell/newProjectChat.vue",
+    "apps/web/src/components/agent/conversation/messageInput.vue",
+    "apps/web/src/components/settings/panels/pluginMarket/ffmpeg.vue"
+  ],
+  "全自动": [
+    "apps/web/src/pages/shell/newProjectChat.vue",
+    "apps/web/src/pages/shell/runRecordCard.vue",
+    "apps/web/src/components/agent/conversation/messageInput.vue"
+  ],
+  "原来的方式": [
+    "apps/web/src/pages/shell/newProjectChat.vue",
+    "apps/web/src/components/agent/conversation/messageInput.vue"
+  ],
+  "花钱档位": [
+    "apps/web/src/pages/shell/newProjectChat.vue",
+    "apps/web/src/components/agent/conversation/messageInput.vue"
+  ],
+  "全流程出片（含视频）": [
+    "apps/web/src/pages/shell/newProjectChat.vue",
+    "apps/web/src/components/agent/conversation/messageInput.vue"
+  ],
+  "先出预演（只出图音）": [
+    "apps/web/src/pages/shell/newProjectChat.vue",
+    "apps/web/src/components/agent/conversation/messageInput.vue"
+  ],
+  "还没有配置模型，助手暂时不能对话；运行记录和发起运行不受影响": [
+    "apps/web/src/pages/shell/newProjectChat.vue",
+    "apps/web/src/components/agent/conversation/messageInput.vue"
+  ],
+  "项目名称（可选）": [
+    "apps/web/src/pages/shell/newProjectChat.vue"
+  ],
+  "16:9 横屏": [
+    "apps/web/src/pages/shell/newProjectChat.vue"
+  ],
+  "9:16 竖屏": [
+    "apps/web/src/pages/shell/newProjectChat.vue"
+  ],
+  "导入剧本文本": [
+    "apps/web/src/pages/shell/newProjectChat.vue"
+  ],
+  "仅保存项目": [
+    "apps/web/src/pages/shell/newProjectChat.vue"
+  ],
+  "开始制作（全自动）": [
+    "apps/web/src/pages/shell/newProjectChat.vue"
+  ],
+  "项目已创建，请确认费用后开始运行": [
+    "apps/web/src/pages/shell/newProjectChat.vue"
+  ],
+  "项目已创建（尚未执行任何付费生成）": [
+    "apps/web/src/pages/shell/newProjectChat.vue"
+  ],
+  "创建项目失败": [
+    "apps/web/src/pages/shell/newProjectChat.vue"
+  ],
+  "已复制示例「{0}」为本地项目": [
+    "apps/web/src/pages/shell/newProjectChat.vue"
+  ],
+  "对话与主工作区": [
+    "apps/web/src/pages/shell/index.vue"
+  ],
+  "返回当前项目对话": [
+    "apps/web/src/pages/shell/index.vue"
+  ],
+  "运行记录": [
+    "apps/web/src/pages/shell/runRecordCard.vue",
+    "apps/web/src/components/agent/automationDialog.vue",
+    "apps/web/src/components/agent/index.vue"
+  ],
+  "展开运行记录": [
+    "apps/web/src/pages/shell/runRecordCard.vue"
+  ],
+  "收起运行记录": [
+    "apps/web/src/pages/shell/runRecordCard.vue"
+  ],
+  "查看成片": [
+    "apps/web/src/pages/shell/runRecordCard.vue"
+  ],
+  "清单 {0} 条": [
+    "apps/web/src/pages/shell/runRecordCard.vue"
+  ],
+  "展开": [
+    "apps/web/src/pages/shell/runRecordCard.vue"
+  ],
+  "收起": [
+    "apps/web/src/pages/shell/runRecordCard.vue",
+    "apps/web/src/pages/shell/artifactPane.vue"
+  ],
+  "停下原因{0}：": [
+    "apps/web/src/pages/shell/runRecordCard.vue"
+  ],
+  "各步骤进度与结局": [
+    "apps/web/src/pages/shell/runRecordCard.vue"
+  ],
+  "结果：": [
+    "apps/web/src/pages/shell/runRecordCard.vue"
+  ],
+  "成片已就绪（点此在右栏播放）": [
+    "apps/web/src/pages/shell/runRecordCard.vue"
+  ],
+  "暂无成片": [
+    "apps/web/src/pages/shell/runRecordCard.vue"
+  ],
+  "清单 {0} 条（点此查看并定位）": [
+    "apps/web/src/pages/shell/runRecordCard.vue"
+  ],
+  "清单 0 条": [
+    "apps/web/src/pages/shell/runRecordCard.vue"
+  ],
+  "提醒 {0} 条": [
+    "apps/web/src/pages/shell/runRecordCard.vue"
+  ],
+  "项目产物窗格": [
+    "apps/web/src/pages/shell/artifactPane.vue"
+  ],
+  "拖动调整右栏宽度": [
+    "apps/web/src/pages/shell/artifactPane.vue"
+  ],
+  "展开产物栏": [
+    "apps/web/src/pages/shell/artifactPane.vue"
+  ],
+  "展开并查看{0}": [
+    "apps/web/src/pages/shell/artifactPane.vue"
+  ],
+  "产物视图标签页": [
+    "apps/web/src/pages/shell/artifactPane.vue"
+  ],
+  "已有成片": [
+    "apps/web/src/pages/shell/artifactPane.vue"
+  ],
+  "共有 {0} 条未修好清单": [
+    "apps/web/src/pages/shell/artifactPane.vue"
+  ],
+  "收起右栏": [
+    "apps/web/src/pages/shell/artifactPane.vue"
+  ],
+  "成片": [
+    "apps/web/src/pages/shell/artifactPane.vue"
+  ],
+  "清单": [
+    "apps/web/src/pages/shell/artifactPane.vue"
+  ],
+  "配置模型供应商": [
     "apps/web/src/pages/hello/index.vue"
   ],
   "开始使用": [
     "apps/web/src/pages/hello/index.vue"
   ],
-  "快速开始": [
+  "欢迎使用 Code2Verse Studio": [
     "apps/web/src/pages/hello/index.vue"
   ],
-  "登录 Toonflow 即可免配置快速开始，直接开启创作。": [
+  "可以先添加自己的模型供应商，也可以直接进入工作台查看项目与运行记录。": [
     "apps/web/src/pages/hello/index.vue"
   ],
-  "或": [
+  "进入工作台": [
     "apps/web/src/pages/hello/index.vue"
   ],
-  "稍后配置": [
+  "稍后配置，直接进入": [
     "apps/web/src/pages/hello/index.vue"
   ],
   "© {0} Code2Verse Studio · 保留所有权利。": [
@@ -2952,34 +3049,6 @@
   ],
   "保存引导状态失败，请重试": [
     "apps/web/src/pages/hello/index.vue"
-  ],
-  "更新未成功": [
-    "apps/web/src/App.vue"
-  ],
-  "当前运行版本": [
-    "apps/web/src/App.vue"
-  ],
-  "未知版本": [
-    "apps/web/src/App.vue"
-  ],
-  "本次更新目标": [
-    "apps/web/src/App.vue"
-  ],
-  "请前往 GitHub 最新发布页或官网 toonflow.net，选择适合当前系统的完整安装包，关闭客户端后重新安装。": [
-    "apps/web/src/App.vue",
-    "apps/web/src/components/settings/panels/about/index.vue",
-    "apps/desktop/src/update/macPkgUpdater.ts"
-  ],
-  "稍后": [
-    "apps/web/src/App.vue"
-  ],
-  "前往官网": [
-    "apps/web/src/App.vue",
-    "apps/web/src/components/settings/panels/about/index.vue"
-  ],
-  "前往下载页": [
-    "apps/web/src/App.vue",
-    "apps/web/src/components/settings/panels/about/index.vue"
   ],
   "通知桌面就绪失败（{0}）": [
     "apps/web/src/main.ts"
@@ -3025,10 +3094,15 @@
     "apps/web/src/components/modelPopover.vue",
     "apps/web/src/components/agent/automationDialog.vue",
     "apps/web/src/components/settings/panels/mediaModel/providerTestPanel.vue",
-    "apps/web/src/components/settings/index.vue",
-    "apps/web/src/components/updateBox/updateNotes.ts"
+    "apps/web/src/components/settings/index.vue"
   ],
-  "请先在设置中添加模型": [
+  "还没有配置模型，请到设置里添加": [
+    "apps/web/src/components/modelPopover.vue"
+  ],
+  "还没有配置模型，请到设置里添加。": [
+    "apps/web/src/components/modelPopover.vue"
+  ],
+  "打开模型设置": [
     "apps/web/src/components/modelPopover.vue"
   ],
   "思考强度": [
@@ -3070,8 +3144,7 @@
     "apps/web/src/components/agent/automationDialog.vue",
     "apps/web/src/components/agent/conversation/automationBar.vue",
     "apps/web/src/components/agent/conversation/messageList.vue",
-    "apps/web/src/components/agent/index.vue",
-    "apps/web/src/components/updateBox/updateNotes.ts"
+    "apps/web/src/components/agent/index.vue"
   ],
   "操作工具": [
     "apps/web/src/components/agent/toolMessage.vue"
@@ -3105,7 +3178,6 @@
     "apps/web/src/components/agent/menu.vue",
     "apps/web/src/components/agent/automationDialog.vue",
     "apps/web/src/components/agent/index.vue",
-    "apps/web/src/components/settings/panels/account/taskRecords.vue",
     "apps/web/src/components/settings/panels/developer/index.vue"
   ],
   "调用失败": [
@@ -3124,29 +3196,25 @@
     "apps/web/src/components/agent/skillMenu.vue"
   ],
   "命令与技能": [
-    "apps/web/src/components/agent/skillMenu.vue",
-    "apps/web/src/components/updateBox/agentCommandsPreview.vue"
+    "apps/web/src/components/agent/skillMenu.vue"
   ],
   "选择技能": [
     "apps/web/src/components/agent/skillMenu.vue"
   ],
   "计划模式": [
-    "apps/web/src/components/agent/skillMenu.vue",
-    "apps/web/src/components/updateBox/updateNotes.ts"
+    "apps/web/src/components/agent/skillMenu.vue"
   ],
   "先制定计划，再执行": [
     "apps/web/src/components/agent/skillMenu.vue"
   ],
   "目标模式": [
-    "apps/web/src/components/agent/skillMenu.vue",
-    "apps/web/src/components/updateBox/updateNotes.ts"
+    "apps/web/src/components/agent/skillMenu.vue"
   ],
   "设定持续推进的目标": [
     "apps/web/src/components/agent/skillMenu.vue"
   ],
   "压缩上下文": [
-    "apps/web/src/components/agent/skillMenu.vue",
-    "apps/web/src/components/updateBox/updateNotes.ts"
+    "apps/web/src/components/agent/skillMenu.vue"
   ],
   "总结已有对话，释放上下文空间": [
     "apps/web/src/components/agent/skillMenu.vue"
@@ -3239,7 +3307,6 @@
   ],
   "保存失败，请重试；当前填写的内容已保留": [
     "apps/web/src/components/agent/nodeToolsDialog.vue",
-    "apps/web/src/components/settings/panels/languageModel/addProviderDialog.vue",
     "apps/web/src/components/settings/panels/languageModel/addCustomProviderDialog.vue",
     "apps/web/src/components/settings/panels/pluginMarket/pluginConfigDialog.vue"
   ],
@@ -3301,8 +3368,7 @@
   ],
   "文本": [
     "apps/web/src/components/agent/mentionMenu.vue",
-    "apps/web/src/components/settings/panels/mediaModel/editProviderDialog.vue",
-    "apps/web/src/components/settings/panels/account/modelCatalog.vue"
+    "apps/web/src/components/settings/panels/mediaModel/editProviderDialog.vue"
   ],
   "整数": [
     "apps/web/src/components/agent/mentionMenu.vue"
@@ -3453,6 +3519,12 @@
   "存在无法读取的提及，请删除后重新选择": [
     "apps/web/src/components/agent/conversation.vue"
   ],
+  "请输入一句话需求后再发送，或直接点「开始制作」续跑当前项目": [
+    "apps/web/src/components/agent/conversation.vue"
+  ],
+  "还没有配置模型，助手暂时不能对话；如需出片，请把运行方式切到「全自动」或点「开始制作」": [
+    "apps/web/src/components/agent/conversation.vue"
+  ],
   "工具正在等待你的确认": [
     "apps/web/src/components/agent/conversation.vue",
     "apps/web/src/components/singleAgentDialog.vue"
@@ -3551,8 +3623,7 @@
     "apps/web/src/components/agent/menu.vue",
     "apps/web/src/components/agent/automationDialog.vue",
     "apps/web/src/components/agent/index.vue",
-    "apps/web/src/components/settings/panels/mediaModel/providerTestPanel.vue",
-    "apps/web/src/components/settings/panels/account/taskRecords.vue"
+    "apps/web/src/components/settings/panels/mediaModel/providerTestPanel.vue"
   ],
   "达到限制": [
     "apps/web/src/components/agent/menu.vue"
@@ -3629,14 +3700,9 @@
     "apps/web/src/components/agent/automationDialog.vue",
     "apps/web/src/components/agent/index.vue"
   ],
-  "运行记录": [
-    "apps/web/src/components/agent/automationDialog.vue",
-    "apps/web/src/components/agent/index.vue"
-  ],
   "查看结果": [
     "apps/web/src/components/agent/automationDialog.vue",
-    "apps/web/src/components/agent/index.vue",
-    "apps/web/src/components/settings/panels/account/taskRecords.vue"
+    "apps/web/src/components/agent/index.vue"
   ],
   "取消任务": [
     "apps/web/src/components/agent/automationDialog.vue",
@@ -3655,7 +3721,6 @@
     "apps/web/src/components/settings/panels/pluginMarket/mcpServers.vue",
     "apps/web/src/components/settings/panels/pluginMarket/index.vue",
     "apps/web/src/components/generationCostDialog.vue",
-    "apps/desktop/src/index.ts",
     "packages/multiTenant/adminWeb/pages/models.vue",
     "packages/multiTenant/adminWeb/pages/providers.vue",
     "packages/providerWeb/providerEditor.vue"
@@ -3705,6 +3770,13 @@
   ],
   "暂无运行记录": [
     "apps/web/src/components/agent/automationDialog.vue"
+  ],
+  "刷新": [
+    "apps/web/src/components/agent/automationDialog.vue",
+    "apps/web/src/components/settings/panels/deviceLink/index.vue",
+    "apps/web/src/components/settings/panels/mcp/index.vue",
+    "packages/multiTenant/adminWeb/pages/users.vue",
+    "packages/multiTenant/userWeb/account.vue"
   ],
   "新建任务": [
     "apps/web/src/components/agent/automationDialog.vue"
@@ -3783,8 +3855,7 @@
     "apps/web/src/components/agent/conversation/goalBar.vue"
   ],
   "进行中": [
-    "apps/web/src/components/agent/conversation/goalBar.vue",
-    "apps/web/src/components/settings/panels/account/taskRecords.vue"
+    "apps/web/src/components/agent/conversation/goalBar.vue"
   ],
   "受阻": [
     "apps/web/src/components/agent/conversation/goalBar.vue"
@@ -3834,13 +3905,11 @@
   ],
   "输入": [
     "apps/web/src/components/agent/conversation/contextUsage.vue",
-    "apps/web/src/components/settings/panels/account/modelCatalog.vue",
     "apps/server/src/utils/multiTenant/modelAdapters.ts",
     "packages/multiTenant/adminWeb/pages/prices.vue"
   ],
   "输出": [
     "apps/web/src/components/agent/conversation/contextUsage.vue",
-    "apps/web/src/components/settings/panels/account/modelCatalog.vue",
     "apps/server/src/utils/multiTenant/modelAdapters.ts",
     "packages/multiTenant/adminWeb/pages/prices.vue"
   ],
@@ -3875,6 +3944,15 @@
   "正在识别…": [
     "apps/web/src/components/agent/conversation/messageInput.vue"
   ],
+  "项目正在运行（只读）": [
+    "apps/web/src/components/agent/conversation/messageInput.vue"
+  ],
+  "估价并确认后发起运行": [
+    "apps/web/src/components/agent/conversation/messageInput.vue"
+  ],
+  "运行中（只读）": [
+    "apps/web/src/components/agent/conversation/messageInput.vue"
+  ],
   "退出计划模式": [
     "apps/web/src/components/agent/conversation/messageInput.vue"
   ],
@@ -3898,6 +3976,9 @@
     "apps/web/src/components/agent/conversation/messageInput.vue"
   ],
   "重发消息": [
+    "apps/web/src/components/agent/conversation/messageInput.vue"
+  ],
+  "发起全自动": [
     "apps/web/src/components/agent/conversation/messageInput.vue"
   ],
   "发送消息": [
@@ -3992,8 +4073,7 @@
     "apps/web/src/components/singleAgentDialog.vue"
   ],
   "{0} 秒": [
-    "apps/web/src/components/agent/conversation/messageList.vue",
-    "apps/web/src/components/settings/panels/account/taskRecords.vue"
+    "apps/web/src/components/agent/conversation/messageList.vue"
   ],
   "正在下方编辑": [
     "apps/web/src/components/agent/conversation/messageList.vue"
@@ -4109,19 +4189,14 @@
   "移除历史对话失败": [
     "apps/web/src/components/agent/index.vue"
   ],
-  "类 {0} 布局": [
-    "apps/web/src/components/canvasLayoutOptions.vue"
-  ],
   "退出 Code2Verse Studio": [
     "apps/web/src/components/desktopQuit.vue"
   ],
   "退出后，正在运行的任务将被中断。确定要退出吗？": [
-    "apps/web/src/components/desktopQuit.vue",
-    "apps/desktop/src/index.ts"
+    "apps/web/src/components/desktopQuit.vue"
   ],
   "退出": [
-    "apps/web/src/components/desktopQuit.vue",
-    "apps/desktop/src/index.ts"
+    "apps/web/src/components/desktopQuit.vue"
   ],
   "连接方式": [
     "apps/web/src/components/mobileConnect.vue",
@@ -4278,40 +4353,6 @@
   "图片保存或读取失败": [
     "apps/web/src/components/markdownImage.vue"
   ],
-  "官方": [
-    "apps/web/src/components/settings/toonflowProviderCard.vue"
-  ],
-  "已加载": [
-    "apps/web/src/components/settings/toonflowProviderCard.vue"
-  ],
-  "{0} 个模型": [
-    "apps/web/src/components/settings/toonflowProviderCard.vue",
-    "apps/web/src/components/settings/panels/languageModel/index.vue",
-    "apps/web/src/components/settings/panels/mediaModel/index.vue"
-  ],
-  "跳转至网页查看": [
-    "apps/web/src/components/settings/toonflowProviderCard.vue"
-  ],
-  "查看": [
-    "apps/web/src/components/settings/toonflowProviderCard.vue",
-    "apps/web/src/components/settings/panels/personalization/index.vue",
-    "apps/web/src/components/settings/panels/account/taskRecords.vue"
-  ],
-  "文本模型": [
-    "apps/web/src/components/settings/toonflowProviderCard.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/a2aSettingsDialog.vue",
-    "apps/web/src/components/settings/index.vue"
-  ],
-  "媒体模型": [
-    "apps/web/src/components/settings/toonflowProviderCard.vue",
-    "apps/web/src/components/settings/index.vue"
-  ],
-  "请先在账号与余额中登录 Toonflow 账号": [
-    "apps/web/src/components/settings/toonflowProviderCard.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/marketUpload.ts",
-    "apps/web/src/components/settings/panels/account/rechargeDialog.vue",
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
   "请选择非空且不超过 20 MB 的插件文件": [
     "apps/web/src/components/settings/installPluginFile.ts"
   ],
@@ -4335,72 +4376,7 @@
   "暂不下载": [
     "apps/web/src/components/settings/ffmpegRequired.vue"
   ],
-  "连接配置": [
-    "apps/web/src/components/settings/panels/languageModel/addProviderDialog.vue",
-    "apps/web/src/components/settings/panels/languageModel/addCustomProviderDialog.vue",
-    "apps/web/src/components/settings/panels/mediaModel/addCustomProviderDialog.vue",
-    "packages/providerWeb/providerEditor.vue"
-  ],
-  "模型列表": [
-    "apps/web/src/components/settings/panels/languageModel/addProviderDialog.vue",
-    "apps/web/src/components/settings/panels/languageModel/addCustomProviderDialog.vue",
-    "apps/web/src/components/settings/panels/mediaModel/addCustomProviderDialog.vue",
-    "apps/web/src/components/settings/panels/account/modelCatalog.vue",
-    "apps/web/src/components/settings/panels/account/index.vue"
-  ],
-  "正在获取…": [
-    "apps/web/src/components/settings/panels/languageModel/addProviderDialog.vue",
-    "apps/web/src/components/settings/panels/languageModel/addCustomProviderDialog.vue",
-    "apps/web/src/components/settings/panels/mediaModel/addCustomProviderDialog.vue"
-  ],
-  "未获取到模型": [
-    "apps/web/src/components/settings/panels/languageModel/addProviderDialog.vue"
-  ],
-  "填写 API Key 后自动获取模型列表": [
-    "apps/web/src/components/settings/panels/languageModel/addProviderDialog.vue"
-  ],
-  "模型 ID": [
-    "apps/web/src/components/settings/panels/languageModel/addProviderDialog.vue",
-    "apps/web/src/components/settings/panels/languageModel/addCustomProviderDialog.vue",
-    "apps/web/src/components/settings/panels/mediaModel/providerAgentDialog.vue",
-    "apps/web/src/components/settings/panels/mediaModel/addCustomProviderDialog.vue",
-    "packages/providerWeb/providerEditor.vue",
-    "packages/providerWeb/modelEditorDialog.vue"
-  ],
-  "显示名称": [
-    "apps/web/src/components/settings/panels/languageModel/addProviderDialog.vue",
-    "apps/web/src/components/settings/panels/languageModel/addCustomProviderDialog.vue",
-    "apps/web/src/components/settings/panels/mediaModel/addCustomProviderDialog.vue",
-    "packages/providerWeb/providerEditor.vue",
-    "packages/providerWeb/modelEditorDialog.vue"
-  ],
-  "获取模型列表失败": [
-    "apps/web/src/components/settings/panels/languageModel/addProviderDialog.vue",
-    "apps/web/src/components/settings/panels/languageModel/addCustomProviderDialog.vue",
-    "apps/web/src/components/settings/panels/account/modelCatalog.vue"
-  ],
-  "获取模型列表失败，请检查 API Key 后重试": [
-    "apps/web/src/components/settings/panels/languageModel/addProviderDialog.vue"
-  ],
-  "请填写 API Key": [
-    "apps/web/src/components/settings/panels/languageModel/addProviderDialog.vue",
-    "apps/web/src/components/settings/panels/mediaModel/addCustomProviderDialog.vue"
-  ],
-  "已保存的供应商配置格式不正确": [
-    "apps/web/src/components/settings/panels/languageModel/addProviderDialog.vue",
-    "apps/web/src/components/settings/panels/languageModel/addCustomProviderDialog.vue"
-  ],
-  "此供应商已添加，请在供应商列表中编辑": [
-    "apps/web/src/components/settings/panels/languageModel/addProviderDialog.vue"
-  ],
-  "可升级至 v{0}": [
-    "apps/web/src/components/settings/panels/languageModel/index.vue",
-    "apps/web/src/components/settings/panels/mediaModel/index.vue"
-  ],
-  "升级会用新版替换此供应商的地址、请求头和模型列表，API Key 保留。确定升级？": [
-    "apps/web/src/components/settings/panels/languageModel/index.vue"
-  ],
-  "升级": [
+  "{0} 个模型": [
     "apps/web/src/components/settings/panels/languageModel/index.vue",
     "apps/web/src/components/settings/panels/mediaModel/index.vue"
   ],
@@ -4419,20 +4395,6 @@
   "配置格式错误": [
     "apps/web/src/components/settings/panels/languageModel/index.vue"
   ],
-  "供应商已不存在": [
-    "apps/web/src/components/settings/panels/languageModel/index.vue",
-    "apps/web/src/components/settings/panels/languageModel/addCustomProviderDialog.vue",
-    "apps/web/src/components/settings/panels/mediaModel/editProviderDialog.vue"
-  ],
-  "{0}已更新": [
-    "apps/web/src/components/settings/panels/languageModel/index.vue",
-    "apps/web/src/components/settings/panels/mediaModel/index.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
-  ],
-  "升级失败，请重试": [
-    "apps/web/src/components/settings/panels/languageModel/index.vue",
-    "apps/web/src/components/settings/panels/mediaModel/index.vue"
-  ],
   "删除失败，请重试": [
     "apps/web/src/components/settings/panels/languageModel/index.vue",
     "apps/web/src/components/settings/panels/mediaModel/index.vue"
@@ -4441,27 +4403,17 @@
     "apps/web/src/components/settings/panels/languageModel/addCustomProviderDialog.vue",
     "packages/providerWeb/providerEditor.vue"
   ],
-  "内置供应商": [
+  "连接配置": [
     "apps/web/src/components/settings/panels/languageModel/addCustomProviderDialog.vue",
-    "apps/web/src/components/settings/panels/mediaModel/addCustomProviderDialog.vue",
-    "packages/providerWeb/providerEditor.vue"
-  ],
-  "自定义供应商": [
-    "apps/web/src/components/settings/panels/languageModel/addCustomProviderDialog.vue",
-    "apps/web/src/components/settings/panels/mediaModel/addCustomProviderDialog.vue"
-  ],
-  "选择厂商": [
-    "apps/web/src/components/settings/panels/languageModel/addCustomProviderDialog.vue",
-    "apps/web/src/components/settings/panels/mediaModel/addCustomProviderDialog.vue"
-  ],
-  "暂无供应商": [
-    "apps/web/src/components/settings/panels/languageModel/addCustomProviderDialog.vue",
-    "apps/web/src/components/settings/panels/mediaModel/addCustomProviderDialog.vue",
-    "packages/multiTenant/adminWeb/pages/providers.vue",
     "packages/providerWeb/providerEditor.vue"
   ],
   "例如 myProvider": [
     "apps/web/src/components/settings/panels/languageModel/addCustomProviderDialog.vue"
+  ],
+  "显示名称": [
+    "apps/web/src/components/settings/panels/languageModel/addCustomProviderDialog.vue",
+    "packages/providerWeb/providerEditor.vue",
+    "packages/providerWeb/modelEditorDialog.vue"
   ],
   "供应商的显示名称": [
     "apps/web/src/components/settings/panels/languageModel/addCustomProviderDialog.vue"
@@ -4497,8 +4449,17 @@
   "添加请求头": [
     "apps/web/src/components/settings/panels/languageModel/addCustomProviderDialog.vue"
   ],
+  "模型列表": [
+    "apps/web/src/components/settings/panels/languageModel/addCustomProviderDialog.vue"
+  ],
   "获取模型列表": [
     "apps/web/src/components/settings/panels/languageModel/addCustomProviderDialog.vue"
+  ],
+  "模型 ID": [
+    "apps/web/src/components/settings/panels/languageModel/addCustomProviderDialog.vue",
+    "apps/web/src/components/settings/panels/mediaModel/providerAgentDialog.vue",
+    "packages/providerWeb/providerEditor.vue",
+    "packages/providerWeb/modelEditorDialog.vue"
   ],
   "模型显示名称": [
     "apps/web/src/components/settings/panels/languageModel/addCustomProviderDialog.vue",
@@ -4515,8 +4476,7 @@
     "packages/providerWeb/providerEditor.vue"
   ],
   "未设置": [
-    "apps/web/src/components/settings/panels/languageModel/addCustomProviderDialog.vue",
-    "apps/web/src/components/settings/panels/account/subAccounts.vue"
+    "apps/web/src/components/settings/panels/languageModel/addCustomProviderDialog.vue"
   ],
   "最大输出 token": [
     "apps/web/src/components/settings/panels/languageModel/addCustomProviderDialog.vue"
@@ -4599,10 +4559,10 @@
   "请求头值不能包含控制字符、换行或非 Latin1 字符": [
     "apps/web/src/components/settings/panels/languageModel/addCustomProviderDialog.vue"
   ],
-  "获取模型列表失败，请检查连接配置": [
+  "获取模型列表失败": [
     "apps/web/src/components/settings/panels/languageModel/addCustomProviderDialog.vue"
   ],
-  "toonflow 为账号供应商保留 ID，请使用其他 ID": [
+  "获取模型列表失败，请检查连接配置": [
     "apps/web/src/components/settings/panels/languageModel/addCustomProviderDialog.vue"
   ],
   "模型 ID 不能为空或重复": [
@@ -4617,8 +4577,15 @@
   "{0} 的思考档位接口值不能为空，只有 off 可以留空": [
     "apps/web/src/components/settings/panels/languageModel/addCustomProviderDialog.vue"
   ],
+  "已保存的供应商配置格式不正确": [
+    "apps/web/src/components/settings/panels/languageModel/addCustomProviderDialog.vue"
+  ],
   "Provider ID 已存在": [
     "apps/web/src/components/settings/panels/languageModel/addCustomProviderDialog.vue"
+  ],
+  "供应商已不存在": [
+    "apps/web/src/components/settings/panels/languageModel/addCustomProviderDialog.vue",
+    "apps/web/src/components/settings/panels/mediaModel/editProviderDialog.vue"
   ],
   "Code2Verse Studio 说明": [
     "apps/web/src/components/settings/panels/personalization/index.vue"
@@ -4657,6 +4624,9 @@
     "apps/web/src/components/settings/panels/personalization/index.vue"
   ],
   "查看本地记忆": [
+    "apps/web/src/components/settings/panels/personalization/index.vue"
+  ],
+  "查看": [
     "apps/web/src/components/settings/panels/personalization/index.vue"
   ],
   "Code2Verse Studio 记忆": [
@@ -4791,6 +4761,11 @@
     "apps/web/src/components/settings/panels/mediaModel/editProviderDialog.vue",
     "packages/providerWeb/modelEditorDialog.vue"
   ],
+  "读取供应商代码失败": [
+    "apps/web/src/components/settings/panels/mediaModel/editProviderDialog.vue",
+    "apps/web/src/components/settings/panels/mediaModel/addCustomProviderDialog.vue",
+    "packages/providerWeb/providerEditor.vue"
+  ],
   "供应商代码已更新，请重新打开编辑窗口后测试": [
     "apps/web/src/components/settings/panels/mediaModel/editProviderDialog.vue"
   ],
@@ -4803,8 +4778,7 @@
     "packages/providerWeb/modelEditorDialog.vue"
   ],
   "API Key 过长": [
-    "apps/web/src/components/settings/panels/mediaModel/editProviderDialog.vue",
-    "apps/web/src/components/settings/panels/mediaModel/addCustomProviderDialog.vue"
+    "apps/web/src/components/settings/panels/mediaModel/editProviderDialog.vue"
   ],
   "请填写第 {0} 个模型的 ID 和显示名称": [
     "apps/web/src/components/settings/panels/mediaModel/editProviderDialog.vue"
@@ -4825,8 +4799,7 @@
     "apps/web/src/components/settings/panels/mediaModel/editProviderDialog.vue"
   ],
   "费用提醒": [
-    "apps/web/src/components/settings/panels/mediaModel/providerCostSettings.vue",
-    "apps/web/src/components/updateBox/updateNotes.ts"
+    "apps/web/src/components/settings/panels/mediaModel/providerCostSettings.vue"
   ],
   "{0} 费用提醒": [
     "apps/web/src/components/settings/panels/mediaModel/providerCostSettings.vue",
@@ -4978,8 +4951,7 @@
     "apps/web/src/components/settings/panels/mediaModel/providerTestPanel.vue"
   ],
   "参考图": [
-    "apps/web/src/components/settings/panels/mediaModel/providerTestPanel.vue",
-    "apps/web/src/components/updateBox/updateNotes.ts"
+    "apps/web/src/components/settings/panels/mediaModel/providerTestPanel.vue"
   ],
   "首帧": [
     "apps/web/src/components/settings/panels/mediaModel/providerTestPanel.vue"
@@ -5052,7 +5024,6 @@
   ],
   "成功": [
     "apps/web/src/components/settings/panels/mediaModel/providerTestPanel.vue",
-    "apps/web/src/components/settings/panels/account/wallet.vue",
     "apps/server/src/lib/responseFormat.ts",
     "apps/server/src/utils/c2d/index.ts"
   ],
@@ -5095,9 +5066,6 @@
   ],
   "运行连接已中断，请重试": [
     "apps/web/src/components/settings/panels/mediaModel/providerTestPanel.vue"
-  ],
-  "升级会用新版代码覆盖此供应商，自行修改的代码和模型不会保留，连接配置保留。确定升级？": [
-    "apps/web/src/components/settings/panels/mediaModel/index.vue"
   ],
   "获取模型": [
     "apps/web/src/components/settings/panels/mediaModel/index.vue"
@@ -5142,7 +5110,6 @@
   "选择文件": [
     "apps/web/src/components/settings/panels/mediaModel/addCustomProviderDialog.vue",
     "apps/web/src/components/settings/panels/pluginMarket/mcpImportForm.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/uploadPluginDialog.vue",
     "apps/web/src/components/settings/panels/developer/providerDebugDialog.vue",
     "packages/providerWeb/providerEditor.vue"
   ],
@@ -5215,10 +5182,10 @@
   "通过链接获取": [
     "apps/web/src/components/settings/panels/mediaModel/addCustomProviderDialog.vue"
   ],
-  "未安装网页浏览器工具，请在「插件市场」的「工具」中安装": [
+  "未安装网页浏览器工具，请在「插件管理」的「工具」中安装": [
     "apps/web/src/components/settings/panels/mediaModel/addCustomProviderDialog.vue"
   ],
-  "网页浏览器工具已停用，请在「插件市场」的「工具」中启用": [
+  "网页浏览器工具已停用，请在「插件管理」的「工具」中启用": [
     "apps/web/src/components/settings/panels/mediaModel/addCustomProviderDialog.vue"
   ],
   "浏览器工具加载失败：{0}": [
@@ -5239,9 +5206,6 @@
   "添加失败，请重试": [
     "apps/web/src/components/settings/panels/mediaModel/addCustomProviderDialog.vue"
   ],
-  "供应商已添加，连接配置未保存：{0}。填写内容已保留，请重试。": [
-    "apps/web/src/components/settings/panels/mediaModel/addCustomProviderDialog.vue"
-  ],
   "提示词已复制，发给其他 AI 后跟着回答问题即可": [
     "apps/web/src/components/settings/panels/mediaModel/addCustomProviderDialog.vue"
   ],
@@ -5250,7 +5214,6 @@
   ],
   "启用": [
     "apps/web/src/components/settings/panels/mediaModel/providerCostFields.vue",
-    "apps/web/src/components/settings/panels/account/subAccounts.vue",
     "packages/multiTenant/adminWeb/pages/models.vue",
     "packages/multiTenant/adminWeb/pages/users.vue"
   ],
@@ -5282,7 +5245,6 @@
   ],
   "语言": [
     "apps/web/src/components/settings/panels/general/ui.vue",
-    "apps/web/src/components/updateBox/updateNotes.ts",
     "apps/web/src/components/languageSelect.vue"
   ],
   "界面语言立即生效，默认跟随电脑语言。": [
@@ -5292,8 +5254,7 @@
     "apps/web/src/components/settings/panels/general/ui.vue"
   ],
   "画布布局模式": [
-    "apps/web/src/components/settings/panels/general/ui.vue",
-    "apps/web/src/components/updateBox/updateNotes.ts"
+    "apps/web/src/components/settings/panels/general/ui.vue"
   ],
   "主题颜色": [
     "apps/web/src/components/settings/panels/general/ui.vue"
@@ -5427,8 +5388,7 @@
     "apps/web/src/components/settings/panels/general/extensionAssociationsDialog.vue"
   ],
   "完成": [
-    "apps/web/src/components/settings/panels/general/extensionAssociationsDialog.vue",
-    "apps/web/src/components/updateBox/index.vue"
+    "apps/web/src/components/settings/panels/general/extensionAssociationsDialog.vue"
   ],
   "读取文件扩展失败": [
     "apps/web/src/components/settings/panels/general/extensionAssociationsDialog.vue"
@@ -5607,15 +5567,13 @@
     "apps/web/src/components/settings/panels/general/nodeMenuSettings.vue"
   ],
   "选择{0}": [
-    "apps/web/src/components/settings/panels/general/nodeMenuSettings.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/uploadPluginDialog.vue"
+    "apps/web/src/components/settings/panels/general/nodeMenuSettings.vue"
   ],
   "已停用": [
     "apps/web/src/components/settings/panels/general/nodeMenuSettings.vue"
   ],
   "停用": [
-    "apps/web/src/components/settings/panels/general/nodeMenuSettings.vue",
-    "apps/web/src/components/settings/panels/account/subAccounts.vue"
+    "apps/web/src/components/settings/panels/general/nodeMenuSettings.vue"
   ],
   "上移": [
     "apps/web/src/components/settings/panels/general/nodeMenuSettings.vue"
@@ -5642,12 +5600,10 @@
     "apps/web/src/components/settings/panels/general/nodeMenuSettings.vue"
   ],
   "显示": [
-    "apps/web/src/components/settings/panels/general/nodeMenuSettings.vue",
-    "apps/web/src/components/settings/panels/account/subAccounts.vue"
+    "apps/web/src/components/settings/panels/general/nodeMenuSettings.vue"
   ],
   "隐藏": [
-    "apps/web/src/components/settings/panels/general/nodeMenuSettings.vue",
-    "apps/web/src/components/settings/panels/account/subAccounts.vue"
+    "apps/web/src/components/settings/panels/general/nodeMenuSettings.vue"
   ],
   "移除{0}菜单": [
     "apps/web/src/components/settings/panels/general/nodeMenuSettings.vue"
@@ -5845,7 +5801,6 @@
   "本地模型": [
     "apps/web/src/components/settings/panels/pluginMarket/localModels.vue",
     "apps/web/src/components/settings/panels/pluginMarket/index.vue",
-    "apps/web/src/components/updateBox/updateNotes.ts",
     "apps/server/src/utils/localModel/index.ts"
   ],
   "按需下载或导入，在本机处理图片、视频和音频。": [
@@ -5896,6 +5851,11 @@
     "apps/web/src/components/settings/panels/pluginMarket/localModels.vue",
     "apps/web/src/components/settings/panels/pluginMarket/modelInstallDialog.vue"
   ],
+  "正在下载": [
+    "apps/web/src/components/settings/panels/pluginMarket/localModels.vue",
+    "apps/web/src/components/settings/panels/pluginMarket/ffmpeg.vue",
+    "apps/web/src/components/settings/panels/pluginMarket/modelInstallation.ts"
+  ],
   "重新安装": [
     "apps/web/src/components/settings/panels/pluginMarket/localModels.vue",
     "apps/web/src/components/settings/panels/pluginMarket/ffmpeg.vue"
@@ -5934,8 +5894,7 @@
     "apps/web/src/components/settings/panels/pluginMarket/mcpImportForm.vue"
   ],
   "文件读取已取消": [
-    "apps/web/src/components/settings/panels/pluginMarket/mcpImportForm.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/uploadPluginDialog.vue"
+    "apps/web/src/components/settings/panels/pluginMarket/mcpImportForm.vue"
   ],
   "读取 DXT 包失败": [
     "apps/web/src/components/settings/panels/pluginMarket/mcpImportForm.vue"
@@ -5949,13 +5908,6 @@
   ],
   "导入 MCP 失败": [
     "apps/web/src/components/settings/panels/pluginMarket/mcpImportForm.vue"
-  ],
-  "账号已变更，请确认登录账号后重新提交": [
-    "apps/web/src/components/settings/panels/pluginMarket/marketUpload.ts"
-  ],
-  "检查插件市场状态失败，请重试": [
-    "apps/web/src/components/settings/panels/pluginMarket/marketUpload.ts",
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
   ],
   "连接本地或远程 MCP 服务，供 Agent 调用工具。": [
     "apps/web/src/components/settings/panels/pluginMarket/mcpServers.vue"
@@ -6264,9 +6216,6 @@
   "· 组件 {0}/2": [
     "apps/web/src/components/settings/panels/pluginMarket/ffmpeg.vue"
   ],
-  "运行方式": [
-    "apps/web/src/components/settings/panels/pluginMarket/ffmpeg.vue"
-  ],
   "FFmpeg 运行方式": [
     "apps/web/src/components/settings/panels/pluginMarket/ffmpeg.vue"
   ],
@@ -6308,8 +6257,7 @@
   ],
   "正在校验": [
     "apps/web/src/components/settings/panels/pluginMarket/ffmpeg.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/modelInstallation.ts",
-    "apps/web/src/components/settings/panels/about/index.vue"
+    "apps/web/src/components/settings/panels/pluginMarket/modelInstallation.ts"
   ],
   "正在安装": [
     "apps/web/src/components/settings/panels/pluginMarket/ffmpeg.vue",
@@ -6391,6 +6339,10 @@
   "选择允许团队操作的工作区": [
     "apps/web/src/components/settings/panels/pluginMarket/a2aSettingsDialog.vue"
   ],
+  "文本模型": [
+    "apps/web/src/components/settings/panels/pluginMarket/a2aSettingsDialog.vue",
+    "apps/web/src/components/settings/index.vue"
+  ],
   "访问令牌": [
     "apps/web/src/components/settings/panels/pluginMarket/a2aSettingsDialog.vue"
   ],
@@ -6415,119 +6367,31 @@
   "插件列表": [
     "apps/web/src/components/settings/panels/pluginMarket/index.vue"
   ],
-  "网页版市场": [
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
-  ],
-  "开发者文档": [
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
-  ],
   "搜索插件": [
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
-  ],
-  "上传插件到市场": [
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/uploadPluginDialog.vue"
-  ],
-  "请先在账号与余额中登录": [
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
-  ],
-  "上传插件": [
     "apps/web/src/components/settings/panels/pluginMarket/index.vue"
   ],
   "安装本地插件": [
     "apps/web/src/components/settings/panels/pluginMarket/index.vue"
   ],
   "插件类型": [
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/uploadPluginDialog.vue"
+    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
   ],
   "测试阶段，暂未开放": [
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
-  ],
-  "我的插件": [
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
-  ],
-  "收藏": [
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
-  ],
-  "我的": [
     "apps/web/src/components/settings/panels/pluginMarket/index.vue"
   ],
   "隐藏内置插件": [
     "apps/web/src/components/settings/panels/pluginMarket/index.vue"
   ],
-  "重新检查": [
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
-  ],
-  "正在检查插件是否已在市场中…": [
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
-  ],
-  "请先在账号与余额中登录 Toonflow 账号，再浏览和收藏插件。": [
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
-  ],
   "{0}列表": [
     "apps/web/src/components/settings/panels/pluginMarket/index.vue"
   ],
-  "{0} 插件封面": [
+  "{0} 的仓库链接": [
     "apps/web/src/components/settings/panels/pluginMarket/index.vue"
   ],
-  "{0} 的 GitHub": [
+  "仓库链接": [
     "apps/web/src/components/settings/panels/pluginMarket/index.vue"
   ],
   "内置": [
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
-  ],
-  "已发布": [
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
-  ],
-  "审核未通过": [
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
-  ],
-  "待审核": [
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
-  ],
-  "审核意见": [
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
-  ],
-  "查看 {0} 的详情": [
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue",
-    "apps/web/src/components/settings/panels/account/modelCatalog.vue"
-  ],
-  "查看详情": [
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue",
-    "apps/web/src/components/settings/panels/account/modelCatalog.vue"
-  ],
-  "更新版本": [
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
-  ],
-  "修改后重新提交": [
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
-  ],
-  "等待审核": [
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
-  ],
-  "已固定为 C2D 修改版": [
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
-  ],
-  "暂不支持安装": [
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
-  ],
-  "取消收藏": [
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
-  ],
-  "添加收藏": [
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
-  ],
-  "确定从市场删除“{0}”吗？": [
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
-  ],
-  "从市场删除 {0}": [
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
-  ],
-  "上传 {0} 到市场": [
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
-  ],
-  "上传到市场": [
     "apps/web/src/components/settings/panels/pluginMarket/index.vue"
   ],
   "导出分享 {0}": [
@@ -6564,37 +6428,10 @@
   "暂无符合条件的已安装插件": [
     "apps/web/src/components/settings/panels/pluginMarket/index.vue"
   ],
-  "暂无符合条件的收藏插件": [
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
-  ],
-  "暂无符合条件的已上传插件": [
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
-  ],
-  "未找到相关插件": [
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
-  ],
   "插件详情": [
     "apps/web/src/components/settings/panels/pluginMarket/index.vue"
   ],
-  "效果演示": [
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
-  ],
-  "演示视频加载失败，请重试": [
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
-  ],
-  "{0} 效果演示": [
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
-  ],
-  "插件标签": [
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
-  ],
-  "发现插件": [
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
-  ],
   "MCP连接器": [
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
-  ],
-  "加载插件市场失败，请重试": [
     "apps/web/src/components/settings/panels/pluginMarket/index.vue"
   ],
   "{0}列表格式错误": [
@@ -6603,39 +6440,20 @@
   "加载{0}失败，请重新打开列表重试": [
     "apps/web/src/components/settings/panels/pluginMarket/index.vue"
   ],
-  "账号登录已失效，请到账号与余额重新登录": [
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
-  ],
   "Agent Card 地址已复制": [
     "apps/web/src/components/settings/panels/pluginMarket/index.vue"
   ],
   "Agent Card 地址": [
     "apps/web/src/components/settings/panels/pluginMarket/index.vue"
   ],
-  "收藏成功": [
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
-  ],
-  "已取消收藏": [
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
-  ],
-  "修改收藏失败，请重试": [
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
-  ],
-  "插件已从市场删除": [
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
-  ],
-  "删除插件失败，请重试": [
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
-  ],
-  "安装插件失败，请重试": [
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
-  ],
   "不支持这个安装文件。支持的格式：文件扩展 .ext.js；Agent .agent.zip；节点 .umd.js；工具 .tool.js；技能 .zip、.md、.tar、.tar.gz、.tgz。": [
     "apps/web/src/components/settings/panels/pluginMarket/index.vue"
   ],
   "Agent 功能处于测试阶段，暂未开放安装": [
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue",
-    "apps/server/src/lib/pluginMarket.ts"
+    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
+  ],
+  "安装插件失败，请重试": [
+    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
   ],
   "导出插件失败，请重试": [
     "apps/web/src/components/settings/panels/pluginMarket/index.vue"
@@ -6679,1034 +6497,11 @@
     "apps/web/src/components/settings/panels/pluginMarket/modelInstallation.ts",
     "apps/server/src/utils/localModel/index.ts"
   ],
-  "重新提交插件": [
-    "apps/web/src/components/settings/panels/pluginMarket/uploadPluginDialog.vue"
-  ],
-  "插件名称": [
-    "apps/web/src/components/settings/panels/pluginMarket/uploadPluginDialog.vue",
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "插件标识": [
-    "apps/web/src/components/settings/panels/pluginMarket/uploadPluginDialog.vue",
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "版本号": [
-    "apps/web/src/components/settings/panels/pluginMarket/uploadPluginDialog.vue",
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "例如 1.0.0": [
-    "apps/web/src/components/settings/panels/pluginMarket/uploadPluginDialog.vue"
-  ],
-  "描述": [
-    "apps/web/src/components/settings/panels/pluginMarket/uploadPluginDialog.vue"
-  ],
-  "插件文件": [
-    "apps/web/src/components/settings/panels/pluginMarket/uploadPluginDialog.vue"
-  ],
-  "重新选择文件": [
-    "apps/web/src/components/settings/panels/pluginMarket/uploadPluginDialog.vue"
-  ],
-  "读取已安装文件": [
-    "apps/web/src/components/settings/panels/pluginMarket/uploadPluginDialog.vue"
-  ],
-  "正在读取插件文件…": [
-    "apps/web/src/components/settings/panels/pluginMarket/uploadPluginDialog.vue"
-  ],
-  "{0} 文件，最大 {1} MB": [
-    "apps/web/src/components/settings/panels/pluginMarket/uploadPluginDialog.vue"
-  ],
-  "节点截图封面预览": [
-    "apps/web/src/components/settings/panels/pluginMarket/uploadPluginDialog.vue"
-  ],
-  "更换素材": [
-    "apps/web/src/components/settings/panels/pluginMarket/uploadPluginDialog.vue"
-  ],
-  "取消替换": [
-    "apps/web/src/components/settings/panels/pluginMarket/uploadPluginDialog.vue"
-  ],
-  "保留已上传的素材": [
-    "apps/web/src/components/settings/panels/pluginMarket/uploadPluginDialog.vue"
-  ],
-  "展示 Skill 的实际效果，支持 MP4、WebM，最大 100 MB": [
-    "apps/web/src/components/settings/panels/pluginMarket/uploadPluginDialog.vue"
-  ],
-  "展示节点界面或运行效果，支持 JPG、PNG、WebP，最大 10 MB": [
-    "apps/web/src/components/settings/panels/pluginMarket/uploadPluginDialog.vue"
-  ],
-  "重新读取": [
-    "apps/web/src/components/settings/panels/pluginMarket/uploadPluginDialog.vue",
-    "apps/web/src/components/settings/panels/multiTenant/index.vue"
-  ],
-  "重新提交审核": [
-    "apps/web/src/components/settings/panels/pluginMarket/uploadPluginDialog.vue"
-  ],
-  "上传并提交审核": [
-    "apps/web/src/components/settings/panels/pluginMarket/uploadPluginDialog.vue"
-  ],
-  "Skill 效果演示视频": [
-    "apps/web/src/components/settings/panels/pluginMarket/uploadPluginDialog.vue"
-  ],
-  "节点截图封面": [
-    "apps/web/src/components/settings/panels/pluginMarket/uploadPluginDialog.vue"
-  ],
-  "{0}不能超过 {1} 个字符": [
-    "apps/web/src/components/settings/panels/pluginMarket/uploadPluginDialog.vue"
-  ],
-  "读取插件文件失败": [
-    "apps/web/src/components/settings/panels/pluginMarket/uploadPluginDialog.vue"
-  ],
-  "插件文件名须为 1 至 255 个字符": [
-    "apps/web/src/components/settings/panels/pluginMarket/uploadPluginDialog.vue"
-  ],
-  "此类插件只支持 {0} 文件": [
-    "apps/web/src/components/settings/panels/pluginMarket/uploadPluginDialog.vue",
-    "apps/server/src/routes/channel/plugin/uploadPlugin.ts",
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "插件文件内容为空": [
-    "apps/web/src/components/settings/panels/pluginMarket/uploadPluginDialog.vue"
-  ],
-  "插件文件不能超过 {0} MB": [
-    "apps/web/src/components/settings/panels/pluginMarket/uploadPluginDialog.vue",
-    "apps/server/src/routes/channel/plugin/updatePlugin.ts",
-    "apps/server/src/routes/channel/plugin/uploadPlugin.ts"
-  ],
-  "重新提交成功，等待审核": [
-    "apps/web/src/components/settings/panels/pluginMarket/uploadPluginDialog.vue"
-  ],
-  "上传成功，等待审核": [
-    "apps/web/src/components/settings/panels/pluginMarket/uploadPluginDialog.vue"
-  ],
-  "重新提交插件失败": [
-    "apps/web/src/components/settings/panels/pluginMarket/uploadPluginDialog.vue"
-  ],
-  "上传插件失败": [
-    "apps/web/src/components/settings/panels/pluginMarket/uploadPluginDialog.vue"
-  ],
-  "请选择 MP4 或 WebM 视频": [
-    "apps/web/src/components/settings/panels/pluginMarket/uploadPluginDialog.vue"
-  ],
-  "请选择 JPG、PNG 或 WebP 截图": [
-    "apps/web/src/components/settings/panels/pluginMarket/uploadPluginDialog.vue"
-  ],
-  "素材不能为空、不能超过 {0} MB，文件名不能超过 255 个字符": [
-    "apps/web/src/components/settings/panels/pluginMarket/uploadPluginDialog.vue"
-  ],
-  "版本更新": [
+  "开源许可说明": [
     "apps/web/src/components/settings/panels/about/index.vue"
   ],
-  "前往 GitHub 更新": [
+  "基于开源项目 Toonflow（MIT 许可）。": [
     "apps/web/src/components/settings/panels/about/index.vue"
-  ],
-  "更新源": [
-    "apps/web/src/components/settings/panels/about/index.vue"
-  ],
-  "官方源": [
-    "apps/web/src/components/settings/panels/about/index.vue"
-  ],
-  "自定义源": [
-    "apps/web/src/components/settings/panels/about/index.vue"
-  ],
-  "查看更新失败原因": [
-    "apps/web/src/components/settings/panels/about/index.vue"
-  ],
-  "更新已就绪": [
-    "apps/web/src/components/settings/panels/about/index.vue"
-  ],
-  "查看更新进度": [
-    "apps/web/src/components/settings/panels/about/index.vue"
-  ],
-  "检查更新": [
-    "apps/web/src/components/settings/panels/about/index.vue"
-  ],
-  "自动更新": [
-    "apps/web/src/components/settings/panels/about/index.vue"
-  ],
-  "构建标识": [
-    "apps/web/src/components/settings/panels/about/index.vue"
-  ],
-  "上次更新未成功": [
-    "apps/web/src/components/settings/panels/about/index.vue"
-  ],
-  "GitHub 仓库：HBAI-Ltd/Toonflow-app": [
-    "apps/web/src/components/settings/panels/about/index.vue"
-  ],
-  "GitHub 仓库": [
-    "apps/web/src/components/settings/panels/about/index.vue"
-  ],
-  "微信交流群": [
-    "apps/web/src/components/settings/panels/about/index.vue"
-  ],
-  "微信扫码加入交流群": [
-    "apps/web/src/components/settings/panels/about/index.vue"
-  ],
-  "展示二维码": [
-    "apps/web/src/components/settings/panels/about/index.vue"
-  ],
-  "Toonflow 交流群二维码": [
-    "apps/web/src/components/settings/panels/about/index.vue"
-  ],
-  "赞助商": [
-    "apps/web/src/components/settings/panels/about/index.vue"
-  ],
-  "排名不分先后": [
-    "apps/web/src/components/settings/panels/about/index.vue"
-  ],
-  "微信扫码洽谈商务合作": [
-    "apps/web/src/components/settings/panels/about/index.vue",
-    "apps/web/src/components/settings/panels/multiTenant/developmentNotice.vue"
-  ],
-  "成为赞助商": [
-    "apps/web/src/components/settings/panels/about/index.vue"
-  ],
-  "Toonflow 商务合作二维码": [
-    "apps/web/src/components/settings/panels/about/index.vue",
-    "apps/web/src/components/settings/panels/multiTenant/developmentNotice.vue"
-  ],
-  "查看 {0} 详情": [
-    "apps/web/src/components/settings/panels/about/index.vue"
-  ],
-  "正在解压并校验更新包": [
-    "apps/web/src/components/settings/panels/about/index.vue"
-  ],
-  "下载进度": [
-    "apps/web/src/components/settings/panels/about/index.vue"
-  ],
-  "当前版本": [
-    "apps/web/src/components/settings/panels/about/index.vue"
-  ],
-  "最新版本": [
-    "apps/web/src/components/settings/panels/about/index.vue"
-  ],
-  "这是同版本的小补丁更新，版本号保持不变。": [
-    "apps/web/src/components/settings/panels/about/index.vue"
-  ],
-  "重新读取状态": [
-    "apps/web/src/components/settings/panels/about/index.vue"
-  ],
-  "打开系统安装器": [
-    "apps/web/src/components/settings/panels/about/index.vue"
-  ],
-  "重启并更新": [
-    "apps/web/src/components/settings/panels/about/index.vue"
-  ],
-  "下载更新": [
-    "apps/web/src/components/settings/panels/about/index.vue"
-  ],
-  "更新未完成": [
-    "apps/web/src/components/settings/panels/about/index.vue"
-  ],
-  "正在检查更新": [
-    "apps/web/src/components/settings/panels/about/index.vue"
-  ],
-  "正在读取更新状态": [
-    "apps/web/src/components/settings/panels/about/index.vue"
-  ],
-  "正在准备更新": [
-    "apps/web/src/components/settings/panels/about/index.vue"
-  ],
-  "正在重启并更新": [
-    "apps/web/src/components/settings/panels/about/index.vue"
-  ],
-  "更新已准备完成": [
-    "apps/web/src/components/settings/panels/about/index.vue"
-  ],
-  "发现小补丁更新": [
-    "apps/web/src/components/settings/panels/about/index.vue"
-  ],
-  "暂无更新": [
-    "apps/web/src/components/settings/panels/about/index.vue"
-  ],
-  "正在获取最新版本信息…": [
-    "apps/web/src/components/settings/panels/about/index.vue"
-  ],
-  "正在确认客户端的更新状态，请稍候…": [
-    "apps/web/src/components/settings/panels/about/index.vue"
-  ],
-  "打开安装器后，请保存工作并退出 Toonflow。安装完成后重新打开应用。": [
-    "apps/web/src/components/settings/panels/about/index.vue"
-  ],
-  "客户端即将关闭，更新完成后会自动重新打开。": [
-    "apps/web/src/components/settings/panels/about/index.vue"
-  ],
-  "正在下载并校验更新包，可以关闭此弹窗继续使用。": [
-    "apps/web/src/components/settings/panels/about/index.vue"
-  ],
-  "点击“重启并更新”安装新版本，请先完成正在进行的任务。": [
-    "apps/web/src/components/settings/panels/about/index.vue"
-  ],
-  "当前已是最新版本 v{0}": [
-    "apps/web/src/components/settings/panels/about/index.vue"
-  ],
-  "下载完成后，可通过系统安装器更新。": [
-    "apps/web/src/components/settings/panels/about/index.vue"
-  ],
-  "有新的版本可用，下载完成后可重启更新。": [
-    "apps/web/src/components/settings/panels/about/index.vue"
-  ],
-  "当前客户端不支持应用内更新，请下载安装包。": [
-    "apps/web/src/components/settings/panels/about/index.vue",
-    "apps/server/src/utils/desktop/index.ts"
-  ],
-  "已打开系统安装器": [
-    "apps/web/src/components/settings/panels/about/index.vue"
-  ],
-  "开发版本不提供更新检查，请使用正式桌面客户端。": [
-    "apps/web/src/components/settings/panels/about/index.vue"
-  ],
-  "{0}s 后重试": [
-    "apps/web/src/components/settings/panels/account/smsCodeButton.vue"
-  ],
-  "获取验证码": [
-    "apps/web/src/components/settings/panels/account/smsCodeButton.vue",
-    "apps/web/src/components/settings/panels/account/index.vue"
-  ],
-  "人机验证码加载失败，请重试": [
-    "apps/web/src/components/settings/panels/account/smsCodeButton.vue"
-  ],
-  "人机验证失败，请重试": [
-    "apps/web/src/components/settings/panels/account/smsCodeButton.vue"
-  ],
-  "验证码已发送，请查收短信": [
-    "apps/web/src/components/settings/panels/account/smsCodeButton.vue"
-  ],
-  "发送短信验证码失败": [
-    "apps/web/src/components/settings/panels/account/smsCodeButton.vue"
-  ],
-  "模型分类": [
-    "apps/web/src/components/settings/panels/account/modelCatalog.vue"
-  ],
-  "搜索模型名称": [
-    "apps/web/src/components/settings/panels/account/modelCatalog.vue"
-  ],
-  "已下架": [
-    "apps/web/src/components/settings/panels/account/modelCatalog.vue"
-  ],
-  "外币标价，实际扣费按当天汇率计算（人民币结算）。": [
-    "apps/web/src/components/settings/panels/account/modelCatalog.vue"
-  ],
-  "输入价格": [
-    "apps/web/src/components/settings/panels/account/modelCatalog.vue"
-  ],
-  "输出价格": [
-    "apps/web/src/components/settings/panels/account/modelCatalog.vue"
-  ],
-  "固定价格": [
-    "apps/web/src/components/settings/panels/account/modelCatalog.vue"
-  ],
-  "以下时段均为北京时间，其他时间按空闲时段计费。": [
-    "apps/web/src/components/settings/panels/account/modelCatalog.vue"
-  ],
-  "输入 Token": [
-    "apps/web/src/components/settings/panels/account/modelCatalog.vue"
-  ],
-  "输出 Token": [
-    "apps/web/src/components/settings/panels/account/modelCatalog.vue"
-  ],
-  "缓存读取": [
-    "apps/web/src/components/settings/panels/account/modelCatalog.vue",
-    "packages/multiTenant/adminWeb/pages/prices.vue"
-  ],
-  "缓存写入": [
-    "apps/web/src/components/settings/panels/account/modelCatalog.vue",
-    "packages/multiTenant/adminWeb/pages/prices.vue"
-  ],
-  "周日": [
-    "apps/web/src/components/settings/panels/account/modelCatalog.vue"
-  ],
-  "周一": [
-    "apps/web/src/components/settings/panels/account/modelCatalog.vue"
-  ],
-  "周二": [
-    "apps/web/src/components/settings/panels/account/modelCatalog.vue"
-  ],
-  "周三": [
-    "apps/web/src/components/settings/panels/account/modelCatalog.vue"
-  ],
-  "周四": [
-    "apps/web/src/components/settings/panels/account/modelCatalog.vue"
-  ],
-  "周五": [
-    "apps/web/src/components/settings/panels/account/modelCatalog.vue"
-  ],
-  "周六": [
-    "apps/web/src/components/settings/panels/account/modelCatalog.vue"
-  ],
-  "高峰时段": [
-    "apps/web/src/components/settings/panels/account/modelCatalog.vue"
-  ],
-  "分时时段": [
-    "apps/web/src/components/settings/panels/account/modelCatalog.vue"
-  ],
-  "空闲时段": [
-    "apps/web/src/components/settings/panels/account/modelCatalog.vue"
-  ],
-  "/次": [
-    "apps/web/src/components/settings/panels/account/modelCatalog.vue"
-  ],
-  "账号登录已失效，请重新登录": [
-    "apps/web/src/components/settings/panels/account/modelCatalog.vue",
-    "apps/web/src/components/settings/panels/account/walletBonus.vue",
-    "apps/web/src/components/settings/panels/account/wallet.vue",
-    "apps/web/src/components/settings/panels/account/taskRecords.vue",
-    "apps/web/src/components/settings/panels/account/index.vue",
-    "apps/web/src/components/settings/panels/account/subAccounts.vue",
-    "packages/multiTenant/adminWeb/index.vue"
-  ],
-  "赠送金额": [
-    "apps/web/src/components/settings/panels/account/walletBonus.vue"
-  ],
-  "可用赠送金额": [
-    "apps/web/src/components/settings/panels/account/walletBonus.vue"
-  ],
-  "即将到期": [
-    "apps/web/src/components/settings/panels/account/walletBonus.vue"
-  ],
-  "赠送明细": [
-    "apps/web/src/components/settings/panels/account/walletBonus.vue"
-  ],
-  "赠送金额状态": [
-    "apps/web/src/components/settings/panels/account/walletBonus.vue"
-  ],
-  "来源 / 活动": [
-    "apps/web/src/components/settings/panels/account/walletBonus.vue"
-  ],
-  "剩余金额": [
-    "apps/web/src/components/settings/panels/account/walletBonus.vue"
-  ],
-  "已使用 / 已过期": [
-    "apps/web/src/components/settings/panels/account/walletBonus.vue"
-  ],
-  "创建 / 到期时间": [
-    "apps/web/src/components/settings/panels/account/walletBonus.vue"
-  ],
-  "可用": [
-    "apps/web/src/components/settings/panels/account/walletBonus.vue"
-  ],
-  "已用完": [
-    "apps/web/src/components/settings/panels/account/walletBonus.vue"
-  ],
-  "已过期": [
-    "apps/web/src/components/settings/panels/account/walletBonus.vue"
-  ],
-  "充值赠送": [
-    "apps/web/src/components/settings/panels/account/walletBonus.vue"
-  ],
-  "管理员赠送": [
-    "apps/web/src/components/settings/panels/account/walletBonus.vue"
-  ],
-  "赠送余额信息已过期，请刷新后重试": [
-    "apps/web/src/components/settings/panels/account/walletBonus.vue"
-  ],
-  "获取赠送明细失败": [
-    "apps/web/src/components/settings/panels/account/walletBonus.vue"
-  ],
-  "钱包": [
-    "apps/web/src/components/settings/panels/account/wallet.vue",
-    "apps/web/src/components/settings/panels/account/index.vue"
-  ],
-  "钱包余额": [
-    "apps/web/src/components/settings/panels/account/wallet.vue"
-  ],
-  "我的余额": [
-    "apps/web/src/components/settings/panels/account/wallet.vue"
-  ],
-  "充值记录": [
-    "apps/web/src/components/settings/panels/account/wallet.vue"
-  ],
-  "请输入兑换码": [
-    "apps/web/src/components/settings/panels/account/wallet.vue",
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "兑换码": [
-    "apps/web/src/components/settings/panels/account/wallet.vue"
-  ],
-  "兑换": [
-    "apps/web/src/components/settings/panels/account/wallet.vue"
-  ],
-  "选择充值套餐": [
-    "apps/web/src/components/settings/panels/account/wallet.vue"
-  ],
-  "充值套餐": [
-    "apps/web/src/components/settings/panels/account/wallet.vue"
-  ],
-  "到账": [
-    "apps/web/src/components/settings/panels/account/wallet.vue"
-  ],
-  "赠送": [
-    "apps/web/src/components/settings/panels/account/wallet.vue"
-  ],
-  "自定义金额": [
-    "apps/web/src/components/settings/panels/account/wallet.vue"
-  ],
-  "充值金额（元）": [
-    "apps/web/src/components/settings/panels/account/wallet.vue"
-  ],
-  "请输入充值金额": [
-    "apps/web/src/components/settings/panels/account/wallet.vue"
-  ],
-  "赠送细则": [
-    "apps/web/src/components/settings/panels/account/wallet.vue"
-  ],
-  "赠送方式": [
-    "apps/web/src/components/settings/panels/account/wallet.vue"
-  ],
-  "赠送比例": [
-    "apps/web/src/components/settings/panels/account/wallet.vue"
-  ],
-  "按本次支付金额匹配档位，整笔金额使用对应比例": [
-    "apps/web/src/components/settings/panels/account/wallet.vue"
-  ],
-  "赠送金有效期": [
-    "apps/web/src/components/settings/panels/account/wallet.vue"
-  ],
-  "活动开始": [
-    "apps/web/src/components/settings/panels/account/wallet.vue"
-  ],
-  "活动截止": [
-    "apps/web/src/components/settings/panels/account/wallet.vue"
-  ],
-  "阶梯赠送比例": [
-    "apps/web/src/components/settings/panels/account/wallet.vue"
-  ],
-  "本次支付金额": [
-    "apps/web/src/components/settings/panels/account/wallet.vue"
-  ],
-  "全部支付金额": [
-    "apps/web/src/components/settings/panels/account/wallet.vue"
-  ],
-  "不超过 {0}": [
-    "apps/web/src/components/settings/panels/account/wallet.vue"
-  ],
-  "超过 {0}": [
-    "apps/web/src/components/settings/panels/account/wallet.vue"
-  ],
-  "超过 {0}，不超过 {1}": [
-    "apps/web/src/components/settings/panels/account/wallet.vue"
-  ],
-  "当前档位": [
-    "apps/web/src/components/settings/panels/account/wallet.vue"
-  ],
-  "充值到账": [
-    "apps/web/src/components/settings/panels/account/wallet.vue"
-  ],
-  "本次赠送": [
-    "apps/web/src/components/settings/panels/account/wallet.vue"
-  ],
-  "合计到账": [
-    "apps/web/src/components/settings/panels/account/wallet.vue"
-  ],
-  "我已阅读并同意": [
-    "apps/web/src/components/settings/panels/account/wallet.vue"
-  ],
-  "充值协议暂不可用，请刷新后重试": [
-    "apps/web/src/components/settings/panels/account/wallet.vue"
-  ],
-  "支付方式": [
-    "apps/web/src/components/settings/panels/account/wallet.vue"
-  ],
-  "支付 {0}": [
-    "apps/web/src/components/settings/panels/account/wallet.vue"
-  ],
-  "生成支付订单": [
-    "apps/web/src/components/settings/panels/account/wallet.vue"
-  ],
-  "版本 {0} · 更新于 {1}": [
-    "apps/web/src/components/settings/panels/account/wallet.vue"
-  ],
-  "订单": [
-    "apps/web/src/components/settings/panels/account/wallet.vue"
-  ],
-  "类型 / 支付方式": [
-    "apps/web/src/components/settings/panels/account/wallet.vue"
-  ],
-  "支付 / 到账金额": [
-    "apps/web/src/components/settings/panels/account/wallet.vue"
-  ],
-  "赠送金额 / 有效期": [
-    "apps/web/src/components/settings/panels/account/wallet.vue"
-  ],
-  "状态": [
-    "apps/web/src/components/settings/panels/account/wallet.vue",
-    "apps/web/src/components/settings/panels/account/taskRecords.vue",
-    "apps/web/src/components/settings/panels/account/subAccounts.vue",
-    "packages/multiTenant/adminWeb/pages/models.vue",
-    "packages/multiTenant/adminWeb/pages/users.vue",
-    "packages/multiTenant/userWeb/account.vue"
-  ],
-  "创建 / 支付时间": [
-    "apps/web/src/components/settings/panels/account/wallet.vue"
-  ],
-  "充值支付": [
-    "apps/web/src/components/settings/panels/account/wallet.vue"
-  ],
-  "赠送活动": [
-    "apps/web/src/components/settings/panels/account/wallet.vue"
-  ],
-  "微信支付二维码": [
-    "apps/web/src/components/settings/panels/account/wallet.vue"
-  ],
-  "请使用微信扫描二维码支付": [
-    "apps/web/src/components/settings/panels/account/wallet.vue"
-  ],
-  "二维码图片加载失败，请打开付款页面查看": [
-    "apps/web/src/components/settings/panels/account/wallet.vue"
-  ],
-  "打开付款页面": [
-    "apps/web/src/components/settings/panels/account/wallet.vue"
-  ],
-  "前往支付宝付款": [
-    "apps/web/src/components/settings/panels/account/wallet.vue"
-  ],
-  "订单号：{0}": [
-    "apps/web/src/components/settings/panels/account/wallet.vue"
-  ],
-  "已完成支付，刷新": [
-    "apps/web/src/components/settings/panels/account/wallet.vue"
-  ],
-  "微信支付": [
-    "apps/web/src/components/settings/panels/account/wallet.vue"
-  ],
-  "支付宝": [
-    "apps/web/src/components/settings/panels/account/wallet.vue"
-  ],
-  "到账后 {0} 天有效": [
-    "apps/web/src/components/settings/panels/account/wallet.vue"
-  ],
-  "有效期至 {0}": [
-    "apps/web/src/components/settings/panels/account/wallet.vue"
-  ],
-  "订单创建失败": [
-    "apps/web/src/components/settings/panels/account/wallet.vue"
-  ],
-  "订单生成": [
-    "apps/web/src/components/settings/panels/account/wallet.vue"
-  ],
-  "支付中": [
-    "apps/web/src/components/settings/panels/account/wallet.vue"
-  ],
-  "支付失败": [
-    "apps/web/src/components/settings/panels/account/wallet.vue"
-  ],
-  "已撤销": [
-    "apps/web/src/components/settings/panels/account/wallet.vue"
-  ],
-  "已退款": [
-    "apps/web/src/components/settings/panels/account/wallet.vue"
-  ],
-  "订单关闭": [
-    "apps/web/src/components/settings/panels/account/wallet.vue"
-  ],
-  "状态 {0}": [
-    "apps/web/src/components/settings/panels/account/wallet.vue",
-    "apps/web/src/components/settings/panels/account/taskRecords.vue",
-    "apps/web/src/components/settings/panels/account/subAccounts.vue"
-  ],
-  "消费充值": [
-    "apps/web/src/components/settings/panels/account/wallet.vue"
-  ],
-  "兑换码兑换": [
-    "apps/web/src/components/settings/panels/account/wallet.vue"
-  ],
-  "类型 {0}": [
-    "apps/web/src/components/settings/panels/account/wallet.vue"
-  ],
-  "充值活动信息已变化，请刷新后重试": [
-    "apps/web/src/components/settings/panels/account/wallet.vue"
-  ],
-  "获取充值信息失败": [
-    "apps/web/src/components/settings/panels/account/wallet.vue"
-  ],
-  "获取充值记录失败": [
-    "apps/web/src/components/settings/panels/account/wallet.vue"
-  ],
-  "兑换成功": [
-    "apps/web/src/components/settings/panels/account/wallet.vue"
-  ],
-  "兑换失败": [
-    "apps/web/src/components/settings/panels/account/wallet.vue"
-  ],
-  "充值协议已更新，请阅读后重新勾选": [
-    "apps/web/src/components/settings/panels/account/wallet.vue"
-  ],
-  "充值信息已更新，请确认金额和赠送规则后重新支付": [
-    "apps/web/src/components/settings/panels/account/wallet.vue"
-  ],
-  "支付订单的金额或赠送规则已变化，请刷新充值信息后重新确认": [
-    "apps/web/src/components/settings/panels/account/wallet.vue"
-  ],
-  "创建支付订单失败": [
-    "apps/web/src/components/settings/panels/account/wallet.vue"
-  ],
-  "当前订单{0}，正在等待支付结果": [
-    "apps/web/src/components/settings/panels/account/wallet.vue"
-  ],
-  "支付成功": [
-    "apps/web/src/components/settings/panels/account/wallet.vue"
-  ],
-  "查询支付结果失败": [
-    "apps/web/src/components/settings/panels/account/wallet.vue"
-  ],
-  "任务记录": [
-    "apps/web/src/components/settings/panels/account/taskRecords.vue",
-    "apps/web/src/components/settings/panels/account/index.vue"
-  ],
-  "搜索任务 ID": [
-    "apps/web/src/components/settings/panels/account/taskRecords.vue"
-  ],
-  "查询": [
-    "apps/web/src/components/settings/panels/account/taskRecords.vue",
-    "apps/web/src/components/settings/panels/account/subAccounts.vue",
-    "packages/multiTenant/adminWeb/pages/users.vue"
-  ],
-  "清除": [
-    "apps/web/src/components/settings/panels/account/taskRecords.vue",
-    "apps/web/src/components/settings/panels/account/subAccounts.vue"
-  ],
-  "消耗查询": [
-    "apps/web/src/components/settings/panels/account/taskRecords.vue"
-  ],
-  "任务": [
-    "apps/web/src/components/settings/panels/account/taskRecords.vue"
-  ],
-  "凭证名称 {0}": [
-    "apps/web/src/components/settings/panels/account/taskRecords.vue"
-  ],
-  "消费 / 耗时": [
-    "apps/web/src/components/settings/panels/account/taskRecords.vue"
-  ],
-  "创建 / 完成时间": [
-    "apps/web/src/components/settings/panels/account/taskRecords.vue"
-  ],
-  "详情": [
-    "apps/web/src/components/settings/panels/account/taskRecords.vue"
-  ],
-  "查看任务 {0} 的详情": [
-    "apps/web/src/components/settings/panels/account/taskRecords.vue"
-  ],
-  "任务详情": [
-    "apps/web/src/components/settings/panels/account/taskRecords.vue"
-  ],
-  "任务 ID": [
-    "apps/web/src/components/settings/panels/account/taskRecords.vue"
-  ],
-  "凭证名称": [
-    "apps/web/src/components/settings/panels/account/taskRecords.vue",
-    "apps/web/src/components/settings/panels/account/subAccounts.vue"
-  ],
-  "消费金额": [
-    "apps/web/src/components/settings/panels/account/taskRecords.vue",
-    "apps/web/src/components/settings/panels/account/index.vue"
-  ],
-  "耗时": [
-    "apps/web/src/components/settings/panels/account/taskRecords.vue"
-  ],
-  "创建时间": [
-    "apps/web/src/components/settings/panels/account/taskRecords.vue",
-    "packages/multiTenant/adminWeb/pages/users.vue"
-  ],
-  "完成时间": [
-    "apps/web/src/components/settings/panels/account/taskRecords.vue"
-  ],
-  "失败原因": [
-    "apps/web/src/components/settings/panels/account/taskRecords.vue"
-  ],
-  "结果数据": [
-    "apps/web/src/components/settings/panels/account/taskRecords.vue"
-  ],
-  "时间范围": [
-    "apps/web/src/components/settings/panels/account/taskRecords.vue"
-  ],
-  "开始时间": [
-    "apps/web/src/components/settings/panels/account/taskRecords.vue"
-  ],
-  "结束时间": [
-    "apps/web/src/components/settings/panels/account/taskRecords.vue"
-  ],
-  "至": [
-    "apps/web/src/components/settings/panels/account/taskRecords.vue"
-  ],
-  "凭证（选填）": [
-    "apps/web/src/components/settings/panels/account/taskRecords.vue"
-  ],
-  "输入凭证，留空查询全部": [
-    "apps/web/src/components/settings/panels/account/taskRecords.vue"
-  ],
-  "请求次数": [
-    "apps/web/src/components/settings/panels/account/taskRecords.vue"
-  ],
-  "结束时间不能早于开始时间": [
-    "apps/web/src/components/settings/panels/account/taskRecords.vue",
-    "apps/server/src/routes/channel/account/getPointsConsumption.ts"
-  ],
-  "获取任务记录失败": [
-    "apps/web/src/components/settings/panels/account/taskRecords.vue"
-  ],
-  "查询消耗失败": [
-    "apps/web/src/components/settings/panels/account/taskRecords.vue"
-  ],
-  "当前账户": [
-    "apps/web/src/components/settings/panels/account/index.vue"
-  ],
-  "Toonflow 账号": [
-    "apps/web/src/components/settings/panels/account/index.vue"
-  ],
-  "更多账号信息": [
-    "apps/web/src/components/settings/panels/account/index.vue"
-  ],
-  "账号页面": [
-    "apps/web/src/components/settings/panels/account/index.vue"
-  ],
-  "用量概览（今日）": [
-    "apps/web/src/components/settings/panels/account/index.vue"
-  ],
-  "API 请求次数": [
-    "apps/web/src/components/settings/panels/account/index.vue"
-  ],
-  "消费金额（CNY）": [
-    "apps/web/src/components/settings/panels/account/index.vue"
-  ],
-  "按模型统计消费金额": [
-    "apps/web/src/components/settings/panels/account/index.vue"
-  ],
-  "余额消耗趋势（最近14天）": [
-    "apps/web/src/components/settings/panels/account/index.vue"
-  ],
-  "最近14天的余额消耗趋势": [
-    "apps/web/src/components/settings/panels/account/index.vue"
-  ],
-  "登录与注册": [
-    "apps/web/src/components/settings/panels/account/index.vue",
-    "packages/multiTenant/adminWeb/pages/overview.vue"
-  ],
-  "登录后直接使用 Toonflow": [
-    "apps/web/src/components/settings/panels/account/index.vue"
-  ],
-  "登录或注册": [
-    "apps/web/src/components/settings/panels/account/index.vue"
-  ],
-  "手机号或邮箱": [
-    "apps/web/src/components/settings/panels/account/index.vue"
-  ],
-  "请输入手机号或邮箱": [
-    "apps/web/src/components/settings/panels/account/index.vue",
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "密码": [
-    "apps/web/src/components/settings/panels/account/index.vue",
-    "packages/multiTenant/adminWeb/pages/users.vue",
-    "packages/multiTenant/userWeb/index.vue"
-  ],
-  "请输入密码": [
-    "apps/web/src/components/settings/panels/account/index.vue",
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "图形验证码": [
-    "apps/web/src/components/settings/panels/account/index.vue"
-  ],
-  "请输入计算结果": [
-    "apps/web/src/components/settings/panels/account/index.vue"
-  ],
-  "刷新图形验证码": [
-    "apps/web/src/components/settings/panels/account/index.vue"
-  ],
-  "忘记密码": [
-    "apps/web/src/components/settings/panels/account/index.vue",
-    "apps/web/src/components/settings/panels/account/forgotPasswordDialog.vue"
-  ],
-  "手机号": [
-    "apps/web/src/components/settings/panels/account/index.vue",
-    "apps/web/src/components/settings/panels/account/forgotPasswordDialog.vue"
-  ],
-  "请输入手机号": [
-    "apps/web/src/components/settings/panels/account/index.vue",
-    "apps/web/src/components/settings/panels/account/forgotPasswordDialog.vue",
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "昵称": [
-    "apps/web/src/components/settings/panels/account/index.vue"
-  ],
-  "请输入昵称": [
-    "apps/web/src/components/settings/panels/account/index.vue",
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "确认密码": [
-    "apps/web/src/components/settings/panels/account/index.vue",
-    "apps/web/src/components/settings/panels/account/forgotPasswordDialog.vue",
-    "apps/web/src/components/settings/panels/multiTenant/index.vue",
-    "packages/multiTenant/adminWeb/pages/users.vue",
-    "packages/multiTenant/userWeb/index.vue"
-  ],
-  "两次输入的密码不一致": [
-    "apps/web/src/components/settings/panels/account/index.vue",
-    "apps/web/src/components/settings/panels/account/forgotPasswordDialog.vue",
-    "apps/web/src/components/settings/panels/multiTenant/index.vue",
-    "apps/server/src/routes/channel/user/forgotPassword.ts",
-    "apps/server/src/utils/channel/toonflow.ts",
-    "packages/multiTenant/adminWeb/pages/users.vue",
-    "packages/multiTenant/userWeb/index.vue"
-  ],
-  "请再次输入密码": [
-    "apps/web/src/components/settings/panels/account/index.vue"
-  ],
-  "短信验证码": [
-    "apps/web/src/components/settings/panels/account/index.vue",
-    "apps/web/src/components/settings/panels/account/forgotPasswordDialog.vue"
-  ],
-  "请输入短信验证码": [
-    "apps/web/src/components/settings/panels/account/index.vue",
-    "apps/web/src/components/settings/panels/account/forgotPasswordDialog.vue",
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "注册": [
-    "apps/web/src/components/settings/panels/account/index.vue",
-    "packages/multiTenant/userWeb/index.vue"
-  ],
-  "总览": [
-    "apps/web/src/components/settings/panels/account/index.vue",
-    "packages/multiTenant/adminWeb/pages/overview.vue",
-    "packages/multiTenant/adminWeb/index.vue"
-  ],
-  "凭证": [
-    "apps/web/src/components/settings/panels/account/index.vue",
-    "apps/web/src/components/settings/panels/account/subAccounts.vue"
-  ],
-  "加载用量失败，请刷新重试": [
-    "apps/web/src/components/settings/panels/account/index.vue"
-  ],
-  "获取图形验证码失败": [
-    "apps/web/src/components/settings/panels/account/index.vue"
-  ],
-  "登录成功": [
-    "apps/web/src/components/settings/panels/account/index.vue"
-  ],
-  "登录失败": [
-    "apps/web/src/components/settings/panels/account/index.vue",
-    "apps/desktop/src/index.ts",
-    "packages/multiTenant/adminWeb/index.vue"
-  ],
-  "注册成功，请登录": [
-    "apps/web/src/components/settings/panels/account/index.vue"
-  ],
-  "注册失败": [
-    "apps/web/src/components/settings/panels/account/index.vue"
-  ],
-  "正在加载图表…": [
-    "apps/web/src/components/settings/panels/account/accountChart.vue"
-  ],
-  "使用左右方向键查看每日金额，Home 和 End 跳转首尾日期，Escape 关闭提示。": [
-    "apps/web/src/components/settings/panels/account/accountChart.vue"
-  ],
-  "暂无消费数据": [
-    "apps/web/src/components/settings/panels/account/accountChart.vue"
-  ],
-  "新密码": [
-    "apps/web/src/components/settings/panels/account/forgotPasswordDialog.vue"
-  ],
-  "新密码至少 6 位": [
-    "apps/web/src/components/settings/panels/account/forgotPasswordDialog.vue",
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "请输入至少 6 位的新密码": [
-    "apps/web/src/components/settings/panels/account/forgotPasswordDialog.vue"
-  ],
-  "请再次输入新密码": [
-    "apps/web/src/components/settings/panels/account/forgotPasswordDialog.vue"
-  ],
-  "重置密码": [
-    "apps/web/src/components/settings/panels/account/forgotPasswordDialog.vue",
-    "packages/multiTenant/adminWeb/pages/users.vue"
-  ],
-  "密码重置成功，请重新登录": [
-    "apps/web/src/components/settings/panels/account/forgotPasswordDialog.vue"
-  ],
-  "重置密码失败": [
-    "apps/web/src/components/settings/panels/account/forgotPasswordDialog.vue"
-  ],
-  "搜索凭证": [
-    "apps/web/src/components/settings/panels/account/subAccounts.vue"
-  ],
-  "新增凭证": [
-    "apps/web/src/components/settings/panels/account/subAccounts.vue"
-  ],
-  "{0} {1} 的凭证": [
-    "apps/web/src/components/settings/panels/account/subAccounts.vue"
-  ],
-  "复制 {0} 的凭证": [
-    "apps/web/src/components/settings/panels/account/subAccounts.vue"
-  ],
-  "可用额度": [
-    "apps/web/src/components/settings/panels/account/subAccounts.vue"
-  ],
-  "不限额": [
-    "apps/web/src/components/settings/panels/account/subAccounts.vue"
-  ],
-  "有效期": [
-    "apps/web/src/components/settings/panels/account/subAccounts.vue"
-  ],
-  "删除凭证 {0}": [
-    "apps/web/src/components/settings/panels/account/subAccounts.vue"
-  ],
-  "请输入凭证名称": [
-    "apps/web/src/components/settings/panels/account/subAccounts.vue",
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "额度设置": [
-    "apps/web/src/components/settings/panels/account/subAccounts.vue"
-  ],
-  "可用额度（元）": [
-    "apps/web/src/components/settings/panels/account/subAccounts.vue"
-  ],
-  "请输入可用额度": [
-    "apps/web/src/components/settings/panels/account/subAccounts.vue"
-  ],
-  "有效期设置": [
-    "apps/web/src/components/settings/panels/account/subAccounts.vue"
-  ],
-  "到期时间": [
-    "apps/web/src/components/settings/panels/account/subAccounts.vue"
-  ],
-  "请选择到期时间": [
-    "apps/web/src/components/settings/panels/account/subAccounts.vue"
-  ],
-  "限额": [
-    "apps/web/src/components/settings/panels/account/subAccounts.vue"
-  ],
-  "永久有效": [
-    "apps/web/src/components/settings/panels/account/subAccounts.vue"
-  ],
-  "指定到期时间": [
-    "apps/web/src/components/settings/panels/account/subAccounts.vue"
-  ],
-  "请选择未来的到期时间": [
-    "apps/web/src/components/settings/panels/account/subAccounts.vue"
-  ],
-  "凭证已复制": [
-    "apps/web/src/components/settings/panels/account/subAccounts.vue"
-  ],
-  "复制凭证失败": [
-    "apps/web/src/components/settings/panels/account/subAccounts.vue"
-  ],
-  "获取凭证失败": [
-    "apps/web/src/components/settings/panels/account/subAccounts.vue"
-  ],
-  "凭证已创建": [
-    "apps/web/src/components/settings/panels/account/subAccounts.vue"
-  ],
-  "创建凭证失败": [
-    "apps/web/src/components/settings/panels/account/subAccounts.vue"
-  ],
-  "删除凭证“{0}”后，该凭证将无法继续使用。": [
-    "apps/web/src/components/settings/panels/account/subAccounts.vue"
-  ],
-  "删除凭证": [
-    "apps/web/src/components/settings/panels/account/subAccounts.vue"
-  ],
-  "凭证已删除": [
-    "apps/web/src/components/settings/panels/account/subAccounts.vue"
-  ],
-  "删除凭证失败": [
-    "apps/web/src/components/settings/panels/account/subAccounts.vue"
   ],
   "供应商开发工具": [
     "apps/web/src/components/settings/panels/developer/providerDebugDialog.vue",
@@ -7806,16 +6601,6 @@
   "重置并打开引导页": [
     "apps/web/src/components/settings/panels/developer/index.vue"
   ],
-  "更新说明": [
-    "apps/web/src/components/settings/panels/developer/index.vue",
-    "apps/web/src/components/updateBox/index.vue"
-  ],
-  "打开当前版本的更新说明弹窗。": [
-    "apps/web/src/components/settings/panels/developer/index.vue"
-  ],
-  "查看更新说明": [
-    "apps/web/src/components/settings/panels/developer/index.vue"
-  ],
   "授权读取本地供应商文件，调试生成接口与媒体结果。": [
     "apps/web/src/components/settings/panels/developer/index.vue"
   ],
@@ -7828,15 +6613,6 @@
   "编辑提示词": [
     "apps/web/src/components/settings/panels/developer/index.vue"
   ],
-  "自定义更新源": [
-    "apps/web/src/components/settings/panels/developer/index.vue"
-  ],
-  "填写更新清单和安装包所在的目录地址，保存后可在关于页选择。": [
-    "apps/web/src/components/settings/panels/developer/index.vue"
-  ],
-  "自定义更新源目录地址": [
-    "apps/web/src/components/settings/panels/developer/index.vue"
-  ],
   "手动安装插件": [
     "apps/web/src/components/settings/panels/developer/index.vue"
   ],
@@ -7846,7 +6622,7 @@
   "Agent（暂未开放）": [
     "apps/web/src/components/settings/panels/developer/index.vue"
   ],
-  "{0}支持本地文件或文件直链，安装后可在插件市场查看。": [
+  "{0}支持本地文件或文件直链，安装后可在插件管理查看。": [
     "apps/web/src/components/settings/panels/developer/index.vue"
   ],
   "选择本地{0}文件": [
@@ -7888,9 +6664,6 @@
   "{0} 的值": [
     "apps/web/src/components/settings/panels/developer/index.vue"
   ],
-  "未提供": [
-    "apps/web/src/components/settings/panels/developer/index.vue"
-  ],
   "确认进入开发者选项": [
     "apps/web/src/components/settings/panels/developer/index.vue"
   ],
@@ -7898,24 +6671,6 @@
     "apps/web/src/components/settings/panels/developer/index.vue"
   ],
   "确认并继续": [
-    "apps/web/src/components/settings/panels/developer/index.vue"
-  ],
-  "未能读取当前版本和构建代码，请重试。": [
-    "apps/web/src/components/settings/panels/developer/index.vue"
-  ],
-  "读取版本信息失败": [
-    "apps/web/src/components/settings/panels/developer/index.vue"
-  ],
-  "请输入有效的 HTTP(S) 目录地址": [
-    "apps/web/src/components/settings/panels/developer/index.vue"
-  ],
-  "请输入不含账号、查询参数或锚点的 HTTP(S) 目录地址": [
-    "apps/web/src/components/settings/panels/developer/index.vue"
-  ],
-  "自定义更新源已保存": [
-    "apps/web/src/components/settings/panels/developer/index.vue"
-  ],
-  "保存更新源失败": [
     "apps/web/src/components/settings/panels/developer/index.vue"
   ],
   "重置引导失败，请重试": [
@@ -7993,7 +6748,15 @@
     "apps/web/src/components/settings/panels/multiTenant/index.vue",
     "packages/multiTenant/adminWeb/index.vue"
   ],
+  "确认密码": [
+    "apps/web/src/components/settings/panels/multiTenant/index.vue",
+    "packages/multiTenant/adminWeb/pages/users.vue",
+    "packages/multiTenant/userWeb/index.vue"
+  ],
   "请在服务端本机设置超级管理员账号和密码": [
+    "apps/web/src/components/settings/panels/multiTenant/index.vue"
+  ],
+  "重新读取": [
     "apps/web/src/components/settings/panels/multiTenant/index.vue"
   ],
   "验证超级管理员": [
@@ -8021,18 +6784,14 @@
     "packages/multiTenant/adminWeb/index.vue",
     "packages/multiTenant/userWeb/index.vue"
   ],
+  "两次输入的密码不一致": [
+    "apps/web/src/components/settings/panels/multiTenant/index.vue",
+    "packages/multiTenant/adminWeb/pages/users.vue",
+    "packages/multiTenant/userWeb/index.vue"
+  ],
   "保存多租户设置失败": [
     "apps/web/src/components/settings/panels/multiTenant/index.vue",
     "packages/multiTenant/adminWeb/index.vue"
-  ],
-  "正在开发": [
-    "apps/web/src/components/settings/panels/multiTenant/developmentNotice.vue"
-  ],
-  "Toonflow 将在后续更新中推出多租户能力，敬请期待。": [
-    "apps/web/src/components/settings/panels/multiTenant/developmentNotice.vue"
-  ],
-  "接受定制化功能开发或私有化部署，欢迎联系我们洽谈需求。": [
-    "apps/web/src/components/settings/panels/multiTenant/developmentNotice.vue"
   ],
   "开启 MCP": [
     "apps/web/src/components/settings/panels/mcp/index.vue"
@@ -8112,19 +6871,17 @@
   "设置分类": [
     "apps/web/src/components/settings/index.vue"
   ],
-  "{0}，有新版本可用": [
-    "apps/web/src/components/settings/index.vue"
-  ],
   "通用设置": [
     "apps/web/src/components/settings/index.vue"
   ],
-  "插件市场": [
+  "媒体模型": [
+    "apps/web/src/components/settings/index.vue"
+  ],
+  "插件管理": [
     "apps/web/src/components/settings/index.vue",
-    "apps/web/src/components/updateBox/updateNotes.ts",
-    "apps/server/src/utils/mcp/tools.ts",
     "packages/multiTenant/adminWeb/pages/sourceMapping.vue"
   ],
-  "市场": [
+  "扩展": [
     "apps/web/src/components/settings/index.vue"
   ],
   "通讯": [
@@ -8136,650 +6893,8 @@
   "开发者选项": [
     "apps/web/src/components/settings/index.vue"
   ],
-  "多租户能力": [
-    "apps/web/src/components/settings/index.vue"
-  ],
   "关于": [
     "apps/web/src/components/settings/index.vue"
-  ],
-  "账号": [
-    "apps/web/src/components/settings/index.vue",
-    "packages/multiTenant/adminWeb/pages/users.vue",
-    "packages/multiTenant/userWeb/index.vue"
-  ],
-  "媒体工具": [
-    "apps/web/src/components/updateBox/releaseToolList.vue",
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "{0} 个入口": [
-    "apps/web/src/components/updateBox/releaseToolList.vue"
-  ],
-  "更新说明的展示记录保存失败，下次启动时可能再次显示。": [
-    "apps/web/src/components/updateBox/useUpdateBox.ts"
-  ],
-  "新增": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "媒体节点新增「更多」菜单": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "可按名称、分类或预设搜索工具。空图片、视频和音频节点可先选工具，再导入素材。": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "生成节点": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "图片、视频和音频生成后可直接从「更多」继续处理。处理进度显示在画布的新节点上，支持取消。": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "选择素材": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "需要添加素材的工具可从画布、素材库或本地文件选择。": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "图片转视频": [
-    "apps/web/src/components/updateBox/updateNotes.ts",
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts"
-  ],
-  "多张图片转视频可以跟随首图比例，最多支持 300 张，可添加一段配音或配乐。点击镜头切换预览，拖动调整顺序。": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "选项预览": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "动漫人物选区可在原图上点选部位，深度图可对照两种明暗。视频的裁剪比例、打码方式和淡入淡出方向可在画面上切换预览。": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "音频剪辑": [
-    "apps/web/src/components/updateBox/updateNotes.ts",
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts"
-  ],
-  "「拆分音频」可在波形上设置切点，各段可单独试听并输出为 WAV 节点。音效可先试听最多 8 秒。「拼接音频」可查看各音轨波形、试听和排序。": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "波形视频": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "音频可生成波形视频，可选背景图和波形颜色，播放时同步预览。": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "分离人声与伴奏": [
-    "apps/web/src/components/updateBox/updateNotes.ts",
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts"
-  ],
-  "分别输出人声和伴奏两条 WAV 音轨。": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "字幕": [
-    "apps/web/src/components/updateBox/updateNotes.ts",
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts"
-  ],
-  "视频可提取字幕为 VTT，音频可将语音转成 SRT。生成后可在文本节点编辑并按原格式下载。": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "在插件市场的「本地模型」切换下载线路、导入文件或查看安装进度。工具缺少模型时会提示安装。": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "可为每个媒体供应商单独设置。": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "视频片段重拍": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "片段重拍": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "视频和视频生成节点上方点「片段重拍」，会新建重拍节点。在轨道上拖动选取 4–30 秒的片段，可选多段，每段可单独播放、删除和填写提示词。": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "目前仅支持 Toonflow 官方 Seedance 2.5。": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "独立模式新增 5 条 Agent 命令": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "主对话输入 / 打开命令菜单。/plan 生成计划，可讨论、继续规划或批准执行。": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "/goal 分轮执行目标。可查看轮数和受阻原因，也可编辑、暂停或恢复。": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "/compact 手动压缩对话，可指定要保留的内容。": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "/timer 定时接续对话。/automations 支持单次、间隔、每日和每周任务。服务运行时执行，可查看记录、打开结果或重试。": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "在「通用设置」预览并选择 7 种布局。各布局的工具栏、搜索、缩放和 Agent 入口位置不同。": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "从素材库文件菜单插入，素材放在当前视口中央。": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "选区工具栏": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "框选多个节点后，可从选区工具栏直接删除所选节点。": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "空白画布": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "可直接新建白模预演节点。": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "可在后台操作同一项目的其他画布。各画布并行，同一画布内按顺序执行。": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "描述框可粘贴最多 4 张参考图，可只用图片生成场景。单张不超过 10 MB，合计不超过 20 MB。": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "客户端": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "客户端首页侧栏可直接打开「插件市场」。": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "Windows 和 macOS 支持暂停续传，也可拖入或选择本地文件离线安装。Linux DEB 下载运行时失败时显示下载地址和缓存命令。": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "优化": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "视频生成节点和供应商测试会按模型、时长与分辨率联动筛选比例。旧供应商未声明比例时保留原有五种选项。": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "图片、视频节点标题可显示分辨率。图片处理结果支持对比原图，视频节点支持鼠标悬停预览。": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "逐帧拉片": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "从视频或视频生成节点可一键创建并自动连线，默认不在添加节点菜单显示，可在「节点菜单管理」中开启。默认本地提取关键帧、片段和原音轨，开启 AI 后可逐镜头分析并总结全片。": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "节点连线": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "从输出端拖线，可在目标卡片上松手。多个输入端口按卡片高度分区，可连接目标高亮。节点菜单可重命名。": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "触屏可单指框选、点按增减节点。文件树可点「更多操作」，节点菜单设置可调整同级顺序。": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "外观": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "浅色画布的节点边框和选中状态更清晰，窄屏选区工具栏可换行。": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "画布操作": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "优化多选时的平移和缩放。拖动分组连线到画布边缘时，会随视口移动重新匹配可连接节点。": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "可删除有内容的文件夹，删除前会确认。素材库为空或搜索无结果时显示提示。": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "工作流技能": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "重写方法论和 48 类视频的制作流程。旧版保留在技能的 old 文件夹，可让 Agent 按旧版执行。": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "生成": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "提交生成后不再反复查询进度。视频提示词不再重复画风，由参考图决定。": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "默认把资产和各集内容放在同一画布，也可选择分开。": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "联网搜索": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "只在用户要求时搜索。": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "插件报错": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "第三方插件的工具加载失败时，提示中会带上插件名称。": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "取景窗": [
-    "apps/web/src/components/updateBox/updateNotes.ts",
-    "apps/web/src/components/updateBox/previsPreview.vue"
-  ],
-  "双指拖动环视、捏合缩放。触屏上常显取景窗和时间轴按钮。": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "素材搜索": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "支持按原名或译名搜索，暂无译名时显示原名。": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "11,766 种主素材，含款式和状态共 81,326 项。": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "界面语言": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "文本与媒体节点、白模预演、镜头分析、画布工具和提问器均支持 22 种界面语言。插件可随节点和工具分发译文。": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "回复语言": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "Agent 默认沿用当前消息语言，包括中文简繁。可在消息中指定回复语言。": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "桌面首页": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "发现新版时显示更新入口，可查看下载进度。": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "稳定渠道下载并校验 PKG 更新包后打开系统安装器，退出 Toonflow 后安装。": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "安装进度实时更新，插件市场和安装窗口同步显示。": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "套餐分开显示支付、到账和赠送金额，展开赠送细则可查看有效期和当前档位。": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "安装包无需额外安装 .NET Framework 4.8.1。": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "Bun 升至 1.4.5。程序资源在首次启动或升级时解压。": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "3D 导演台": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "移除旧节点包。": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "网络设置": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "移除服务端代理设置和连接测试，旧代理配置停止生效。": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "修复": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "粘贴截图": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "修复部分桌面环境首页和 Agent 输入框读不到截图的问题。附件读取完成后再发送。": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "节点控件": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "修复部分滑块、开关首次打开不可见的问题。": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "修复默认滚轮缩放模式下，节点内可滚动控件无法正常滚动的问题。": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "修复开关保存后被旧状态覆盖的问题。关闭互联时停止轮询。手机在本地模式下停止定期查询远程连接。": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "修复发送系统通知时可能退出的问题。通知来源为「脚本编辑器」。": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "代码沙箱": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "修复部分严格校验工具参数的模型拒绝加载代码沙箱的问题。工具重名会提示来源。": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "内置工具": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "修复独立服务升级后，新增的内置工具（如浏览器）没有安装的问题。缺少工具时提示前往「插件市场」→「工具」安装或启用。": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "视频读取": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "修复画布和素材库读取部分视频文件失败的问题。": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "文本节点": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "修复表格列较多时出现横向滚动的问题，单元格文字会自动换行。": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "画布标题": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "修复左上角项目名与画布名没有对齐的问题。": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "工具卡片": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "修复在 Agent 工具卡片中按 Ctrl+C 时报错的问题。": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "macOS 选择文件夹时从用户主目录打开。不能再选择应用安装目录作为工作目录。": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "Windows 通知": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "修复系统通知无法发送的问题。": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "Windows 更新": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "修复部分电脑因任务计划程序拒绝访问导致更新失败的问题。": [
-    "apps/web/src/components/updateBox/updateNotes.ts"
-  ],
-  "每秒画面数": [
-    "apps/web/src/components/updateBox/frameRatePreview.vue"
-  ],
-  "修图": [
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts"
-  ],
-  "高清放大": [
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts"
-  ],
-  "擦除物体": [
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts"
-  ],
-  "对齐两张图片": [
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts"
-  ],
-  "抠图": [
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts"
-  ],
-  "去除背景": [
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts"
-  ],
-  "制作动漫人物选区": [
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts"
-  ],
-  "清除抠图白边或黑边": [
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts"
-  ],
-  "制作贴图": [
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts"
-  ],
-  "生成深度图": [
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts"
-  ],
-  "照片转法线图": [
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts",
-    "apps/server/src/utils/localModel/assets/mattingNormals.ts"
-  ],
-  "高度图转法线图": [
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts"
-  ],
-  "去掉平铺接缝": [
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts"
-  ],
-  "绘画参考": [
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts"
-  ],
-  "图片转线稿": [
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts"
-  ],
-  "画出手部骨架": [
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts"
-  ],
-  "单张图片转视频": [
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts"
-  ],
-  "多张图片转视频": [
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts"
-  ],
-  "剪辑": [
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts"
-  ],
-  "拆分视频": [
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts"
-  ],
-  "拼接视频": [
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts"
-  ],
-  "插入片头图片": [
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts"
-  ],
-  "剪掉无声片段": [
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts"
-  ],
-  "淡入淡出": [
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts"
-  ],
-  "变速与循环": [
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts"
-  ],
-  "调整播放速度": [
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts"
-  ],
-  "倒放视频": [
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts"
-  ],
-  "定格画面": [
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts"
-  ],
-  "制作定格动画效果": [
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts"
-  ],
-  "循环播放": [
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts"
-  ],
-  "正放后倒放": [
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts"
-  ],
-  "让首尾循环更自然": [
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts"
-  ],
-  "裁剪与尺寸": [
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts"
-  ],
-  "裁剪画面": [
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts"
-  ],
-  "跟着主体裁剪": [
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts"
-  ],
-  "调整画面尺寸": [
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts"
-  ],
-  "旋转与翻转": [
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts"
-  ],
-  "画质与调色": [
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts"
-  ],
-  "画面调色": [
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts"
-  ],
-  "让动作更流畅": [
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts"
-  ],
-  "视频防抖": [
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts"
-  ],
-  "减少画面闪烁": [
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts"
-  ],
-  "打码与修复": [
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts"
-  ],
-  "局部打码": [
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts"
-  ],
-  "跟踪打码": [
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts"
-  ],
-  "擦除固定水印": [
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts"
-  ],
-  "用另一帧修补画面": [
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts"
-  ],
-  "修复一帧坏画面": [
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts"
-  ],
-  "人物与背景": [
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts"
-  ],
-  "绿幕换背景": [
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts"
-  ],
-  "抠出人物": [
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts"
-  ],
-  "虚化背景": [
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts"
-  ],
-  "提取固定镜头背景图": [
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts"
-  ],
-  "文字与画面叠加": [
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts"
-  ],
-  "添加文字": [
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts"
-  ],
-  "添加图片": [
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts"
-  ],
-  "制作画中画": [
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts"
-  ],
-  "两个视频同屏播放": [
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts"
-  ],
-  "添加字幕": [
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts"
-  ],
-  "提取字幕": [
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts"
-  ],
-  "擦除字幕": [
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts"
-  ],
-  "用背景盖住字幕": [
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts"
-  ],
-  "对齐字幕时间": [
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts"
-  ],
-  "声音": [
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts"
-  ],
-  "调整音量": [
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts"
-  ],
-  "添加配音或配乐": [
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts"
-  ],
-  "对齐声音和画面": [
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts"
-  ],
-  "改变声音高低": [
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts"
-  ],
-  "拆分音频": [
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts"
-  ],
-  "拼接音频": [
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts"
-  ],
-  "倒放音频": [
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts"
-  ],
-  "人声与字幕": [
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts"
-  ],
-  "替换一段对白": [
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts"
-  ],
-  "缩短说话停顿": [
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts"
-  ],
-  "语音转字幕": [
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts"
-  ],
-  "降噪": [
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts"
-  ],
-  "减轻背景噪声": [
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts"
-  ],
-  "减轻嗡嗡声和嘶嘶声": [
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts"
-  ],
-  "让人声更清楚": [
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts"
-  ],
-  "音量与配乐": [
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts"
-  ],
-  "统一整段音量": [
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts"
-  ],
-  "压低过响的声音": [
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts"
-  ],
-  "声音淡入淡出": [
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts"
-  ],
-  "说话时压低配乐": [
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts"
-  ],
-  "变声与音效": [
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts"
-  ],
-  "调节低中高音": [
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts"
-  ],
-  "升调或降调": [
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts"
-  ],
-  "添加空间回响": [
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts"
-  ],
-  "生成视频": [
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts"
-  ],
-  "生成音频波形视频": [
-    "apps/web/src/components/updateBox/releaseMediaCatalog.ts"
-  ],
-  "构建 {0} 的色块图": [
-    "apps/web/src/components/updateBox/index.vue"
-  ],
-  "构建代码": [
-    "apps/web/src/components/updateBox/index.vue"
-  ],
-  "更新内容": [
-    "apps/web/src/components/updateBox/index.vue"
-  ],
-  "添加素材": [
-    "apps/web/src/components/updateBox/previsPreview.vue"
-  ],
-  "导入 GLB": [
-    "apps/web/src/components/updateBox/previsPreview.vue"
-  ],
-  "中式牌坊": [
-    "apps/web/src/components/updateBox/previsPreview.vue"
-  ],
-  "搜索主素材": [
-    "apps/web/src/components/updateBox/previsPreview.vue"
   ],
   "本次图片生成预计费用": [
     "apps/web/src/components/generationCostDialog.vue"
@@ -8804,12 +6919,6 @@
   ],
   "继续生成": [
     "apps/web/src/components/generationCostDialog.vue"
-  ],
-  "登录 Toonflow 后即可使用官方模型，无需手动配置 API Key。": [
-    "apps/web/src/components/modelLoginGuide.vue"
-  ],
-  "前往登录": [
-    "apps/web/src/components/modelLoginGuide.vue"
   ],
   "视频播放器": [
     "apps/web/src/components/videoPlayer.vue"
@@ -9004,25 +7113,8 @@
   "guide 只需 type，其他操作只需项目目录 path": [
     "apps/server/src/lib/pluginDevelopment.ts"
   ],
-  "账号已变更或未登录，请重新登录": [
-    "apps/server/src/lib/channelRequest.ts",
-    "apps/server/src/lib/pluginMarket.ts"
-  ],
-  "账号已变更，请刷新后重试": [
-    "apps/server/src/lib/channelRequest.ts",
-    "apps/server/src/lib/pluginMarket.ts"
-  ],
   "请求已在执行": [
     "apps/server/src/lib/mediaModelRequest.ts"
-  ],
-  "分页已失效，请重新搜索": [
-    "apps/server/src/lib/pluginMarket.ts",
-    "apps/server/src/utils/assets/index.ts",
-    "apps/server/src/agent/mentionSources.ts"
-  ],
-  "下载地址格式无效，请提供完整的 HTTP / HTTPS 文件地址": [
-    "apps/server/src/lib/pluginMarket.ts",
-    "apps/server/src/utils/plugins/install.ts"
   ],
   "此接口仅在桌面客户端中可用": [
     "apps/server/src/lib/desktop.ts"
@@ -9075,40 +7167,6 @@
   ],
   "请在桌面端或服务器本机管理文件扩展": [
     "apps/server/src/routes/ext/setEnabled.ts"
-  ],
-  "请输入 1 元及以上的自定义充值金额，最多保留两位小数": [
-    "apps/server/src/routes/channel/wallet/pay.ts",
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "统计时间格式不正确": [
-    "apps/server/src/routes/channel/account/getUsageStatistics.ts",
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "统计时间范围必须在 31 天以内，且结束时间不能早于开始时间": [
-    "apps/server/src/routes/channel/account/getUsageStatistics.ts",
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "待检查插件不能重复": [
-    "apps/server/src/routes/channel/plugin/getPluginExistence.ts"
-  ],
-  "插件市场批量存在性响应格式不正确": [
-    "apps/server/src/routes/channel/plugin/getPluginExistence.ts"
-  ],
-  "插件文件只支持 .js 或 .zip 文件": [
-    "apps/server/src/routes/channel/plugin/updatePlugin.ts",
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "请上传 Skill 效果演示视频": [
-    "apps/server/src/routes/channel/plugin/uploadPlugin.ts"
-  ],
-  "请上传节点截图封面": [
-    "apps/server/src/routes/channel/plugin/uploadPlugin.ts"
-  ],
-  "限额时必须设置额度，不限额时无需设置额度": [
-    "apps/server/src/routes/channel/subAccounts/create.ts"
-  ],
-  "请选择未来的到期时间，永久有效时无需设置到期时间": [
-    "apps/server/src/routes/channel/subAccounts/create.ts"
   ],
   "请发送文件原始内容": [
     "apps/server/src/routes/assets/save.ts",
@@ -9280,15 +7338,6 @@
     "apps/server/src/routes/plugins/develop.ts"
   ],
   "系统提示词不能超过 {0} 个字符": [
-    "apps/server/src/routes/settings/save.ts"
-  ],
-  "toonflow 为账号供应商保留 ID": [
-    "apps/server/src/routes/settings/save.ts"
-  ],
-  "自定义更新源必须是不含账号、查询参数或锚点的 HTTP(S) 地址": [
-    "apps/server/src/routes/settings/save.ts"
-  ],
-  "选择自定义更新源前，请先填写有效地址": [
     "apps/server/src/routes/settings/save.ts"
   ],
   "工具已安装": [
@@ -9588,320 +7637,6 @@
   "MCP 连接成功": [
     "apps/server/src/routes/mcp/servers/test.ts"
   ],
-  "渠道未配置，请检查 TOONFLOW_CHANNEL": [
-    "apps/server/src/utils/channel/index.ts"
-  ],
-  "模型列表响应格式不正确": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "账号金额格式不正确": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "探索项目 ID 无效": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "作品互动响应格式不正确": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "探索项目响应格式不正确": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "请求已取消": [
-    "apps/server/src/utils/channel/toonflow.ts",
-    "apps/server/src/utils/multiTenant/modelAdapters.ts",
-    "packages/multiTenant/gateway/index.ts"
-  ],
-  "Toonflow 请求超时，请重试": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "Toonflow 请求失败（HTTP {0}）": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "Toonflow 响应格式不正确": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "Toonflow 请求失败，请检查网络连接": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "Toonflow 请求失败": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "图形验证码响应格式不正确": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "请先完成人机验证": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "短信验证码场景无效": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "短信验证码响应格式不正确": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "邀请码格式不正确": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "注册响应格式不正确": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "请输入图形验证码": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "请先获取图形验证码": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "登录响应格式不正确": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "重置密码响应格式不正确": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "页码必须为正整数": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "每页数量必须为 1 至 100 的整数": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "搜索凭证格式不正确": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "凭证响应格式不正确": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "凭证名称不能超过 200 个字符": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "凭证额度类型无效": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "凭证有效期类型无效": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "请输入有效的凭证额度": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "不限额时无需设置额度": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "请选择未来的凭证到期时间": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "永久有效时无需设置到期时间": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "凭证 ID 无效": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "钱包充值套餐响应格式不正确": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "充值协议信息响应格式不正确": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "充值活动响应格式不正确": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "赠送金状态无效": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "赠送金明细响应格式不正确": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "钱包订单响应格式不正确": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "兑换码长度不能超过 200 个字符": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "请选择充值套餐": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "不支持的支付方式": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "请确认充值金额和赠送规则后重新支付": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "充值支付响应格式不正确": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "充值活动规则已变化，请确认最新金额、赠送活动和有效期后重新支付": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "充值支付链接格式不正确": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "微信支付二维码格式不正确": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "请输入订单号": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "订单号长度不能超过 200 个字符": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "支付订单状态响应格式不正确": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "任务 ID 格式不正确": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "任务记录响应格式不正确": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "凭证格式不正确": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "结束时间不能早于开始时间，且时间格式必须正确": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "消耗查询响应格式不正确": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "不支持的模型类型": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "模型计费响应格式不正确": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "每页数量必须为 1 至 50 的整数": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "不支持的插件列表类型": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "插件搜索关键词格式不正确": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "插件市场列表格式不正确": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "待检查插件不能为空": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "插件 ID 必须为正整数": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "插件收藏响应格式不正确": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "插件素材上传签名格式不正确": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "插件文件内容": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "插件文件名": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "{0}不能为空": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "不支持的插件类型": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "插件描述格式不正确": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "上传插件响应格式不正确": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "重新提交插件响应格式不正确": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "删除插件响应格式不正确": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "账号余额响应格式不正确": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "每日消费数据格式不正确": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "统计模型名称格式不正确": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "统计 API Key ID 必须为正整数": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "不支持的消费统计分组方式": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "消费统计响应格式不正确": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "消费统计图表数据格式不正确": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "供应商类型无效": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "供应商列表响应格式不正确": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "供应商参数无效": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "供应商源码不能超过 2 MB": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "探索分页响应格式不正确": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "探索分类响应格式不正确": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "探索项目 ID 重复": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "作品详情响应格式不正确": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "制作过程响应格式不正确": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "制作过程画布格式不正确": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "制作过程节点格式不正确": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "制作过程节点端口格式不正确": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "制作过程分组存在循环": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "制作过程分组不存在": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "制作过程连线格式不正确": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "制作过程分组不能连接端口": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "制作过程连线端口不存在或方向不正确": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "项目下载地址无效": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "赞助商响应格式不正确": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "作品上传签名格式不正确": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "作品提交响应格式不正确": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "首页广告响应格式不正确": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
-  "顶部横幅响应格式不正确": [
-    "apps/server/src/utils/channel/toonflow.ts"
-  ],
   "只能读取普通素材文件": [
     "apps/server/src/utils/assets/index.ts"
   ],
@@ -9913,6 +7648,10 @@
   ],
   "只能删除普通素材文件或文件夹": [
     "apps/server/src/utils/assets/index.ts"
+  ],
+  "分页已失效，请重新搜索": [
+    "apps/server/src/utils/assets/index.ts",
+    "apps/server/src/agent/mentionSources.ts"
   ],
   "素材分页游标关闭失败": [
     "apps/server/src/utils/assets/index.ts"
@@ -10046,9 +7785,6 @@
   ],
   "配对码无效或已使用，请重新获取": [
     "apps/server/src/utils/mobileLink/index.ts"
-  ],
-  "供应商源码 ID 与所选供应商不一致或使用了账号保留 ID": [
-    "apps/server/src/utils/media/builtin.ts"
   ],
   "音频输入必须是 Uint8Array": [
     "apps/server/src/utils/media/audioProcessor.ts"
@@ -10283,7 +8019,7 @@
   "供应商 TypeScript 语法错误：{0}": [
     "apps/server/src/utils/media/provider.ts"
   ],
-  "检测到旧版 Toonflow 供应商 TS，无法在 Code2Verse Studio 中使用。请在「添加自定义媒体供应商」中点击「一键复制提示词」，结合旧代码和接口资料重新生成新版代码后再导入。": [
+  "检测到旧版供应商 TS，无法在 Code2Verse Studio 中使用。请在「添加自定义媒体供应商」中点击「复制提示词给其他 AI」，结合旧代码和接口资料重新生成新版代码后再导入。": [
     "apps/server/src/utils/media/provider.ts"
   ],
   "供应商须通过 export default 导出对象": [
@@ -10296,9 +8032,6 @@
     "apps/server/src/utils/media/provider.ts"
   ],
   "{0} 必须使用字面量或顶层 const 常量": [
-    "apps/server/src/utils/media/provider.ts"
-  ],
-  "账号文本供应商 ID 必须为 Toonflow": [
     "apps/server/src/utils/media/provider.ts"
   ],
   "供应商 ID 必须为小驼峰文件名": [
@@ -10342,40 +8075,13 @@
   "请先在媒体模型设置中添加供应商": [
     "apps/server/src/utils/media/provider.ts"
   ],
-  "Toonflow 供应商由账号与余额管理，请在账号页刷新": [
-    "apps/server/src/utils/media/provider.ts"
-  ],
   "供应商文件不存在": [
     "apps/server/src/utils/media/provider.ts"
   ],
   "供应商文件无法读取": [
     "apps/server/src/utils/media/provider.ts"
   ],
-  "Toonflow 供应商由账号与余额管理，请登录后刷新": [
-    "apps/server/src/utils/media/provider.ts"
-  ],
   "媒体供应商“{0}”已安装，请在「设置 → 媒体模型」中编辑，或先删除后重新安装。": [
-    "apps/server/src/utils/media/provider.ts"
-  ],
-  "账号媒体供应商 ID 必须为 toonflow": [
-    "apps/server/src/utils/media/provider.ts"
-  ],
-  "账号媒体供应商 token 无效": [
-    "apps/server/src/utils/media/provider.ts"
-  ],
-  "账号文本配置只能包含文本模型": [
-    "apps/server/src/utils/media/provider.ts"
-  ],
-  "账号文本供应商配置或 token 无效，请刷新重试": [
-    "apps/server/src/utils/media/provider.ts"
-  ],
-  "账号已变更，请重新登录后刷新": [
-    "apps/server/src/utils/media/provider.ts"
-  ],
-  "已有自定义文本供应商使用 toonflow ID，请先修改该 ID": [
-    "apps/server/src/utils/media/provider.ts"
-  ],
-  "已存在同名自定义供应商，请先处理文件冲突": [
     "apps/server/src/utils/media/provider.ts"
   ],
   "供应商文件已被修改，请刷新页面后再编辑": [
@@ -10402,22 +8108,8 @@
   "模型 {0} 的 type 与请求类型不一致": [
     "apps/server/src/utils/media/provider.ts"
   ],
-  "Toonflow 供应商由账号与余额管理": [
-    "apps/server/src/utils/media/provider.ts"
-  ],
   "供应商文件已被修改，请刷新页面后再删除": [
     "apps/server/src/utils/media/provider.ts"
-  ],
-  "只能运行已安装的 Toonflow 账号供应商": [
-    "apps/server/src/utils/media/provider.ts"
-  ],
-  "请先登录 Toonflow 账号并刷新供应商": [
-    "apps/server/src/utils/media/provider.ts",
-    "apps/server/src/utils/ai/index.ts"
-  ],
-  "Toonflow 账号已变更，请重新发起请求": [
-    "apps/server/src/utils/media/provider.ts",
-    "apps/server/src/agent/runtime/requests.ts"
   ],
   "供应商不能导入模块，请使用 this.tool 中的宿主工具": [
     "apps/server/src/utils/media/provider.ts"
@@ -10425,12 +8117,8 @@
   "当前操作没有工作目录，无法使用 FFmpeg": [
     "apps/server/src/utils/media/provider.ts"
   ],
-  "只有已安装并确认命令行调用的桌面端供应商才能运行本机命令": [
+  "只有已安装并确认命令行调用的本机供应商才能运行本机命令": [
     "apps/server/src/utils/media/provider.ts"
-  ],
-  "媒体生成失败": [
-    "apps/server/src/utils/media/provider.ts",
-    "apps/server/src/utils/media/tasks.ts"
   ],
   "任务缺少生成请求": [
     "apps/server/src/utils/media/tasks.ts"
@@ -10523,6 +8211,9 @@
     "apps/server/src/utils/media/tasks.ts"
   ],
   "取消媒体任务失败": [
+    "apps/server/src/utils/media/tasks.ts"
+  ],
+  "媒体生成失败": [
     "apps/server/src/utils/media/tasks.ts"
   ],
   "[{0} 个字符]": [
@@ -10754,6 +8445,9 @@
     "apps/server/src/utils/plugins/install.ts"
   ],
   "{0}已安装版本 {1}，待安装版本 {2} 不高于现有版本；如需覆盖或降级，请在开发者设置中使用强制安装": [
+    "apps/server/src/utils/plugins/install.ts"
+  ],
+  "下载地址格式无效，请提供完整的 HTTP / HTTPS 文件地址": [
     "apps/server/src/utils/plugins/install.ts"
   ],
   "仅支持不含账号密码的 HTTP / HTTPS 地址": [
@@ -11108,6 +8802,9 @@
   ],
   "{0}的开关值无效": [
     "apps/server/src/utils/plugins/ext.ts"
+  ],
+  "照片转法线图": [
+    "apps/server/src/utils/localModel/assets/mattingNormals.ts"
   ],
   "视频人像抠像": [
     "apps/server/src/utils/localModel/assets/mattingNormals.ts"
@@ -11722,26 +9419,6 @@
   "正在下载，请等待完成或取消后再试": [
     "apps/server/src/utils/ffmpeg/index.ts"
   ],
-  "清理无效更新核验记录失败：": [
-    "apps/server/src/utils/desktop/index.ts"
-  ],
-  "清理已取消更新核验记录失败：": [
-    "apps/server/src/utils/desktop/index.ts"
-  ],
-  "清理已完成更新核验记录失败：": [
-    "apps/server/src/utils/desktop/index.ts"
-  ],
-  "更新重启后的版本或构建号与目标不一致，请下载完整安装包重新安装。": [
-    "apps/server/src/utils/desktop/index.ts"
-  ],
-  "保存更新核验失败信息失败：": [
-    "apps/server/src/utils/desktop/index.ts"
-  ],
-  "更新源版本 {0} 早于当前版本 {1}，已阻止降级": [
-    "apps/server/src/utils/desktop/index.ts",
-    "apps/desktop/src/update/packageDownload.ts",
-    "apps/desktop/src/update/windowsUpdater.ts"
-  ],
   "请选择 .ts 供应商文件": [
     "apps/server/src/utils/desktop/index.ts"
   ],
@@ -11749,24 +9426,6 @@
     "apps/server/src/utils/desktop/index.ts"
   ],
   "供应商文件已被移动或删除，请重新选择": [
-    "apps/server/src/utils/desktop/index.ts"
-  ],
-  "更新操作正在执行，请稍后再试。": [
-    "apps/server/src/utils/desktop/index.ts"
-  ],
-  "更新源已切换，请重新检查更新。": [
-    "apps/server/src/utils/desktop/index.ts"
-  ],
-  "请先检查并确认有可用更新。": [
-    "apps/server/src/utils/desktop/index.ts"
-  ],
-  "更新包尚未准备完成，请重试。": [
-    "apps/server/src/utils/desktop/index.ts"
-  ],
-  "请先下载更新。": [
-    "apps/server/src/utils/desktop/index.ts"
-  ],
-  "更新包缺少目标版本或构建号，请重新下载。": [
     "apps/server/src/utils/desktop/index.ts"
   ],
   "多租户模式下只能使用已发布的平台模型": [
@@ -11795,10 +9454,6 @@
   "请在宿主本机页面首次设置超级管理员账号和密码": [
     "apps/server/src/utils/multiTenant/index.ts"
   ],
-  "平台模型不能使用个人云端凭据": [
-    "apps/server/src/utils/multiTenant/providerAdapters.ts",
-    "apps/server/src/utils/multiTenant/modelAdapters.ts"
-  ],
   "供应商源码不能为空": [
     "apps/server/src/utils/multiTenant/providerAdapters.ts"
   ],
@@ -11811,13 +9466,8 @@
   "秒": [
     "apps/server/src/utils/multiTenant/modelAdapters.ts"
   ],
-  "平台 Toonflow 云端配置获取失败": [
-    "apps/server/src/utils/multiTenant/modelAdapters.ts",
-    "packages/multiTenant/gateway/index.ts"
-  ],
-  "平台 Toonflow 云端配置无效": [
-    "apps/server/src/utils/multiTenant/modelAdapters.ts",
-    "packages/multiTenant/gateway/index.ts"
+  "平台云端模型同步未启用": [
+    "apps/server/src/utils/multiTenant/modelAdapters.ts"
   ],
   "Responses 模型的输出上限不能低于 16 Token": [
     "apps/server/src/utils/multiTenant/modelAdapters.ts"
@@ -11980,13 +9630,7 @@
   "文件正在 Code2Verse Studio 中打开，请使用画布或文档工具修改，关闭后再执行文件操作": [
     "apps/server/src/utils/mcp/tools.ts"
   ],
-  "列出连接的 Code2Verse Studio 页面及其 connectionId、工作目录、当前画布、已加载画布 canvasIds、项目列表和节点能力。控制多个页面时用 target.connectionId 明确操作对象；画布工具通过 canvasId 指定目标，可并行操作不同画布且不切换界面。市场搜索无需连接页面，服务端工作区工具可显式指定 target.directory。": [
-    "apps/server/src/utils/mcp/tools.ts"
-  ],
-  "搜索 Toonflow 插件市场，返回可用于申请安装的插件 ID。": [
-    "apps/server/src/utils/mcp/tools.ts"
-  ],
-  "按市场插件 ID 向目标 Code2Verse Studio 页面请求安装，用户允许后下载并安装。": [
+  "列出连接的 Code2Verse Studio 页面及其 connectionId、工作目录、当前画布、已加载画布 canvasIds、项目列表和节点能力。控制多个页面时用 target.connectionId 明确操作对象；画布工具通过 canvasId 指定目标，可并行操作不同画布且不切换界面。服务端工作区工具可显式指定 target.directory。": [
     "apps/server/src/utils/mcp/tools.ts"
   ],
   "尚未绑定画布": [
@@ -12037,7 +9681,7 @@
   "按用户请求调用 Code2Verse Studio 内置 Agent，等待本轮完成并返回对话文件与回复；会使用配置的模型。外部 Agent 可直接操作其他工具，仅需要委托内置 Agent 时调用。支持 MCP 取消，历史保存到工作区。": [
     "apps/server/src/utils/mcp/tools.ts"
   ],
-  "只允许 Toonflow 页面访问控制连接": [
+  "只允许 Code2Verse Studio 页面访问控制连接": [
     "apps/server/src/utils/mcp/control.ts"
   ],
   "页面来源无效": [
@@ -12050,16 +9694,16 @@
     "apps/server/src/utils/mcp/control.ts",
     "packages/mcp/src/index.ts"
   ],
-  "Toonflow 页面已断开，请重新调用 getAppState": [
+  "Code2Verse Studio 页面已断开，请重新调用 getAppState": [
     "apps/server/src/utils/mcp/control.ts"
   ],
-  "存在多个 Toonflow 页面，请用 target.connectionId 指定操作目标": [
+  "存在多个 Code2Verse Studio 页面，请用 target.connectionId 指定操作目标": [
     "apps/server/src/utils/mcp/control.ts"
   ],
   "控制连接已存在": [
     "apps/server/src/utils/mcp/control.ts"
   ],
-  "Toonflow 页面已断开，操作已取消": [
+  "Code2Verse Studio 页面已断开，操作已取消": [
     "apps/server/src/utils/mcp/control.ts"
   ],
   "控制命令已取消或不存在": [
@@ -12928,384 +10572,7 @@
     "apps/server/src/index.ts"
   ],
   "设备互联启动失败：": [
-    "apps/server/src/index.ts",
-    "apps/desktop/src/connection.ts"
-  ],
-  "多租户主机模式下不能连接其他设备": [
-    "apps/desktop/src/connection.ts"
-  ],
-  "不能连接当前设备自己的服务地址": [
-    "apps/desktop/src/connection.ts"
-  ],
-  "正在切换设备连接，请稍候": [
-    "apps/desktop/src/connection.ts"
-  ],
-  "请先断开设备连接，再管理本机功能": [
-    "apps/desktop/src/connection.ts"
-  ],
-  "设备连接失败": [
-    "apps/desktop/src/connection.ts",
-    "apps/desktop/src/index.ts"
-  ],
-  "桌面日志写入失败：": [
-    "apps/desktop/src/bootstrap.ts"
-  ],
-  "桌面进程启动：": [
-    "apps/desktop/src/bootstrap.ts"
-  ],
-  "桌面入口加载失败：": [
-    "apps/desktop/src/bootstrap.ts"
-  ],
-  "安装链接不能超过 8192 个字符": [
-    "apps/desktop/src/protocol.ts"
-  ],
-  "安装链接不能包含换行或控制字符": [
-    "apps/desktop/src/protocol.ts"
-  ],
-  "安装链接格式不正确，应为：toonflow://install?type=node&url=编码后的下载地址。请检查或重新获取完整链接。": [
-    "apps/desktop/src/protocol.ts"
-  ],
-  "安装链接不能包含账号、密码、端口或 # 片段": [
-    "apps/desktop/src/protocol.ts"
-  ],
-  "安装链接只能包含 type 和 url 参数。如果下载地址包含签名或 & 参数，请先用 encodeURIComponent 编码整个下载地址，再放入 url 参数。": [
-    "apps/desktop/src/protocol.ts"
-  ],
-  "安装链接缺少 {0} 参数": [
-    "apps/desktop/src/protocol.ts"
-  ],
-  "安装链接中的“{0}”参数重复。请检查链接，并确保完整下载地址已使用 encodeURIComponent 编码后放入 url 参数。": [
-    "apps/desktop/src/protocol.ts"
-  ],
-  "安装链接的 {0} 参数不能为空": [
-    "apps/desktop/src/protocol.ts"
-  ],
-  "skill.zip、SKILL.md、skill.tar、skill.tar.gz 或 skill.tgz": [
-    "apps/desktop/src/protocol.ts"
-  ],
-  "不支持此插件类型；type 仅支持 node（节点）、ext（文件扩展）、tool（工具）、skill（技能）、provider（供应商）或 agent（团队）": [
-    "apps/desktop/src/protocol.ts"
-  ],
-  "插件下载地址不能超过 4096 个字符": [
-    "apps/desktop/src/protocol.ts"
-  ],
-  "插件下载地址不能包含换行或控制字符": [
-    "apps/desktop/src/protocol.ts"
-  ],
-  "插件下载地址无效，应为完整的 HTTP / HTTPS 文件直链，例如 https://example.com/imageNode.umd.js；url 参数只需编码一次": [
-    "apps/desktop/src/protocol.ts"
-  ],
-  "插件下载地址仅支持 HTTP / HTTPS 协议": [
-    "apps/desktop/src/protocol.ts"
-  ],
-  "插件下载地址不能包含账号密码": [
-    "apps/desktop/src/protocol.ts"
-  ],
-  "插件下载地址不能包含 # 片段，请提供文件直链": [
-    "apps/desktop/src/protocol.ts"
-  ],
-  "下载地址中的文件名编码无效，请检查 % 转义是否完整，或重新获取下载链接。": [
-    "apps/desktop/src/protocol.ts"
-  ],
-  "下载地址缺少文件名，请提供文件直链，例如 {0}": [
-    "apps/desktop/src/protocol.ts"
-  ],
-  "插件文件名不能超过 128 个字符": [
-    "apps/desktop/src/protocol.ts"
-  ],
-  "插件文件名或扩展名不符合 {0} 的要求。支持的安装文件格式：{1}。": [
-    "apps/desktop/src/protocol.ts"
-  ],
-  "插件文件名或扩展名不符合 {0} 的要求。文件名须使用小驼峰，并使用对应的扩展名，例如：{1}。": [
-    "apps/desktop/src/protocol.ts"
-  ],
-  "安装链接无效": [
-    "apps/desktop/src/protocol.ts",
-    "apps/desktop/src/index.ts"
-  ],
-  "无法打开安装链接": [
-    "apps/desktop/src/index.ts"
-  ],
-  "待处理安装链接过长": [
-    "apps/desktop/src/index.ts"
-  ],
-  "待处理安装链接格式无效": [
-    "apps/desktop/src/index.ts"
-  ],
-  "接收首次启动安装链接失败：": [
-    "apps/desktop/src/index.ts"
-  ],
-  "恢复桌面安装注册信息失败：": [
-    "apps/desktop/src/index.ts"
-  ],
-  "读取启动设置失败，使用默认启动动画：": [
-    "apps/desktop/src/index.ts"
-  ],
-  "全选": [
-    "apps/desktop/src/index.ts"
-  ],
-  "原生启动画面创建失败：": [
-    "apps/desktop/src/index.ts"
-  ],
-  "应用构建标识缺失，无法同步内置插件": [
-    "apps/desktop/src/index.ts"
-  ],
-  "设备连接切换失败：": [
-    "apps/desktop/src/index.ts"
-  ],
-  "应用内退出弹窗显示失败：": [
-    "apps/desktop/src/index.ts"
-  ],
-  "退出 Toonflow": [
-    "apps/desktop/src/index.ts"
-  ],
-  "退出确认失败：": [
-    "apps/desktop/src/index.ts"
-  ],
-  "打开链接失败": [
-    "apps/desktop/src/index.ts"
-  ],
-  "请检查默认浏览器设置后重试。": [
-    "apps/desktop/src/index.ts"
-  ],
-  "更新重启已取消": [
-    "apps/desktop/src/index.ts",
-    "apps/desktop/src/update/linuxDebUpdater.ts",
-    "apps/desktop/src/update/windowsUpdater.ts"
-  ],
-  "无法加载主窗口图标": [
-    "apps/desktop/src/index.ts"
-  ],
-  "设备连接关闭失败：": [
-    "apps/desktop/src/index.ts"
-  ],
-  "浏览器关闭失败：": [
-    "apps/desktop/src/index.ts"
-  ],
-  "桌面启动失败：": [
-    "apps/desktop/src/index.ts"
-  ],
-  "更新启动结果写入失败：": [
-    "apps/desktop/src/index.ts"
-  ],
-  "保存文件名无效，不能包含路径或控制字符": [
-    "apps/desktop/src/saveFile.ts"
-  ],
-  "已有保存窗口正在操作，请先完成或取消": [
-    "apps/desktop/src/saveFile.ts"
-  ],
-  "当前系统不支持桌面另存为": [
-    "apps/desktop/src/saveFile.ts"
-  ],
-  "另存为": [
-    "apps/desktop/src/saveFile.ts"
-  ],
-  "另存为窗口返回了无效的文件路径": [
-    "apps/desktop/src/saveFile.ts"
-  ],
-  "选择保存位置失败：{0}": [
-    "apps/desktop/src/saveFile.ts"
-  ],
-  "保存位置已过期，请重新选择保存位置": [
-    "apps/desktop/src/saveFile.ts"
-  ],
-  "保存文件失败：{0}": [
-    "apps/desktop/src/saveFile.ts"
-  ],
-  "磁盘上的 Toonflow 已更新，请退出并重新打开应用。": [
-    "apps/desktop/src/update/macPkgUpdater.ts"
-  ],
-  "更新缓存目录权限无效": [
-    "apps/desktop/src/update/macPkgUpdater.ts",
-    "apps/desktop/src/update/macInstaller.ts",
-    "apps/desktop/src/update/linuxDebUpdater.ts"
-  ],
-  "已有更新任务正在执行": [
-    "apps/desktop/src/update/macPkgUpdater.ts",
-    "apps/desktop/src/update/linuxDebUpdater.ts",
-    "apps/desktop/src/update/windowsUpdater.ts"
-  ],
-  "更新清单不匹配当前应用": [
-    "apps/desktop/src/update/macPkgUpdater.ts",
-    "apps/desktop/src/update/packageDownload.ts",
-    "apps/desktop/src/update/linuxDebUpdater.ts",
-    "apps/desktop/src/update/windowsUpdater.ts"
-  ],
-  "暂无可安装的更新": [
-    "apps/desktop/src/update/macPkgUpdater.ts",
-    "apps/desktop/src/update/linuxDebUpdater.ts",
-    "apps/desktop/src/update/windowsUpdater.ts"
-  ],
-  "请先下载当前版本的更新包": [
-    "apps/desktop/src/update/macPkgUpdater.ts",
-    "apps/desktop/src/update/linuxDebUpdater.ts",
-    "apps/desktop/src/update/windowsUpdater.ts"
-  ],
-  "更新包校验失败": [
-    "apps/desktop/src/update/macPkgUpdater.ts",
-    "apps/desktop/src/update/packageDownload.ts",
-    "apps/desktop/src/update/macInstaller.ts",
-    "apps/desktop/src/update/linuxDebUpdater.ts"
-  ],
-  "更新地址无效": [
-    "apps/desktop/src/update/packageDownload.ts",
-    "apps/desktop/src/update/windowsUpdater.ts"
-  ],
-  "下载更新失败：HTTP {0}": [
-    "apps/desktop/src/update/packageDownload.ts",
-    "apps/desktop/src/update/windowsUpdater.ts"
-  ],
-  "桌面安装标识无效，请重新安装": [
-    "apps/desktop/src/update/packageDownload.ts",
-    "apps/desktop/src/update/windowsUpdater.ts"
-  ],
-  "更新清单过大": [
-    "apps/desktop/src/update/packageDownload.ts",
-    "apps/desktop/src/update/windowsUpdater.ts"
-  ],
-  "更新包大小与清单不一致": [
-    "apps/desktop/src/update/packageDownload.ts"
-  ],
-  "macOS 安装包发行标识目录无效。": [
-    "apps/desktop/src/update/macPackageIdentity.ts"
-  ],
-  "macOS 安装包发行标识无效。": [
-    "apps/desktop/src/update/macPackageIdentity.ts"
-  ],
-  "安装包未通过 macOS 签名或公证验证": [
-    "apps/desktop/src/update/macInstaller.ts"
-  ],
-  "更新包版本与清单不一致": [
-    "apps/desktop/src/update/macInstaller.ts",
-    "apps/desktop/src/update/linuxDebUpdater.ts",
-    "apps/desktop/src/update/windowsUpdater.ts"
-  ],
-  "无法打开 macOS 系统安装器": [
-    "apps/desktop/src/update/macInstaller.ts"
-  ],
-  "DEB 增量更新不可用，改用完整安装包：": [
-    "apps/desktop/src/update/linuxDebUpdater.ts"
-  ],
-  "全量": [
-    "apps/desktop/src/update/linuxDebUpdater.ts",
-    "apps/desktop/src/update/windowsUpdater.ts"
-  ],
-  "安装更新失败": [
-    "apps/desktop/src/update/linuxDebUpdater.ts"
-  ],
-  "无法清理旧 DEB 缓存：": [
-    "apps/desktop/src/update/linuxDebUpdater.ts"
-  ],
-  "更新事务标识无效": [
-    "apps/desktop/src/update/windowsUpdater.ts"
-  ],
-  "更新缓存目录不能是链接": [
-    "apps/desktop/src/update/windowsUpdater.ts"
-  ],
-  "本次更新失败，已保留旧版本": [
-    "apps/desktop/src/update/windowsUpdater.ts"
-  ],
-  "更新已取消，请重新准备更新": [
-    "apps/desktop/src/update/windowsUpdater.ts"
-  ],
-  "更新助手就绪状态已丢失，请重新准备更新": [
-    "apps/desktop/src/update/windowsUpdater.ts"
-  ],
-  "更新助手就绪状态无效或已过期，请重新准备更新": [
-    "apps/desktop/src/update/windowsUpdater.ts"
-  ],
-  "更新助手已退出，请重新准备更新": [
-    "apps/desktop/src/update/windowsUpdater.ts"
-  ],
-  "旧版本文件暂时无法清理：": [
-    "apps/desktop/src/update/windowsUpdater.ts"
-  ],
-  "更新后版本核验失败，已保留旧版本备份，请使用完整安装包更新": [
-    "apps/desktop/src/update/windowsUpdater.ts"
-  ],
-  "上次更新失败，已保留旧版本": [
-    "apps/desktop/src/update/windowsUpdater.ts"
-  ],
-  "正在准备更新，请稍候": [
-    "apps/desktop/src/update/windowsUpdater.ts"
-  ],
-  "检查更新失败：HTTP {0}": [
-    "apps/desktop/src/update/windowsUpdater.ts"
-  ],
-  "更新包安装标识不匹配": [
-    "apps/desktop/src/update/windowsUpdater.ts"
-  ],
-  "下载更新失败：响应为空": [
-    "apps/desktop/src/update/windowsUpdater.ts"
-  ],
-  "缺少旧版本更新缓存": [
-    "apps/desktop/src/update/windowsUpdater.ts"
-  ],
-  "更新补丁链重复": [
-    "apps/desktop/src/update/windowsUpdater.ts"
-  ],
-  "增量更新不可用，改用完整更新包：": [
-    "apps/desktop/src/update/windowsUpdater.ts"
-  ],
-  "更新包路径不能是链接或目录": [
-    "apps/desktop/src/update/windowsUpdater.ts"
-  ],
-  "更新助手启动错误日志保存失败：": [
-    "apps/desktop/src/update/windowsUpdater.ts"
-  ],
-  "更新助手未就绪，已取消本次更新": [
-    "apps/desktop/src/update/windowsUpdater.ts"
-  ],
-  "更新交接已超时，已保留旧版本，请重试": [
-    "apps/desktop/src/update/windowsUpdater.ts"
-  ],
-  "当前系统不支持此启动器": [
-    "apps/desktop/src/linuxLauncher.ts"
-  ],
-  "启动器只接受一个安装链接": [
-    "apps/desktop/src/linuxLauncher.ts"
-  ],
-  "无法读取 Toonflow 运行状态": [
-    "apps/desktop/src/linuxLauncher.ts"
-  ],
-  "Toonflow 运行状态无效，请检查数据目录": [
-    "apps/desktop/src/linuxLauncher.ts"
-  ],
-  "无法确认 Toonflow 进程状态": [
-    "apps/desktop/src/linuxLauncher.ts"
-  ],
-  "Toonflow 启动进程已被终止：{0}": [
-    "apps/desktop/src/linuxLauncher.ts"
-  ],
-  "Toonflow 启动失败，退出码：{0}": [
-    "apps/desktop/src/linuxLauncher.ts"
-  ],
-  "Toonflow 启动超时，请打开应用后重新点击安装链接": [
-    "apps/desktop/src/linuxLauncher.ts"
-  ],
-  "提交安装请求超时，请等待 Toonflow 响应后重试": [
-    "apps/desktop/src/linuxLauncher.ts"
-  ],
-  "Toonflow 正在运行，但本机服务尚未就绪，请稍后重试": [
-    "apps/desktop/src/linuxLauncher.ts"
-  ],
-  "无法提交安装请求，请确认 Toonflow 正常运行后重试": [
-    "apps/desktop/src/linuxLauncher.ts"
-  ],
-  "Toonflow 返回的安装响应过大": [
-    "apps/desktop/src/linuxLauncher.ts"
-  ],
-  "Toonflow 拒绝安装请求，HTTP 状态：{0}": [
-    "apps/desktop/src/linuxLauncher.ts"
-  ],
-  "Toonflow 返回的安装响应不是有效 JSON": [
-    "apps/desktop/src/linuxLauncher.ts"
-  ],
-  "请检查应用状态后重试": [
-    "apps/desktop/src/linuxLauncher.ts"
-  ],
-  "Toonflow 未接受安装请求：{0}": [
-    "apps/desktop/src/linuxLauncher.ts"
+    "apps/server/src/index.ts"
   ],
   "MCP 地址必须是 HTTP 或 HTTPS，账号和密码请填写到请求头": [
     "packages/mcp/src/client.ts"
@@ -13325,7 +10592,7 @@
   "MCP 会话不存在，请重新连接": [
     "packages/mcp/src/index.ts"
   ],
-  "toonflow-mcp --url <MCP URL> --token-env <环境变量名>\ntoonflow-mcp --runtime <运行信息文件>\n": [
+  "code2verse-studio-mcp --url <MCP URL> --token-env <环境变量名>\ncode2verse-studio-mcp --runtime <运行信息文件>\n": [
     "packages/mcp/src/stdio.ts"
   ],
   "请指定 --url 或 --runtime，二者只能选择一个": [
@@ -13578,6 +10845,11 @@
     "packages/multiTenant/userWeb/account.vue",
     "packages/providerWeb/providerEditor.vue"
   ],
+  "状态": [
+    "packages/multiTenant/adminWeb/pages/models.vue",
+    "packages/multiTenant/adminWeb/pages/users.vue",
+    "packages/multiTenant/userWeb/account.vue"
+  ],
   "禁用": [
     "packages/multiTenant/adminWeb/pages/models.vue",
     "packages/multiTenant/adminWeb/pages/users.vue"
@@ -13613,11 +10885,6 @@
   "第三方模型": [
     "packages/multiTenant/adminWeb/pages/models.vue"
   ],
-  "Toonflow 云端": [
-    "packages/multiTenant/adminWeb/pages/models.vue",
-    "packages/multiTenant/adminWeb/pages/providers.vue",
-    "packages/multiTenant/adminWeb/pages/sourceMapping.vue"
-  ],
   "目标供应商": [
     "packages/multiTenant/adminWeb/pages/models.vue"
   ],
@@ -13630,7 +10897,7 @@
   "所选模型已不可用，请重新选择。": [
     "packages/multiTenant/adminWeb/pages/models.vue"
   ],
-  "当前没有可用模型，请先配置供应商或同步云端模型。": [
+  "当前没有可用模型，请先配置供应商。": [
     "packages/multiTenant/adminWeb/pages/models.vue"
   ],
   "初始价格": [
@@ -13669,27 +10936,9 @@
   "媒体供应商": [
     "packages/multiTenant/adminWeb/pages/providers.vue"
   ],
-  "Toonflow 云端凭据": [
-    "packages/multiTenant/adminWeb/pages/providers.vue"
-  ],
-  "已配置": [
-    "packages/multiTenant/adminWeb/pages/providers.vue"
-  ],
-  "未配置": [
+  "暂无供应商": [
     "packages/multiTenant/adminWeb/pages/providers.vue",
-    "packages/multiTenant/adminWeb/pages/prices.vue"
-  ],
-  "使用平台专用云端凭据同步上游模型，凭据不会返回创作端。": [
-    "packages/multiTenant/adminWeb/pages/providers.vue"
-  ],
-  "云端访问令牌": [
-    "packages/multiTenant/adminWeb/pages/providers.vue"
-  ],
-  "保存并同步云端": [
-    "packages/multiTenant/adminWeb/pages/providers.vue"
-  ],
-  "留空时沿用已保存的云端凭据。": [
-    "packages/multiTenant/adminWeb/pages/providers.vue"
+    "packages/providerWeb/providerEditor.vue"
   ],
   "配置来源": [
     "packages/multiTenant/adminWeb/pages/providers.vue"
@@ -13726,12 +10975,6 @@
   "保存供应商失败": [
     "packages/multiTenant/adminWeb/pages/providers.vue",
     "packages/providerWeb/providerEditor.vue"
-  ],
-  "云端模型已同步": [
-    "packages/multiTenant/adminWeb/pages/providers.vue"
-  ],
-  "同步云端模型失败": [
-    "packages/multiTenant/adminWeb/pages/providers.vue"
   ],
   "系统配置": [
     "packages/multiTenant/adminWeb/pages/configuration.vue",
@@ -13786,6 +11029,9 @@
     "packages/multiTenant/adminWeb/pages/prices.vue",
     "packages/multiTenant/adminWeb/pages/components/priceEditor.vue"
   ],
+  "未配置": [
+    "packages/multiTenant/adminWeb/pages/prices.vue"
+  ],
   "编辑价格": [
     "packages/multiTenant/adminWeb/pages/prices.vue"
   ],
@@ -13801,6 +11047,12 @@
     "packages/multiTenant/adminWeb/pages/prices.vue",
     "packages/multiTenant/adminWeb/pages/components/priceEditor.vue"
   ],
+  "缓存读取": [
+    "packages/multiTenant/adminWeb/pages/prices.vue"
+  ],
+  "缓存写入": [
+    "packages/multiTenant/adminWeb/pages/prices.vue"
+  ],
   "请检查价格格式，价格最多支持 6 位小数。": [
     "packages/multiTenant/adminWeb/pages/prices.vue"
   ],
@@ -13814,7 +11066,7 @@
     "packages/multiTenant/adminWeb/pages/sourceMapping.vue",
     "packages/multiTenant/adminWeb/index.vue"
   ],
-  "为业务能力选择由多租户后端处理，或经后端转发至 Toonflow 云端。": [
+  "为业务能力选择由多租户后端处理的方式。": [
     "packages/multiTenant/adminWeb/pages/sourceMapping.vue"
   ],
   "本页保存其他业务来源草稿；模型请求使用“模型路由”中的已启用映射。": [
@@ -13832,13 +11084,7 @@
   "文本与媒体供应商来源。": [
     "packages/multiTenant/adminWeb/pages/sourceMapping.vue"
   ],
-  "插件目录与市场数据。": [
-    "packages/multiTenant/adminWeb/pages/sourceMapping.vue"
-  ],
-  "社区内容": [
-    "packages/multiTenant/adminWeb/pages/sourceMapping.vue"
-  ],
-  "作品、广告与赞助等社区内容。": [
+  "本地已安装插件与配置。": [
     "packages/multiTenant/adminWeb/pages/sourceMapping.vue"
   ],
   "读取数据源映射失败": [
@@ -13857,6 +11103,9 @@
     "packages/multiTenant/adminWeb/pages/users.vue",
     "packages/multiTenant/adminWeb/index.vue"
   ],
+  "查询": [
+    "packages/multiTenant/adminWeb/pages/users.vue"
+  ],
   "新增账号": [
     "packages/multiTenant/adminWeb/pages/users.vue"
   ],
@@ -13866,10 +11115,23 @@
   "暂无用户": [
     "packages/multiTenant/adminWeb/pages/users.vue"
   ],
+  "创建时间": [
+    "packages/multiTenant/adminWeb/pages/users.vue"
+  ],
   "最近登录": [
     "packages/multiTenant/adminWeb/pages/users.vue"
   ],
+  "重置密码": [
+    "packages/multiTenant/adminWeb/pages/users.vue"
+  ],
   "重置密码后，该账号需要重新登录。": [
+    "packages/multiTenant/adminWeb/pages/users.vue"
+  ],
+  "密码": [
+    "packages/multiTenant/adminWeb/pages/users.vue",
+    "packages/multiTenant/userWeb/index.vue"
+  ],
+  "账户余额": [
     "packages/multiTenant/adminWeb/pages/users.vue"
   ],
   "已预占": [
@@ -13982,6 +11244,10 @@
   "账号已启用": [
     "packages/multiTenant/adminWeb/pages/users.vue"
   ],
+  "总览": [
+    "packages/multiTenant/adminWeb/pages/overview.vue",
+    "packages/multiTenant/adminWeb/index.vue"
+  ],
   "前往配置": [
     "packages/multiTenant/adminWeb/pages/overview.vue"
   ],
@@ -13989,6 +11255,9 @@
     "packages/multiTenant/adminWeb/pages/overview.vue"
   ],
   "账号与数据": [
+    "packages/multiTenant/adminWeb/pages/overview.vue"
+  ],
+  "登录与注册": [
     "packages/multiTenant/adminWeb/pages/overview.vue"
   ],
   "用户可注册独立账号，登录后进入创作 Web。": [
@@ -14024,6 +11293,10 @@
   "登录超级管理员账号，管理多租户服务。": [
     "packages/multiTenant/adminWeb/index.vue"
   ],
+  "登录": [
+    "packages/multiTenant/adminWeb/index.vue",
+    "packages/multiTenant/userWeb/index.vue"
+  ],
   "后台导航": [
     "packages/multiTenant/adminWeb/index.vue"
   ],
@@ -14036,13 +11309,22 @@
   "打开创作 Web": [
     "packages/multiTenant/adminWeb/index.vue"
   ],
+  "账号登录已失效，请重新登录": [
+    "packages/multiTenant/adminWeb/index.vue"
+  ],
+  "登录失败": [
+    "packages/multiTenant/adminWeb/index.vue"
+  ],
   "模型路由配置访问失败": [
     "packages/multiTenant/gateway/index.ts"
   ],
   "请选择已发布的平台模型": [
     "packages/multiTenant/gateway/index.ts"
   ],
-  "请先配置平台 Toonflow 云端凭据": [
+  "请先配置平台云端凭据": [
+    "packages/multiTenant/gateway/index.ts"
+  ],
+  "平台云端配置无效": [
     "packages/multiTenant/gateway/index.ts"
   ],
   "供应商配置无效，请检查后重试": [
@@ -14062,6 +11344,12 @@
     "packages/multiTenant/gateway/index.ts"
   ],
   "不能移除已有供应商，请保留供应商 ID": [
+    "packages/multiTenant/gateway/index.ts"
+  ],
+  "请求已取消": [
+    "packages/multiTenant/gateway/index.ts"
+  ],
+  "平台云端配置获取失败": [
     "packages/multiTenant/gateway/index.ts"
   ],
   "当前模型暂时无法报价": [
@@ -14134,6 +11422,9 @@
   ],
   "退出登录失败，请重试": [
     "packages/multiTenant/userWeb/account.vue"
+  ],
+  "注册": [
+    "packages/multiTenant/userWeb/index.vue"
   ],
   "注册账号": [
     "packages/multiTenant/userWeb/index.vue"
@@ -14214,6 +11505,9 @@
     "packages/multiTenant/db/billing.ts"
   ],
   "配置方式": [
+    "packages/providerWeb/providerEditor.vue"
+  ],
+  "内置供应商": [
     "packages/providerWeb/providerEditor.vue"
   ],
   "复用现有 TypeScript 供应商格式，解析后配置连接与上游模型。": [

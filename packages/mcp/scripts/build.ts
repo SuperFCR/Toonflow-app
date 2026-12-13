@@ -20,8 +20,8 @@ await writeFile(resolve(output, "package.json"), JSON.stringify({
   name: "@toonflow/mcp",
   version: "0.0.0",
   type: "module",
-  exports: { ".": "./index.js", "./skill": { types: "./skill.d.ts", default: "./skills/toonflow/SKILL.md" } },
-  bin: { "toonflow-mcp": "./stdio.js" },
+  exports: { ".": "./index.js", "./skill": { types: "./skill.d.ts", default: "./skills/code2verseStudio/SKILL.md" } },
+  bin: { "code2verse-studio-mcp": "./stdio.js" },
   peerDependencies: { express: "^5.2.1" },
 }, null, 2));
 console.log(`MCP 已构建到 ${output}`);

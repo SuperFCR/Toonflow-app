@@ -27,7 +27,6 @@
   "图片正在生成，请等待完成": "The image is being generated. Please wait for it to finish",
   "图片正在替换，请等待完成": "The image is being replaced. Please wait for it to finish",
   "选择模型": "Select model",
-  "选择替换图片": "Select replacement image",
   "引用节点暂无内容，请先补充引用内容": "The referenced node has no content yet. Please add content to it first",
   "暂无生成图片": "No generated images yet",
   "重绘标注读取失败": "Failed to read inpaint annotations"

@@ -27,7 +27,6 @@
   "图片正在生成，请等待完成": "Gambar sedang dibuat. Mohon tunggu hingga selesai",
   "图片正在替换，请等待完成": "Gambar sedang diganti. Mohon tunggu hingga selesai",
   "选择模型": "Pilih modelnya",
-  "选择替换图片": "Pilih gambar pengganti",
   "引用节点暂无内容，请先补充引用内容": "Node yang direferensikan belum memiliki konten. Silakan tambahkan konten ke dalamnya terlebih dahulu",
   "暂无生成图片": "Belum ada gambar yang dihasilkan",
   "重绘标注读取失败": "Gagal membaca anotasi inpaint"

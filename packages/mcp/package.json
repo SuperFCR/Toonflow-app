@@ -8,11 +8,11 @@
     "./client": "./src/client.ts",
     "./skill": {
       "types": "./src/skill.d.ts",
-      "default": "./skills/toonflow/SKILL.md"
+      "default": "./skills/code2verseStudio/SKILL.md"
     }
   },
   "bin": {
-    "toonflow-mcp": "./src/stdio.ts"
+    "code2verse-studio-mcp": "./src/stdio.ts"
   },
   "scripts": {
     "build": "bun scripts/build.ts",

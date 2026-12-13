@@ -1,7 +1,6 @@
 {
   "· 原音轨": "· Faixa de áudio original",
   "{0} 个镜头": "Tiros {0}",
-  "{0} 秒": "{0} segundos",
   "按镜头边界切割视频片段": "Corte o vídeo em clipes nos limites da cena",
   "保留完整原声，包含人声、音乐和环境声": "Mantenha o som original completo, incluindo vozes, música e ambiente",
   "本地分析": "Análise local",
@@ -55,7 +54,6 @@
   "每个镜头提取一张关键帧": "Extraia um quadro-chave por foto",
   "请勾选关键帧或视频片段后重新分析": "Selecione quadros-chave ou clipes de vídeo e repita a análise.",
   "请填写有效的画面变化幅度和最短镜头时长": "Insira um limite de corte válido e uma duração mínima de disparo",
-  "请先启用{0}节点插件": "Ative o plug-in do nó {0} primeiro",
   "请先选择有效工作区并完成本地分析": "Selecione um espaço de trabalho válido e conclua primeiro o detalhamento local",
   "请先选择支持图片输入的 AI 模型": "Selecione primeiro um modelo AI que suporte entrada de imagem",
   "请先在设置中添加模型": "Adicione um modelo nas Configurações primeiro",

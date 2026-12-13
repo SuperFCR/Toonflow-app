@@ -1,7 +1,6 @@
 {
   "· 原音轨": "· Orihinal na audio track",
   "{0} 个镜头": "{0} shot",
-  "{0} 秒": "{0} segundo",
   "按镜头边界切割视频片段": "Gupitin ang video sa mga clip sa mga hangganan ng shot",
   "保留完整原声，包含人声、音乐和环境声": "Panatilihin ang kumpletong orihinal na tunog, kabilang ang mga boses, musika at kapaligiran",
   "本地分析": "Lokal na pagsusuri",
@@ -55,7 +54,6 @@
   "每个镜头提取一张关键帧": "Mag-extract ng isang keyframe bawat shot",
   "请勾选关键帧或视频片段后重新分析": "Pumili ng mga keyframe o video clip at suriin muli.",
   "请填写有效的画面变化幅度和最短镜头时长": "Mangyaring maglagay ng wastong cut threshold at minimum na tagal ng pagbaril",
-  "请先启用{0}节点插件": "Paki-enable muna ang {0} node plugin",
   "请先选择有效工作区并完成本地分析": "Mangyaring pumili ng wastong workspace at tapusin muna ang lokal na pagsusuri",
   "请先选择支持图片输入的 AI 模型": "Mangyaring pumili ng modelong AI na unang sumusuporta sa input ng imahe",
   "请先在设置中添加模型": "Magdagdag muna ng modelo sa mga setting",

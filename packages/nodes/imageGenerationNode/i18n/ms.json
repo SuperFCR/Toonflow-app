@@ -27,7 +27,6 @@
   "图片正在生成，请等待完成": "Imej sedang dijana. Sila tunggu sehingga ia selesai",
   "图片正在替换，请等待完成": "Imej sedang diganti. Sila tunggu sehingga ia selesai",
   "选择模型": "Pilih model",
-  "选择替换图片": "Pilih imej gantian",
   "引用节点暂无内容，请先补充引用内容": "Nod yang dirujuk belum mempunyai kandungan lagi. Sila tambah kandungan padanya dahulu",
   "暂无生成图片": "Tiada imej yang dijana lagi",
   "重绘标注读取失败": "Gagal membaca anotasi inpaint"

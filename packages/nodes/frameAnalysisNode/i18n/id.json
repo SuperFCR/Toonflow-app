@@ -1,7 +1,6 @@
 {
   "· 原音轨": "· Trek audio asli",
   "{0} 个镜头": "Tembakan {0}",
-  "{0} 秒": "{0} detik",
   "按镜头边界切割视频片段": "Potong video menjadi klip pada batas pengambilan gambar",
   "保留完整原声，包含人声、音乐和环境声": "Pertahankan suara asli yang lengkap, termasuk suara, musik, dan suasana",
   "本地分析": "Analisis lokal",
@@ -55,7 +54,6 @@
   "每个镜头提取一张关键帧": "Ekstrak satu bingkai utama per bidikan",
   "请勾选关键帧或视频片段后重新分析": "Pilih bingkai utama atau klip video, lalu ulangi analisis.",
   "请填写有效的画面变化幅度和最短镜头时长": "Silakan masukkan ambang pemotongan yang valid dan durasi pengambilan gambar minimum",
-  "请先启用{0}节点插件": "Silakan aktifkan plugin node {0} terlebih dahulu",
   "请先选择有效工作区并完成本地分析": "Silakan pilih ruang kerja yang valid dan selesaikan pengelompokan lokal terlebih dahulu",
   "请先选择支持图片输入的 AI 模型": "Silakan pilih model AI yang mendukung input gambar terlebih dahulu",
   "请先在设置中添加模型": "Tambahkan model di pengaturan terlebih dahulu",

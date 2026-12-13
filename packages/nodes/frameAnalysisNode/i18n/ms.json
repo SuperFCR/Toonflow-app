@@ -1,7 +1,6 @@
 {
   "· 原音轨": "· Runut audio asal",
   "{0} 个镜头": "Tangkapan {0}",
-  "{0} 秒": "{0} saat",
   "按镜头边界切割视频片段": "Potong video menjadi klip di sempadan tangkapan",
   "保留完整原声，包含人声、音乐和环境声": "Kekalkan bunyi asal yang lengkap, termasuk suara, muzik dan suasana",
   "本地分析": "Analisis tempatan",
@@ -55,7 +54,6 @@
   "每个镜头提取一张关键帧": "Ekstrak satu bingkai utama setiap tangkapan",
   "请勾选关键帧或视频片段后重新分析": "Pilih bingkai utama atau klip video, kemudian ulangi analisis.",
   "请填写有效的画面变化幅度和最短镜头时长": "Sila masukkan ambang potong yang sah dan tempoh tangkapan minimum",
-  "请先启用{0}节点插件": "Sila dayakan pemalam nod {0} dahulu",
   "请先选择有效工作区并完成本地分析": "Sila pilih ruang kerja yang sah dan selesaikan analisis setempat dahulu",
   "请先选择支持图片输入的 AI 模型": "Sila pilih model AI yang menyokong input imej dahulu",
   "请先在设置中添加模型": "Tambah model dalam tetapan terlebih dahulu",
