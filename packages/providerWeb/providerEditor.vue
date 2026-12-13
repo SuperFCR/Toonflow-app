@@ -123,8 +123,8 @@ const props = defineProps<{
   saving: boolean;
   error?: string;
   inspect: (input: ProviderInspection, signal: AbortSignal) => Promise<ProviderDescription>;
-  listPresets: (kind: ProviderKind, signal: AbortSignal) => Promise<ProviderPreset[]>;
-  getPresetSource: (kind: ProviderKind, id: string, signal: AbortSignal) => Promise<string>;
+  listPresets?: (kind: ProviderKind, signal: AbortSignal) => Promise<ProviderPreset[]>;
+  getPresetSource?: (kind: ProviderKind, id: string, signal: AbortSignal) => Promise<string>;
 }>();
 const visible = defineModel<boolean>({ default: false });
 const emit = defineEmits<{ save: [provider: ProviderConfiguration]; reload: [] }>();
@@ -135,9 +135,11 @@ const presetError = ref("");
 const presetFailure = ref<"list" | "source">("list");
 const sourcePresetId = ref("");
 const method = ref("manual");
+const hasPresets = computed(() => Boolean(props.listPresets && props.getPresetSource));
 const methods = computed(() => [
   ...(props.kind === "text" ? [{ label: translate("手动配置"), value: "manual" }] : []),
-  { label: translate("内置预设"), value: "preset" }, { label: translate("粘贴代码"), value: "code" }, { label: translate("文件导入"), value: "file" },
+  ...(hasPresets.value ? [{ label: translate("内置预设"), value: "preset" }] : []),
+  { label: translate("粘贴代码"), value: "code" }, { label: translate("文件导入"), value: "file" },
 ]);
 const source = ref("");
 const inspectedSource = ref("");
@@ -204,7 +206,7 @@ watch([visible, () => props.kind], ([value]) => {
   formApi.value = undefined;
   headers.value = "{}";
   textConnection.value = { apiUrl: "", apiKey: "", protocol: "openai-completions" };
-  method.value = props.initial ? (props.initial.source || props.kind === "media" ? "code" : "manual") : props.kind === "text" ? "manual" : "preset";
+  method.value = props.initial ? (props.initial.source || props.kind === "media" ? "code" : "manual") : props.kind === "text" ? "manual" : hasPresets.value ? "preset" : "code";
   if (props.initial) applyDescription(props.initial);
 }, { immediate: true });
 
@@ -215,7 +217,7 @@ watch([visible, method, () => props.kind], ([isVisible, value]) => {
 }, { immediate: true });
 
 async function loadPresets() {
-  if (!visible.value || method.value !== "preset") return;
+  if (!visible.value || method.value !== "preset" || !props.listPresets) return;
   stopPresetRequests();
   const request = new AbortController();
   presetsRequest = request;
@@ -242,7 +244,7 @@ async function selectPreset(id: string) {
   presetSourceRequest?.abort();
   presetSourceRequest = undefined;
   presetSourceLoading.value = false;
-  if (!visible.value || method.value !== "preset" || !id) return;
+  if (!visible.value || method.value !== "preset" || !id || !props.getPresetSource) return;
   presetId.value = id;
   sourcePresetId.value = "";
   const request = new AbortController();

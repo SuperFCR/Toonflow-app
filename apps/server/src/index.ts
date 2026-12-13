@@ -1,6 +1,8 @@
 import { resolve } from "node:path";
 import { createApp } from "./app";
-import config from "../../../electrobun.config";
+import rootPackage from "../../../package.json" with { type: "json" };
+
+const appVersion = process.env.appVersion ?? rootPackage.version;
 
 const startTime = Date.now();
 const realPort = Number(process.env.TOONFLOW_SERVER_PORT || 3000);
@@ -11,7 +13,7 @@ const appDirectory = resolve(import.meta.dirname, fromSource ? "../../.." : "../
 const dataDirectory = process.env.TOONFLOW_DATA_DIR ?? resolve(appDirectory, "data");
 const app = await createApp({
   webRoot: resolve(appDirectory, "build/web"),
-  appVersion: config.app.version,
+  appVersion,
   dataDirectory,
   toolsRoot: resolve(appDirectory, "build/tools"),
   nodesRoot: resolve(appDirectory, "build/nodes"),
@@ -20,7 +22,7 @@ const app = await createApp({
   // agentsRoot: resolve(appDirectory, "build/agents"),
   skillsRoot: resolve(appDirectory, fromSource ? "packages/skills" : "build/skills"),
   // ACT: 构建产物按应用版本同步内置插件，补齐旧数据目录缺少的新内置工具；同版本重复构建不会再次同步，需要时改用构建哈希。
-  pluginRevision: fromSource ? undefined : config.app.version,
+  pluginRevision: fromSource ? undefined : appVersion,
 });
 const { initializeMcpRuntime } = await import("./utils/mcp/runtime");
 const { startAutomations, stopAutomations } = await import("./agent/runtime/automations");

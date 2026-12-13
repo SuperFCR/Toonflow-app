@@ -1,5 +1,4 @@
 import type { Rule } from "@form-create/element-ui";
-import type { Plugin as MarketPlugin } from "@toonflow/server/channel";
 import type { Raw } from "vue";
 
 export type PluginType = "node" | "skill" | "tool" | "agent" | "ext";
@@ -7,13 +6,6 @@ export type PluginType = "node" | "skill" | "tool" | "agent" | "ext";
 export interface Plugin {
   key: string;
   marketIdentifiers?: string[];
-  id?: number;
-  isCollected?: boolean;
-  state?: 0 | 1 | 2;
-  rejectReason?: string;
-  tags?: MarketPlugin["tags"];
-  demoVideoUrl?: string;
-  coverUrl?: string;
   type: PluginType;
   name: string;
   displayName: string;
@@ -25,14 +17,12 @@ export interface Plugin {
   installedAt?: number;
   enabled?: boolean;
   builtin?: boolean;
-  /** C2D: 固定节点（白模预演 TrumanMap），不能从插件市场更新、覆盖或卸载。 */
+  /** C2D: 固定节点（白模预演 TrumanMap），不能从外部更新、覆盖或卸载。 */
   pinned?: boolean;
   canConfigure?: boolean;
   canManage?: boolean;
   configRules?: Raw<Rule[]>;
   config?: Record<string, unknown>;
-  url?: string;
-  fileName?: string;
   kind?: "local" | "remote";
   cardUrl?: string;
   loadError?: string;

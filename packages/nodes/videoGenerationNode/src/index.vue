@@ -689,7 +689,7 @@ function loadModels() {
   modelsLoading.value = true;
   modelsRequest = ai.getMediaModels().then((items) => {
     if (disposed || generating.value || deleting.value) return;
-    models.value = items.filter(item => item.type === "video" && (!data.value.retake || (item.providerId.toLowerCase() === "toonflow" && item.modelId === "Seedance 2.5")));
+    models.value = items.filter(item => item.type === "video" && (!data.value.retake || item.modelId === "Seedance 2.5"));
     // ACT: 只给空配置选默认模型（优先上次手动选择的），保留暂时不可用的旧选择及其参数。
     if (!data.value.model || (data.value.retake && !findNodeModel(models.value, data.value.model))) {
       const choice = findNodeModel(models.value, modelMemory.get()) ?? modelGroups.value[0]?.models[0];

@@ -71,7 +71,6 @@ import { useRoute, useRouter } from "vue-router";
 import axios from "axios";
 import { ElMessage, ElMessageBox } from "element-plus";
 import agent from "@/components/agent/index.vue";
-import modelLoginGuide from "@/components/modelLoginGuide.vue";
 import settings from "@/components/settings/index.vue";
 import modelInstallDialog from "@/components/settings/panels/pluginMarket/modelInstallDialog.vue";
 import useWorkspaceFiles from "@/lib/workspaceFiles";
@@ -80,7 +79,6 @@ import projectsPage from "@/pages/home/pages/projects/index.vue";
 import assetsPage from "@/pages/home/pages/assets/index.vue";
 import workspaceView from "@/pages/workspace/index.vue";
 import { currentUser, publicWeb } from "@/stores/multiTenant";
-import { multiTenantEnabled, toonflowAccountToken } from "@/stores/settings";
 import { useStudioRunStore } from "@/stores/studioRun";
 import { useWorkspaceStore, type Project } from "@/stores/workspace";
 import artifactPane from "./artifactPane.vue";
@@ -125,7 +123,6 @@ function openSettingsPanel(panelId: string) {
 
 provide("openSettingsPanel", openSettingsPanel);
 provide("openModelInstaller", (id: string) => modelInstaller.value?.open(id));
-provide("modelLoginGuide", computed(() => (!multiTenantEnabled.value && !toonflowAccountToken.value ? modelLoginGuide : undefined)));
 provide("canvas", () => workspaceRef.value?.getCanvasContext());
 provide("mentionCanvas", () => workspaceRef.value?.getMentionSource());
 provide("activateCanvasPanel", async () => {

@@ -4,8 +4,7 @@ import { modelRouteSchema } from "@toonflow/multi-tenant-models/config";
 import type { ModelPrice, ModelRoute } from "@toonflow/multi-tenant-models/config";
 import { translateMessage } from "@/lib/i18n";
 import { getModelLimits, getModelReasoning, providerSchema } from "@/utils/ai/provider";
-import { getChannel } from "@/utils/channel";
-import { mediaModelsSchema, parseAccountProviderSources, validateMediaProviderSource } from "@/utils/media/provider";
+import { mediaModelsSchema, validateMediaProviderSource } from "@/utils/media/provider";
 import { imageRatioSchema } from "@/utils/media/schemas";
 
 const mediaTypeSchema = z.enum(["image", "video", "audio"]);
@@ -45,19 +44,8 @@ export function formatModelPrice(price: ModelPrice) {
   return `${price.amount} ${price.currency}/${translateMessage(price.mode === "perRequest" ? "次" : "秒")}`;
 }
 
-export async function loadModelCloud(token: string, signal?: AbortSignal): Promise<Cloud> {
-  let parsed: ReturnType<typeof parseAccountProviderSources>;
-  try {
-    const sources = await getChannel().getProviderSource({ token, signal });
-    signal?.throwIfAborted();
-    parsed = parseAccountProviderSources(sources);
-  } catch {
-    if (signal?.aborted) fail("请求已取消", 499);
-    fail("平台 Toonflow 云端配置获取失败", 502);
-  }
-  const payload = cloudSchema.safeParse({ accountToken: token, ...parsed });
-  if (!payload.success) fail("平台 Toonflow 云端配置无效", 502);
-  return JSON.parse(JSON.stringify(payload.data));
+export async function loadModelCloud(_token: string, _signal?: AbortSignal): Promise<Cloud> {
+  fail("平台云端模型同步未启用", 503);
 }
 
 function textCapabilities({ route, upstream: { provider, model } }: ModelExecution<TextUpstream>) {
@@ -91,7 +79,7 @@ const textAdapter: ModelAdapter<TextUpstream, TextCapabilities, Cloud> = {
       async available(type, { providers }) {
         if (type !== "text") return [];
         return providers.flatMap(value => {
-          if (value.kind !== "text" || value.id.toLowerCase() === "toonflow") return [];
+          if (value.kind !== "text") return [];
           const parsed = providerSchema.safeParse(value.config);
           if (!parsed.success) return [];
           return parsed.data.models.map(model => ({ target: "backend" as const, providerId: value.id,
@@ -99,20 +87,8 @@ const textAdapter: ModelAdapter<TextUpstream, TextCapabilities, Cloud> = {
         });
       },
       async resolve(route, resources) {
-        if (route.providerId.toLowerCase() === "toonflow") fail("平台模型不能使用个人云端凭据", 503);
         const providers = await resources.providers();
         return textUpstream(providers.find(item => item.kind === "text" && item.id === route.providerId)?.config, route);
-      },
-    },
-    toonflowCloud: {
-      async available(type, { cloud }) {
-        if (type !== "text") return [];
-        return cloud?.language.models.map(model => ({ target: "toonflowCloud" as const,
-          providerId: "toonflow", providerLabel: "Toonflow", modelId: model.id, label: model.label, type })) ?? [];
-      },
-      async resolve(route, resources) {
-        if (route.providerId.toLowerCase() !== "toonflow") fail("平台模型上游配置无效", 503);
-        return textUpstream((await resources.cloud()).language, route);
       },
     },
   },
@@ -177,11 +153,11 @@ function publicRules(value: unknown, secrets: string[]) {
 function restoreMedia(value: unknown, route: ModelRoute): MediaUpstream {
   const parsed = mediaUpstreamSchema.safeParse(value);
   if (!parsed.success || parsed.data.upstreamModelId !== route.upstreamModelId
-    || parsed.data.cloud !== (route.target === "toonflowCloud")) fail("媒体任务路由快照无效", 409);
+    || parsed.data.cloud) fail("媒体任务路由快照无效", 409);
   let metadata: ReturnType<typeof validateMediaProviderSource>;
   try { metadata = validateMediaProviderSource(parsed.data.source); }
   catch { fail("媒体任务路由快照无效", 409); }
-  if (metadata.id !== (parsed.data.cloud ? "toonflow" : route.providerId)) fail("媒体任务路由快照无效", 409);
+  if (metadata.id !== route.providerId) fail("媒体任务路由快照无效", 409);
   const model = metadata.models.find(item => item.id === route.upstreamModelId && item.type === route.type);
   if (!model) fail("媒体任务路由快照无效", 409);
   return { ...parsed.data, model,
@@ -253,14 +229,13 @@ const mediaAdapter: ModelAdapter<MediaUpstream, MediaCapabilities, Cloud> = {
       async available(type, { providers }) {
         if (type === "text") return [];
         return providers.flatMap(provider => {
-          if (provider.kind !== "media" || provider.id.toLowerCase() === "toonflow" || !provider.source) return [];
+          if (provider.kind !== "media" || !provider.source) return [];
           const metadata = validateMediaProviderSource(provider.source);
           return metadata.models.filter(model => model.type === type).map(model => ({ target: "backend" as const,
             providerId: provider.id, providerLabel: provider.label, modelId: model.id, label: model.label, type }));
         });
       },
       async resolve(route, resources) {
-        if (route.providerId.toLowerCase() === "toonflow") fail("平台模型不能使用个人云端凭据", 503);
         const providers = await resources.providers();
         const provider = providers.find(item => item.kind === "media" && item.id === route.providerId);
         if (!provider?.source) fail("平台模型上游配置无效", 503);
@@ -270,25 +245,6 @@ const mediaAdapter: ModelAdapter<MediaUpstream, MediaCapabilities, Cloud> = {
         if (!model) fail("平台模型上游不存在", 503);
         return { source: provider.source, config: provider.config, model, upstreamModelId: route.upstreamModelId, cloud: false,
           secretValues: secretsFrom(provider.config, metadata.rules) };
-      },
-    },
-    toonflowCloud: {
-      async available(type, { cloud }) {
-        if (type === "text") return [];
-        return cloud?.mediaModels.filter(model => model.type === type).map(model => ({ target: "toonflowCloud" as const,
-          providerId: "toonflow", providerLabel: "Toonflow", modelId: model.id, label: model.label, type })) ?? [];
-      },
-      async resolve(route, resources) {
-        if (route.providerId.toLowerCase() !== "toonflow") fail("平台模型上游配置无效", 503);
-        const cloud = await resources.cloud();
-        const model = cloud.mediaModels.find(item => item.id === route.upstreamModelId && item.type === route.type);
-        if (!model) fail("平台模型上游不存在", 503);
-        let metadata: ReturnType<typeof validateMediaProviderSource>;
-        try { metadata = validateMediaProviderSource(cloud.mediaSource); }
-        catch { fail("平台模型上游配置无效", 503); }
-        if (metadata.id !== "toonflow") fail("平台模型上游配置无效", 503);
-        return { source: cloud.mediaSource, config: {}, model, upstreamModelId: route.upstreamModelId, cloud: true,
-          secretValues: [cloud.accountToken, cloud.language.apiKey, ...(cloud.mediaToken ? [cloud.mediaToken] : []), ...secretsFrom({}, metadata.rules)] };
       },
     },
   },

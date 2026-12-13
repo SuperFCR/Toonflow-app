@@ -804,14 +804,6 @@ async function sendMessage(source?: AgentMessage, command?: { prompt: string; go
       if (toolEvent.type === "tool" && toolEvent.tool.status !== "running") {
         pendingQuestions.delete(`${scope}${toolEvent.tool.id}`);
         if (toolEvent.tool.name === "manageAutomation" && toolEvent.tool.status === "success") emit("automationsChanged");
-        if (toolEvent.tool.name === "installMarketPlugin" && toolEvent.tool.status === "success" && toolEvent.tool.result) {
-          const result = JSON.parse(toolEvent.tool.result);
-          if (result.installed === true) {
-            const { type, name } = result;
-            window.dispatchEvent(new CustomEvent("toonflow:plugin-installed", { detail: { type, name } }));
-            if (type === "ext") window.dispatchEvent(new CustomEvent("toonflow:ext-updated", { detail: { name } }));
-          }
-        }
       }
       if (toolEvent.type === "canvasCall") {
         if (handledCanvasCalls.has(toolEvent.callId)) throw new Error("收到重复的画布调用");

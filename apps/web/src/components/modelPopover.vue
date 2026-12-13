@@ -22,11 +22,14 @@
       </template>
       <el-form class="modelOptions" labelPosition="top">
         <el-form-item label="模型">
-          <el-select :modelValue="selectedModelChoice ? selectedModel : ''" filterable :disabled="disabled" :teleported="false" placeholder="选择模型" aria-label="选择模型" noDataText="请先在设置中添加模型" @update:modelValue="selectedModel = $event" @change="reasoningEffort = ''">
+          <el-select :modelValue="selectedModelChoice ? selectedModel : ''" filterable :disabled="disabled" :teleported="false" placeholder="选择模型" aria-label="选择模型" noDataText="还没有配置模型，请到设置里添加" @update:modelValue="selectedModel = $event" @change="reasoningEffort = ''">
             <template #prefix><modelIcon v-if="selectedModelChoice" :model="selectedModelChoice.modelId" :size="18" /></template>
             <template #label="{ label }"><modelLabel :label="label" :providerId="selectedModelChoice?.providerId" /></template>
-            <template v-if="!modelChoices.length && !multiTenantEnabled && !toonflowAccountToken && openSettingsPanel" #empty>
-              <modelLoginGuide @login="visible = false" />
+            <template v-if="!modelChoices.length && !multiTenantEnabled && openSettingsPanel" #empty>
+              <div class="emptyModelNotice">
+                <p>还没有配置模型，请到设置里添加。</p>
+                <el-button type="primary" size="small" @click="openModelSettings">打开模型设置</el-button>
+              </div>
             </template>
             <el-option-group v-for="provider in modelGroups" :key="provider.id" :label="provider.label">
               <el-option v-for="model in provider.models" :key="model.value" :label="model.label" :value="model.value">
@@ -61,14 +64,17 @@ import { modelIcon } from "@toonflow/model-icons";
 import { useNodeModelSelection } from "@toonflow/nodes-scaffold/nodeAi";
 import modelLabel from "@toonflow/node-shared/modelLabel";
 import type { ThinkingLevel } from "@toonflow/server/modelReasoning";
-import { modelChoices, multiTenantEnabled, refreshModelChoices, toonflowAccountToken } from "@/stores/settings";
-import modelLoginGuide from "./modelLoginGuide.vue";
+import { modelChoices, multiTenantEnabled, refreshModelChoices } from "@/stores/settings";
 
 const selectedModel = defineModel<string>({ default: "" });
 const reasoningEffort = defineModel<string>("reasoningEffort", { default: "" });
 const props = withDefaults(defineProps<{ active?: boolean; disabled?: boolean }>(), { active: true, disabled: false });
 const visible = ref(false);
 const openSettingsPanel = inject<(id: string) => void>("openSettingsPanel");
+function openModelSettings() {
+  visible.value = false;
+  openSettingsPanel?.("languageModel");
+}
 const reasoningId = useId();
 const reasoningLabels: Record<ThinkingLevel, string> = { off: "关闭", minimal: "最小", low: "低", medium: "中", high: "高", xhigh: "极高", max: "最高" };
 const selectedModelChoice = useNodeModelSelection(modelChoices, selectedModel);
@@ -148,6 +154,22 @@ watch(visible, value => { if (value) void refreshModelChoices().catch(() => {});
       }
       .el-select {
         width: 100%;
+
+        .emptyModelNotice {
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          gap: 10px;
+          padding: 16px 12px;
+          text-align: center;
+
+          p {
+            margin: 0;
+            color: var(--el-text-color-secondary);
+            font-size: 13px;
+            line-height: 1.6;
+          }
+        }
 
         .modelOption {
           display: flex;

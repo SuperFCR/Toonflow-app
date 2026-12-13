@@ -136,8 +136,6 @@
       <homeAccount
         :collapsed="studioRunStore.leftCollapsed"
         @openSettings="emit('openSettings')"
-        @openAccount="emit('openSettingsPanel', 'account')"
-        @openUpdate="emit('openSettingsPanel', 'about')"
         @openDeviceLink="emit('openDeviceLink')" />
     </div>
   </aside>

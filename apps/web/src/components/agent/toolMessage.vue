@@ -8,7 +8,7 @@
       <span class="toolHeader" :data-status="tool.status">
         <icon-tool :size="14" />
         <span v-if="tool.name === 'manageAutomation'" class="toolName">自动化任务</span>
-        <span v-else class="toolName" :title="c2dToolNames[tool.name] ? tool.name : undefined">{{ tool.name === "installMarketPlugin" ? "安装插件" : c2dToolNames[tool.name] || (renderer ? "操作工具" : tool.name || "工具调用") }}</span>
+        <span v-else class="toolName" :title="c2dToolNames[tool.name] ? tool.name : undefined">{{ c2dToolNames[tool.name] || (renderer ? "操作工具" : tool.name || "工具调用") }}</span>
         <span class="toolState">{{ tool.name === 'subAgent' && tool.status === 'success' ? '调用已返回' : toolStatusLabels[tool.status] }}</span>
       </span>
     </template>
@@ -34,7 +34,6 @@ import { IconChevronDown, IconChevronRight, IconCopy, IconTool } from "@tabler/i
 import chatReasoning from "@tdesign-vue-next/chat/es/chat-reasoning";
 import type { AgentToolCall } from "@toonflow/server/agent/types";
 import messageMarkdown from "@/components/messageMarkdown.vue";
-import marketInstallApproval from "./marketInstallApproval.vue";
 
 const { tool, directory, toolSessionId } = defineProps<{ tool: AgentToolCall; directory?: string; toolSessionId?: string }>();
 const emit = defineEmits<{ copy: [content: string] }>();
@@ -44,10 +43,6 @@ watch(() => [tool.name, tool.question?.callId] as const, async ([name], previous
   let active = true;
   onCleanup(() => { active = false; });
   rendererError.value = "";
-  if (name === "installMarketPlugin" && !toolSessionId) {
-    renderer.value = marketInstallApproval;
-    return;
-  }
   if (["subAgent", "exit_plan_mode", "getGoal", "updateGoal", "manageAutomation"].includes(name)) { renderer.value = undefined; return; }
   if (name !== previous?.[0]) renderer.value = getCachedToolComponent(name);
   const initialRenderer = renderer.value;

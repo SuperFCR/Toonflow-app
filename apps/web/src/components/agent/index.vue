@@ -106,9 +106,8 @@ const automationSource = computed(() => conversations.value.find(item => item.ke
 const readScope = computed(() => {
   const directory = workspaceStore.project?.directory;
   if (!directory || multiTenantEnabled.value) return;
-  const account = settings.value.toonflowAccount as { info?: { phone?: string; userName?: string } } | null | undefined;
   const host = mobileConnection.value.mode === "remote" ? mobileConnection.value.url ?? "remote" : "local";
-  return "toonflow.automationReadRuns." + JSON.stringify([host, directory, account?.info?.phone || account?.info?.userName || null]);
+  return "toonflow.automationReadRuns." + JSON.stringify([host, directory, null]);
 });
 const unreadRuns = ref(new Map<string, string>());
 function readMarker(key: string) {

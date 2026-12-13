@@ -8,12 +8,12 @@
             class="settingsItem"
             type="button"
             :title="item.label"
-            :aria-label="item.id === 'about' && hasDesktopUpdate ? `${item.label}，有新版本可用` : item.label"
+            :aria-label="item.label"
             :aria-pressed="activePanel.id === item.id"
             @click="activePanel = item">
-            <el-badge class="panelIcon" isDot :hidden="item.id !== 'about' || !hasDesktopUpdate">
+            <span class="panelIcon">
               <component :is="item.icon" :size="18" aria-hidden="true" />
-            </el-badge>
+            </span>
             <span class="itemLabel">{{ item.label }}</span>
           </button>
         </template>
@@ -23,13 +23,13 @@
         <div class="panelContent">
           <keep-alive include="personalization">
             <userAccount v-if="publicWeb && activePanel.id === 'account'" :request="http" :userName="currentUser?.userName ?? ''" :role="currentUser?.role" @loggedOut="loggedOut">
-              <template #actions><providerCostSettings providerId="multiTenant" providerLabel="Toonflow" /></template>
+              <template #actions><providerCostSettings providerId="multiTenant" providerLabel="Code2Verse Studio" /></template>
             </userAccount>
             <component
               v-else
               :is="activePanel.component"
               v-bind="
-                ['account', 'pluginMarket', 'languageModel', 'mediaModel', 'personalization', 'deviceLink'].includes(activePanel.id) ? { visible } : {}
+                ['pluginMarket', 'languageModel', 'mediaModel', 'personalization', 'deviceLink'].includes(activePanel.id) ? { visible } : {}
               " />
           </keep-alive>
         </div>
@@ -43,7 +43,6 @@ import { translate } from "@toonflow/i18n/vue";
 import { computed, defineAsyncComponent, shallowRef, watch } from "vue";
 import userAccount from "@toonflow/multi-tenant-user-web/account";
 import providerCostSettings from "./panels/mediaModel/providerCostSettings.vue";
-import { hasDesktopUpdate } from "@/stores/desktopUpdate";
 import { multiTenantEnabled } from "@/stores/settings";
 import { currentUser, publicWeb } from "@/stores/multiTenant";
 import http from "@/lib/http";
@@ -59,11 +58,17 @@ import {
   IconSubtitlesAi,
   IconDevices,
   IconUserCircle,
-  IconUsersGroup,
 } from "@tabler/icons-vue";
 
-const allSettingsPanels = [
-  { id: "account", label: "账号与余额", icon: IconUserCircle, component: defineAsyncComponent(() => import("./panels/account/index.vue")) },
+type SettingsPanelItem = {
+  id: string;
+  readonly label: string;
+  icon: typeof IconSettings;
+  groupLabel?: string;
+  component: ReturnType<typeof defineAsyncComponent>;
+};
+
+const baseSettingsPanels: SettingsPanelItem[] = [
   { id: "general", label: "通用设置", icon: IconSettings, component: defineAsyncComponent(() => import("./panels/general/index.vue")) },
   {
     id: "languageModel",
@@ -75,9 +80,9 @@ const allSettingsPanels = [
   { id: "mediaModel", label: "媒体模型", icon: IconPhotoVideo, component: defineAsyncComponent(() => import("./panels/mediaModel/index.vue")) },
   {
     id: "pluginMarket",
-    label: "插件市场",
+    label: "插件管理",
     icon: IconBuildingStore,
-    groupLabel: "市场",
+    groupLabel: "扩展",
     component: defineAsyncComponent(() => import("./panels/pluginMarket/index.vue")),
   },
   { id: "mcp", label: "MCP", icon: IconPlugConnected, groupLabel: "通讯", component: defineAsyncComponent(() => import("./panels/mcp/index.vue")) },
@@ -92,15 +97,17 @@ const allSettingsPanels = [
     component: defineAsyncComponent(() => import("./panels/personalization/index.vue")),
   },
   { id: "developer", label: "开发者选项", icon: IconCode, component: defineAsyncComponent(() => import("./panels/developer/index.vue")) },
-  { id: "multiTenant", label: "多租户能力", icon: IconUsersGroup, component: defineAsyncComponent(() => import("./panels/multiTenant/developmentNotice.vue")) },
   { id: "about", label: "关于", icon: IconInfoCircle, component: defineAsyncComponent(() => import("./panels/about/index.vue")) },
 ];
-const publicAccountPanel = { ...allSettingsPanels[0]!, get label() { return translate("账号"); } };
-const settingsPanels = computed(() => allSettingsPanels.filter(item => {
-  if (publicWeb.value && currentUser.value?.role === "user") return ["account", "general", "about"].includes(item.id);
-  if (publicWeb.value && ["multiTenant", "deviceLink", "mcp", "developer", "pluginMarket"].includes(item.id)) return false;
-  return !multiTenantEnabled.value || !["languageModel", "mediaModel", "developer"].includes(item.id);
-}).map(item => publicWeb.value && item.id === "account" ? publicAccountPanel : item));
+const publicAccountPanel: SettingsPanelItem = { id: "account", get label() { return translate("账号"); }, icon: IconUserCircle, component: baseSettingsPanels[0]!.component };
+const settingsPanels = computed(() => {
+  const list = publicWeb.value ? [publicAccountPanel, ...baseSettingsPanels] : baseSettingsPanels;
+  return list.filter(item => {
+    if (publicWeb.value && currentUser.value?.role === "user") return ["account", "general", "about"].includes(item.id);
+    if (publicWeb.value && ["deviceLink", "mcp", "developer", "pluginMarket"].includes(item.id)) return false;
+    return !multiTenantEnabled.value || !["languageModel", "mediaModel", "developer"].includes(item.id);
+  });
+});
 const activePanel = shallowRef(settingsPanels.value[0]!);
 const visible = defineModel<boolean>({ default: false });
 
