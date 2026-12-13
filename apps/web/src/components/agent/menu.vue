@@ -77,7 +77,7 @@
       </el-popover>
       <el-button text circle :icon="IconAdjustmentsHorizontal" aria-label="节点工具控制" title="节点工具控制" @click="configVisible = true" />
       <slot name="actions" />
-      <el-button text circle aria-label="关闭对话" title="关闭" @click="emit('close')"><icon-x :size="16" /></el-button>
+      <el-button v-if="closable" text circle aria-label="关闭对话" title="关闭" @click="emit('close')"><icon-x :size="16" /></el-button>
     </div>
   </header>
   <nodeToolsDialog v-model="configVisible" />
@@ -96,14 +96,17 @@ import {
   IconArrowLeft, IconUsersGroup,
 } from "@tabler/icons-vue";
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   name: string;
   history: AgentHistory[];
   sessionFile?: string;
   loading: boolean;
   subAgents?: AgentSubAgent[];
   parentFile?: string;
-}>();
+  closable?: boolean;
+}>(), {
+  closable: true,
+});
 const emit = defineEmits<{ newChat: []; history: []; select: [file: string]; rename: [file: string, name: string]; remove: [file: string]; close: []; openSubAgent: [file: string]; back: [] }>();
 const historyVisible = ref(false);
 const subAgentsVisible = ref(false);

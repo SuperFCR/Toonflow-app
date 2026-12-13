@@ -1,8 +1,8 @@
 <template>
-  <main class="workspacePage" :class="{ sideToolbar: activePanel === 'canvas' && canvasLayout.side }"
+  <main class="workspacePage" :class="{ embedded, sideToolbar: activePanel === 'canvas' && canvasLayout.side }"
     :data-canvas-layout="activePanel === 'canvas' ? generalSettings.canvasLayoutMode : undefined"
     :data-agent-position="activePanel === 'canvas' ? canvasLayout.agent : undefined"
-    :inert="workspaceStore.projectLoadingVisible" :style="{ '--agentWidth': `${agentVisible ? agentWidth : 0}px` }">
+    :inert="workspaceStore.projectLoadingVisible" :style="{ '--agentWidth': `${!embedded && agentVisible ? agentWidth : 0}px` }">
     <canvasPanel
       :key="workspaceStore.project?.directory"
       v-model:selectedTool="selectedTool"
@@ -28,10 +28,11 @@
         :fileAction="performFileAction"
         :saveNode="saveDocumentNode" />
     </keep-alive>
-    <workspaceMenu class="workspaceMenu" @openSettings="settingsVisible = true" />
+    <workspaceMenu class="workspaceMenu" @openSettings="embedded ? emit('openSettings') : (settingsVisible = true)" />
     <c2dStageBar
       v-if="activePanel === 'canvas'"
       v-model:agentVisible="agentVisible"
+      :hideAssistantToggle="embedded"
       :activateCanvas="activateC2dCanvas"
       :activeCanvasId="activeC2dCanvasId"
       :applyExternalCanvas="applyC2dExternalCanvas"
@@ -63,7 +64,7 @@
               @search="canvasPanelRef?.openNodeSearch()" />
           </div>
         </el-card>
-        <el-tooltip v-if="!agentVisible" content="助手" :placement="activePanel === 'canvas' && canvasLayout.agent === 'topRight' ? 'bottom' : 'top'" :showArrow="false" :hideAfter="0">
+        <el-tooltip v-if="!embedded && !agentVisible" content="助手" :placement="activePanel === 'canvas' && canvasLayout.agent === 'topRight' ? 'bottom' : 'top'" :showArrow="false" :hideAfter="0">
           <el-button
             class="agentButton"
             :class="{ standalone: activePanel !== 'canvas' }"
@@ -74,9 +75,9 @@
         </el-tooltip>
       </div>
     </div>
-    <floatingAgent v-model="agentVisible" :inert="workspaceStore.projectLoadingVisible" @resize="agentWidth = $event" />
-    <settings ref="settingsDialog" v-model="settingsVisible" />
-    <modelInstallDialog ref="modelInstaller" />
+    <floatingAgent v-if="!embedded" v-model="agentVisible" :inert="workspaceStore.projectLoadingVisible" @resize="agentWidth = $event" />
+    <settings v-if="!embedded" ref="settingsDialog" v-model="settingsVisible" />
+    <modelInstallDialog v-if="!embedded" ref="modelInstaller" />
   </main>
 </template>
 
@@ -102,6 +103,8 @@ import c2dStageBar from "./components/c2dStageBar.vue";
 import canvasToolButtons, { type CanvasPointerTool } from "./components/canvasToolButtons.vue";
 import floatingAgent from "./components/floatingAgent.vue";
 
+const props = withDefaults(defineProps<{ embedded?: boolean }>(), { embedded: false });
+const emit = defineEmits<{ openSettings: [] }>();
 const documentPanel = defineAsyncComponent(() => import("./panels/document/index.vue"));
 
 const activePanel = ref<"canvas" | "document">("canvas");
@@ -165,8 +168,25 @@ function setDocumentPanel(value: Element | ComponentPublicInstance | null) {
 provide("canvas", () => canvasPanelRef.value?.getCanvasContext());
 provide("mentionCanvas", () => canvasPanelRef.value?.mentionSource);
 provide("activateCanvasPanel", () => switchPanel("canvas"));
-provide("performWorkspaceFileAction", (directory: string, action: "copy" | "rename" | "move" | "delete", path: string, target?: string, entryType: "canvas" | "directory" = "canvas") =>
-  documentPanelRef.value ? documentPanelRef.value.performFileAction(directory, action, path, target, entryType) : performFileAction(directory, action, path, target));
+function performWorkspaceAction(
+  directory: string,
+  action: "copy" | "rename" | "move" | "delete",
+  path: string,
+  target?: string,
+  entryType: "canvas" | "directory" = "canvas",
+) {
+  return documentPanelRef.value
+    ? documentPanelRef.value.performFileAction(directory, action, path, target, entryType)
+    : performFileAction(directory, action, path, target);
+}
+provide("performWorkspaceFileAction", performWorkspaceAction);
+
+defineExpose({
+  getCanvasContext: () => canvasPanelRef.value?.getCanvasContext(),
+  getMentionSource: () => canvasPanelRef.value?.mentionSource,
+  activateCanvasPanel: () => switchPanel("canvas"),
+  performWorkspaceAction,
+});
 
 const controlLifetime = new AbortController();
 onScopeDispose(() => {
@@ -322,6 +342,11 @@ function saveDocumentNode(directory: string, canvasPath: string, nodeId: string,
   width: 100%;
   height: 100dvh;
   background-color: var(--el-bg-color);
+
+  &.embedded {
+    height: 100%;
+    overflow: hidden;
+  }
 
   :deep(.workspaceMenu > .el-card),
   :deep(.canvasMenu),

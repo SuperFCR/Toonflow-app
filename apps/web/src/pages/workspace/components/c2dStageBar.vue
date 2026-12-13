@@ -169,6 +169,7 @@
         :title="readOnly ? readOnlyTip : stageBarLabel('runButtonTip')"
         @click="openRunDialog({})">{{ stageBarLabel("runButton") }}</el-button>
       <el-button
+        v-if="!hideAssistantToggle"
         size="small"
         :type="agentVisible ? 'primary' : 'default'"
         plain
@@ -342,6 +343,7 @@ import c2dWriteBackSheet from "./c2dWriteBackSheet.vue";
 import { CAMERA_PREPARE_EVENT, getTrumanMapPull, type TrumanMapPull } from "@toonflow/node-shared/c2dTrumanMap";
 import { preparePrevisSnapshot } from "@toonflow/node-shared/c2dCameraEdit";
 import { installAiFence } from "./c2dAiFence";
+import { useStudioRunStore } from "@/stores/studioRun";
 import { useWorkspaceStore } from "@/stores/workspace";
 import { writeClipboardText } from "@/lib/clipboard";
 import {
@@ -422,6 +424,8 @@ type OfflineDataView = {
   cleanup?: { available?: boolean; label_zh?: string; desc_zh?: string } | null;
 };
 type ProjectSummaryFields = {
+  title?: string | null;
+  hasFinalMp4?: boolean | null;
   runLock?: RunLockView | null;
   run?: RunInfo | null;
   spend?: C2dSpend | null;
@@ -455,6 +459,13 @@ type GraphSummary = {
   storyline?: StorylineSummary;
   beats02b?: BeatSummary[];
   calls04?: { callId: string; shotIds?: string[] }[];
+  finalCut05?: {
+    finalMp4Url?: string | null;
+    cleanMp4Url?: string | null;
+    totalTimelineSec?: number | null;
+    readyClipsCount?: number;
+    totalClipsCount?: number;
+  } | null;
   compileIssues?: CompileIssue[];
 };
 
@@ -469,9 +480,11 @@ const props = defineProps<{
   activeCanvasId?: () => string;
   applyExternalCanvas?: (payload?: { nodes?: unknown[]; edges?: unknown[]; resetPositions?: boolean }) => void;
   focusStage?: (stageId: string) => void;
+  hideAssistantToggle?: boolean;
 }>();
 
 const workspaceStore = useWorkspaceStore();
+const studioRunStore = useStudioRunStore();
 const projects = ref<ProjectSummary[]>([]);
 const visibleProjects = computed(() => {
   const dir = workspaceStore.project?.directory || "";
@@ -818,6 +831,7 @@ function applyGraphSummary(graph: SyncResponse["graph"], projectId: string) {
   storyline.value = graph.storyline ?? null;
   callShots.value = Object.fromEntries((graph.calls04 ?? []).map(call => [call.callId, call.shotIds ?? []]));
   callOrder.value = (graph.calls04 ?? []).map(call => call.callId);
+  studioRunStore.applyGraphFilm(projectId, graph);
   applyProjectFields(graph, projectId);
 }
 
@@ -1598,7 +1612,11 @@ function handleOpenAnimaticEvent(ev: Event) {
 }
 
 watch(activeProjectId, (pid) => {
-  if (pid) connectEvents(pid);
+  if (!pid) return;
+  connectEvents(pid);
+  if (lastAppliedRevision?.projectId !== pid) {
+    void refreshCurrentGraph(pid, true);
+  }
 });
 
 onMounted(() => {
@@ -1648,11 +1666,11 @@ onUnmounted(dropAiFence);
 
 <style lang="scss" scoped>
 .c2dStageBar {
-  position: fixed;
-  top: 70px;
+  position: absolute;
+  top: 64px;
   left: 15px;
-  // As wide as its content (no empty stretch on wide screens), never wider than the space left of the assistant.
-  max-width: calc(100vw - var(--agentWidth, 0px) - 30px);
+  // As wide as its content (no empty stretch on wide screens), never wider than the canvas container.
+  max-width: calc(100% - 30px);
   z-index: 6;
   height: 38px;
   display: flex;

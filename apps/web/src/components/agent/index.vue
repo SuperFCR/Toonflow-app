@@ -8,6 +8,7 @@
       :parentFile="selectedConversation?.parentFile"
       :subAgents="selectedConversation?.subAgents"
       :loading="loading || historyLoading"
+      :closable="closable"
       @open-sub-agent="selectConversation"
       @back="backToParent"
       @new-chat="newConversation"
@@ -73,6 +74,7 @@ import agentMenu from "./menu.vue";
 import conversation from "./conversation.vue";
 import automationDialog from "./automationDialog.vue";
 
+withDefaults(defineProps<{ closable?: boolean }>(), { closable: true });
 const visible = defineModel<boolean>({ default: false });
 type OpenConversation = { key: number; name: string; file?: string; parentFile?: string; runId?: string; retiredRunIds: Set<string>; subAgents: AgentSubAgent[]; session: AgentConversation | null; initialModel?: string };
 // ACT: 会话实例保留到工作区关闭，让切换后的回复继续接收流式内容。
