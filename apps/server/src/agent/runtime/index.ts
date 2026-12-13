@@ -22,7 +22,6 @@ import { getAgentImageReference, getOffloadedImageText, readAgentImage } from "@
 import { createSubAgentTool } from "@/agent/tools/subAgent";
 import { createMemoryTool } from "@/agent/tools/memory";
 import { createAutomationTool } from "@/agent/tools/automation";
-import { isEnabled as isMultiTenantEnabled } from "@/utils/multiTenant/mode";
 import { createReportTool } from "@/agent/tools/report";
 import { agentMessageContent, createAgentTeamTools } from "@/agent/tools/agentTeam";
 import { runDelegatedAgent } from "@/agent/runtime/delegation";
@@ -231,7 +230,7 @@ export async function run(
       }));
       if (!parentFile) {
         const modeTools = [createPlanTool(history, question, plan => send({ type: "plan", plan })), ...createGoalTools(active)];
-        if (!scheduled && !isMultiTenantEnabled()) {
+        if (!scheduled) {
           modeTools.push(createAutomationTool(cwd, { providerId, modelId, thinkingLevel }, file, timeZone, () => readAgentPlan(history).active));
         }
         for (const tool of modeTools) {

@@ -10,7 +10,6 @@ import { parse, parseExpression } from "@babel/parser";
 import { z } from "zod";
 import { getRuntimePlatform } from "@/lib/platform";
 import conf from "@/utils/conf";
-import { isEnabled } from "@/utils/multiTenant/mode";
 import { providerSchema } from "@/utils/ai/provider";
 import { convertAudio } from "@/utils/media/audioProcessor";
 import { createWorkspaceFfmpeg } from "@/utils/ffmpeg";
@@ -614,7 +613,7 @@ export async function loadMediaProviderSource(source: string, config: Record<str
       },
       terminal: async (command, options) => {
         // 只放行已安装且经过命令行确认的源码；调试、预览中的未安装源码不能调用。
-        const allowed = terminal && getRuntimePlatform().local && !isEnabled()
+        const allowed = terminal && getRuntimePlatform().local
           && (await getMediaProvider(id).catch(() => undefined))?.source === source;
         if (!allowed) invalid("只有已安装并确认命令行调用的本机供应商才能运行本机命令", 403);
         return runTerminal(command, options, signal, cwd);

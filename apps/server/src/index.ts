@@ -27,8 +27,6 @@ const app = await createApp({
 const { initializeMcpRuntime } = await import("./utils/mcp/runtime");
 const { startAutomations, stopAutomations } = await import("./agent/runtime/automations");
 const { startMobileLinkRuntime } = await import("./utils/mobileLink");
-const { startMultiTenantRuntime } = await import("./utils/multiTenant");
-await startMultiTenantRuntime(app);
 const realHost = process.env.TOONFLOW_SERVER_HOST || "127.0.0.1";
 const server = app.listen(realPort, realHost, async (error?: Error) => {
   if (error) throw error;

@@ -90,9 +90,6 @@ export async function createApp({
   }
   app.use(cors());
   app.use(languageRequest);
-  const { initializeMultiTenantRuntime, multiTenantAccess } = await import("@/utils/multiTenant/runtime");
-  initializeMultiTenantRuntime(app);
-  app.use(multiTenantAccess);
   const { initializePluginServerRuntime } = await import("@/utils/pluginServer");
   initializePluginServerRuntime(app);
   app.use("/api/pluginServer/message", express.json({ limit: "12mb" }));

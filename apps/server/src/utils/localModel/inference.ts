@@ -6,7 +6,6 @@ import { getDeploymentModelRunner } from "@/utils/localModel/runners";
 import { runOnnxModel } from "@/utils/localModel/onnx/runner";
 import { runWhisper } from "@/utils/localModel/audio/whisper";
 import { runDeepFilterNet } from "@/utils/localModel/audio/deepFilterNet";
-import { requireDirectModelAccess } from "@/utils/multiTenant/gateway";
 
 const name = z.string().min(1).max(1024).refine(value => !value.includes("\0") && !["__proto__", "constructor", "prototype"].includes(value));
 const tensor = z.strictObject({
@@ -36,7 +35,6 @@ function tensorError(values: Record<string, LocalModelTensor>) {
 }
 
 export async function runLocalModel(request: LocalModelRunRequest, signal?: AbortSignal): Promise<LocalModelRunResult> {
-  requireDirectModelAccess();
   signal?.throwIfAborted();
   const parsed = runSchema.safeParse(request);
   if (!parsed.success) throw Object.assign(new Error("本地模型调用参数无效"), { status: 400 });
@@ -45,7 +43,6 @@ export async function runLocalModel(request: LocalModelRunRequest, signal?: Abor
 
   const model = await getRegisteredModel(parsed.data.id);
   const run = getDeploymentModelRunner(model) ?? (model.id === "whisper" ? runWhisper : model.id === "deepFilterNet" ? runDeepFilterNet : runOnnxModel);
-  requireDirectModelAccess();
   signal?.throwIfAborted();
   const result = await run(parsed.data, signal);
   signal?.throwIfAborted();

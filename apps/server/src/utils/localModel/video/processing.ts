@@ -17,7 +17,6 @@ import { fitsUpscaleSize, predictUpscaleTile, upscaleTiles } from "@toonflow/nod
 import type { VideoModelOptions } from "@/routes/localModels/processVideo";
 import { prepareWorkspaceFfmpeg } from "@/utils/ffmpeg";
 import { runLocalModel } from "@/utils/localModel/inference";
-import { requireDirectModelAccess } from "@/utils/multiTenant/gateway";
 import { lockWorkspaceFiles, resolveWorkspacePath } from "@/utils/workspace/files";
 
 // 只允许自包含的视频容器。协议和解封装器白名单同时应用到探测、解码和音轨复用。
@@ -110,7 +109,6 @@ async function readVideoFrame(ffmpeg: string, source: string, media: Awaited<Ret
 }
 
 export async function previewSubtitleFrame(root: string, source: string, time: number, area: PercentRect, signal: AbortSignal) {
-  requireDirectModelAccess();
   const input = await resolveWorkspacePath(root, source);
   const release = lockWorkspaceFiles([input.path]);
   try {
@@ -120,7 +118,6 @@ export async function previewSubtitleFrame(root: string, source: string, time: n
     const frame = await readVideoFrame(tools.ffmpeg, input.path, media, time, signal);
     const rgb = await restoreSubtitleFrame(frame, media.width, media.height, area, runLocalModel, signal);
     signal.throwIfAborted();
-    requireDirectModelAccess();
     if (rgb === frame) return;
     const rgba = new Uint8Array(media.width * media.height * 4);
     for (let i = 0, j = 0; i < rgb.length; i += 3, j += 4) {
@@ -260,7 +257,6 @@ async function processVideo(ffmpeg: string, source: string, temporary: string, m
 
 export async function processWorkspaceVideo(root: string, source: string, output: string, options: VideoModelOptions,
   onProgress: (completed: number, total: number) => void, signal: AbortSignal) {
-  requireDirectModelAccess();
   signal.throwIfAborted();
   const transparent = options.operation === "portraitMatting" && options.outputMode === "transparent";
   const subtitles = options.operation === "readSubtitles";
@@ -281,7 +277,6 @@ export async function processWorkspaceVideo(root: string, source: string, output
     if (options.operation === "readSubtitles") await writeSubtitles(tools.ffmpeg, input.path, staged, media, options, onProgress, signal);
     else await processVideo(tools.ffmpeg, input.path, staged, media, options, onProgress, signal);
     if ((await resolveWorkspacePath(root, output)).path !== target.path) throw Object.assign(new Error("文件路径无效"), { status: 403 });
-    requireDirectModelAccess();
     signal.throwIfAborted();
     // 编码完成后独占复制成片，可跨卷发布。提交开始后不再取消复制。
     await copyFile(staged, target.path, constants.COPYFILE_EXCL);

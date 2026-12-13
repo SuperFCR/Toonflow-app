@@ -15,7 +15,6 @@
   "workspaces": [
     "apps/*",
     "packages/*",
-    "packages/multiTenant/*",
     "packages/nodes/*",
     "packages/tools/*",
     "packages/ext/*"

@@ -1,7 +1,7 @@
 import { openAICompletionsApi } from "@earendil-works/pi-ai/api/openai-completions.lazy";
 import { openAIResponsesApi } from "@earendil-works/pi-ai/api/openai-responses.lazy";
 import { anthropicMessagesApi } from "@earendil-works/pi-ai/api/anthropic-messages.lazy";
-import type { AssistantMessage, Context, Model, Tool } from "@earendil-works/pi-ai";
+import type { Context, Model, Tool } from "@earendil-works/pi-ai";
 import { z } from "zod";
 import { readReference } from "@/utils/media/generation";
 import { createFileTransport, getUnsupportedFileText, type FileProvider } from "@/utils/ai/files";
@@ -11,36 +11,30 @@ import { resolveWorkspacePath } from "@/utils/workspace/files";
 import { getReadableFileMimeType } from "@/lib/documentFormats";
 import { readDocument } from "@/utils/documents";
 import { getConfiguredProviders, getModelLimits, getModelReasoning, getProviderBaseUrl, providerSchema } from "@/utils/ai/provider";
-import { modelGateway, requireDirectModelAccess } from "@/utils/multiTenant/gateway";
-import { createBillingUsageTracker } from "@/utils/ai/billingUsage";
 
 export { fetchProviderModels } from "@/utils/ai/models";
 export { getConfiguredProviders, getModelLimits, getModelReasoning, providerSchema, reasoningEffortsSchema } from "@/utils/ai/provider";
 
 export async function getConfiguredModel(providerId: string, modelId: string) {
-  const execution = modelGateway.enabled() ? await modelGateway.resolve("text", providerId, modelId) : undefined;
-  const resolved = execution?.upstream;
-  const parsed = providerSchema.safeParse(resolved?.provider ?? getConfiguredProviders().find(item => item?.id === providerId));
+  const parsed = providerSchema.safeParse(getConfiguredProviders().find(item => item?.id === providerId));
   if (!parsed.success) {
     throw Object.assign(new Error("请先在设置中配置模型供应商"), { status: 400 });
   }
   const provider = parsed.data;
-  const model = resolved?.model ?? provider.models.find(item => item.id === modelId);
+  const model = provider.models.find(item => item.id === modelId);
   if (!model) throw Object.assign(new Error("所选模型不存在，请重新选择"), { status: 400 });
   const baseUrl = getProviderBaseUrl(provider.apiUrl, provider.protocol);
-  const upstreamProviderId = execution?.route.providerId ?? providerId;
-  const limits = getModelLimits(upstreamProviderId, model);
+  const limits = getModelLimits(providerId, model);
   return {
     provider,
-    model: { ...model, label: execution?.route.label ?? model.label, ...getModelReasoning(upstreamProviderId, model, provider.protocol), contextWindow: limits.contextWindow, maxOutputTokens: limits.maxTokens },
-    baseUrl, execution, route: execution?.route, revision: execution?.revision, publicProviderId: providerId, publicModelId: modelId,
+    model: { ...model, label: model.label, ...getModelReasoning(providerId, model, provider.protocol), contextWindow: limits.contextWindow, maxOutputTokens: limits.maxTokens },
+    baseUrl, publicProviderId: providerId, publicModelId: modelId,
   };
 }
 
 export type ConfiguredModel = Awaited<ReturnType<typeof getConfiguredModel>>;
 
 export async function listAiModels() {
-  if (modelGateway.enabled()) return modelGateway.catalog(["text"]);
   return getConfiguredProviders().flatMap(item => {
     const parsed = providerSchema.extend({ id: z.string().min(1), label: z.string() }).safeParse(item);
     if (!parsed.success) return [];
@@ -54,27 +48,6 @@ export async function listAiModels() {
       };
     });
   });
-}
-
-export function publicAiMessage(configured: ConfiguredModel, message: AssistantMessage, usageKnown = true) {
-  if (!configured.route) return message;
-  const priceQuote = usageKnown && configured.execution ? modelGateway.quote(configured.execution, message.usage) : undefined;
-  return {
-    role: message.role, content: message.content, api: message.api,
-    provider: configured.publicProviderId, model: configured.publicModelId,
-    usage: {
-      input: message.usage.input, output: message.usage.output, cacheRead: message.usage.cacheRead,
-      cacheWrite: message.usage.cacheWrite, totalTokens: message.usage.totalTokens,
-      // ACT: SDK cost 默认按美元解释；平台报价单独携带币种和精确金额，不将它伪装成上游 cost 或结算记录。
-      cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
-    },
-    stopReason: message.stopReason, timestamp: message.timestamp,
-    ...(message.providerThinkingLevel === undefined ? {} : { providerThinkingLevel: message.providerThinkingLevel }),
-    usageKnown,
-    modelRouteRevision: configured.revision,
-    ...(message.errorMessage ? { errorMessage: "模型请求失败，请稍后重试" } : {}),
-    ...(priceQuote ? { priceQuote: { ...priceQuote, routeRevision: configured.revision } } : {}),
-  };
 }
 
 const aiApis = {
@@ -197,29 +170,14 @@ export function streamAi(
     contextWindow: configuredModel.contextWindow,
     maxTokens: configuredModel.maxOutputTokens,
   };
-  const usageTracker = createBillingUsageTracker(provider.protocol);
-  const files = createFileTransport({ ...provider, apiUrl: baseUrl }, {
-    signal, ...(configured.route ? { fetch: usageTracker.fetch(globalThis.fetch) } : {}),
-  });
-  const requestContext = configured.route ? {
-    ...context,
-    messages: context.messages.map(message => message.role === "assistant"
-      && message.provider === configured.publicProviderId && message.model === configured.publicModelId
-      && (message as AssistantMessage & { modelRouteRevision?: unknown }).modelRouteRevision === configured.revision
-      // ACT: 对外只留逻辑身份；同一路由版本进入 SDK 时恢复内部身份，避免工具循环误判跨模型而丢弃推理签名。
-      ? { ...message, provider: model.provider, model: model.id } : message),
-  } : context;
-  const stream = aiApis[provider.protocol].streamSimple(model, { ...requestContext, tools: portableTools(context.tools) }, {
+  const files = createFileTransport({ ...provider, apiUrl: baseUrl }, { signal });
+  const stream = aiApis[provider.protocol].streamSimple(model, { ...context, tools: portableTools(context.tools) }, {
     apiKey: provider.apiKey,
     headers: provider.headers,
     signal,
-    ...(configured.route ? { maxTokens: configuredModel.maxOutputTokens } : {}),
     // 此入口没有 AgentSession，仅重试尚未交付响应的请求，已输出的流不能直接拼接重放。
-    maxRetries: configured.route ? 0 : 3,
-    fetch: Object.assign((input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => {
-      if (!configured.execution) requireDirectModelAccess();
-      return files.fetch(input, init);
-    }, files.fetch),
+    maxRetries: 3,
+    fetch: files.fetch,
     onPayload: async (payload) => {
       let body = payload as Record<string, unknown>;
       if (references.length) {
@@ -244,9 +202,5 @@ export function streamAi(
       return body;
     },
   });
-  return Object.assign(stream, {
-    billingUsage: usageTracker.usage,
-    upstreamSubmitted: usageTracker.submitted,
-    upstreamRejected: usageTracker.rejected,
-  });
+  return stream;
 }

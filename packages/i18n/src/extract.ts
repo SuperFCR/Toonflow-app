@@ -24,7 +24,7 @@ async function scan(directory: string) {
     // 工具自身的文案由工具维护，不纳入宿主字典。
     if (/apps[\\/]server[\\/]src[\\/](?:agent[\\/](?:tools[\\/](?!index\.ts$)|bridge[\\/]question\.ts$)|routes[\\/]browser[\\/])/.test(path)) continue;
     const source = await readFile(path, "utf8");
-    if (/(?:apps[\\/]web|packages[\\/](?:multiTenant[\\/](?:adminWeb|userWeb)|providerWeb))/.test(path)) {
+    if (/(?:apps[\\/]web|packages[\\/]providerWeb)/.test(path)) {
       for (const message of collectMessages(source, path)) add(message, path);
     }
     const scripts = item.name.endsWith(".vue")
@@ -32,8 +32,7 @@ async function scan(directory: string) {
       : [source];
     for (const script of scripts) {
       const ast = parse(script, { sourceType: "module", plugins: ["typescript"] });
-      const backend = /(?:apps[\\/]server|packages[\\/](?:mcp|ffmpeg))/.test(path)
-        || /packages[\\/]multiTenant[\\/](?!(?:adminWeb|userWeb)[\\/])/.test(path);
+      const backend = /(?:apps[\\/]server|packages[\\/](?:mcp|ffmpeg))/.test(path);
       const visit = (node: Node, parents: Node[] = []) => {
         const owner = [...parents].reverse().find(parent => parent.type === "VariableDeclarator" || parent.type === "ObjectProperty");
         const name = owner?.type === "VariableDeclarator" && owner.id.type === "Identifier" ? owner.id.name
@@ -75,7 +74,7 @@ if (pluginDirectory) {
     const source = await readFile(resolve(directory, "i18n/zhCn.json"), "utf8").catch(() => "{}");
     for (const message of Object.keys(JSON.parse(source))) catalog.delete(message);
   }
-} else for (const path of ["apps/web/src", "apps/server/src", "packages/mcp/src", "packages/ffmpeg/src", "packages/multiTenant", "packages/providerWeb"]) await scan(resolve(root, path));
+} else for (const path of ["apps/web/src", "apps/server/src", "packages/mcp/src", "packages/ffmpeg/src", "packages/providerWeb"]) await scan(resolve(root, path));
 const messages = Object.fromEntries([...catalog].sort(([left], [right]) => left.localeCompare(right, "zh-CN")).map(([message]) => [message, message]));
 const localesDirectory = pluginDirectory ? resolve(pluginDirectory, "i18n") : resolve(import.meta.dirname, "locales");
 await mkdir(localesDirectory, { recursive: true });

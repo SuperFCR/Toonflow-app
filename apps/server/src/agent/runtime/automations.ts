@@ -6,7 +6,6 @@ import { createAgentConversation, getActiveAgentSession, getAgentSession } from 
 import { getAgentModelConfiguration } from "@/agent/runtime/model";
 import type { AgentAutomation, AgentAutomationCommand, AgentAutomationRun } from "@/agent/runtime/types";
 import conf from "@/utils/conf";
-import { isEnabled } from "@/utils/multiTenant/mode";
 import { resolveWorkspacePath } from "@/utils/workspace/files";
 
 type StoredTask = { directory: string; task: AgentAutomation; manual?: boolean };
@@ -16,7 +15,6 @@ let records: StoredTask[] | undefined;
 let started = false;
 let startupFailure: unknown;
 let timer: ReturnType<typeof setTimeout> | undefined;
-let unwatch: (() => void) | undefined;
 const activeRuns = new Map<string, { controller: AbortController; finished: Promise<void> }>();
 const retryAt = new Map<string, number>();
 
@@ -41,7 +39,6 @@ function replaceTask(id: string, replacement?: StoredTask) {
 }
 
 function requireIndependentMode() {
-  if (isEnabled()) throw Object.assign(new Error("多租户模式下暂不支持后台自动化任务"), { status: 403 });
   if (startupFailure) throw startupFailure;
 }
 
@@ -131,7 +128,7 @@ function dueAt(record: StoredTask) {
 
 function armTimer() {
   clearTimeout(timer);
-  if (!started || startupFailure || isEnabled()) return;
+  if (!started || startupFailure) return;
   let due = Infinity;
   for (const record of readStore()) due = Math.min(due, dueAt(record));
   // ACT: 至多每分钟校正一次系统时钟；无到期任务时不轮询。
@@ -139,7 +136,7 @@ function armTimer() {
 }
 
 function tick() {
-  if (!started || isEnabled()) return;
+  if (!started) return;
   const now = Date.now();
   for (const record of readStore()) {
     if (dueAt(record) > now) continue;
@@ -236,19 +233,12 @@ function restoreSchedule() {
 export function startAutomations() {
   if (started) return;
   started = true;
-  unwatch = conf.onDidChange("settings.multiTenantEnabled", () => {
-    if (!isEnabled()) return restoreSchedule();
-    clearTimeout(timer);
-    for (const run of activeRuns.values()) run.controller.abort(new Error("多租户模式下暂不支持后台自动化任务"));
-  });
-  if (!isEnabled()) restoreSchedule();
+  restoreSchedule();
 }
 
 export async function stopAutomations() {
   started = false;
   clearTimeout(timer);
-  unwatch?.();
-  unwatch = undefined;
   const running = [...activeRuns.values()];
   for (const run of running) run.controller.abort(new Error("上次运行已中断"));
   await Promise.all(running.map(run => run.finished));

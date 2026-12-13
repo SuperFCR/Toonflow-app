@@ -81,8 +81,6 @@ ffmpeg.ffprobe("assets/first.mp4", (error, data) => {
 
 工具插件是可信的服务端代码，导入后拥有服务器进程权限，**不是沙箱**。`context.resolvePath` 等方法限制现有工作区工具的行为，不能阻止第三方插件自行调用系统 API。仅安装可信来源的工具文件。
 
-直接使用供应商密钥发起模型请求的工具应在请求前调用 `context.requireDirectModelAccess?.()`。宿主在多租户模式下拒绝此类直连，图片、视频和音频生成复用 `context.media` 的统一任务入口；该能力检查不替代第三方插件的执行隔离。
-
 ## 本地模型
 
 固定的权重放在 `createToolConfig` 的 `localModels` 数组中。每项 `LocalModelDefinition` 包含短 `id`、模型名 `name`、可选的用途说明 `description`、`version`、`fileName`、文件字节数 `size`、完整文件的 `sha256` 和下载源数组 `sources`。列表默认显示 `name`，也可用 `displayName` 指定用途标题并在其下保留模型名。每个源含 `id`、`label` 和 HTTPS 地址 `url`，仅支持用户手动导入时可传空数组。

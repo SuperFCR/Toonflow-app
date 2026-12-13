@@ -4,8 +4,6 @@ import { z } from "zod";
 import { base64ToBytes, normalizeServicePath, pluginServerLimits, validateSocketClose } from "@toonflow/plugin-server/protocol";
 import { translateError, translateMessage } from "@/lib/i18n";
 import { assertAppRequest, getAppOrigin } from "@/utils/mcp/control";
-import { authenticateWeb } from "@/utils/multiTenant";
-import { isEnabled } from "@/utils/multiTenant/mode";
 import { isMobileLinkRequest, getMobileLinkConfig } from "@/utils/mobileLink";
 import { closeService, scheduleGatewayStop, serviceUrl } from "./gateway";
 import type { PluginOwner, PluginRuntime, PluginService } from "./types";
@@ -40,12 +38,9 @@ export function initializePluginServerRuntime(app: Application) {
 export function createConnection(req: Request) {
   assertAppRequest(req);
   const runtime = requireRuntime(req.app);
-  const enabled = isEnabled();
-  const user = req.res?.locals.multiTenantUser as { id: string; role: string } | undefined;
-  if (enabled && (!req.res?.locals.multiTenantWeb || !user)) throw Object.assign(new Error("请先登录 Code2Verse Studio"), { status: 401 });
   const origin = getAppOrigin(req);
   const deviceToken = isMobileLinkRequest(req) ? req.get("x-toonflow-device-token") ?? "" : undefined;
-  const identity = user ? `${user.role}:${user.id}` : deviceToken ? `device:${digest(deviceToken)}` : `host:${origin}`;
+  const identity = deviceToken ? `device:${digest(deviceToken)}` : `host:${origin}`;
   if (runtime.owners.size >= 128 || [...runtime.owners.values()].filter(owner => owner.identity === identity).length >= 8) {
     throw Object.assign(new Error("插件服务连接数量超过限制"), { status: 429 });
   }
@@ -58,11 +53,6 @@ export function createConnection(req: Request) {
     async assertActive() {
       if (owner.closed) throw Object.assign(new Error("插件服务连接已关闭"), { status: 410 });
       if (!checking) checking = (async () => {
-        if (enabled !== isEnabled()) throw Object.assign(new Error("运行模式已变化，请重新连接插件服务"), { status: 401 });
-        if (enabled) {
-          const current = await authenticateWeb(req);
-          if (!current || `${current.role}:${current.id}` !== identity) throw Object.assign(new Error("请先登录 Code2Verse Studio"), { status: 401 });
-        }
         if (deviceToken && !getMobileLinkConfig().devices.some(device => device.tokenHash === digest(deviceToken))) {
           throw Object.assign(new Error("设备未配对或授权已撤销"), { status: 401 });
         }
@@ -110,9 +100,7 @@ async function authorizeConnection(req: Request, connectionId: string) {
   const authorization = req.get("authorization") ?? "";
   const token = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
   const tokenHash = Buffer.from(digest(token));
-  const user = req.res?.locals.multiTenantUser as { id: string; role: string } | undefined;
-  if (!owner || token.length !== 43 || !timingSafeEqual(tokenHash, Buffer.from(owner.tokenHash)) || owner.origin !== getAppOrigin(req)
-    || isEnabled() && (!user || `${user.role}:${user.id}` !== owner.identity)) {
+  if (!owner || token.length !== 43 || !timingSafeEqual(tokenHash, Buffer.from(owner.tokenHash)) || owner.origin !== getAppOrigin(req)) {
     throw Object.assign(new Error("插件服务连接凭据无效"), { status: 403 });
   }
   await owner.assertActive();

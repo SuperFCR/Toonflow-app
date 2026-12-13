@@ -8,7 +8,6 @@ import { runLocalModel } from "@/utils/localModel/inference";
 import { audioFormatArgs, processSpeech } from "@/utils/localModel/audio/speech";
 import { transcribeSpeech } from "@/utils/localModel/audio/whisper";
 import { runAudioCommand } from "@/utils/localModel/audio/command";
-import { requireDirectModelAccess } from "@/utils/multiTenant/gateway";
 import { lockWorkspaceFiles, resolveWorkspacePath } from "@/utils/workspace/files";
 
 const resultPath = /^assets\/[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}\/([a-z]+\.[a-z]+)$/i;
@@ -61,7 +60,6 @@ async function separateTracks(ffmpeg: string, source: string, temporary: string,
 
 export async function processWorkspaceAudio(root: string, source: string, output: string, options: AudioModelOptions,
   onProgress: (completed: number, total: number) => void, signal: AbortSignal) {
-  requireDirectModelAccess();
   signal.throwIfAborted();
   if (resultPath.exec(output)?.[1] !== resultNames[options.operation]) throw Object.assign(new Error("文件路径无效"), { status: 400 });
   const input = await resolveWorkspacePath(root, source);
@@ -87,7 +85,6 @@ export async function processWorkspaceAudio(root: string, source: string, output
     for (const [index, path] of paths.entries()) {
       if ((await resolveWorkspacePath(root, path)).path !== targets[index]) throw Object.assign(new Error("文件路径无效"), { status: 403 });
     }
-    requireDirectModelAccess();
     signal.throwIfAborted();
     await copyFile(staged[0]!, targets[0]!, constants.COPYFILE_EXCL);
     if (targets.length === 1) return;

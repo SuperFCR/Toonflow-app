@@ -4,7 +4,7 @@ import type { AnalysisResult, AnalysisScene } from "./videoAnalysis";
 
 export type AiAnalysisOptions = {
   ai: { generate(input: NodeAiRequest): Promise<NodeAiResult> };
-  model: Pick<NodeAiModel, "providerId" | "modelId" | "routeId" | "contextWindow" | "maxOutputTokens">;
+  model: Pick<NodeAiModel, "providerId" | "modelId" | "contextWindow" | "maxOutputTokens">;
   ffmpeg: BrowserFfmpegFactory;
   workspace: WorkspaceFiles;
   workspaceDirectory: string;

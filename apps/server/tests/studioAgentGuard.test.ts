@@ -34,7 +34,7 @@ describe("isStudioWorkspaceDirectory", () => {
     expect(workspace.isStudioWorkspaceDirectory(join(data, "workspaces2", "p"))).toBe(false);
     expect(workspace.isStudioWorkspaceDirectory(join(data, "workspaces", "..", "settings"))).toBe(false);
     expect(workspace.isStudioWorkspaceDirectory(data)).toBe(false);
-    expect(workspace.isStudioWorkspaceDirectory(join(data, "multiTenant", "workspaces", "u1"))).toBe(false);
+    expect(workspace.isStudioWorkspaceDirectory(join(data, "other", "workspaces", "u1"))).toBe(false);
     expect(workspace.isStudioWorkspaceDirectory(scratch)).toBe(false);
     expect(workspace.isStudioWorkspaceDirectory("/")).toBe(false);
   });
