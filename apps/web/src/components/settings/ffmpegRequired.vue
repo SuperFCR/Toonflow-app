@@ -7,8 +7,7 @@
 
 <script setup lang="ts">
 import { onBeforeUnmount, ref } from "vue";
-import { ElMessage, ElMessageBox } from "element-plus";
-import { actualPlatform } from "@/lib/platform";
+import { ElMessageBox } from "element-plus";
 import { useFfmpegRequired } from "@/lib/ffmpegEvents";
 import ffmpeg from "./panels/pluginManagement/ffmpeg.vue";
 
@@ -17,10 +16,6 @@ let pending = false;
 let mounted = true;
 useFfmpegRequired(async () => {
   if (pending || visible.value) return;
-  if (actualPlatform.isLocalMobile) {
-    ElMessage.warning("未检测到可用的 FFmpeg，无法继续这项音视频处理。当前移动端版本暂不支持在应用内安装 FFmpeg。");
-    return;
-  }
   pending = true;
   try {
     await ElMessageBox.confirm("这项音视频处理需要 FFmpeg，但尚未检测到可用版本。现在下载并安装吗？", "需要 FFmpeg", {

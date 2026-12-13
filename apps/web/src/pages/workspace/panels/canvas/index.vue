@@ -9,7 +9,7 @@
     @gesturestart.capture="zoomCanvas"
     @gesturechange.capture="zoomCanvas"
     @gestureend.capture="zoomCanvas"
-    @pointerover.capture="touchInput = isMobile || $event.pointerType === 'touch'"
+    @pointerover.capture="touchInput = $event.pointerType === 'touch'"
     @pointerdown.capture="updateCanvasSelection"
     @click.capture="updateCanvasSelection"
     @auxclick.capture="preventMiddleClick"
@@ -152,7 +152,6 @@ import { computed, inject, markRaw, nextTick, onBeforeUnmount, onMounted, onScop
 import axios from "axios";
 import { debounce } from "lodash-es";
 import { ElMessage } from "element-plus";
-import { actualPlatform, isMobile } from "@/lib/platform";
 import { storeToRefs } from "pinia";
 import { IconUnlink } from "@tabler/icons-vue";
 import "element-plus/dist/index.css";
@@ -256,7 +255,7 @@ const selectedTool = defineModel<"move" | "hand" | "select">("selectedTool", { d
 const handMode = computed(() => props.active && !props.settingsVisible && (selectedTool.value === "hand" || panKeyPressed.value));
 const selectMode = computed(() => selectedTool.value === "select");
 // ACT: pointerover 先于 pointerdown 单独派发，Vue Flow 在按下前已拿到新的拖动配置；触屏单指默认平移画布。
-const touchInput = ref(isMobile);
+const touchInput = ref(false);
 // ACT: 框选工具下单指用于框选，Vue Flow 会拒绝触摸平移和双指缩放；需要缩放时切回移动工具。
 const panOnDrag = computed(() => handMode.value || (touchInput.value && !selectMode.value) ? true : !selectMode.value && defaultDragPan.value ? [0, 1] : [1]);
 let pointerPosition: XYPosition | undefined;
@@ -1210,16 +1209,14 @@ async function pasteNode(event: ClipboardEvent) {
     return;
   }
   const canvasSignal = canvasController.signal;
-  let files = getClipboardMediaFiles(event);
+  const files = getClipboardMediaFiles(event);
   if (files.length || text.trim()) event.preventDefault();
-  // ACT: 部分浏览器环境不向 paste 事件暴露剪贴板文件，回退到剪贴板读取。
-  if (!files.length && actualPlatform.isDesktop) files = await readClipboardFiles().catch(() => []);
   if (canvasSignal.aborted) return;
-  if (!files.length && text.trim()) files = [new File([text], "粘贴文本.txt", { type: "text/plain" })];
-  if (!files.length) return;
+  const pasteFiles = files.length ? files : text.trim() ? [new File([text], "粘贴文本.txt", { type: "text/plain" })] : [];
+  if (!pasteFiles.length) return;
   event.preventDefault();
   const position = pastePosition();
-  if (position) await importCanvasContent(files, position);
+  if (position) await importCanvasContent(pasteFiles, position);
 }
 
 function pastePosition() {
@@ -1400,8 +1397,8 @@ function updateCanvasKeys(event: KeyboardEvent) {
   }
   if (!canvasId.value || !project.value?.directory) return;
   if (action === "copy" && (!flow.getSelectedNodes.value.length || window.getSelection()?.toString())) return;
-  // 桌面快捷键直接复用原生剪贴板桥接；浏览器 Ctrl/Cmd+V 保留原生事件，避免额外读取权限。
-  if (!actualPlatform.isDesktop && action === "paste" && event.code === "KeyV" && (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey) return;
+  // 浏览器 Ctrl/Cmd+V 保留原生 paste 事件，避免额外读取权限。
+  if (action === "paste" && event.code === "KeyV" && (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey) return;
   event.preventDefault();
   if (event.repeat) return;
   if (action === "delete") void deleteSelectedNodes();

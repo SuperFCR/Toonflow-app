@@ -8,9 +8,6 @@
       <template #dropdown>
         <el-dropdown-menu>
           <el-dropdown-item class="accountMenuItem" :icon="IconSettings" command="settings">设置</el-dropdown-item>
-          <el-dropdown-item class="accountMenuItem" :class="{ connected: deviceHubEnabled || mobileConnection.online === true }" command="deviceLink" :icon="deviceHubEnabled || mobileConnection.mode === 'remote' ? IconDeviceDesktop : IconQrcode">
-            <span>{{ mobileConnectionLabel }}</span>
-          </el-dropdown-item>
         </el-dropdown-menu>
       </template>
     </el-dropdown>
@@ -18,15 +15,13 @@
 </template>
 
 <script setup lang="ts">
-import { IconDeviceDesktop, IconQrcode, IconSettings } from "@tabler/icons-vue";
-import { deviceHubEnabled, mobileConnection, mobileConnectionLabel } from "@/lib/mobile";
+import { IconSettings } from "@tabler/icons-vue";
 
 defineProps<{ collapsed: boolean }>();
-const emit = defineEmits<{ openSettings: []; openDeviceLink: [] }>();
+const emit = defineEmits<{ openSettings: [] }>();
 
 function handleCommand(command: string) {
   if (command === "settings") emit("openSettings");
-  if (command === "deviceLink") emit("openDeviceLink");
 }
 </script>
 

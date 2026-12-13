@@ -31,7 +31,6 @@
       </div>
 
       <footer class="pageFooter">
-        <el-button class="deviceLink" size="small" :icon="IconDevices" @click="mobileConnectVisible = true">{{ mobileConnectionLabel }}</el-button>
         <p>© {{ new Date().getFullYear() }} Code2Verse Studio · 保留所有权利。</p>
       </footer>
     </section>
@@ -41,7 +40,6 @@
         <span class="artName">Code2Verse Studio</span>
       </div>
     </div>
-    <mobileConnect v-model="mobileConnectVisible" />
   </main>
 </template>
 
@@ -49,16 +47,13 @@
 import { defineAsyncComponent, ref } from "vue";
 import { useRouter } from "vue-router";
 import { ElMessage } from "element-plus";
-import { IconArrowLeft, IconDevices } from "@tabler/icons-vue";
+import { IconArrowLeft } from "@tabler/icons-vue";
 import { customProviders } from "@/stores/settings";
 import { useHelloStore } from "@/stores/hello";
 import logoSvg from "@toonflow/assets/logo.svg?raw";
 import languageSelect from "@/components/languageSelect.vue";
-import { mobileConnectionLabel } from "@/lib/mobile";
 
 const languageModel = defineAsyncComponent(() => import("@/components/settings/panels/languageModel/index.vue"));
-const mobileConnect = defineAsyncComponent(() => import("@/components/mobileConnect.vue"));
-const mobileConnectVisible = ref(false);
 const view = ref<"welcome" | "custom">("welcome");
 const saving = ref(false);
 const router = useRouter();
@@ -209,16 +204,6 @@ async function completeSetup() {
       align-self: end;
       color: var(--el-text-color-secondary);
       font-size: 12px;
-
-      .deviceLink {
-        margin: 0;
-        padding: 6px 10px;
-        color: var(--el-text-color-secondary);
-
-        &:hover {
-          color: var(--el-color-primary);
-        }
-      }
 
       p {
         margin: 10px 0 0;

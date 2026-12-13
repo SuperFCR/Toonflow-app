@@ -4,7 +4,6 @@ import { DEFAULT_MAX_BYTES, formatSize, type ToolDefinition } from "@earendil-wo
 import { connectMcpServer, getMcpError, mcpServerSchema } from "@toonflow/mcp/client";
 import type { McpServerConfig, SavedMcpServer } from "@toonflow/mcp/client";
 import conf from "@/utils/conf";
-import { getRuntimePlatform } from "@/lib/platform";
 import { removeMcpBundle } from "@/utils/mcp/dxt";
 import { t, translateMessage } from "@/lib/i18n";
 
@@ -28,7 +27,6 @@ export function listMcpServers() {
 function validateServer(input: McpServerConfig) {
   const server = mcpServerSchema.parse(input);
   if (server.transport === "stdio") {
-    if (getRuntimePlatform().mobile) throw Object.assign(new Error("当前移动端不支持启动本地 MCP，请添加远程 MCP"), { status: 400 });
     if (server.cwd && !isAbsolute(server.cwd)) throw Object.assign(new Error("MCP 工作目录必须是绝对路径"), { status: 400 });
   }
   return server;

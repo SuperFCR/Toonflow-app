@@ -2,11 +2,9 @@ import type { Request } from "express";
 import { lstat, mkdir, realpath, stat } from "@toonflow/file";
 import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
 import conf from "@/utils/conf";
-import { getMobileLinkConfig, isMobileLinkRequest } from "@/utils/mobileLink";
 import { getRuntimePlatform } from "@/lib/platform";
 
 export function isLocalHostRequest(req: Request) {
-  if (isMobileLinkRequest(req)) return false;
   const localAddress = ["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(req.socket.remoteAddress ?? "") && req.get("x-toonflow-local-client") !== "0";
   const localHost = ["localhost", "127.0.0.1", "[::1]"].includes(req.hostname);
   return localAddress && localHost;
@@ -23,7 +21,7 @@ export async function getWorkspaceRoot(_req: Request) {
     const actual = await realpath(path);
     const offset = relative(root, actual);
     if (offset === ".." || offset.startsWith(`..${sep}`) || isAbsolute(offset)) {
-      throw Object.assign(new Error("只能访问当前账号的工作区"), { status: 403 });
+      throw Object.assign(new Error("只能访问工作区目录内的路径"), { status: 403 });
     }
     root = actual;
   }
@@ -44,22 +42,7 @@ export async function resolveWorkspace(req: Request, path: string) {
     throw err;
   });
   if (!(await stat(directory)).isDirectory()) throw Object.assign(new Error("工作目录不是文件夹，请重新选择"), { status: 404 });
-  if (getRuntimePlatform().desktop) {
-    // 桌面程序目录会被更新替换且可能只读：macOS 为 .app（bun 位于 Contents/MacOS），其他系统为 bin 的上一级。
-    const appRoot = await realpath(resolve(process.execPath, process.platform === "darwin" ? "../../.." : "../.."));
-    const offset = relative(appRoot, directory);
-    if (offset !== ".." && !offset.startsWith(`..${sep}`) && !isAbsolute(offset)) {
-      throw Object.assign(new Error("不能使用应用安装目录作为工作目录，请选择其他文件夹"), { status: 400 });
-    }
-  }
   if (getRuntimePlatform().local && isLocalWorkspaceRequest(req)) return directory;
-
-  if (isMobileLinkRequest(req)) {
-    for (const root of getMobileLinkConfig().directories) {
-      const offset = relative(root, directory);
-      if (offset !== ".." && !offset.startsWith(`..${sep}`) && !isAbsolute(offset)) return directory;
-    }
-  }
 
   const root = await realpath(resolve(dirname(conf.path), "workspaces")).catch((err: NodeJS.ErrnoException) => {
     if (err.code === "ENOENT") return null;

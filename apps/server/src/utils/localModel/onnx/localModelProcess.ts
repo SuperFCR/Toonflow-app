@@ -11,8 +11,8 @@ const elementTypes: Record<LocalModelTensorType, number> = {
   bool: 9, float16: 10, float64: 11, uint32: 12, uint64: 13,
 };
 
-// ACT: onnxruntime.dll 依赖 VC++ 运行库，桌面包把它放在 bun.exe 旁；Bun 的 dlopen 不在程序目录查找依赖，
-// 先按绝对路径预加载，ORT 按模块名复用已加载的副本。文件不存在时（如开发环境）沿用系统已安装的运行库。
+// ACT: onnxruntime.dll 依赖 VC++ 运行库；Bun 的 dlopen 不在程序目录查找依赖，
+// 先按绝对路径预加载，ORT 按模块名复用已加载的副本。文件不存在时沿用系统已安装的运行库。
 function preloadVcRuntime() {
   if (process.platform !== "win32") return;
   const kernel = dlopen("kernel32.dll", { LoadLibraryW: { args: ["ptr"], returns: "ptr" } });

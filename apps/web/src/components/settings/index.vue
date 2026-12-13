@@ -25,7 +25,7 @@
             <component
               :is="activePanel.component"
               v-bind="
-                ['pluginManagement', 'languageModel', 'mediaModel', 'personalization', 'deviceLink'].includes(activePanel.id) ? { visible } : {}
+                ['pluginManagement', 'languageModel', 'mediaModel', 'personalization'].includes(activePanel.id) ? { visible } : {}
               " />
           </keep-alive>
         </div>
@@ -36,7 +36,6 @@
 
 <script setup lang="ts">
 import { defineAsyncComponent, shallowRef } from "vue";
-import { isMobile } from "@/lib/platform";
 import {
   IconSettings,
   IconPhotoVideo,
@@ -46,7 +45,6 @@ import {
   IconPlugConnected,
   IconUserCog,
   IconSubtitlesAi,
-  IconDevices,
 } from "@tabler/icons-vue";
 
 type SettingsPanelItem = {
@@ -75,9 +73,6 @@ const settingsPanels: SettingsPanelItem[] = [
     component: defineAsyncComponent(() => import("./panels/pluginManagement/index.vue")),
   },
   { id: "mcp", label: "MCP", icon: IconPlugConnected, groupLabel: "通讯", component: defineAsyncComponent(() => import("./panels/mcp/index.vue")) },
-  ...(!isMobile
-    ? [{ id: "deviceLink", label: "设备互联", icon: IconDevices, component: defineAsyncComponent(() => import("./panels/deviceLink/index.vue")) }]
-    : []),
   {
     id: "personalization",
     label: "个性化",

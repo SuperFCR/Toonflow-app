@@ -64,7 +64,6 @@ import { ElButton, ElMessage, ElMessageBox, ElNotification } from "element-plus"
 import { IconCalendarClock } from "@tabler/icons-vue";
 import { useWorkspaceStore } from "@/stores/workspace";
 import { settings } from "@/stores/settings";
-import { mobileConnection } from "@/lib/mobile";
 import { migratedLocalStorage } from "@/lib/storageMigration";
 import useWorkspaceFiles from "@/lib/workspaceFiles";
 import http from "@/lib/http";
@@ -107,8 +106,7 @@ const automationSource = computed(() => conversations.value.find(item => item.ke
 const readScope = computed(() => {
   const directory = workspaceStore.project?.directory;
   if (!directory) return;
-  const host = mobileConnection.value.mode === "remote" ? mobileConnection.value.url ?? "remote" : "local";
-  return "code2verse.automationReadRuns." + JSON.stringify([host, directory, null]);
+  return "code2verse.automationReadRuns." + JSON.stringify(["local", directory, null]);
 });
 const unreadRuns = ref(new Map<string, string>());
 function readMarker(key: string) {

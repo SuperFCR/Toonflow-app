@@ -134,8 +134,7 @@
     <div class="navFooter">
       <homeAccount
         :collapsed="studioRunStore.leftCollapsed"
-        @openSettings="emit('openSettings')"
-        @openDeviceLink="emit('openDeviceLink')" />
+        @openSettings="emit('openSettings')" />
     </div>
   </aside>
 </template>
@@ -221,7 +220,6 @@ const props = defineProps<{ projectOpen: boolean }>();
 const emit = defineEmits<{
   openSettings: [];
   openSettingsPanel: [panelId: string];
-  openDeviceLink: [];
 }>();
 
 const router = useRouter();

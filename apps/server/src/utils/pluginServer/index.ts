@@ -4,7 +4,6 @@ import { z } from "zod";
 import { base64ToBytes, normalizeServicePath, pluginServerLimits, validateSocketClose } from "@toonflow/plugin-server/protocol";
 import { translateError, translateMessage } from "@/lib/i18n";
 import { assertAppRequest, getAppOrigin } from "@/utils/mcp/control";
-import { isMobileLinkRequest, getMobileLinkConfig } from "@/utils/mobileLink";
 import { closeService, scheduleGatewayStop, serviceUrl } from "./gateway";
 import type { PluginOwner, PluginRuntime, PluginService } from "./types";
 
@@ -39,25 +38,17 @@ export function createConnection(req: Request) {
   assertAppRequest(req);
   const runtime = requireRuntime(req.app);
   const origin = getAppOrigin(req);
-  const deviceToken = isMobileLinkRequest(req) ? req.get("x-toonflow-device-token") ?? "" : undefined;
-  const identity = deviceToken ? `device:${digest(deviceToken)}` : `host:${origin}`;
+  const identity = `host:${origin}`;
   if (runtime.owners.size >= 128 || [...runtime.owners.values()].filter(owner => owner.identity === identity).length >= 8) {
     throw Object.assign(new Error("插件服务连接数量超过限制"), { status: 429 });
   }
   const token = randomBytes(32).toString("base64url");
   let heartbeat: ReturnType<typeof setInterval> | undefined;
-  let checking: Promise<void> | undefined;
   const owner: PluginOwner = {
     id: crypto.randomUUID(), tokenHash: digest(token), origin, identity, closed: false,
     services: new Map(), registrations: new Map(),
     async assertActive() {
       if (owner.closed) throw Object.assign(new Error("插件服务连接已关闭"), { status: 410 });
-      if (!checking) checking = (async () => {
-        if (deviceToken && !getMobileLinkConfig().devices.some(device => device.tokenHash === digest(deviceToken))) {
-          throw Object.assign(new Error("设备未配对或授权已撤销"), { status: 401 });
-        }
-      })().catch(error => { owner.close(); throw error; }).finally(() => { checking = undefined; });
-      return checking;
     },
     send(message) {
       const response = owner.response;

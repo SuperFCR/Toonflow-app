@@ -29,8 +29,6 @@ import tdesignAr from "tdesign-vue-next/es/locale/ar_KW";
 import { locale } from "@toonflow/i18n/vue";
 import { chatLocale } from "@/lib/i18n";
 import { registerAppearance } from "@/lib/appearance";
-import { isMobile } from "@/lib/platform";
-import { uiSettings } from "@/stores/settings";
 import { useWorkspaceStore } from "@/stores/workspace";
 import loadingPage from "@/components/loadingPage.vue";
 import generationCostDialog from "@/components/generationCostDialog.vue";
@@ -69,13 +67,6 @@ onBeforeUnmount(() => {
 
 const { currentZIndex } = useZIndex();
 watchEffect(() => document.documentElement.style.setProperty("--markdown-tooltip-z-index", String(currentZIndex.value + 1)));
-
-watchEffect(() => {
-  if (!isMobile) return;
-  const scale = uiSettings.value.mobileScale / 100;
-  // ACT: 移动端视口比例由设置统一控制，避免输入聚焦自动放大后无法还原；画布仍由 Vue Flow 缩放。
-  document.querySelector('meta[name="viewport"]')?.setAttribute("content", `width=device-width, initial-scale=${scale}, minimum-scale=${scale}, maximum-scale=${scale}, user-scalable=no`);
-});
 
 onBeforeUnmount(registerAppearance());
 </script>

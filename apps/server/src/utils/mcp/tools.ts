@@ -25,7 +25,7 @@ const requestSchema = z.strictObject({ target: targetSchema.optional(), args: z.
 const localMcpRequest = new AsyncLocalStorage<boolean>();
 export function runInMcpRequest<T>(request: Request, operation: () => T): T {
   // 逐次判定实际调用来源，不能沿用初始化 MCP 会话时的本机权限。
-  const local = isLocalHostRequest(request) && !getRuntimePlatform().mobile
+  const local = isLocalHostRequest(request)
     && !Object.keys(request.headers).some(key => key === "forwarded" || key === "x-real-ip" || key.startsWith("x-forwarded-"));
   return localMcpRequest.run(local, () => runWithLocale(resolveRequestLocale(request.get("accept-language")), operation));
 }

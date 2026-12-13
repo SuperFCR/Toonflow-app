@@ -108,8 +108,6 @@ export async function createApp({
     response.status(body.code).json(body);
   });
 
-  const { initializeMobileLinkRuntime } = await import("@/utils/mobileLink");
-  initializeMobileLinkRuntime(app);
   configureModelRunners(resolveModelRunner);
   return app;
 }

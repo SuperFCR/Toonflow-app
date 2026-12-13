@@ -4,8 +4,7 @@
       ref="leftNavRef"
       :projectOpen="projectOpen"
       @openSettings="settingsVisible = true"
-      @openSettingsPanel="openSettingsPanel"
-      @openDeviceLink="mobileConnectVisible = true" />
+      @openSettingsPanel="openSettingsPanel" />
 
     <main class="centerColumn" aria-label="对话与主工作区">
       <template v-if="studioRunStore.centerSection === 'projects'">
@@ -59,14 +58,13 @@
 
     <settings ref="settingsDialog" v-model="settingsVisible" />
     <modelInstallDialog ref="modelInstaller" />
-    <mobileConnect v-model="mobileConnectVisible" />
     <workspacePicker ref="relocationPicker" hideTrigger />
     <centerRunLauncher :projectOpen="projectOpen" />
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, defineAsyncComponent, provide, ref, watch } from "vue";
+import { computed, provide, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import axios from "axios";
 import { ElMessage, ElMessageBox } from "element-plus";
@@ -86,8 +84,6 @@ import leftNav from "./leftNav.vue";
 import newProjectChat from "./newProjectChat.vue";
 import runRecordCard from "./runRecordCard.vue";
 
-const mobileConnect = defineAsyncComponent(() => import("@/components/mobileConnect.vue"));
-
 const route = useRoute();
 const router = useRouter();
 const workspaceStore = useWorkspaceStore();
@@ -100,7 +96,6 @@ const modelInstaller = ref<InstanceType<typeof modelInstallDialog>>();
 const relocationPicker = ref<InstanceType<typeof workspacePicker>>();
 
 const settingsVisible = ref(false);
-const mobileConnectVisible = ref(false);
 const openingLocal = ref(false);
 
 const projectOpen = computed(() => route.path === "/workspace" && Boolean(workspaceStore.project));

@@ -7,10 +7,8 @@ import { createPluginServerHost } from "@/lib/pluginServer";
 export async function createCreationApp(): Promise<App<Element>> {
   const [
     { default: appRoot }, { default: router }, { loadSettings, settingsStorage }, { registerLanguage },
-    { registerDownloads },
   ] = await Promise.all([
     import("@/App.vue"), import("@/router"), import("@/stores/settings"), import("@/lib/i18n"),
-    import("@/lib/saveFile"),
   ]);
   await loadSettings();
   const app = createApp(appRoot);
@@ -21,6 +19,5 @@ export async function createCreationApp(): Promise<App<Element>> {
   app.use(createPinia().use(createPersistedState({ storage: settingsStorage })));
   app.use(router);
   await router.isReady();
-  app.onUnmount(registerDownloads());
   return app;
 }

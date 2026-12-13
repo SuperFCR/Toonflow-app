@@ -3,19 +3,6 @@
     <div class="developer" :class="{ blurred: developerLocked }" :inert="developerLocked">
       <div class="developerRow">
         <div class="toolDescription">
-          <h3>模拟平台</h3>
-          <p>切换会重新加载当前页面。仅模拟前端分支，原生能力与服务端权限仍以实际环境为准。</p>
-        </div>
-        <el-select class="platformSelect" :modelValue="platformSimulation" aria-label="模拟平台" @change="setPlatformSimulation">
-          <el-option label="实际平台" value="actual" />
-          <el-option label="浏览器" value="browser" />
-          <el-option label="Windows 桌面" value="windowsDesktop" />
-          <el-option label="macOS 桌面" value="macDesktop" />
-          <el-option label="移动端" value="mobile" />
-        </el-select>
-      </div>
-      <div class="developerRow">
-        <div class="toolDescription">
           <h3>首次使用引导</h3>
           <p>当前{{ hello.completed ? '已完成' : '未完成' }}。重置后打开引导页，保留已配置的模型。</p>
         </div>
@@ -35,12 +22,11 @@
         </div>
         <el-button :icon="IconEdit" @click="systemPromptVisible = true">编辑提示词</el-button>
       </div>
-      <div v-if="!isRemoteConnection" class="pluginInstaller">
+      <div class="pluginInstaller">
         <div class="installerHeader">
           <h3>手动安装插件</h3>
           <el-select v-model="installType" class="typeSelect" :disabled="!!installing" aria-label="安装插件类型">
             <el-option v-for="(item, type) in installTypes" :key="type" :label="item.label" :value="type" />
-            <el-option label="Agent（暂未开放）" value="agent" disabled />
           </el-select>
         </div>
         <div class="toolDescription">
@@ -112,7 +98,6 @@ import { useRouter } from "vue-router";
 import { useDeveloperStore } from "@/stores/developer";
 import { useHelloStore } from "@/stores/hello";
 import saveFile from "@/lib/saveFile";
-import { isRemoteConnection, platformSimulation, setPlatformSimulation } from "@/lib/platform";
 import { installPluginFile } from "../../installPluginFile";
 import { ElMessage } from "element-plus";
 import axios from "axios";
@@ -360,18 +345,6 @@ async function installPlugin(sourceType: "file" | "url", file?: File) {
       justify-content: space-between;
       flex-wrap: wrap;
       gap: 16px;
-
-      .platformSelect { width: 180px; }
-
-      .updateSourceEditor {
-        display: flex;
-        flex: 1;
-        flex-wrap: wrap;
-        gap: 8px;
-        min-width: min(100%, 280px);
-
-        .el-input { flex: 1; min-width: 200px; }
-      }
     }
 
     .storageManager {

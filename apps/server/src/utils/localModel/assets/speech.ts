@@ -12,7 +12,7 @@ const builds: Record<string, [string, number, string]> = {
   "linux-arm": ["armv7-unknown-linux-gnueabihf", 35353724, "29feffdfacbaa30ff7811bd275f252d405d43ad6e5523ffcedeaf3ff5bb8335b"],
 };
 const platform = getRuntimePlatform();
-const build = !platform.mobile && builds[platform.os === "win32" && process.arch === "arm64" ? "win32-x64" : `${platform.os}-${process.arch}`];
+const build = builds[platform.os === "win32" && process.arch === "arm64" ? "win32-x64" : `${platform.os}-${process.arch}`];
 const sileroRevision = "60b7ffa243625ebdc1070275a29f18c87843786a";
 const sileroFile = "silero_vad_16k_sequence.onnx";
 export const deepFilterAssets: ModelAsset[] = [

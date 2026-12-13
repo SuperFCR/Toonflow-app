@@ -18,7 +18,7 @@ export { modelChanges, notifyModelCatalogChange } from "@/utils/localModel/event
 const version = "1.22.0";
 const directory = join(dirname(conf.path), "model");
 const runtime = getRuntimePlatform();
-const platform = runtime.mobile && runtime.os === "linux" ? "android" : runtime.os;
+const platform = runtime.os;
 const target = `${platform}-${process.arch}`;
 const macFile = `libonnxruntime.${version}.dylib`;
 // SHA-256 和大小取自 Microsoft 发布的 onnxruntime-node npm 包内各平台原始动态库。

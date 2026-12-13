@@ -10,25 +10,13 @@
         <el-button size="small" aria-label="设置默认打开方式" @click="associationsVisible = true">设置</el-button>
       </div>
     </section>
-    <section class="settingSection" aria-labelledby="startupTitle">
-      <div class="settingHeader">
-        <div class="settingInfo">
-          <h3 id="startupTitle">启动动画</h3>
-          <p class="description">启动时播放动画。关闭可加快启动速度，可能出现闪屏，下次启动生效。</p>
-        </div>
-        <el-switch
-          :modelValue="uiSettings.startupAnimation"
-          aria-label="启动动画"
-          @change="(value) => updateUiSettings({ startupAnimation: value === true })" />
-      </div>
-    </section>
     <section class="settingSection" aria-labelledby="agentNotificationsTitle">
       <div class="settingHeader">
         <div class="settingInfo">
           <h3 id="agentNotificationsTitle">Agent 通知</h3>
           <p class="description">
             窗口未激活时，Agent 完成回答或等待确认会发送通知。
-            <template v-if="!actualPlatform.isDesktop && generalSettings.agentNotificationsEnabled">
+            <template v-if="generalSettings.agentNotificationsEnabled">
               <template v-if="notificationPermission === 'default'">
                 浏览器需授权，<el-button class="permissionAction" link type="primary" :loading="requestingPermission" @click="authorizeNotifications">点击授权</el-button>。
               </template>
@@ -114,9 +102,8 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from "vue";
 import { ElMessage } from "element-plus";
-import { defaultUiSettings, generalSettings, uiSettings, updateGeneralSettings, updateUiSettings } from "@/stores/settings";
+import { defaultUiSettings, generalSettings, updateGeneralSettings } from "@/stores/settings";
 import { getNotificationPermission, requestNotificationPermission } from "@/lib/notification";
-import { actualPlatform } from "@/lib/platform";
 import ui from "./ui.vue";
 import canvasShortcuts from "./canvasShortcuts.vue";
 import nodeMenuSettings from "./nodeMenuSettings.vue";
