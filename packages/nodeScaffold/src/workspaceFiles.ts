@@ -40,7 +40,7 @@ export type PickNodeAssets = (nodeId: string, accept: string, multiple?: boolean
 export function useNodeFiles() {
   const createFiles = inject<(() => WorkspaceFiles) | undefined>("workspaceFiles", undefined);
   const retainNodeFiles = inject("retainNodeFiles", false);
-  // 宿主未提供素材库（如无权限的账号）时为 undefined，节点据此隐藏入口；取消选择或节点已移除时返回 undefined。
+  // 宿主未提供素材库时为 undefined，节点据此隐藏入口；取消选择或节点已移除时返回 undefined。
   const pickAsset = inject<((nodeId: string, kind: "image" | "video" | "audio") => Promise<File | undefined>) | undefined>("pickNodeAsset", undefined);
   const pickAssets = inject<PickNodeAssets | undefined>("pickNodeAssets", undefined);
 

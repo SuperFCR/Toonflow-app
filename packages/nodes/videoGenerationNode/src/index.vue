@@ -684,12 +684,17 @@ async function setVideoFile(file: File, canCommit?: () => boolean): Promise<stri
   }
 }
 
+function supportsRetake(item: NodeMediaModel) {
+  if (!item.mode?.length) return true;
+  return item.mode.some(mode => Array.isArray(mode) && mode.some(entry => Number(entry.match(/^videoReference:(\d+)$/)?.[1] ?? 0) >= 1));
+}
+
 function loadModels() {
   if (modelsRequest) return modelsRequest;
   modelsLoading.value = true;
   modelsRequest = ai.getMediaModels().then((items) => {
     if (disposed || generating.value || deleting.value) return;
-    models.value = items.filter(item => item.type === "video" && (!data.value.retake || item.modelId === "Seedance 2.5"));
+    models.value = items.filter(item => item.type === "video" && (!data.value.retake || supportsRetake(item)));
     // ACT: 只给空配置选默认模型（优先上次手动选择的），保留暂时不可用的旧选择及其参数。
     if (!data.value.model || (data.value.retake && !findNodeModel(models.value, data.value.model))) {
       const choice = findNodeModel(models.value, modelMemory.get()) ?? modelGroups.value[0]?.models[0];

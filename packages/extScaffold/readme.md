@@ -84,8 +84,8 @@ const props = defineProps<{ context: ExtContext }>();
 | `files` | 固定到资源工作区的文件能力，包含 `read`、`readText`、`readJson`、`write`、`writeJson`、`list`、`rename`、`copy`、`reveal`、`remove`、`mkdir`、`acquireUrl`。 |
 | `text`、`loading`、`error`、`dirty` | 宿主管理的文本与加载、保存状态。通过 `updateText()` 提交编辑；不要直接修改宿主状态，`loading` 同时表示文件操作期间暂停编辑。 |
 | `active` | 文档页是否激活；画布节点据此挂载或释放展示，媒体组件可据此暂停。 |
-| `config` | 当前扩展配置，包含规则默认值和已保存值；宿主在市场设置更新后同步。不要直接修改以代替保存。 |
-| `saveConfig(config)` | 保存当前扩展声明的配置并更新宿主状态，失败抛出异常。市场设置使用同一持久化入口。 |
+| `config` | 当前扩展配置，包含规则默认值和已保存值；宿主在插件管理配置更新后同步。不要直接修改以代替保存。 |
+| `saveConfig(config)` | 保存当前扩展声明的配置并更新宿主状态，失败抛出异常。插件管理配置使用同一持久化入口。 |
 | `updateText(text)` | 更新当前标签文本，由宿主管理保存队列，不另起一份自动保存。 |
 | `flushSave()` | 等待当前标签的修改保存完成，失败抛出异常。 |
 | `writeClipboardText(text)` | 通过宿主的浏览器剪贴板能力复制文本。 |
@@ -138,7 +138,7 @@ export default createExtConfig(metadata, import.meta.url);
 
 声明文件不导入组件，避免配置打包器提前解析 Vue 文件。每次重建重新读取声明及其依赖，后缀、图标与设置变更会同步进入 UMD 元数据；修改扩展 ID 后须重启构建。
 
-产物为 `build/ext/<name>.ext.js`，例如 ID `ext-image` 对应 `build/ext/image.ext.js`。文件名去掉 ID 的 `ext-` 前缀，使用小驼峰；包内保留原 ID，已有配置和市场身份不变。产物包含 `toonflowExt` JSON 元数据注释、版本、说明文档和自动注入的组件样式。产物仍使用 UMD 模块格式，导出 `window.toonflowExts[id]`，结构为 `ExtDefinition`；`.ext.js` 是扩展插件的文件类型标识。Vue、Element Plus 与宿主语言状态由宿主共享：
+产物为 `build/ext/<name>.ext.js`，例如 ID `ext-image` 对应 `build/ext/image.ext.js`。文件名去掉 ID 的 `ext-` 前缀，使用小驼峰；包内保留原 ID，已有配置和插件身份不变。产物包含 `toonflowExt` JSON 元数据注释、版本、说明文档和自动注入的组件样式。产物仍使用 UMD 模块格式，导出 `window.toonflowExts[id]`，结构为 `ExtDefinition`；`.ext.js` 是扩展插件的文件类型标识。Vue、Element Plus 与宿主语言状态由宿主共享：
 
 ```ts
 import * as vue from "vue";
@@ -154,7 +154,7 @@ Object.assign(window, { toonflowExtHost: { vue, elementPlus, i18n } });
 
 `bun run --cwd packages/ext/myEditor dev` 持续构建，并把产物原子替换到 `data/ext/`，供本机插件管理与文档宿主读取。`NODE_ENV=dev` 或 `--mode development` 的单次构建同样同步；生产构建只输出 `build/ext/`。
 
-市场元数据包含 `id`、`displayName`、可选 `icon`、`configRules`、`extensions`、`resourceKind`、可选 `text`、`version` 和 `readme`。`load` 留在运行时导出，不写入 JSON 元数据。插件管理负责安装、更新与启停，脚手架负责声明、生成和独立构建。
+插件元数据包含 `id`、`displayName`、可选 `icon`、`configRules`、`extensions`、`resourceKind`、可选 `text`、`version` 和 `readme`。`load` 留在运行时导出，不写入 JSON 元数据。插件管理负责安装、更新与启停，脚手架负责声明、生成和独立构建。
 
 ## HTTP 与 WebSocket 服务
 

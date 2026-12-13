@@ -362,18 +362,6 @@ async function createProject(request?: NonNullable<typeof workspaceStore.pending
 
       .pageContent {
         padding: 24px clamp(20px, 4vw, 56px) 56px;
-
-        .marketPage {
-          max-width: 1280px;
-          margin-inline: auto;
-
-          h2 { margin: 0 0 16px; font-size: 22px; font-weight: 600; line-height: 1.5; }
-          :deep(.marketToolbar) { position: static; background: transparent; }
-          :deep(.ffmpegPanel .advancedSettings) {
-            --el-collapse-header-bg-color: transparent;
-            --el-collapse-content-bg-color: transparent;
-          }
-        }
       }
     }
   }

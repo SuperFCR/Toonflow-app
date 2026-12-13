@@ -702,7 +702,7 @@
   "检查模型结构": "Inspect model structure",
   "检索素材": "Search assets",
   "建模导出未返回GLB二进制文件": "Modeling export did not return a GLB binary file",
-  "建模工具“白模预演TrumanMap”未安装或已停用，请在“设置 → 插件管理”中启用后重试": "The modeling tool “Blockout Previs TrumanMap” is not installed or has been disabled. Enable it in “Settings → Plugin market” and try again",
+  "建模工具“白模预演TrumanMap”未安装或已停用，请在“设置 → 插件管理”中启用后重试": "The modeling tool “Blockout Previs TrumanMap” is not installed or has been disabled. Enable it in “Settings → Plugin Management” and try again",
   "建筑": "Architecture",
   "建筑结构须保持 10 到 70 个部件": "Building structures must keep 10 to 70 parts",
   "建筑设计编号必须是 0 到 6999 的整数": "Building design ID must be an integer from 0 to 6999",

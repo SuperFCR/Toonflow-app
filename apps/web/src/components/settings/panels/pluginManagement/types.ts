@@ -5,7 +5,6 @@ export type PluginType = "node" | "skill" | "tool" | "agent" | "ext";
 
 export interface Plugin {
   key: string;
-  marketIdentifiers?: string[];
   type: PluginType;
   name: string;
   displayName: string;

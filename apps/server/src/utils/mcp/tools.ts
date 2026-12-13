@@ -157,7 +157,7 @@ export async function getMcpTools(): Promise<McpTool[]> {
     tools.push(wrapTool(name, uiDescriptions[name as keyof typeof uiSchemas], z.toJSONSchema(schema), async (input, target, signal) => {
       const args = schema.parse(input);
       const { connection, directory } = await resolveTarget(target, !["openProject", "getSettings", "updateSettings"].includes(name));
-      if (!connection) throw new Error("请先打开 Code2Verse Studio 桌面或网页");
+      if (!connection) throw new Error("请先打开 Code2Verse Studio 网页");
       if (name === "openProject") await resolveDirectory((args as { directory: string }).directory);
       const result = await callControl(connection.id, name, args, signal, directory);
       return name === "getSettings" || name === "updateSettings" ? redactSecrets(result) : result;

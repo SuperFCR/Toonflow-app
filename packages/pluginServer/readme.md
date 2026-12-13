@@ -61,7 +61,7 @@ socket.send({ value: 1 });
 
 ## 宿主接入与边界
 
-`createPluginServer(transport, { signal? })` 只需要统一传输的 `send/subscribe`。身份与具体节点／编辑器实例绑定由宿主捕获，插件不通过消息自报用户或租户。状态通过只读 `url/status/error` 和 `subscribe` 暴露；Vue 适配位于独立 `./vue` 子路径，供宿主注入工厂与自动释放。
+`createPluginServer(transport, { signal? })` 只需要统一传输的 `send/subscribe`。身份与具体节点／编辑器实例绑定由宿主捕获，插件不通过消息自报调用方身份。状态通过只读 `url/status/error` 和 `subscribe` 暴露；Vue 适配位于独立 `./vue` 子路径，供宿主注入工厂与自动释放。
 
 `./protocol` 提供统一 wire 类型、路径处理、Base64 和消息编解码。HTTP 使用 `requestId`，WS 使用 `socketId`，两者同时绑定 `serviceId`；取消启动会发送 `cancelRegister`，晚到的注册结果也会立即注销，不能留下孤儿服务。
 
