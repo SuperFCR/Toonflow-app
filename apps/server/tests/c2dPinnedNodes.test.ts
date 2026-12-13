@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSy
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-// C2D: 白模预演 TrumanMap 是固定的 C2D 修改版，插件市场和各种安装入口都不能覆盖或卸载它，
+// C2D: 白模预演 TrumanMap 是固定的 C2D 修改版，插件管理和各种安装入口都不能覆盖或卸载它，
 // 但启动时把我们自己的构建复制进数据目录（initializePlugins）必须照常工作。
 type InstallModule = typeof import("../src/utils/plugins/install");
 type PinnedModule = typeof import("../src/utils/plugins/pinnedNodes");
@@ -39,7 +39,7 @@ describe("pinned node helper", () => {
     let caught: unknown;
     try { pinned.assertNodeNotPinned("trumanMap"); } catch (error) { caught = error; }
     expect(caught).toBeInstanceOf(Error);
-    expect((caught as Error).message).toBe("场景布局板 TrumanMap 已固定为 C2D 修改版，不能通过插件市场或手动安装来更新、覆盖或卸载");
+    expect((caught as Error).message).toBe("场景布局板 TrumanMap 已固定为 C2D 修改版，不能通过插件管理或手动安装来更新、覆盖或卸载");
     expect((caught as { status?: number }).status).toBe(409);
     expect(() => pinned.assertNodeNotPinned("imageNode")).not.toThrow();
   });

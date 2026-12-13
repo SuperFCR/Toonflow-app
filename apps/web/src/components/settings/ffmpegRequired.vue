@@ -10,7 +10,7 @@ import { onBeforeUnmount, ref } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { actualPlatform } from "@/lib/platform";
 import { useFfmpegRequired } from "@/lib/ffmpegEvents";
-import ffmpeg from "./panels/pluginMarket/ffmpeg.vue";
+import ffmpeg from "./panels/pluginManagement/ffmpeg.vue";
 
 const visible = ref(false);
 let pending = false;

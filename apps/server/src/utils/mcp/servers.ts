@@ -250,7 +250,7 @@ export async function createMcpAgentTools(): Promise<ToolDefinition[]> {
       // ACT: 单个外部服务离线时保留其他工具，并向 Agent 明确提供故障原因。
       return [{
         name: toolName(server.id, "connectionError"), label: `${server.name} · 连接失败`,
-        description: `MCP ${server.name} 当前无法连接：${loadError}。请告知用户在设置的插件市场中检查此 MCP。`,
+        description: `MCP ${server.name} 当前无法连接：${loadError}。请告知用户在“设置 → 插件管理”中检查此 MCP。`,
         parameters: { type: "object", properties: {}, additionalProperties: false },
         async execute() { throw new Error(`MCP ${server.name}：${loadError}`); },
       } satisfies ToolDefinition];

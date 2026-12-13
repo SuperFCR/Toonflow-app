@@ -272,7 +272,7 @@ export async function processWorkspaceVideo(root: string, source: string, output
     const tools = await prepareWorkspaceFfmpeg(signal);
     const media = await probeSource(tools.ffprobe, input.path, signal);
     signal.throwIfAborted();
-    temporary = await mkdtemp(join(tmpdir(), "toonflowVideo"));
+    temporary = await mkdtemp(join(tmpdir(), "code2verseVideo"));
     const staged = join(temporary, subtitles ? "result.vtt" : transparent ? "result.webm" : "result.mp4");
     if (options.operation === "readSubtitles") await writeSubtitles(tools.ffmpeg, input.path, staged, media, options, onProgress, signal);
     else await processVideo(tools.ffmpeg, input.path, staged, media, options, onProgress, signal);

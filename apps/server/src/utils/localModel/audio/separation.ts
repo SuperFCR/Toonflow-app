@@ -78,7 +78,7 @@ export async function processWorkspaceAudio(root: string, source: string, output
       if (existing) throw Object.assign(new Error("已存在同名文件或目录"), { status: 409, code: "EEXIST" });
     }
     const tools = await prepareWorkspaceFfmpeg(signal);
-    temporary = await mkdtemp(join(tmpdir(), "toonflowAudio"));
+    temporary = await mkdtemp(join(tmpdir(), "code2verseAudio"));
     const staged = options.operation === "separateVocals" ? await separateTracks(tools.ffmpeg, input.path, temporary, options, onProgress, signal)
       : options.operation === "transcribe" ? await transcribeSpeech(tools.ffmpeg, input.path, temporary, options, onProgress, signal)
       : await processSpeech(tools.ffmpeg, input.path, temporary, options, onProgress, signal);

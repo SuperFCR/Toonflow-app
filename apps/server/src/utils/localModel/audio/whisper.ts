@@ -35,7 +35,7 @@ export const runWhisper: ModelRunner = async (request, signal) => {
   let dir: string | undefined;
   try {
     const model = await resolveInstalledModel("whisper");
-    dir = await mkdtemp(join(tmpdir(), "toonflowWhisper"));
+    dir = await mkdtemp(join(tmpdir(), "code2verseWhisper"));
     const command = await whisperCommand(dir);
     const pcm = Buffer.from(audio.data, "base64");
     const wave = pcmToWav(Uint8Array.from(pcm).buffer, { sampleRate, channels: 1, format: "s16le" });

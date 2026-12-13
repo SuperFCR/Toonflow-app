@@ -644,7 +644,7 @@
   "检查模型结构": "Suriin ang istraktura ng modelo",
   "检索素材": "Maghanap ng mga asset",
   "建模导出未返回GLB二进制文件": "Ang pag-export ng pagmomodelo ay hindi nagbalik ng GLB binary file",
-  "建模工具“白模预演TrumanMap”未安装或已停用，请在“设置 → 插件市场”中启用后重试": "Ang tool sa pagmomodelo na \"Blockout Previs TrumanMap\" ay hindi naka-install o hindi pinagana. Paganahin ito sa “Mga Setting → Plugin market” at subukang muli",
+  "建模工具“白模预演TrumanMap”未安装或已停用，请在“设置 → 插件管理”中启用后重试": "Ang tool sa pagmomodelo na \"Blockout Previs TrumanMap\" ay hindi naka-install o hindi pinagana. Paganahin ito sa “Mga Setting → Plugin market” at subukang muli",
   "建筑": "Arkitektura",
   "建筑结构须保持 10 到 70 个部件": "Ang mga istruktura ng gusali ay dapat magtago ng 10 hanggang 70 bahagi",
   "建筑设计编号必须是 0 到 6999 的整数": "Ang disenyo ng gusali ID ay dapat na isang integer mula 0 hanggang 6999",

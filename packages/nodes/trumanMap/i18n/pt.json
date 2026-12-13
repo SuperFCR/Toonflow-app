@@ -702,7 +702,7 @@
   "检查模型结构": "Inspecione a estrutura do modelo",
   "检索素材": "Pesquisar ativos",
   "建模导出未返回GLB二进制文件": "A exportação de modelagem não retornou um arquivo binário GLB",
-  "建模工具“白模预演TrumanMap”未安装或已停用，请在“设置 → 插件市场”中启用后重试": "A ferramenta de modelagem “Blockout Previs TrumanMap” não está instalada ou foi desabilitada. Habilite-o em “Configurações → Mercado de plugins” e tente novamente",
+  "建模工具“白模预演TrumanMap”未安装或已停用，请在“设置 → 插件管理”中启用后重试": "A ferramenta de modelagem “Blockout Previs TrumanMap” não está instalada ou foi desabilitada. Habilite-o em “Configurações → Mercado de plugins” e tente novamente",
   "建筑": "Arquitetura",
   "建筑结构须保持 10 到 70 个部件": "As estruturas dos edifícios devem conter de 10 a 70 peças",
   "建筑设计编号必须是 0 到 6999 的整数": "O projeto do edifício ID deve ser um número inteiro de 0 a 6999",

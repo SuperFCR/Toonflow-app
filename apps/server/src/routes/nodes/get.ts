@@ -29,7 +29,7 @@ export default router.get("/", async (req, res) => {
         ...metadata,
         marketIdentifiers: u.pluginInstall.getMarketIdentifiers("node", name),
         builtin: req.app.locals.builtinPlugins.node.has(name),
-        // C2D: 固定节点不在插件市场提供更新，也不能卸载。
+        // C2D: 固定节点不在插件管理提供更新，也不能卸载。
         pinned: isPinnedNode(name),
         url: `/api/nodes/files?name=${name}`,
         enabled: !files.some((entry) => entry.name === `${name}.disabled`),

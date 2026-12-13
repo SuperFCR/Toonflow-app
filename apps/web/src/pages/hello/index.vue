@@ -36,7 +36,6 @@
       </footer>
     </section>
     <div class="artPanel" aria-hidden="true">
-      <bg class="artBg" />
       <div class="artBrand">
         <span class="artLogo" v-html="logoSvg" />
         <span class="artName">Code2Verse Studio</span>
@@ -54,7 +53,6 @@ import { IconArrowLeft, IconDevices } from "@tabler/icons-vue";
 import { customProviders } from "@/stores/settings";
 import { useHelloStore } from "@/stores/hello";
 import logoSvg from "@toonflow/assets/logo.svg?raw";
-import bg from "./bg.vue";
 import languageSelect from "@/components/languageSelect.vue";
 import { mobileConnectionLabel } from "@/lib/mobile";
 
@@ -254,12 +252,8 @@ async function completeSetup() {
     padding: 28px;
     border-radius: calc(var(--ui-radius) * 1.125);
     overflow: hidden;
-    background: radial-gradient(ellipse at 76% 82%, #f3dcb1 0%, transparent 46%), radial-gradient(ellipse at 25% 52%, #667ab5 0%, transparent 52%),
-      radial-gradient(ellipse at 90% 18%, #369889 0%, transparent 48%), linear-gradient(145deg, #123f38, #467f72 48%, #a8c9ad);
-
-    .artBg {
-      z-index: 0;
-    }
+    background: var(--el-fill-color-light);
+    border: 1px solid var(--el-border-color-lighter);
 
     .artBrand {
       position: relative;
@@ -267,7 +261,7 @@ async function completeSetup() {
       display: flex;
       align-items: center;
       gap: 12px;
-      color: #fff;
+      color: var(--el-text-color-primary);
 
       .artLogo {
         width: 44px;
@@ -281,7 +275,7 @@ async function completeSetup() {
         }
 
         :deep(path) {
-          fill: #fff;
+          fill: currentColor;
         }
       }
 

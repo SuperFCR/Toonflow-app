@@ -70,7 +70,7 @@ const { refList, referenceMentions, setReferencePreview, removeReference } = use
 
 ## 本地模型
 
-在 `createNodeConfig` 的元数据中声明 `localModels`。每条定义包含插件内的小驼峰 `id`、模型名 `name`、可选的用途说明 `description`、`version`、`fileName`、字节数 `size`、完整文件的 `sha256`，以及下载源 `sources: [{ id, label, url }]`。只提供手动导入时可传空数组。列表默认显示 `name`。如果模型使用技术名称，可用可选的 `displayName` 提供易懂的标题，技术名称会显示在标题下方。启用插件后，用户可从「设置 → 插件市场 → 本地模型」选择下载源或导入对应权重。升级插件可以调整声明，禁用或卸载插件会撤下该插件的目录项。
+在 `createNodeConfig` 的元数据中声明 `localModels`。每条定义包含插件内的小驼峰 `id`、模型名 `name`、可选的用途说明 `description`、`version`、`fileName`、字节数 `size`、完整文件的 `sha256`，以及下载源 `sources: [{ id, label, url }]`。只提供手动导入时可传空数组。列表默认显示 `name`。如果模型使用技术名称，可用可选的 `displayName` 提供易懂的标题，技术名称会显示在标题下方。启用插件后，用户可从「设置 → 插件管理 → 本地模型」选择下载源或导入对应权重。升级插件可以调整声明，禁用或卸载插件会撤下该插件的目录项。
 
 组件 setup 中取 `useNode().model` 或调用 `useNodeModel()`。用 `model.list()` 查询目录，按 `canRun` 决定是否启用操作。本地执行要求模型和所需运行库均已安装，部署端为该模型配置执行适配器也可提供推理。`installed` 仅表示文件已安装到磁盘。
 
@@ -487,7 +487,7 @@ export default createNodeConfig({
 }, import.meta.url);
 ```
 
-`name` 是节点的唯一标识，决定文件名和 VueFlow 注册名；`displayName` 是插件市场显示的名称。`author` 和 `github` 可以留空，市场只显示已填写的信息。
+`name` 是节点的唯一标识，决定文件名和 VueFlow 注册名；`displayName` 是插件管理显示的名称。`author` 和 `github` 可以留空，市场只显示已填写的信息。
 
 版本由每个节点子包的 `package.json.version` 维护，例如 `"version": "2.0.0"`，发布新版本时修改该字段，无需在 Vite 配置重复填写。构建要求版本为非空字符串，并监听 `package.json` 的变化。
 
@@ -517,7 +517,7 @@ export default createNodeConfig({
 }, import.meta.url);
 ```
 
-用户在设置的插件市场中打开节点的“配置”表单并保存；缺少必填配置时，配置按钮显示小红点。配置按节点类型保存，同类型的所有节点实例共用，不写入 `node.data` 或画布 JSON。
+用户在设置的插件管理中打开节点的“配置”表单并保存；缺少必填配置时，配置按钮显示小红点。配置按节点类型保存，同类型的所有节点实例共用，不写入 `node.data` 或画布 JSON。
 
 ```ts
 const { config } = useNode();

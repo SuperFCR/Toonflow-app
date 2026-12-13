@@ -171,7 +171,6 @@ export function useCanvasTools(options: {
         if (!directory) throw new Error("请先选择工作目录");
         const develop = <T>(action: typeof args.action | "previewInstall" = args.action, installDigest?: string) =>
           http<T>({ method: "POST", url: "/api/plugins/develop", data: { directory, ...args, action, installDigest }, signal, timeout: 360000 });
-        if (args.action === "upload") throw new Error("线上插件市场已移除，请导出本地插件文件分享");
         if (args.action !== "install") return develop();
         const preview = await develop<PluginInstallPreview>("previewInstall");
         if (!preview || (preview.type !== "node" && preview.type !== "tool") || !preview.fileName || !/^[a-f0-9]{64}$/.test(preview.digest)) throw new Error("安装接口未返回有效的插件名称");

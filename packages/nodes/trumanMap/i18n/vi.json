@@ -702,7 +702,7 @@
   "检查模型结构": "Kiểm tra cấu trúc mô hình",
   "检索素材": "Tìm tài nguyên",
   "建模导出未返回GLB二进制文件": "Xuất mô hình không trả về tệp nhị phân GLB",
-  "建模工具“白模预演TrumanMap”未安装或已停用，请在“设置 → 插件市场”中启用后重试": "Công cụ tạo mô hình “Blockout Previs TrumanMap” chưa được cài hoặc đã bị tắt. Hãy bật trong “Cài đặt → Chợ plugin” rồi thử lại",
+  "建模工具“白模预演TrumanMap”未安装或已停用，请在“设置 → 插件管理”中启用后重试": "Công cụ tạo mô hình “Blockout Previs TrumanMap” chưa được cài hoặc đã bị tắt. Hãy bật trong “Cài đặt → Quản lý plugin” rồi thử lại",
   "建筑": "Kiến trúc",
   "建筑结构须保持 10 到 70 个部件": "Cấu trúc công trình phải giữ từ 10 đến 70 bộ phận",
   "建筑设计编号必须是 0 到 6999 的整数": "ID thiết kế công trình phải là số nguyên từ 0 đến 6999",

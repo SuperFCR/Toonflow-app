@@ -25,7 +25,7 @@ export async function runDeepFilterNet(request: LocalModelRunRequest, signal?: A
     const binary = await readFile(model.path);
     if (createHash("sha256").update(binary).digest("hex") !== model.sha256) throw new Error("对白降噪运行器校验失败");
     signal?.throwIfAborted();
-    temporary = await mkdtemp(join(tmpdir(), "toonflowVoice"));
+    temporary = await mkdtemp(join(tmpdir(), "code2verseVoice"));
     const executable = join(temporary, process.platform === "win32" ? "deepFilter.exe" : "deepFilter");
     await writeFile(executable, binary, { flag: "wx", mode: 0o700 });
     // 官方 -D 会裁掉滤波延迟，额外提供 100 ms 静音并补齐 10 ms hop，再截回准确输入时长。

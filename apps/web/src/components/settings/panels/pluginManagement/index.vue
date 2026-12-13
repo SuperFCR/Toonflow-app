@@ -1,5 +1,5 @@
 <template>
-  <div class="pluginMarket">
+  <div class="pluginManagement">
     <div class="marketToolbar">
       <div class="marketHeader">
         <nav class="marketNav" aria-label="插件列表">
@@ -501,7 +501,7 @@ async function updatePlugin(plugin: Plugin, action: "setEnabled" | "uninstall", 
 </script>
 
 <style lang="scss" scoped>
-.pluginMarket {
+.pluginManagement {
   .marketToolbar {
     position: sticky;
     top: 0;

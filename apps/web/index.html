@@ -7,7 +7,7 @@
     <title>Code2Verse</title>
     <script>
       // Polyfill [SecureContext]-only Web APIs (`crypto.randomUUID`, `crypto.subtle.digest`, `navigator.clipboard`)
-      // so accessing Studio over plain HTTP Tailscale/LAN IPs (e.g. http://100.67.198.24:8766/studio/) works seamlessly.
+      // so accessing Studio over plain HTTP LAN/private addresses works seamlessly.
       (function () {
         var g = typeof globalThis !== "undefined" ? globalThis : window;
         var c = g.crypto;

@@ -72,7 +72,7 @@ import axios from "axios";
 import { ElMessage, ElMessageBox } from "element-plus";
 import agent from "@/components/agent/index.vue";
 import settings from "@/components/settings/index.vue";
-import modelInstallDialog from "@/components/settings/panels/pluginMarket/modelInstallDialog.vue";
+import modelInstallDialog from "@/components/settings/panels/pluginManagement/modelInstallDialog.vue";
 import useWorkspaceFiles from "@/lib/workspaceFiles";
 import workspacePicker from "@/pages/home/workspacePicker.vue";
 import projectsPage from "@/pages/home/pages/projects/index.vue";

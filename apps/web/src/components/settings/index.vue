@@ -25,7 +25,7 @@
             <component
               :is="activePanel.component"
               v-bind="
-                ['pluginMarket', 'languageModel', 'mediaModel', 'personalization', 'deviceLink'].includes(activePanel.id) ? { visible } : {}
+                ['pluginManagement', 'languageModel', 'mediaModel', 'personalization', 'deviceLink'].includes(activePanel.id) ? { visible } : {}
               " />
           </keep-alive>
         </div>
@@ -68,11 +68,11 @@ const settingsPanels: SettingsPanelItem[] = [
   },
   { id: "mediaModel", label: "媒体模型", icon: IconPhotoVideo, component: defineAsyncComponent(() => import("./panels/mediaModel/index.vue")) },
   {
-    id: "pluginMarket",
+    id: "pluginManagement",
     label: "插件管理",
     icon: IconBuildingStore,
     groupLabel: "扩展",
-    component: defineAsyncComponent(() => import("./panels/pluginMarket/index.vue")),
+    component: defineAsyncComponent(() => import("./panels/pluginManagement/index.vue")),
   },
   { id: "mcp", label: "MCP", icon: IconPlugConnected, groupLabel: "通讯", component: defineAsyncComponent(() => import("./panels/mcp/index.vue")) },
   ...(!isMobile

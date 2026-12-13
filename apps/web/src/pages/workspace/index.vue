@@ -90,7 +90,7 @@ import axios from "axios";
 import { IconVector, IconFileText } from "@tabler/icons-vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import settings from "@/components/settings/index.vue";
-import modelInstallDialog from "@/components/settings/panels/pluginMarket/modelInstallDialog.vue";
+import modelInstallDialog from "@/components/settings/panels/pluginManagement/modelInstallDialog.vue";
 import { generalSettings } from "@/stores/settings";
 import { canvasLayouts } from "@/lib/canvasLayouts";
 import { useWorkspaceStore } from "@/stores/workspace";

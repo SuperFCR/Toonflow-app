@@ -280,9 +280,9 @@ export async function runHolodeckAgent(input: {
         return await createSession();
       }
     };
-    // 建模工具随宿主内置安装；被卸载或停用时提示到插件市场处理，不再由节点自行安装。
+    // 建模工具随宿主内置安装；被卸载或停用时提示到插件管理处理，不再由节点自行安装。
     const session = await openSession().catch((error: unknown) => {
-      if (missingNodeService(error)) throw new Error("建模工具“白模预演TrumanMap”未安装或已停用，请在“设置 → 插件市场”中启用后重试");
+      if (missingNodeService(error)) throw new Error("建模工具“白模预演TrumanMap”未安装或已停用，请在“设置 → 插件管理”中启用后重试");
       throw error;
     });
     if (!session.sessionId || typeof session.sessionId !== "string") throw new Error("宿主未返回有效的 Agent 会话");

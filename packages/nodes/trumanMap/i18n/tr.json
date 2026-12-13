@@ -1520,7 +1520,7 @@
   "继续描述要修改的动作、时间或速度…": "Değiştirmek istediğiniz hareketi, zamanı veya hızı açıklamaya devam edin…",
   "剪辑软件导入后把预演小样按镜头切开": "Kurgu yazılımına aktarıldıktan sonra önizleme taslağını çekimlere göre keser",
   "建模导出未返回GLB二进制文件": "Modelleme dışa aktarımı GLB ikili dosyası döndürmedi",
-  "建模工具“白模预演TrumanMap”未安装或已停用，请在“设置 → 插件市场”中启用后重试": "“白模预演TrumanMap” modelleme aracı yüklü değil veya devre dışı. “Ayarlar → Eklenti pazarı” bölümünde etkinleştirip tekrar deneyin",
+  "建模工具“白模预演TrumanMap”未安装或已停用，请在“设置 → 插件管理”中启用后重试": "“白模预演TrumanMap” modelleme aracı yüklü değil veya devre dışı. “Ayarlar → Eklenti yönetimi” bölümünde etkinleştirip tekrar deneyin",
   "建筑结构须保持 10 到 70 个部件": "Bina yapıları 10–70 parça içermelidir",
   "建筑设计编号必须是 0 到 6999 的整数": "Bina tasarım ID değeri 0–6999 arasında bir tam sayı olmalıdır",
   "将已有山坡整理为梯级，半径越大台阶越高。": "Mevcut yamaçları teraslara dönüştürün; yarıçap büyüdükçe basamaklar yükselir.",
