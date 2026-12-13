@@ -50,7 +50,7 @@ export async function c2dRequest<T>(routeName: string, init: { query?: Record<st
     if (v !== undefined && v !== "") query.set(k, v);
   }
   const search = query.toString();
-  const response = await fetch(`/api/c2d/${routeName}${search ? `?${search}` : ""}`, {
+  const response = await fetch(`api/c2d/${routeName}${search ? `?${search}` : ""}`, {
     method: init.body === undefined ? "GET" : "POST",
     headers: init.body === undefined
       ? { "x-toonflow-workspace": "1" }
@@ -72,6 +72,10 @@ export function c2dGet<T>(routeName: string, params?: Record<string, string | un
 
 export function c2dPost<T>(routeName: string, body: Record<string, unknown>, signal?: AbortSignal): Promise<T> {
   return c2dRequest<T>(routeName, { body, signal });
+}
+
+export function toRelativeApiUrl(url: string | null | undefined): string | null {
+  return typeof url === "string" && url ? url.replace(/^\/(?=api\/)/, "") : null;
 }
 
 export function readFileAsDataUrl(file: File): Promise<string> {

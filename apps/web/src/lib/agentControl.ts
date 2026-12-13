@@ -10,7 +10,7 @@ export function onAgentStopped(listener: (runIds: string[]) => void) {
 export async function stopAgent(directory: string, runIds: string[]) {
   if (!runIds.length) return;
   for (const listener of stopListeners) listener(runIds);
-  const response = await fetch("/api/agent/stop", {
+  const response = await fetch("api/agent/stop", {
     method: "POST",
     headers: { "Accept-Language": locale.value, "Content-Type": "application/json", "x-toonflow-workspace": "1" },
     body: JSON.stringify({ directory, runIds: [...new Set(runIds)] }),

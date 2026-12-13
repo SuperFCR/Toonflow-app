@@ -8,11 +8,13 @@ type HttpRequestConfig = Pick<AxiosRequestConfig, "data" | "headers" | "params" 
 type HttpResponse<T> = { code: number; data: T; message?: string };
 
 export default async function http<T>(config: HttpRequestConfig): Promise<T> {
-  if (!/^\/api\/[a-zA-Z0-9]+(?:\/[a-zA-Z0-9]+)*$/.test(config.url)) throw new Error("请求必须使用本地接口路径");
+  if (!/^\/?api\/[a-zA-Z0-9]+(?:\/[a-zA-Z0-9]+)*$/.test(config.url)) throw new Error("请求必须使用本地接口路径");
+  const relativeUrl = config.url.replace(/^\//, "");
   try {
     const { data } = await axios.request<HttpResponse<T>>({
       timeout: 25000,
       ...config,
+      url: relativeUrl,
       headers: { ...config.headers, "x-toonflow-workspace": "1" },
     });
     if (!data || typeof data.code !== "number") throw new Error("接口响应格式不正确");

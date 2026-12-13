@@ -1073,7 +1073,7 @@ function connectEvents(projectId: string, reconnect = false) {
   clearEventsRetry();
   if (!reconnect) clearExternalRefresh();
   if (!projectId) return;
-  const es = new EventSource(`/api/c2d/events?projectId=${encodeURIComponent(projectId)}`);
+  const es = new EventSource(`api/c2d/events?projectId=${encodeURIComponent(projectId)}`);
   // Every `ready` after the first (an automatic or a manual reconnect) catches up: changes during the gap were
   // not announced, and the sidecar's watcher took a silent first look again.
   let connectedBefore = reconnect;

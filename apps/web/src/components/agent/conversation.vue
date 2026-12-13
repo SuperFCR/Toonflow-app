@@ -330,7 +330,7 @@ async function compactContext(tokenToClear?: string, instructions = "") {
     request.signal.throwIfAborted();
     const model = selectedModelChoice.value;
     if (!model) throw new Error("请先选择模型");
-    const response = await fetch("/api/agent", {
+    const response = await fetch("api/agent", {
       method: "POST", signal: request.signal,
       headers: { "Accept-Language": locale.value, "Content-Type": "application/json", "x-toonflow-workspace": "1" },
       body: JSON.stringify({ operation: "compact", prompt: instructions, directory, sessionFile, runId: requestRunId,
@@ -431,7 +431,7 @@ async function sendQueuedMessage(streamingBehavior: "steer" | "followUp") {
     await refreshModelChoices(true, requestController.signal);
     const currentModel = selectedModelChoice.value;
     if (!currentModel) throw new Error("请先选择模型");
-    const response = await fetch("/api/agent", {
+    const response = await fetch("api/agent", {
       method: "POST",
       headers: { "Accept-Language": locale.value, "Content-Type": "application/json", "x-toonflow-workspace": "1" },
       body: JSON.stringify({ prompt, directory, sessionFile, runId: requestRunId, expectedRunId,
@@ -661,7 +661,7 @@ async function sendCanvasResult(event: Extract<AgentEvent, { type: "canvasCall" 
     body = JSON.stringify({ directory, callId: event.callId, error: timedOut ? translate("画布操作超时") : translate("画布操作已取消"), cancelled: !timedOut });
   }
   try {
-    const response = await fetch("/api/agent/canvasResult", {
+    const response = await fetch("api/agent/canvasResult", {
       method: "POST",
       headers: { "Accept-Language": locale.value, "Content-Type": "application/json", "x-toonflow-workspace": "1" },
       body,
@@ -741,7 +741,7 @@ async function sendMessage(source?: AgentMessage, command?: { prompt: string; go
     if (!currentModel) throw new Error("请先选择模型");
     if (!isSuperseded()) remoteRunning.value = true;
     pendingRunIds.add(requestRunId);
-    const response = await fetch("/api/agent", {
+    const response = await fetch("api/agent", {
       method: "POST",
       headers: { "Accept-Language": locale.value, "Content-Type": "application/json", "x-toonflow-workspace": "1" },
       body: JSON.stringify({ prompt, mentions, attachments: attachments.map(({ name, path, mimeType }) => ({ name, path, mimeType })), directory, runId: requestRunId, providerId: currentModel.providerId, modelId: currentModel.modelId, thinkingLevel: reasoningEffort.value || undefined, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, sessionFile: props.sessionFile, resendFrom, goalStart: command?.goalStart, canvas: canvasContext ? { id: canvasContext.id, tools: canvasContext.tools } : undefined }),
@@ -904,7 +904,7 @@ async function sendMessage(source?: AgentMessage, command?: { prompt: string; go
     unlistenStop();
     // ACT: Bun 的流断开事件可能不触发；主动结束仍在等待的提问，不依赖断开通知。
     for (const callId of pendingQuestions.values()) {
-      void fetch("/api/agent/answer", {
+      void fetch("api/agent/answer", {
         method: "POST", headers: { "Accept-Language": locale.value, "Content-Type": "application/json", "x-toonflow-workspace": "1" },
         body: JSON.stringify({ directory, callId, cancelled: true }), keepalive: true,
       }).catch(() => {});

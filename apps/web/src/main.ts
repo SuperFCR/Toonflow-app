@@ -1,3 +1,4 @@
+import axios from "axios";
 import { createApp, h, nextTick, ref, type App } from "vue";
 import { ElButton, ElResult } from "element-plus";
 import { isRtlLocale } from "@toonflow/i18n";
@@ -15,6 +16,11 @@ import { publicWeb } from "@/stores/multiTenant";
 import { detectLocale, locale, setLocale, translate } from "@toonflow/i18n/vue";
 
 setLocale(detectLocale(navigator.languages));
+axios.interceptors.request.use(config => {
+  if (typeof config.url === "string" && /^\/(?:api|mcp|a2a)\//.test(config.url)) config.url = config.url.slice(1);
+  if (typeof config.baseURL === "string" && /^\/(?:api|mcp|a2a)\//.test(config.baseURL)) config.baseURL = config.baseURL.slice(1);
+  return config;
+});
 document.documentElement.classList.toggle("dark", window.matchMedia("(prefers-color-scheme: dark)").matches);
 document.documentElement.lang = locale.value;
 document.documentElement.dir = isRtlLocale(locale.value) ? "rtl" : "ltr";
@@ -26,7 +32,7 @@ let isMounted = false;
 
 async function notifyDesktopReady(failed = false) {
   if (!actualPlatform.isDesktop || publicWeb.value) return;
-  const response = await fetch("/api/desktop/ready", {
+  const response = await fetch("api/desktop/ready", {
     method: "POST",
     headers: { "x-toonflow-desktop": "1", "Content-Type": "application/json", "Accept-Language": locale.value },
     body: JSON.stringify({ failed }),
@@ -61,7 +67,7 @@ void initialize().catch(async (error) => {
     disconnecting.value = true;
     recoveryError.value = "";
     try {
-      const response = await fetch("/api/connection/disconnect", { method: "POST", headers: { "x-toonflow-workspace": "1" } });
+      const response = await fetch("api/connection/disconnect", { method: "POST", headers: { "x-toonflow-workspace": "1" } });
       if (!response.ok) throw new Error((await response.json()).message || "切回本机失败，请重试");
       if ((await response.json()).restart === "mobile") window.location.href = "toonflow://restart";
     } catch (cause) {

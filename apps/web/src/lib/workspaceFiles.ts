@@ -6,7 +6,12 @@ import { registerApiLanguage } from "@/lib/i18n";
 
 type WorkspaceEntry = { name: string; path: string; type: "file" | "directory" };
 export type TextSnapshot = { text: string; revision: string; encoding: "utf-8" | "utf-8-bom" | "utf-16le" | "utf-16be" };
-const client = axios.create({ baseURL: "/api/workspaces/files", headers: { "x-toonflow-workspace": "1" } });
+const client = axios.create({ baseURL: "api/workspaces/files", headers: { "x-toonflow-workspace": "1" } });
+client.interceptors.request.use(config => {
+  if (typeof config.url === "string" && config.url.startsWith("/")) config.url = config.url.slice(1);
+  if (typeof config.baseURL === "string" && config.baseURL.startsWith("/")) config.baseURL = config.baseURL.slice(1);
+  return config;
+});
 registerApiLanguage(client);
 const fileUrls = new Map<string, { directory: string; path: string; url: Promise<string>; users: number }>();
 // ACT: Linux 桌面的 WebKitGTK 按 Range 读取 blob 音视频会错位，并可能导致主进程崩溃，因此改用服务端签名的 HTTP 直连；图片等仍使用 blob。
@@ -50,7 +55,7 @@ export default function useWorkspaceFiles(directory?: MaybeRefOrGetter<string | 
   }
 
   async function cloneProject(project: { url: string; name: string }, signal?: AbortSignal) {
-    const { data } = await client.post<{ data: { directory: string } }>("/clone", { directory: getDirectory(), ...project }, { baseURL: "/api/workspaces", signal });
+    const { data } = await client.post<{ data: { directory: string } }>("clone", { directory: getDirectory(), ...project }, { baseURL: "api/workspaces", signal });
     return data.data;
   }
 

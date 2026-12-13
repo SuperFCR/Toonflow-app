@@ -33,7 +33,7 @@ export async function createMediaPreview(source: string, kind: MediaPreviewKind,
   if (!size) throw new Error(sizeError);
   const content = new Blob(chunks);
   signal.throwIfAborted();
-  const response = await fetch(`/api/media/preview?kind=${kind}`, {
+  const response = await fetch(`api/media/preview?kind=${kind}`, {
     method: "POST", headers: { "Content-Type": "application/octet-stream", "x-toonflow-workspace": "1" }, body: content, signal,
   });
   if (!response.ok) {

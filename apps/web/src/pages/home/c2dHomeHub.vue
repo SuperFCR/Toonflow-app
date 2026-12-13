@@ -354,7 +354,7 @@ function connectHomeEvents(reconnect = false) {
   clearEventsRetry();
   // After a reconnect of our own the first `ready` catches up too.
   let connectedBefore = reconnect;
-  const es = new EventSource("/api/c2d/events");
+  const es = new EventSource("api/c2d/events");
   es.onerror = () => {
     if (es.readyState !== EventSource.CLOSED || homeEvents !== es) return;
     clearEventsRetry();

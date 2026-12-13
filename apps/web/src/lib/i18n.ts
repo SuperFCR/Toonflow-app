@@ -30,7 +30,9 @@ export function registerApiLanguage(client: AxiosInstance) {
   const interceptor = client.interceptors.request.use(config => {
     const url = new URL(client.getUri(config), window.location.href);
     // ACT: 仅本应用 API 接收界面语言，不改变供应商等外部请求。
-    if (url.origin === window.location.origin && url.pathname.startsWith("/api/")) config.headers.set("Accept-Language", locale.value);
+    if (url.origin === window.location.origin && (url.pathname.startsWith("/api/") || url.pathname.includes("/api/"))) {
+      config.headers.set("Accept-Language", locale.value);
+    }
     return config;
   });
   return () => client.interceptors.request.eject(interceptor);

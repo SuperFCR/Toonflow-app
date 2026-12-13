@@ -8,7 +8,7 @@ let required: (() => void) | undefined;
 
 export function connectFfmpegEvents() {
   if (events || !required) return;
-  const source = events = new EventSource("/api/ffmpeg/events");
+  const source = events = new EventSource("api/ffmpeg/events");
   source.onopen = () => { ffmpegDisconnected.value = false; };
   source.onmessage = event => { if (JSON.parse(event.data)?.type === "required") required?.(); };
   source.addEventListener("progress", event => { ffmpegProgress.value = JSON.parse(event.data); });
