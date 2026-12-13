@@ -7,7 +7,7 @@ import { resolveWorkspacePath } from "@/utils/workspace/files";
 import { t } from "@/lib/i18n";
 
 export type AgentImageReference = { id: string; path: string; sourcePath: string; mimeType: string; bytes: number; note?: string };
-export type AgentImagePart = TextContent & { toonflowImage: AgentImageReference };
+export type AgentImagePart = TextContent & { code2verseImage: AgentImageReference };
 
 export function getOffloadedImageText(reference: AgentImageReference) {
   return `图片已移出本次模型上下文，附件保留在 ${reference.sourcePath}；需要查看时可用 read 重新读取。`;
@@ -23,6 +23,10 @@ const referenceSchema = z.strictObject({
   note: z.string().max(2048).optional(),
 });
 const imagePartSchema = z.strictObject({
+  type: z.literal("text"), text: z.string(), textSignature: z.string().optional(), code2verseImage: referenceSchema,
+});
+const legacyImagePartSchema = z.strictObject({
+  // 兼容读取旧版会话工具结果中的 toonflowImage 图片引用字段
   type: z.literal("text"), text: z.string(), textSignature: z.string().optional(), toonflowImage: referenceSchema,
 });
 const cacheSchema = referenceSchema.omit({ id: true });
@@ -35,10 +39,19 @@ function imageExtension(mimeType: string) {
   return ({ "image/jpeg": "jpg", "image/svg+xml": "svg", "image/vnd.microsoft.icon": "ico", "image/x-icon": "ico" } as Record<string, string>)[mimeType] ?? mimeType.slice(6);
 }
 
+export function hasAgentImageField(part: unknown) {
+  if (!part || typeof part !== "object") return false;
+  // 兼容识别旧版会话工具结果中的 toonflowImage 图片引用字段
+  return "code2verseImage" in part || "toonflowImage" in part;
+}
+
 export function getAgentImageReference(part: unknown): AgentImageReference | undefined {
-  const parsed = imagePartSchema.safeParse(part);
-  if (!parsed.success || !parsed.data.toonflowImage.path.endsWith(`.${imageExtension(parsed.data.toonflowImage.mimeType)}`)) return;
-  return parsed.data.toonflowImage;
+  const current = imagePartSchema.safeParse(part);
+  const legacy = current.success ? undefined : legacyImagePartSchema.safeParse(part);
+  // 兼容读取旧版会话工具结果中的 toonflowImage 图片引用字段
+  const ref = current.success ? current.data.code2verseImage : legacy?.success ? legacy.data.toonflowImage : undefined;
+  if (!ref || !ref.path.endsWith(`.${imageExtension(ref.mimeType)}`)) return;
+  return ref;
 }
 
 async function saveImageBytes(cwd: string, bytes: Uint8Array, mimeType: string, signal?: AbortSignal) {
@@ -59,7 +72,7 @@ async function saveImageBytes(cwd: string, bytes: Uint8Array, mimeType: string, 
 
 export async function readAgentImage(cwd: string, reference: AgentImageReference, signal?: AbortSignal): Promise<ImageContent> {
   signal?.throwIfAborted();
-  const checked = getAgentImageReference({ type: "text", text: "", toonflowImage: reference });
+  const checked = getAgentImageReference({ type: "text", text: "", code2verseImage: reference });
   if (!checked) throw new Error("图片附件引用无效");
   const target = await resolveWorkspacePath(await realpath(cwd), checked.path);
   const bytes = await readFile(target.path, { signal });
@@ -112,6 +125,6 @@ export async function saveAgentImage(cwd: string, image: ImageContent, id: strin
   return {
     type: "text",
     text: `[图片附件已保存；需要时可 read 原图：${sourcePath}]${cached.note ? `\n${cached.note}` : ""}`,
-    toonflowImage: { id, ...cached },
+    code2verseImage: { id, ...cached },
   };
 }

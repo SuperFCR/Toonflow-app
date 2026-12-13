@@ -10,7 +10,9 @@ import { isWithin, lockWorkspaceFiles } from "@/utils/workspace/files";
 
 export const agentsDirectory = resolve(dirname(conf.path), "agents");
 export const maxBytes = teamLimits.maxTotalBytes;
-export const installRecord = ".toonflowInstall.json";
+export const installRecord = ".code2verseInstall.json";
+// 兼容读取和过滤旧版已安装团队目录中的 .toonflowInstall.json 安装记录
+export const legacyInstallRecord = ".toonflowInstall.json";
 export const teamNamePattern = /^[a-z][a-zA-Z0-9]{0,95}$/;
 
 let pending = Promise.resolve();
@@ -95,7 +97,7 @@ export async function readFiles(name: string) {
   let entries = 0;
   async function collect(dir: string, prefix: string) {
     for (const entry of await readdir(dir, { withFileTypes: true })) {
-      if (!prefix && entry.name === installRecord) continue;
+      if (!prefix && (entry.name === installRecord || entry.name === legacyInstallRecord)) continue;
       const path = skillPath(prefix ? `${prefix}/${entry.name}` : entry.name);
       if (++entries > 2000) throw Object.assign(new Error("团队最多包含 2000 个文件和目录"), { status: 413 });
       if (names.has(path.toLowerCase())) throw Object.assign(new Error("团队目录包含大小写冲突的路径"), { status: 400 });

@@ -3,6 +3,26 @@ import type useWorkspaceFiles from "@/lib/workspaceFiles";
 
 type CanvasAssetNode = { id: string; data?: unknown };
 
+export type CanvasMarkerFields = {
+  code2verseCanvas?: boolean;
+  // 兼容读取旧版画布文件中的 toonflowCanvas 标记
+  toonflowCanvas?: boolean;
+};
+
+export function hasCanvasMarker<T>(value: T): value is NonNullable<T> & CanvasMarkerFields {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const record = value as CanvasMarkerFields;
+  // 兼容读取旧版画布文件中的 toonflowCanvas 标记
+  return record.code2verseCanvas === true || record.toonflowCanvas === true;
+}
+
+// 兼容写回新格式时在类型与对象上移除旧版画布文件中的 toonflowCanvas 标记
+export function stripLegacyCanvasMarker<T extends CanvasMarkerFields>(value: T): Omit<T, "code2verseCanvas" | "toonflowCanvas"> {
+  // 兼容写回新格式时移除旧版画布文件中的 toonflowCanvas 标记
+  const { code2verseCanvas: _current, toonflowCanvas: _legacy, ...rest } = value;
+  return rest;
+}
+
 export function getCanvasAssetDirectories(nodes: CanvasAssetNode[], retainedNodes: CanvasAssetNode[]) {
   const retained = new Set(retainedNodes.map(node => node.id.toLowerCase()));
   const pending = retainedNodes.map(node => node.data);
@@ -32,16 +52,18 @@ export async function isCanvasFile(files: Pick<ReturnType<typeof useWorkspaceFil
     signal?.throwIfAborted();
     if (!/^\s*\{/.test(header)) return false;
     // ACT: 自有保存格式将标记置于根对象首字段；其他顺序完整解析，避免嵌套标记误判。
+    if (/^\s*\{\s*"code2verseCanvas"\s*:\s*true\s*[,}]/.test(header)) return true;
+    // 兼容快速识别旧版画布文件首字段中的 toonflowCanvas 标记
     if (/^\s*\{\s*"toonflowCanvas"\s*:\s*true\s*[,}]/.test(header)) return true;
     try {
-      return JSON.parse(header.trimStart())?.toonflowCanvas === true;
+      return hasCanvasMarker(JSON.parse(header.trimStart()));
     } catch (error) {
       if (!(error instanceof SyntaxError)) throw error;
       if (new TextEncoder().encode(header).byteLength < headerBytes) return false;
     }
     const content = await files.readText(path, undefined, signal);
     signal?.throwIfAborted();
-    return JSON.parse(content.trimStart())?.toonflowCanvas === true;
+    return hasCanvasMarker(JSON.parse(content.trimStart()));
   } catch (error) {
     signal?.throwIfAborted();
     if (error instanceof SyntaxError) return false;

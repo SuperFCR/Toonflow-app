@@ -3,6 +3,7 @@ import { isNodeOutput } from "@code2verse/nodes-scaffold/values";
 import { writeClipboardText } from "@/lib/clipboard";
 import { clipboardDbName, legacyClipboardDbName } from "@/lib/storageMigration";
 
+// 兼容粘贴旧版已复制到系统剪贴板的 toonflow:paste-node:* 命令
 export const nodeClipboardCommand = /^(?:code2verse|toonflow):paste-node:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 type ClipboardNode = { type: string; data: Record<string, unknown> };

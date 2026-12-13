@@ -3,6 +3,7 @@ import type { UserMessage } from "@earendil-works/pi-ai";
 import type { AgentSession } from "@earendil-works/pi-coding-agent";
 import type { AgentMessageDelivery } from "@/agent/runtime/types";
 import { agentUserMessageSchema, getQueuedMessageId, getToolResultText } from "@/agent/runtime/sessions";
+import { USER_MESSAGE_ENTRY } from "@/agent/runtime/entryTypes";
 
 type UserMessageDetails = Omit<z.infer<typeof agentUserMessageSchema>, "messageId">;
 
@@ -51,7 +52,7 @@ export function configureAgentDelivery(session: AgentSession, initial?: UserMess
     if (!original) return;
     if (original.delivery?.mode !== "steer") taskMessageId = messageId;
     if (original.delivery?.mode === "followUp") original.delivery.taskMessageId = messageId;
-    history.appendCustomEntry("toonflowUserMessage", { messageId, ...original });
+    history.appendCustomEntry(USER_MESSAGE_ENTRY, { messageId, ...original });
     originals.delete(message);
     queuedModes.delete(message);
   }

@@ -54,7 +54,7 @@ function analyze(source: string, id: string) {
   const output = new MagicString(source);
   const messages = new Set<string>();
   const replacements: [number, number][] = [];
-  let translateName = "toonflowTranslate";
+  let translateName = "code2verseTranslate";
   while (new RegExp(`\\b${translateName}\\b`).test(source)) translateName += "Text";
   const replace = (start: number, end: number, value: string) => {
     if (replacements.some(([left, right]) => start < right && end > left)) return;

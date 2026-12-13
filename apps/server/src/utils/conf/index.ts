@@ -27,12 +27,15 @@ export function removeLegacySettings(settings: Record<string, unknown>) {
     [settings, "network"],
     [settings, "multiTenantEnabled"],
     [settings, "privacy"],
+    // 兼容清理旧版设置文件中遗留的 toonflowProvider 字段
     [settings, "toonflowProvider"],
+    // 兼容清理旧版设置文件中遗留的 toonflowAccount 字段
     [settings, "toonflowAccount"],
     [settings, "pluginMarketIdentifiers"],
     [settings.general, "systemPrompt"],
     [settings.ui, "startupAnimation"],
     [settings.ui, "mobileScale"],
+    // 兼容清理旧版设置文件中遗留的 toonflow.developer 存储项
     [settings.stores, "toonflow.developer"],
     [settings.stores, "code2verse.developer"],
   ] as const) {
@@ -45,9 +48,13 @@ export function removeLegacySettings(settings: Record<string, unknown>) {
   if (stores && typeof stores === "object" && !Array.isArray(stores)) {
     const storeRecord = stores as Record<string, unknown>;
     for (const key of Object.keys(storeRecord)) {
+      // 兼容把旧版设置文件 stores 中的 toonflow.* / toonflow:* 键名迁移为 code2verse.* / code2verse:*
       const migratedKey = key.startsWith("toonflow.")
+        // 兼容截取旧版 toonflow.* 键名前缀长度
         ? `code2verse.${key.slice("toonflow.".length)}`
+        // 兼容识别旧版设置文件 stores 中的 toonflow:* 键名
         : key.startsWith("toonflow:")
+          // 兼容截取旧版 toonflow:* 键名前缀长度
           ? `code2verse:${key.slice("toonflow:".length)}`
           : undefined;
       if (!migratedKey) continue;

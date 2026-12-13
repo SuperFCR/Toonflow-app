@@ -4,7 +4,7 @@ import { dirname, resolve } from "node:path";
 import conf from "@/utils/conf";
 import { decodeText, recordInstalledAt, requireNewerVersion, skillZip } from "@/utils/plugins/install";
 import { isWithin } from "@/utils/workspace/files";
-import { agentsDirectory, checkName, fingerprint, installRecord, maxBytes, readFiles, validateFiles, withTeamFiles } from "./files";
+import { agentsDirectory, checkName, fingerprint, installRecord, legacyInstallRecord, maxBytes, readFiles, validateFiles, withTeamFiles } from "./files";
 import { t } from "@/lib/i18n";
 
 const require = createRequire(import.meta.url);
@@ -38,8 +38,12 @@ export async function installTeam(fileName: string, bytes: Uint8Array, force = f
       const target = resolve(agentsDirectory, name);
       const previous = existing ? await readFiles(name) : undefined;
       if (previous && !force) {
-        const recordPath = resolve(target, installRecord);
-        const info = await lstat(recordPath).catch((error: NodeJS.ErrnoException) => { if (error.code !== "ENOENT") throw error; });
+        let recordPath = resolve(target, installRecord);
+        let info = await lstat(recordPath).catch((error: NodeJS.ErrnoException) => { if (error.code !== "ENOENT") throw error; });
+        if (!info) {
+          recordPath = resolve(target, legacyInstallRecord);
+          info = await lstat(recordPath).catch((error: NodeJS.ErrnoException) => { if (error.code !== "ENOENT") throw error; });
+        }
         let saved: unknown;
         if (info?.isFile() && info.size < 4096) {
           try { saved = JSON.parse(await readFile(recordPath, "utf8")).fingerprint; } catch { /* 无有效安装指纹时不能确认本地内容未修改。 */ }

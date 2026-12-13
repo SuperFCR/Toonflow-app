@@ -87,7 +87,7 @@ async function renameJsonFile(path: string, target: string) {
 | `remove(path, recursive = false)` | 删除文件或空目录；显式传 `true` 才递归删除目录内容。 |
 | `mkdir(path)` | 创建目录；父目录须存在，不自动递归创建。 |
 
-- 文件的标记字段和业务结构由调用方负责，例如画布的 `toonflowCanvas`、对话的 `toonflowAgent`；不能因调用了 `readJson<T>` 就假定结构有效。
+- 文件的标记字段和业务结构由调用方负责，例如画布的 `code2verseCanvas`、会话记录的 `code2verseUserMessage`；不能因调用了 `readJson<T>` 就假定结构有效。
 - 所有请求错误原样抛给调用方处理，JSON 解析失败抛出 `SyntaxError`；不要吞掉写入失败或无条件重试。新增文件的自动编号只处理服务端明确返回的同名冲突。
 - 此封装只负责工作区文件；全局设置继续使用设置接口，项目列表继续由 Pinia 持久化，移除列表项不等于删除工作区文件。
 

@@ -139,7 +139,7 @@ async function createProject(request?: NonNullable<typeof workspaceStore.pending
   try {
     const { directory, empty } = await useWorkspaceFiles(path).list();
     if (request && !empty) return ElMessage.warning("该文件夹不为空，请重新选择空文件夹；已有项目请使用“新建项目”入口或点击项目列表打开。");
-    if (empty) await useWorkspaceFiles(directory).writeJson("画布1.json", { toonflowCanvas: true, nodes: [], edges: [], viewport: { x: 0, y: 0, zoom: 1 } }, true);
+    if (empty) await useWorkspaceFiles(directory).writeJson("画布1.json", { code2verseCanvas: true, nodes: [], edges: [], viewport: { x: 0, y: 0, zoom: 1 } }, true);
     await workspaceStore.openProject(directory);
     if (request && (request.prompt.trim() || request.attachments?.length)) {
       workspaceStore.pendingAgentMessage = { ...request, directory: workspaceStore.project!.directory };

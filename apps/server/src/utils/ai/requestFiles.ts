@@ -33,6 +33,8 @@ function visitRequestParts(payload: unknown, visit: (part: RequestPart, content:
     for (const part of content as RequestPart[]) {
       if (!part || typeof part !== "object" || Array.isArray(part)) continue;
       visit(part, content);
+      delete part.code2verseImageId;
+      // 兼容清理旧版 onPayload 钩子可能附加的 toonflowImageId 临时字段
       delete part.toonflowImageId;
       if (part.type === "tool_result") visitContent(part.content);
     }
@@ -42,6 +44,8 @@ function visitRequestParts(payload: unknown, visit: (part: RequestPart, content:
     if (!Array.isArray(messages)) continue;
     for (const message of messages as RequestPart[]) {
       if (!message || typeof message !== "object" || Array.isArray(message)) continue;
+      delete message.code2verseImageId;
+      // 兼容清理旧版 onPayload 钩子可能附加的 toonflowImageId 临时字段
       delete message.toonflowImageId;
       visitContent(message.content);
       if (["function_call_output", "custom_tool_call_output"].includes(String(message.type))) visitContent(message.output);
@@ -66,7 +70,9 @@ export function getRequestFileReferences(payload: unknown): { readonly fileId: s
 export function getRequestFiles(payload: unknown): RequestFile[] {
   const files: RequestFile[] = [];
   visitRequestParts(payload, (part, content) => {
-    const id = typeof part.toonflowImageId === "string" ? part.toonflowImageId : undefined;
+    // 兼容读取旧版 onPayload 钩子可能传入的 toonflowImageId 图片标识
+    const rawId = part.code2verseImageId ?? part.toonflowImageId;
+    const id = typeof rawId === "string" ? rawId : undefined;
     const inline = inlineFile(part);
     if (!inline) return;
     let { data, mimeType } = inline;
@@ -105,7 +111,8 @@ export function getRequestFiles(payload: unknown): RequestFile[] {
       },
       useReference(reference) {
         if (!content.includes(part)) return;
-        for (const key of ["image_url", "video_url", "file_data", "source", "filename", "toonflowImageId"]) delete part[key];
+        // 兼容清理旧版 onPayload 钩子可能附加的 toonflowImageId 临时字段
+        for (const key of ["image_url", "video_url", "file_data", "source", "filename", "code2verseImageId", "toonflowImageId"]) delete part[key];
         Object.assign(part, reference);
       },
     });

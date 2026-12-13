@@ -6938,7 +6938,7 @@
   "插件服务公网地址必须是不含路径和凭据的 HTTP 或 HTTPS 根地址": [
     "apps/server/src/utils/pluginServer/gateway.ts"
   ],
-  "HTTPS 部署请配置 TOONFLOW_PLUGIN_SERVER_URL 与插件服务反向代理": [
+  "HTTPS 部署请配置 CODE2VERSE_PLUGIN_SERVER_URL 与插件服务反向代理": [
     "apps/server/src/utils/pluginServer/gateway.ts"
   ],
   "插件服务尚未初始化": [
@@ -7685,7 +7685,7 @@
   "文件不是兼容的 Code2Verse Studio 节点，请使用节点脚手架构建生成的 .umd.js 文件": [
     "apps/server/src/utils/plugins/install.ts"
   ],
-  "文件名与节点导出名不一致：{0} 需要导出 toonflowNodes.{1}，请按实际节点名修改文件名": [
+  "文件名与节点导出名不一致：{0} 需要导出 code2verseNodes.{1}，请按实际节点名修改文件名": [
     "apps/server/src/utils/plugins/install.ts"
   ],
   "节点脚本语法无效，请重新构建并上传完整的 .umd.js 文件": [
@@ -9013,7 +9013,7 @@
   "图片上下文已调整，重新构建请求": [
     "apps/server/src/agent/runtime/requests.ts"
   ],
-  "onPayload 注入的图片必须提供稳定的 toonflowImageId，每次重新观察图片时使用新 ID": [
+  "onPayload 注入的图片必须提供稳定的 code2verseImageId，每次重新观察图片时使用新 ID": [
     "apps/server/src/agent/runtime/requests.ts"
   ],
   "模型请求的非图片内容超过 {0} 字节预算，请压缩对话或减少附件内容后重试": [
@@ -9578,7 +9578,7 @@
   "只能读取本次已授权的素材快照": [
     "apps/server/src/agent/assets.ts"
   ],
-  "TOONFLOW_SERVER_PORT 必须是 1–65535 之间的整数": [
+  "CODE2VERSE_SERVER_PORT 必须是 1–65535 之间的整数": [
     "apps/server/src/index.ts"
   ],
   "不能包含空字符": [

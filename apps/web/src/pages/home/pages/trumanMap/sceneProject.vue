@@ -18,9 +18,10 @@ import { uploadNodeFile } from "@code2verse/nodes-scaffold/workspaceFiles";
 import useWorkspaceFiles from "@/lib/workspaceFiles";
 import { useWorkspaceStore } from "@/stores/workspace";
 import { loadNodeComponent } from "@/pages/workspace/panels/canvas/loadNodeComponent";
+import { hasCanvasMarker, stripLegacyCanvasMarker, type CanvasMarkerFields } from "@/pages/workspace/canvasFile";
 import assetLibrary from "@/pages/workspace/panels/canvas/components/assetLibrary.vue";
 
-type ProjectFile = { toonflowCanvas: true; nodes: Node[]; edges: unknown[]; viewport: { x: number; y: number; zoom: number } };
+type ProjectFile = CanvasMarkerFields & { nodes: Node[]; edges: unknown[]; viewport: { x: number; y: number; zoom: number } };
 export type SceneRequest = { prompt: string; images: File[]; model: string; reasoningEffort: string; format: string };
 // C2D：打开后定位到的镜头段：机位id、这台机位上的镜头段id、找不到这段时播放头去的成片秒数。
 export type SceneFocus = { cameraId: string; shotId?: string; start?: number };
@@ -57,7 +58,7 @@ function saveProject() {
   const task = saving.then(() => {
     if (!files || !project) throw new Error("请先选择工作目录");
     const data = flow.findNode(nodeId.value)?.data;
-    return files.writeJson(projectPath, { ...project, nodes: project.nodes.map(item => item.id === nodeId.value && data ? { ...item, data } : item) });
+    return files.writeJson(projectPath, { code2verseCanvas: true, ...stripLegacyCanvasMarker(project), nodes: project.nodes.map(item => item.id === nodeId.value && data ? { ...item, data } : item) });
   });
   saving = task.catch(() => {});
   return task;
@@ -136,10 +137,10 @@ onMounted(async () => {
     let saved: ProjectFile | undefined;
     if (listing.entries.some(entry => entry.path === projectPath && entry.type === "file")) saved = await target.readJson<ProjectFile>(projectPath);
     else {
-      saved = { toonflowCanvas: true, nodes: [{ id: crypto.randomUUID(), type: nodeType, position: { x: 0, y: 0 }, data: { label: nodeName } }], edges: [], viewport: { x: 0, y: 0, zoom: 1 } };
+      saved = { code2verseCanvas: true, nodes: [{ id: crypto.randomUUID(), type: nodeType, position: { x: 0, y: 0 }, data: { label: nodeName } }], edges: [], viewport: { x: 0, y: 0, zoom: 1 } };
       await target.writeJson(projectPath, saved, true);
     }
-    const node = saved?.toonflowCanvas === true && Array.isArray(saved.nodes) ? saved.nodes.find(item => item?.type === nodeType && typeof item.id === "string") : undefined;
+    const node = hasCanvasMarker(saved) && Array.isArray(saved.nodes) ? saved.nodes.find(item => item?.type === nodeType && typeof item.id === "string") : undefined;
     if (!node) throw new Error("该文件夹里的“白模预演.json”不是白模预演场景，请换一个文件夹");
     workspaceStore.addScene(listing.directory);
     files = target;

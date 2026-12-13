@@ -1,9 +1,12 @@
+// 兼容读取并一次性迁移旧版浏览器存储中的 toonflow.* 键名
 const legacyDotPrefix = "toonflow.";
+// 兼容读取并一次性迁移旧版浏览器存储中的 toonflow:* 键名
 const legacyColonPrefix = "toonflow:";
 const dotPrefix = "code2verse.";
 const colonPrefix = "code2verse:";
 
 export const clipboardDbName = "code2verse.nodeClipboard";
+// 兼容读取并清理旧版节点剪贴板 IndexedDB 数据库名 toonflow.nodeClipboard
 export const legacyClipboardDbName = "toonflow.nodeClipboard";
 
 export function legacyStorageKey(key: string): string | undefined {

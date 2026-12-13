@@ -67,6 +67,7 @@ import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from "vue
 import { ElAlert, ElButton, ElCheckbox, ElDialog, ElInput, type InputInstance } from "element-plus";
 import { msg, t, translate, type MessageDescriptor } from "@code2verse/i18n/vue";
 import useWorkspaceFiles from "@/lib/workspaceFiles";
+import { hasCanvasMarker } from "@/pages/workspace/canvasFile";
 
 type SearchMatch = { start: number; end: number; line: number; column: number; before: string; text: string; after: string };
 type SearchFile = { path: string; text: string; matches: SearchMatch[]; truncated: boolean; selected: boolean; saved?: boolean; error?: string };
@@ -143,8 +144,13 @@ function findMatches(text: string, needle: string, matchCase: boolean, limit: nu
 
 function isCanvasText(path: string, text: string) {
   if (!/\.json$/i.test(path)) return false;
-  try { return JSON.parse(text)?.toonflowCanvas === true; }
-  catch { return /^\s*\{/.test(text) && /"toonflowCanvas"\s*:\s*true\b/.test(text); }
+  try { return hasCanvasMarker(JSON.parse(text)); }
+  catch {
+    if (!/^\s*\{/.test(text)) return false;
+    if (/"code2verseCanvas"\s*:\s*true\b/.test(text)) return true;
+    // 兼容不完整 JSON 文本中识别旧版画布的 toonflowCanvas 标记
+    return /"toonflowCanvas"\s*:\s*true\b/.test(text);
+  }
 }
 
 function failureMessage(error: unknown) {

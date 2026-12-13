@@ -3,6 +3,7 @@ import { readFile } from "@code2verse/file";
 import { parseSessionEntries, SessionManager } from "@earendil-works/pi-coding-agent";
 import type { FileEntry } from "@earendil-works/pi-coding-agent";
 import { getActiveAgentSession, getSubAgentInfo } from "@/agent/runtime/sessions";
+import { isReasoningType, isSubAgentType } from "@/agent/runtime/entryTypes";
 import type { AgentSubAgent } from "@/agent/runtime/types";
 import { thinkingLevels, type ThinkingLevel } from "@/lib/modelReasoning";
 import { resolveWorkspacePath } from "@/utils/workspace/files";
@@ -66,7 +67,7 @@ export async function getAgentTeam(cwd: string, file: string): Promise<{ selfFil
     }
     const children = new Map<string, z.infer<typeof memberSchema>>();
     for (const entry of history.getEntries()) {
-      if (entry.type !== "custom" || entry.customType !== "toonflowSubAgent") continue;
+      if (entry.type !== "custom" || !isSubAgentType(entry.customType)) continue;
       const child = memberSchema.parse(entry.data);
       if (child.parentFile !== currentFile) throw new Error("子 Agent 的父会话记录不一致");
       children.set(child.file, child);
@@ -107,7 +108,7 @@ export async function getAgentTeam(cwd: string, file: string): Promise<{ selfFil
     if (!session) continue;
     if (session.parentFile !== item.parentFile) throw new Error("子 Agent 不属于当前会话树");
     const context = session.history.buildSessionContext();
-    const reasoning = session.history.getBranch().findLast(entry => entry.type === "custom" && entry.customType === "toonflowReasoning");
+    const reasoning = session.history.getBranch().findLast(entry => entry.type === "custom" && isReasoningType(entry.customType));
     const selection = z.object({ thinkingLevel: z.enum(thinkingLevels).nullable() }).safeParse(reasoning?.type === "custom" ? reasoning.data : undefined);
     const record = item.record ?? session.info;
     const status = getActiveAgentSession(session.path) ? "running" : record?.status === "running" ? "cancelled" : record?.status ?? "idle";

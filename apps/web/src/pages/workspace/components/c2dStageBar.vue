@@ -447,6 +447,8 @@ type SyncResponse = {
   revision: string;
   fellBackFrom?: string;
   graph: GraphSummary & {
+    code2verseCanvas?: { nodes?: unknown[]; edges?: unknown[] };
+    // 兼容旧版 sidecar 返回的 toonflowCanvas 字段
     toonflowCanvas?: { nodes?: unknown[]; edges?: unknown[] };
   };
 };
@@ -907,7 +909,8 @@ async function syncAndApply(
   }
   if (onOtherCanvas()) return synced;
   props.applyExternalCanvas?.({
-    ...(synced.graph.toonflowCanvas ?? {}),
+    // 兼容旧版 sidecar 返回的 toonflowCanvas 字段
+    ...(synced.graph.code2verseCanvas ?? synced.graph.toonflowCanvas ?? {}),
     resetPositions: true,
   });
   if (synced.revision) lastAppliedRevision = { projectId: pid, revision: synced.revision };

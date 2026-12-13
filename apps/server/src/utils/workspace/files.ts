@@ -56,6 +56,14 @@ export async function renameWorkspaceFile(source: string, target: string) {
   }
 }
 
+export function hasCanvasMarker(value: unknown) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  // 兼容读取旧版画布文件中的 toonflowCanvas 标记
+  const record = value as { code2verseCanvas?: unknown; toonflowCanvas?: unknown };
+  // 兼容读取旧版画布文件中的 toonflowCanvas 标记
+  return record.code2verseCanvas === true || record.toonflowCanvas === true;
+}
+
 async function hasCanvasFile(path: string, excludedPath?: string): Promise<boolean> {
   if (excludedPath && isWithin(excludedPath, path)) return false;
   const info = await lstat(path).catch((error: NodeJS.ErrnoException) => { if (error.code === "ENOENT") return null; throw error; });
@@ -75,8 +83,10 @@ async function hasCanvasFile(path: string, excludedPath?: string): Promise<boole
     const header = buffer.toString("utf8", 0, bytesRead);
     if (!/^\s*\{/.test(header)) return false;
     // ACT: 与前端一致，只快速识别根对象首字段；其他顺序完整解析，避免嵌套标记误判。
+    if (/^\s*\{\s*"code2verseCanvas"\s*:\s*true\s*[,}]/.test(header)) return true;
+    // 兼容快速识别旧版画布文件首字段中的 toonflowCanvas 标记
     if (/^\s*\{\s*"toonflowCanvas"\s*:\s*true\s*[,}]/.test(header)) return true;
-    return JSON.parse((bytesRead < buffer.length ? header : await file.readFile("utf8")).trimStart())?.toonflowCanvas === true;
+    return hasCanvasMarker(JSON.parse((bytesRead < buffer.length ? header : await file.readFile("utf8")).trimStart()));
   } catch (error) {
     if (error instanceof SyntaxError) return false;
     throw error;

@@ -95,7 +95,7 @@ import { settingsStorage } from "@/stores/settings";
 import { writeClipboardText } from "@/lib/clipboard";
 import { touchScreen } from "@/lib/platform";
 import { t, translate } from "@code2verse/i18n/vue";
-import { isCanvasFile } from "@/pages/workspace/canvasFile";
+import { hasCanvasMarker, isCanvasFile } from "@/pages/workspace/canvasFile";
 import { extensionCandidates, extensionIcon, listExtensions } from "../extensions";
 import { getNodeIcon } from "../../canvas/loadNodeComponent";
 import type { DocumentNode, DocumentNodeOptions } from "../../canvas/canvasFiles";
@@ -680,7 +680,7 @@ async function readCanvasItems(currentDirectory: string, path: string, signal: A
     return canvasItems({ nodes: nodes.map(node => ({ id: node.nodeId, type: node.nodeType, parentNode: node.parentNode, data: { label: node.label } })) }, path);
   }
   const canvas = await useWorkspaceFiles(currentDirectory).readJson(path, signal);
-  if (!isRecord(canvas) || canvas.toonflowCanvas !== true || !Array.isArray(canvas.nodes)) throw new Error("不是有效的画布文件");
+  if (!isRecord(canvas) || !hasCanvasMarker(canvas) || !Array.isArray(canvas.nodes)) throw new Error("不是有效的画布文件");
   return canvasItems(canvas, path);
 }
 

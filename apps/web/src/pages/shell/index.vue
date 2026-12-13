@@ -169,7 +169,7 @@ async function createLocalFolderProject() {
     const { directory, empty } = await useWorkspaceFiles(chosen).list();
     if (empty) {
       await useWorkspaceFiles(directory).writeJson("画布1.json", {
-        toonflowCanvas: true,
+        code2verseCanvas: true,
         nodes: [],
         edges: [],
         viewport: { x: 0, y: 0, zoom: 1 },

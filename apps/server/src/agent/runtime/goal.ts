@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { SessionManager, ToolDefinition } from "@earendil-works/pi-coding-agent";
 import type { ActiveAgentSession } from "@/agent/runtime/sessions";
+import { GOAL_ENTRY, isGoalType } from "@/agent/runtime/entryTypes";
 import type { AgentCommand, AgentGoal } from "@/agent/runtime/types";
 
 const goalObjective = z.string().trim().min(1).max(8000);
@@ -19,7 +20,7 @@ function conflict(message: string) {
 }
 
 function currentGoal(history: SessionManager): GoalState | null {
-  const entry = history.getBranch().findLast(entry => entry.type === "custom" && entry.customType === "toonflowGoal");
+  const entry = history.getBranch().findLast(entry => entry.type === "custom" && isGoalType(entry.customType));
   if (entry?.type !== "custom" || entry.data === null) return null;
   return goalState.parse(entry.data);
 }
@@ -33,7 +34,7 @@ export function readAgentGoal(history: SessionManager, active?: ActiveAgentSessi
 }
 
 function saveGoal(history: SessionManager, goal: GoalState | null, active?: ActiveAgentSession) {
-  history.appendCustomEntry("toonflowGoal", goal);
+  history.appendCustomEntry(GOAL_ENTRY, goal);
   const result = projectGoal(goal, active);
   active?.send({ type: "goal", goal: result });
   return result;

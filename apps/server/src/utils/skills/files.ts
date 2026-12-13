@@ -6,7 +6,10 @@ import { isWithin, writeWorkspaceFile } from "@/utils/workspace/files";
 
 export const maxBytes = 20 * 1024 * 1024;
 // 记录附属文件的手动排序；不改动真实文件名，避免影响 SKILL.md 内部的相对链接。
-const orderFileName = ".toonflowOrder.json";
+const orderFileName = ".code2verseOrder.json";
+// 兼容读取、隐藏并迁移旧版技能目录中的 .toonflowOrder.json 排序文件
+const legacyOrderFileName = ".toonflowOrder.json";
+const isOrderFileName = (name: string) => [orderFileName.toLowerCase(), legacyOrderFileName.toLowerCase()].includes(name.toLowerCase());
 
 export function directory() {
   return resolve(dirname(conf.path), "skills");
@@ -95,7 +98,7 @@ export async function locate(name: string, path?: string) {
   if (!path) return { target: mainTarget, isMain: true };
   if (!isDirectorySkill) throw Object.assign(new Error("该技能没有可编辑的附属文件"), { status: 400 });
   const parts = validatePath(path);
-  if (parts.length === 1 && parts[0]!.toLowerCase() === orderFileName.toLowerCase()) {
+  if (parts.length === 1 && isOrderFileName(parts[0]!)) {
     throw Object.assign(new Error("该文件由系统管理，不能直接编辑"), { status: 403 });
   }
   const target = resolve(baseDir, path);
@@ -110,7 +113,7 @@ export async function resolveNewFile(name: string, path: string) {
   if (!isDirectorySkill) throw Object.assign(new Error("该技能没有可编辑的附属文件"), { status: 400 });
   const parts = validatePath(path);
   const leaf = parts.at(-1)!.toLowerCase();
-  if (leaf === "skill.md" || leaf === orderFileName.toLowerCase()) {
+  if (leaf === "skill.md" || isOrderFileName(leaf)) {
     throw Object.assign(new Error("不能创建或移动为该保留文件名"), { status: 400 });
   }
   const target = resolve(baseDir, path);
@@ -130,10 +133,16 @@ export async function move(name: string, sourcePath: string, targetPath: string)
 }
 
 async function readOrder(baseDir: string) {
-  try {
-    const parsed: unknown = JSON.parse(await readFile(resolve(baseDir, orderFileName), "utf8"));
-    return Array.isArray(parsed) && parsed.every(item => typeof item === "string") ? parsed : [];
-  } catch { return []; }
+  for (const candidate of [orderFileName, legacyOrderFileName]) {
+    try {
+      const parsed: unknown = JSON.parse(await readFile(resolve(baseDir, candidate), "utf8"));
+      return Array.isArray(parsed) && parsed.every(item => typeof item === "string") ? parsed : [];
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") continue;
+      return [];
+    }
+  }
+  return [];
 }
 
 export async function list(name: string) {
@@ -143,7 +152,7 @@ export async function list(name: string) {
   const files: string[] = [];
   async function walk(dir: string, prefix: string) {
     for (const entry of await readdir(dir, { withFileTypes: true })) {
-      if (entry.isSymbolicLink() || (!prefix && entry.name === orderFileName)) continue;
+      if (entry.isSymbolicLink() || (!prefix && (entry.name === orderFileName || entry.name === legacyOrderFileName))) continue;
       if (files.length >= 2000) throw Object.assign(new Error("技能文件过多，无法列出"), { status: 413 });
       const entryPath = resolve(dir, entry.name);
       const relPath = prefix ? `${prefix}/${entry.name}` : entry.name;
@@ -172,4 +181,5 @@ export async function saveOrder(name: string, order: string[]) {
     throw Object.assign(new Error("顺序列表包含无效或不存在的文件"), { status: 400 });
   }
   await writeWorkspaceFile(resolve(baseDir, orderFileName), JSON.stringify(order));
+  await rm(resolve(baseDir, legacyOrderFileName), { force: true });
 }

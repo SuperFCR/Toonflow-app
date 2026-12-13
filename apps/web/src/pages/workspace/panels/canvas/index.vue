@@ -178,6 +178,7 @@ import { useCanvasHistory } from "./useCanvasHistory";
 import { useMediaToolResults } from "./useMediaToolResults";
 import { copyNodeToClipboard, copyNodesToClipboard, nodeClipboardCommand, readClipboardNodes } from "./nodeClipboard";
 import { remapNodeReferences } from "./canvasFiles";
+import { hasCanvasMarker, type CanvasMarkerFields } from "@/pages/workspace/canvasFile";
 import { readClipboardFiles, readClipboardText, writeClipboardImage } from "@/lib/clipboard";
 import nodeMenu from "./components/nodeMenu.vue";
 import remoteNode from "./components/remoteNode.vue";
@@ -738,9 +739,9 @@ function documentHandles(node: Node<DocumentNodeData>) {
 async function readDocumentCanvas(directory: string, canvasPath: string, nodeId: string) {
   checkDocumentDirectory(directory);
   const files = useWorkspaceFiles(directory);
-  const canvas = await files.readJson<{ toonflowCanvas?: boolean; nodes?: Node<DocumentNodeData>[] }>(canvasPath);
+  const canvas = await files.readJson<CanvasMarkerFields & { nodes?: Node<DocumentNodeData>[] }>(canvasPath);
   checkDocumentDirectory(directory);
-  if (canvas?.toonflowCanvas !== true || !Array.isArray(canvas.nodes)) throw new Error("文件不是有效画布");
+  if (!hasCanvasMarker(canvas) || !Array.isArray(canvas.nodes)) throw new Error("文件不是有效画布");
   const node = canvas.nodes.find((item) => item && item.id === nodeId);
   if (!node) throw new Error("节点已删除，请刷新文件树");
   if (node.data !== undefined && (!node.data || typeof node.data !== "object" || Array.isArray(node.data))) throw new Error("节点数据无效");
@@ -911,7 +912,7 @@ const saveCanvas = debounce((directory: string, fileName: string) => {
       const files = useWorkspaceFiles(directory);
       const onDisk = await files.readJson<{ c2dLayoutVersion?: unknown } | null>(fileName).catch(() => null);
       const layout = typeof onDisk?.c2dLayoutVersion === "number" ? { c2dLayoutVersion: onDisk.c2dLayoutVersion } : {};
-      await files.writeJson(fileName, { toonflowCanvas: true, ...layout, nodes: flow.nodes, edges: flow.edges, viewport: flow.viewport });
+      await files.writeJson(fileName, { code2verseCanvas: true, ...layout, nodes: flow.nodes, edges: flow.edges, viewport: flow.viewport });
       saveError = undefined;
       canvasSaveError.value = "";
       if (revision === saveRevision) canvasDirty.value = false;
