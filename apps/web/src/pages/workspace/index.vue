@@ -28,10 +28,11 @@
         :fileAction="performFileAction"
         :saveNode="saveDocumentNode" />
     </keep-alive>
-    <workspaceMenu class="workspaceMenu" @openSettings="embedded ? emit('openSettings') : (settingsVisible = true)" />
+    <workspaceMenu v-if="!embedded" class="workspaceMenu" @openSettings="settingsVisible = true" />
     <c2dStageBar
       v-if="activePanel === 'canvas'"
       v-model:agentVisible="agentVisible"
+      :embedded="embedded"
       :hideAssistantToggle="embedded"
       :activateCanvas="activateC2dCanvas"
       :activeCanvasId="activeC2dCanvasId"
@@ -346,6 +347,15 @@ function saveDocumentNode(directory: string, canvasPath: string, nodeId: string,
   &.embedded {
     height: 100%;
     overflow: hidden;
+
+    :deep(.canvasMenu) {
+      margin-left: 0;
+
+      .workspaceNameInput,
+      .workspaceNameInput + .el-divider {
+        display: none;
+      }
+    }
   }
 
   :deep(.workspaceMenu > .el-card),

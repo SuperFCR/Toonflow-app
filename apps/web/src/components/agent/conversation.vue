@@ -85,6 +85,7 @@ import { onAgentStopped, stopAgent } from "@/lib/agentControl";
 import { writeClipboardText } from "@/lib/clipboard";
 import { showNotification } from "@/lib/notification";
 import { modelChoices, refreshModelChoices } from "@/stores/settings";
+import { useStudioRunStore } from "@/stores/studioRun";
 import { useWorkspaceStore } from "@/stores/workspace";
 import type { AgentAttachment, AgentAutomationEntry, AgentConversation, AgentMessage } from "./types";
 import type { AgentAutomation, AgentCommand, AgentEvent, AgentGoal, AgentPlan, AgentQueue, AgentQueuedMessage } from "@toonflow/server/agent/types";
@@ -100,6 +101,7 @@ import planReview from "./conversation/planReview.vue";
 const props = defineProps<{ active: boolean; initialSession: AgentConversation | null; initialModel?: string; sessionFile?: string; automations: AgentAutomation[]; cancellingAutomation: boolean; disabled: boolean; branchingId?: string }>();
 const emit = defineEmits<{ session: [file: string]; sent: [prompt: string]; event: [event: AgentEvent]; branch: [message: AgentMessage]; automations: [entry: AgentAutomationEntry]; automationsChanged: []; cancelAutomation: [task: AgentAutomation] }>();
 const workspaceStore = useWorkspaceStore();
+const studioRunStore = useStudioRunStore();
 const directory = workspaceStore.project?.directory;
 const createCanvasContext = inject<(() => CanvasContext | undefined) | undefined>("canvas", undefined);
 const messages = ref<AgentMessage[]>((props.initialSession?.messages ?? []).map(message => ({ ...message })));
@@ -694,9 +696,27 @@ async function sendMessage(source?: AgentMessage, command?: { prompt: string; go
   if (source && (source.role !== "user" || resendIndex < 0)) return;
   const resendFrom = source ? source.entryId ?? messages.value.slice(resendIndex + 1).find(item => item.role === "user" && item.entryId)?.entryId : undefined;
   if (locked.value || !instance || (!prompt && !attachments.length)) return;
-  const model = selectedModelChoice.value;
   if (!directory) return ElMessage.warning("请先打开项目");
-  if (!model) return ElMessage.warning("请先选择模型");
+  if (!source && !command && studioRunStore.launchRunMode === "auto") {
+    if (!prompt) {
+      return ElMessage.warning("请输入一句话需求后再发送，或直接点「开始制作」续跑当前项目");
+    }
+    studioRunStore.requestCenterLaunch({
+      prompt,
+      onAccepted: () => {
+        void instance.clearDraft();
+      },
+    });
+    return;
+  }
+  const model = selectedModelChoice.value;
+  if (!model) {
+    return ElMessage.warning(
+      modelChoices.value.length === 0
+        ? "还没有配置模型，助手暂时不能对话；如需出片，请把运行方式切到「全自动」或点「开始制作」"
+        : "请先选择模型",
+    );
+  }
 
   const requestController = new AbortController();
   const requestRunId = crypto.randomUUID();

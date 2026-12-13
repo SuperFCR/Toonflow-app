@@ -3,7 +3,7 @@
     <div class="composerStage">
       <div class="heroBlock">
         <h1 class="heroTitle">新建项目：说一句话</h1>
-        <p class="heroSubtitle">写下你想拍的故事梗概或粘贴现成剧本，先保存为本地项目（不会自动扣费）；也可以直接从左栏点开已有项目继续对话与查看产物。</p>
+        <p class="heroSubtitle">写下你想拍的故事梗概或粘贴现成剧本，选好运行方式与花钱档位后即可发起制作；所有计费步骤在开始前都会弹出费用确认框。</p>
       </div>
 
       <div class="composerCard">
@@ -13,7 +13,37 @@
           :rows="6"
           resize="none"
           placeholder="例如：雨夜老式居民楼 302 室，外卖员林川送餐时发现门缝渗水、屋内传来求救声……"
-          class="promptArea" />
+          class="promptArea"
+          @keydown.ctrl.enter.prevent="submitNewProject(true)"
+          @keydown.meta.enter.prevent="submitNewProject(true)" />
+
+        <div class="launchSelectorsRow" aria-label="运行方式与花钱档位">
+          <label class="selectorField">
+            <span class="selectorLabel">运行方式</span>
+            <el-select
+              :modelValue="studioRunStore.launchRunMode"
+              size="small"
+              class="modeSelect"
+              @update:modelValue="(val: LaunchRunMode) => studioRunStore.setLaunchRunMode(val)">
+              <el-option label="全自动" value="auto" />
+              <el-option label="原来的方式" value="default" />
+            </el-select>
+          </label>
+          <label class="selectorField">
+            <span class="selectorLabel">花钱档位</span>
+            <el-select
+              :modelValue="studioRunStore.launchSpendTier"
+              size="small"
+              class="tierSelect"
+              @update:modelValue="(val: LaunchSpendTier) => studioRunStore.setLaunchSpendTier(val)">
+              <el-option label="全流程出片（含视频）" value="full" />
+              <el-option label="先出预演（只出图音）" value="previs" />
+            </el-select>
+          </label>
+          <span v-if="!hasChatModel" class="noModelHint">
+            还没有配置模型，助手暂时不能对话；运行记录和发起运行不受影响
+          </span>
+        </div>
 
         <div class="composerFooter">
           <div class="composerOptions">
@@ -49,12 +79,19 @@
               体验示例项目
             </el-button>
             <el-button
+              size="small"
+              :loading="creating && !launchingAfterCreate"
+              :disabled="!form.scriptText.trim() || creating || sampleOpening"
+              @click="submitNewProject(false)">
+              仅保存项目
+            </el-button>
+            <el-button
               type="primary"
               size="small"
-              :loading="creating"
-              :disabled="!form.scriptText.trim() || sampleOpening"
-              @click="submitNewProject">
-              创建项目
+              :loading="creating && launchingAfterCreate"
+              :disabled="!form.scriptText.trim() || creating || sampleOpening"
+              @click="submitNewProject(true)">
+              {{ studioRunStore.launchRunMode === "auto" ? "开始制作（全自动）" : "开始制作" }}
             </el-button>
           </div>
         </div>
@@ -64,19 +101,25 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, reactive, ref } from "vue";
+import { computed, onMounted, reactive, ref } from "vue";
 import { ElMessage } from "element-plus";
 import { IconPaperclip } from "@tabler/icons-vue";
 import http from "@/lib/http";
+import { modelChoices } from "@/stores/settings";
+import { useStudioRunStore, type LaunchRunMode, type LaunchSpendTier } from "@/stores/studioRun";
 
 const emit = defineEmits<{
   opened: [projectId: string];
 }>();
 
+const studioRunStore = useStudioRunStore();
 const fileInputRef = ref<HTMLInputElement>();
 const creating = ref(false);
+const launchingAfterCreate = ref(false);
 const sampleOpening = ref(false);
 const sampleAvailable = ref(false);
+
+const hasChatModel = computed(() => modelChoices.value.length > 0);
 
 const form = reactive({
   title: "",
@@ -93,10 +136,11 @@ async function onPickScriptFile(event: Event) {
   if (!form.title) form.title = file.name.replace(/\.[^.]+$/, "");
 }
 
-async function submitNewProject() {
+async function submitNewProject(startRunAfterCreate: boolean) {
   const text = form.scriptText.trim();
   if (!text || creating.value) return;
   creating.value = true;
+  launchingAfterCreate.value = startRunAfterCreate;
   try {
     const derivedTitle = form.title.trim() || text.split(/\r?\n/)[0]!.trim().slice(0, 24) || "新建短片项目";
     const res = await http<{ projectId: string }>({
@@ -110,12 +154,18 @@ async function submitNewProject() {
     });
     form.scriptText = "";
     form.title = "";
-    ElMessage.success("项目已创建（尚未执行任何付费生成）");
+    if (startRunAfterCreate) {
+      studioRunStore.queueNewProjectLaunch(res.projectId, studioRunStore.launchRunMode, studioRunStore.launchSpendTier);
+      ElMessage.success("项目已创建，请确认费用后开始运行");
+    } else {
+      ElMessage.success("项目已创建（尚未执行任何付费生成）");
+    }
     emit("opened", res.projectId);
   } catch (err) {
     ElMessage.error(err instanceof Error ? err.message : "创建项目失败");
   } finally {
     creating.value = false;
+    launchingAfterCreate.value = false;
   }
 }
 
@@ -142,7 +192,7 @@ onMounted(async () => {
   try {
     const res = await http<{ samples?: Array<{ available?: boolean }> }>({
       method: "GET",
-      url: "api/c2d/samples",
+      url: "api/c2d/projects",
     });
     sampleAvailable.value = Boolean(res.samples?.some(s => s.available));
   } catch {
@@ -169,7 +219,7 @@ onMounted(async () => {
     flex-direction: column;
     gap: 22px;
     width: 100%;
-    max-width: 720px;
+    max-width: 740px;
   }
 
   .heroBlock {
@@ -214,6 +264,41 @@ onMounted(async () => {
       }
     }
 
+    .launchSelectorsRow {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding: 8px 10px;
+      border-radius: 9px;
+      background: var(--el-fill-color-lighter);
+
+      .selectorField {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 12px;
+
+        .selectorLabel {
+          color: var(--el-text-color-secondary);
+          white-space: nowrap;
+        }
+
+        .modeSelect {
+          width: 118px;
+        }
+
+        .tierSelect {
+          width: 176px;
+        }
+      }
+
+      .noModelHint {
+        font-size: 12px;
+        color: var(--el-text-color-secondary);
+      }
+    }
+
     .composerFooter {
       display: flex;
       align-items: center;
@@ -231,11 +316,11 @@ onMounted(async () => {
       gap: 8px;
 
       .titleInput {
-        width: 180px;
+        width: 170px;
       }
 
       .ratioSelect {
-        width: 112px;
+        width: 108px;
       }
 
       .hiddenFile {

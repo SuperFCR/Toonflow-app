@@ -1,9 +1,136 @@
 import { defineStore } from "pinia";
 import { ref } from "vue";
 import { toRelativeApiUrl } from "@toonflow/node-shared/c2dClient";
+import http from "@/lib/http";
 
 export type ArtifactTabId = "canvas" | "film" | "unfinished";
 export type CenterSectionId = "chat" | "projects" | "assets";
+export type LaunchRunMode = "auto" | "default";
+export type LaunchSpendTier = "full" | "previs";
+
+export type RunSummaryPlan = {
+  live: string | null;
+  until: string | null;
+  steps: string[];
+  firstEvent: number;
+};
+
+export type RunSummaryStep = {
+  name: string;
+  name_zh: string;
+  optional: boolean;
+  outcome: string | null;
+  outcome_zh: string | null;
+  result: string | null;
+  status: string | null;
+  summary_zh: string | null;
+  items: number;
+};
+
+export type RunSummarySentBack = {
+  key: string;
+  by: string | null;
+  by_zh: string | null;
+  to: string | null;
+  to_zh: string | null;
+  action: string | null;
+  cause: string | null;
+  ids: string[];
+  did_zh: string | null;
+  ok: boolean | null;
+  take: string | null;
+  msg_zh: string | null;
+};
+
+export type UnfinishedRow = {
+  source: string | null;
+  level: string;
+  rule: string | null;
+  where_zh?: string | null;
+  msg_zh: string | null;
+  fixLayer: string | null;
+  shot: string | null;
+  callId: string | null;
+  sceneId: string | null;
+  assetId: string | null;
+  faultType: string | null;
+  needsConfirmation: boolean;
+  fallback_zh: string | null;
+  fixHint_zh: string | null;
+};
+
+export type PastRunEntry = {
+  startedAt: string | null;
+  endedAt: string | null;
+  live: string | null;
+  until: string | null;
+  firstEvent: number | null;
+  stopKind: string | null;
+  stopKind_zh: string | null;
+  delivered: boolean;
+};
+
+export type RunSummaryEvent = {
+  index: number;
+  kind: string;
+  ts: string | null;
+  stage: string | null;
+  stage_zh: string | null;
+  text_zh: string | null;
+};
+
+export type RunSummaryPayload = {
+  projectId: string;
+  runMode: "auto" | "default" | null;
+  state: string | null;
+  stage: string | null;
+  stage_zh: string | null;
+  stopKind: string | null;
+  stopKind_zh: string | null;
+  stoppedReason_zh: string | null;
+  terminated: boolean;
+  delivered: boolean;
+  plan: RunSummaryPlan | null;
+  steps: RunSummaryStep[];
+  current: string[];
+  current_zh: string[];
+  sentBack: RunSummarySentBack[];
+  delivery: {
+    filmUrl: string | null;
+    unfinished: number;
+    reminders: number;
+    summary: {
+      total: number;
+      byFixLayer: Record<string, number>;
+      bySource: Record<string, number>;
+    };
+  };
+  unfinished: {
+    affecting: UnfinishedRow[];
+    reminders: UnfinishedRow[];
+  };
+  runs: PastRunEntry[];
+  events: RunSummaryEvent[];
+  nextCursor: number;
+};
+
+export type CanvasLocateTarget = {
+  projectId?: string;
+  shot?: string | null;
+  callId?: string | null;
+  sceneId?: string | null;
+  assetId?: string | null;
+  source?: string | null;
+  fixLayer?: string | null;
+};
+
+export type CenterLaunchRequest = {
+  seq: number;
+  prompt?: string;
+  fromStage?: "upstream_01" | null;
+  targetOverride?: LaunchSpendTier | "continue" | null;
+  onAccepted?: () => void;
+};
 
 type GraphFilmSource = {
   project?: {
@@ -58,6 +185,26 @@ function readStoredTab(fallback: ArtifactTabId): ArtifactTabId {
   return fallback;
 }
 
+function readStoredRunMode(fallback: LaunchRunMode): LaunchRunMode {
+  try {
+    const raw = localStorage.getItem(storageKey("launchRunMode"));
+    if (raw === "auto" || raw === "default") return raw;
+  } catch {
+    // storage disabled
+  }
+  return fallback;
+}
+
+function readStoredSpendTier(fallback: LaunchSpendTier): LaunchSpendTier {
+  try {
+    const raw = localStorage.getItem(storageKey("launchSpendTier"));
+    if (raw === "full" || raw === "previs") return raw;
+  } catch {
+    // storage disabled
+  }
+  return fallback;
+}
+
 function writeStored(field: string, value: string): void {
   try {
     localStorage.setItem(storageKey(field), value);
@@ -72,6 +219,9 @@ export const useStudioRunStore = defineStore("studioRun", () => {
   const rightWidth = ref(readStoredNumber("rightWidth", defaultRightWidth));
   const activeTab = ref<ArtifactTabId>(readStoredTab("canvas"));
   const centerSection = ref<CenterSectionId>("chat");
+  const runRecordCollapsed = ref(readStoredBool("runRecordCollapsed", false));
+  const launchRunMode = ref<LaunchRunMode>(readStoredRunMode("auto"));
+  const launchSpendTier = ref<LaunchSpendTier>(readStoredSpendTier("full"));
 
   const activeProjectId = ref("");
   const projectTitle = ref("");
@@ -82,6 +232,18 @@ export const useStudioRunStore = defineStore("studioRun", () => {
   const readyClipsCount = ref(0);
   const totalClipsCount = ref(0);
   const loadedFilmFor = ref("");
+
+  const runSummary = ref<RunSummaryPayload | null>(null);
+  const runEvents = ref<RunSummaryEvent[]>([]);
+  const runCursor = ref(0);
+  const runSummaryLoading = ref(false);
+  const projectReadOnly = ref(false);
+  const projectCallOrder = ref<string[]>([]);
+  const launchRequest = ref<CenterLaunchRequest | null>(null);
+  const pendingNewProjectLaunch = ref<{ projectId: string; runMode: LaunchRunMode; target: LaunchSpendTier } | null>(null);
+
+  let summarySeq = 0;
+  let launchSeq = 0;
 
   function setLeftCollapsed(next: boolean) {
     leftCollapsed.value = next;
@@ -107,6 +269,27 @@ export const useStudioRunStore = defineStore("studioRun", () => {
 
   function setCenterSection(section: CenterSectionId) {
     centerSection.value = section;
+  }
+
+  function setRunRecordCollapsed(next: boolean) {
+    runRecordCollapsed.value = next;
+    writeStored("runRecordCollapsed", next ? "1" : "0");
+  }
+
+  function setLaunchRunMode(next: LaunchRunMode) {
+    launchRunMode.value = next;
+    writeStored("launchRunMode", next);
+  }
+
+  function setLaunchSpendTier(next: LaunchSpendTier) {
+    launchSpendTier.value = next;
+    writeStored("launchSpendTier", next);
+  }
+
+  function setProjectRuntimeMeta(projectId: string, meta: { readOnly?: boolean; callOrder?: string[] }) {
+    if (activeProjectId.value && activeProjectId.value !== projectId) return;
+    if (typeof meta.readOnly === "boolean") projectReadOnly.value = meta.readOnly;
+    if (Array.isArray(meta.callOrder)) projectCallOrder.value = [...meta.callOrder];
   }
 
   function applyGraphFilm(projectId: string, graph?: GraphFilmSource | null) {
@@ -141,7 +324,52 @@ export const useStudioRunStore = defineStore("studioRun", () => {
     loadedFilmFor.value = projectId;
   }
 
+  async function loadRunSummary(projectId: string, options?: { incremental?: boolean }) {
+    const pid = projectId.trim();
+    if (!pid) return null;
+    const isSameProject = runSummary.value?.projectId === pid;
+    const incremental = Boolean(options?.incremental && isSameProject);
+    const after = incremental ? runCursor.value : 0;
+    const seq = ++summarySeq;
+    if (!incremental) runSummaryLoading.value = true;
+    try {
+      const data = await http<RunSummaryPayload>({
+        method: "GET",
+        url: "api/c2d/runSummary",
+        params: { projectId: pid, after },
+      });
+      if (seq !== summarySeq || (activeProjectId.value && activeProjectId.value !== pid)) return null;
+      activeProjectId.value = pid;
+      if (data.delivery?.filmUrl) {
+        const relFilm = toRelativeApiUrl(data.delivery.filmUrl);
+        data.delivery.filmUrl = relFilm;
+        if (relFilm && !finalMp4Url.value) {
+          finalMp4Url.value = relFilm;
+          hasFinalMp4.value = true;
+        }
+      }
+      if (!incremental) {
+        runEvents.value = data.events || [];
+      } else if (data.events?.length) {
+        const existing = new Set(runEvents.value.map(ev => ev.index));
+        const merged = [...runEvents.value];
+        for (const ev of data.events) {
+          if (!existing.has(ev.index)) merged.push(ev);
+        }
+        runEvents.value = merged;
+      }
+      runCursor.value = typeof data.nextCursor === "number" ? data.nextCursor : runEvents.value.length;
+      runSummary.value = data;
+      return data;
+    } catch {
+      return null;
+    } finally {
+      if (seq === summarySeq) runSummaryLoading.value = false;
+    }
+  }
+
   function resetProjectFilm(projectId = "") {
+    summarySeq++;
     activeProjectId.value = projectId;
     projectTitle.value = "";
     finalMp4Url.value = null;
@@ -151,6 +379,52 @@ export const useStudioRunStore = defineStore("studioRun", () => {
     readyClipsCount.value = 0;
     totalClipsCount.value = 0;
     loadedFilmFor.value = "";
+    runSummary.value = null;
+    runEvents.value = [];
+    runCursor.value = 0;
+    runSummaryLoading.value = false;
+    projectReadOnly.value = false;
+    projectCallOrder.value = [];
+  }
+
+  function locateOnCanvas(target: CanvasLocateTarget) {
+    setActiveTab("canvas");
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(
+        new CustomEvent("c2dLocateTarget", {
+          detail: {
+            projectId: target.projectId || activeProjectId.value,
+            ...target,
+          },
+        }),
+      );
+    }
+  }
+
+  function requestCenterLaunch(options?: {
+    prompt?: string;
+    fromStage?: "upstream_01" | null;
+    targetOverride?: LaunchSpendTier | "continue" | null;
+    onAccepted?: () => void;
+  }) {
+    launchRequest.value = {
+      seq: ++launchSeq,
+      prompt: options?.prompt,
+      fromStage: options?.fromStage ?? null,
+      targetOverride: options?.targetOverride ?? null,
+      onAccepted: options?.onAccepted,
+    };
+  }
+
+  function queueNewProjectLaunch(projectId: string, runMode: LaunchRunMode, target: LaunchSpendTier) {
+    pendingNewProjectLaunch.value = { projectId, runMode, target };
+  }
+
+  function consumeNewProjectLaunch(projectId: string) {
+    const cur = pendingNewProjectLaunch.value;
+    if (!cur || cur.projectId !== projectId) return null;
+    pendingNewProjectLaunch.value = null;
+    return cur;
   }
 
   return {
@@ -159,6 +433,9 @@ export const useStudioRunStore = defineStore("studioRun", () => {
     rightWidth,
     activeTab,
     centerSection,
+    runRecordCollapsed,
+    launchRunMode,
+    launchSpendTier,
     activeProjectId,
     projectTitle,
     finalMp4Url,
@@ -168,13 +445,30 @@ export const useStudioRunStore = defineStore("studioRun", () => {
     readyClipsCount,
     totalClipsCount,
     loadedFilmFor,
+    runSummary,
+    runEvents,
+    runCursor,
+    runSummaryLoading,
+    projectReadOnly,
+    projectCallOrder,
+    launchRequest,
+    pendingNewProjectLaunch,
     setLeftCollapsed,
     setRightCollapsed,
     setRightWidth,
     setActiveTab,
     setCenterSection,
+    setRunRecordCollapsed,
+    setLaunchRunMode,
+    setLaunchSpendTier,
+    setProjectRuntimeMeta,
     applyGraphFilm,
     applyFallbackFilmUrl,
+    loadRunSummary,
     resetProjectFilm,
+    locateOnCanvas,
+    requestCenterLaunch,
+    queueNewProjectLaunch,
+    consumeNewProjectLaunch,
   };
 });

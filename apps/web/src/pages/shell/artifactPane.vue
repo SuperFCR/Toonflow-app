@@ -59,6 +59,9 @@
             <component :is="tab.icon" :size="15" aria-hidden="true" />
             <span>{{ tab.label }}</span>
             <span v-if="tab.id === 'film' && studioRunStore.hasFinalMp4" class="readyDot" title="已有成片" />
+            <span v-if="tab.id === 'unfinished' && unfinishedCount > 0" class="countBadge" :title="`共有 ${unfinishedCount} 条未修好清单`">
+              {{ unfinishedCount }}
+            </span>
           </button>
         </div>
         <button
@@ -103,6 +106,7 @@ import unfinishedTab from "./unfinishedTab.vue";
 defineProps<{ projectOpen: boolean }>();
 
 const studioRunStore = useStudioRunStore();
+const unfinishedCount = computed(() => studioRunStore.runSummary?.unfinished?.affecting?.length ?? 0);
 const minPaneWidth = 420;
 const viewport = reactive({
   width: typeof window !== "undefined" ? window.innerWidth : 1600,
@@ -339,6 +343,16 @@ onBeforeUnmount(() => {
         height: 6px;
         border-radius: 50%;
         background: #10b981;
+      }
+
+      .countBadge {
+        padding: 0 5px;
+        border-radius: 999px;
+        background: color-mix(in srgb, #f59e0b 20%, transparent);
+        color: #f59e0b;
+        font-size: 11px;
+        font-weight: 600;
+        line-height: 16px;
       }
     }
 

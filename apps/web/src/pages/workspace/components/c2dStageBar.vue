@@ -1,6 +1,6 @@
 <template>
   <header class="c2dStageBar" role="region" :aria-label="stageBarLabel('barAria')">
-    <div class="leftCluster">
+    <div v-if="!embedded" class="leftCluster">
       <el-select
         :modelValue="activeProjectId"
         :placeholder="stageBarLabel('pickProject')"
@@ -125,7 +125,7 @@
         <el-tooltip :content="stageBarLabel('previsReadyTip')" placement="bottom" :showArrow="false">
           <el-tag size="small" type="success" effect="plain">{{ stageBarLabel("previsReady") }}</el-tag>
         </el-tooltip>
-        <el-button size="small" type="success" @click="openRunDialog({ target: 'continue' })">{{ stageBarLabel("startFilm") }}</el-button>
+        <el-button v-if="!embedded" size="small" type="success" @click="openRunDialog({ target: 'continue' })">{{ stageBarLabel("startFilm") }}</el-button>
       </template>
       <el-tooltip
         v-else-if="(run?.state === 'stopped' || run?.state === 'failed') && run.stoppedReason_zh"
@@ -162,6 +162,7 @@
       </el-tooltip>
 
       <el-button
+        v-if="!embedded"
         size="small"
         type="success"
         plain
@@ -208,7 +209,7 @@
   </el-dialog>
 
   <c2dRunDialog
-    v-if="runDialogMounted && activeProjectId"
+    v-if="!embedded && runDialogMounted && activeProjectId"
     v-model="runDialogVisible"
     :projectId="activeProjectId"
     :target="runDialogTarget"
@@ -481,6 +482,7 @@ const props = defineProps<{
   applyExternalCanvas?: (payload?: { nodes?: unknown[]; edges?: unknown[]; resetPositions?: boolean }) => void;
   focusStage?: (stageId: string) => void;
   hideAssistantToggle?: boolean;
+  embedded?: boolean;
 }>();
 
 const workspaceStore = useWorkspaceStore();
@@ -1055,6 +1057,71 @@ function handleStorylineView(ev: Event) {
   void queueViewOp(detail.op);
 }
 
+async function handleLocateTarget(ev: Event) {
+  const detail = (ev as CustomEvent<{
+    projectId?: string;
+    shot?: string | null;
+    callId?: string | null;
+    sceneId?: string | null;
+    assetId?: string | null;
+    source?: string | null;
+    fixLayer?: string | null;
+  }>).detail;
+  if (!detail || (detail.projectId && detail.projectId !== activeProjectId.value)) return;
+
+  const shotId = detail.shot?.trim() || "";
+  const callId = detail.callId?.trim() || "";
+  const sceneId = detail.sceneId?.trim() || "";
+  const assetId = detail.assetId?.trim() || "";
+  const frames = storyline.value?.frames ?? [];
+
+  let matchedSection: StorylineSection | null = null;
+  const candidateShotIds = new Set<string>();
+  if (shotId) candidateShotIds.add(shotId);
+  if (callId && callShots.value[callId]?.length) {
+    for (const s of callShots.value[callId]!) candidateShotIds.add(s);
+  }
+  if (!shotId && !callId && sceneId) {
+    for (const beat of beats02b.value) {
+      if (beat.sceneId === sceneId && beat.shotId) candidateShotIds.add(beat.shotId);
+    }
+  }
+
+  for (const frame of frames) {
+    for (const sec of frame.sections ?? []) {
+      const hitsCall = Boolean(callId && sec.callIds?.includes(callId));
+      const hitsShot = Boolean(sec.shotIds?.some(s => candidateShotIds.has(s)));
+      if (hitsCall || hitsShot) {
+        matchedSection = sec;
+        if (!frame.expanded || !sec.expanded) {
+          await queueViewOp({ op: "reveal", sectionId: sec.sectionId });
+          await waitForCanvas();
+        }
+        break;
+      }
+    }
+    if (matchedSection) break;
+  }
+
+  const nodeIds: string[] = [];
+  if (callId) nodeIds.push(`c2d_rollout_${callId}`);
+  for (const s of candidateShotIds) nodeIds.push(`c2d_beat_${s}`);
+  if (sceneId && !nodeIds.length) {
+    nodeIds.push(`c2d_02a_SCENE_${sceneId}_master`);
+  }
+  if (assetId) {
+    nodeIds.push(`c2d_02a_${assetId}`, `c2d_02a_CHAR_${assetId}_front`, `c2d_02a_PROP_${assetId}`, `c2d_02a_SCENE_${assetId}_master`);
+  }
+
+  if (nodeIds.length && props.focusStage?.(`ids:${nodeIds.join(",")}`)) return;
+  const layer = detail.fixLayer || detail.source || "";
+  if (layer.includes("final_cut") || layer.includes("deliver")) props.focusStage?.("05");
+  else if (layer.includes("generation") || callId) props.focusStage?.("04");
+  else if (layer.includes("storyboard") || layer.includes("shot_package") || layer.includes("sync_03") || shotId || sceneId) props.focusStage?.("02B");
+  else if (layer.includes("assets") || assetId) props.focusStage?.("02A");
+  else props.focusStage?.("01");
+}
+
 async function resetCanvasLayout() {
   const pid = activeProjectId.value;
   if (!pid) return;
@@ -1116,11 +1183,14 @@ function connectEvents(projectId: string, reconnect = false) {
       } else if (msg.type === "jobUpdate" && msg.job) {
         runningJobTitle.value = msg.job.title || stageBarLabel("running");
         runningJobPct.value = msg.job.progress ?? 0;
+        void studioRunStore.loadRunSummary(projectId, { incremental: true });
       } else if (msg.type === "jobDone") {
         runningJobTitle.value = "";
         void refreshCurrentGraph(projectId, true);
+        void studioRunStore.loadRunSummary(projectId, { incremental: true });
       } else if (msg.type === "jobError" && msg.job) {
         runningJobTitle.value = "";
+        void studioRunStore.loadRunSummary(projectId, { incremental: true });
         // A stop the user asked for is not a failure: the sidecar sends it as jobError with status "cancelled".
         if (msg.job.status === "cancelled") {
           ElMessage.info(hasChinese(msg.job.message) ? msg.job.message! : stageBarLabel("jobCancelled"));
@@ -1128,6 +1198,7 @@ function connectEvents(projectId: string, reconnect = false) {
           ElMessage.error(errorMessage(stageBarLabel("jobFailed"), msg.job.error));
         }
       } else if (msg.type === "graphChanged") {
+        void studioRunStore.loadRunSummary(projectId, { incremental: true });
         if (msg.reason === "externalChange") {
           scheduleExternalRefresh({
             projectId,
@@ -1142,6 +1213,7 @@ function connectEvents(projectId: string, reconnect = false) {
         // A run of this project started, ended or moved on (sent while a home page is open): check the lock now
         // instead of on the next 5 s tick.
         void pollRunLock();
+        void studioRunStore.loadRunSummary(projectId, { incremental: true });
       }
     } catch {
       // ignore heartbeat parse
@@ -1602,6 +1674,7 @@ function handleCustomRefresh(ev: Event) {
   const pid = (ev as CustomEvent<{ projectId?: string }>).detail?.projectId || activeProjectId.value;
   if (pid) {
     void refreshCurrentGraph(pid, true);
+    void studioRunStore.loadRunSummary(pid, { incremental: true });
     watchActiveJobsUntilSettled(pid);
   }
 }
@@ -1611,9 +1684,14 @@ function handleOpenAnimaticEvent(ev: Event) {
   openAnimatic(shotId);
 }
 
+watch([activeProjectId, readOnly, callOrder] as const, ([pid, ro, co]) => {
+  if (pid) studioRunStore.setProjectRuntimeMeta(pid, { readOnly: ro, callOrder: co });
+}, { immediate: true });
+
 watch(activeProjectId, (pid) => {
   if (!pid) return;
   connectEvents(pid);
+  void studioRunStore.loadRunSummary(pid);
   if (lastAppliedRevision?.projectId !== pid) {
     void refreshCurrentGraph(pid, true);
   }
@@ -1623,7 +1701,8 @@ onMounted(() => {
   window.addEventListener("c2dRefresh", handleCustomRefresh);
   window.addEventListener("c2dOpenAnimatic", handleOpenAnimaticEvent);
   window.addEventListener("c2dStorylineView", handleStorylineView);
-  window.addEventListener("c2dOpenRunDialog", handleOpenRunDialogEvent);
+  window.addEventListener("c2dLocateTarget", handleLocateTarget);
+  if (!props.embedded) window.addEventListener("c2dOpenRunDialog", handleOpenRunDialogEvent);
   window.addEventListener("c2dOpenRevise", handleOpenReviseEvent);
   window.addEventListener("c2dOpenTrumanMap", handleOpenTrumanMapEvent);
   window.addEventListener(CAMERA_PREPARE_EVENT, handlePrepareCameraEditEvent);
@@ -1640,6 +1719,7 @@ onScopeDispose(() => {
   window.removeEventListener("c2dRefresh", handleCustomRefresh);
   window.removeEventListener("c2dOpenAnimatic", handleOpenAnimaticEvent);
   window.removeEventListener("c2dStorylineView", handleStorylineView);
+  window.removeEventListener("c2dLocateTarget", handleLocateTarget);
   window.removeEventListener("c2dOpenRunDialog", handleOpenRunDialogEvent);
   window.removeEventListener("c2dOpenRevise", handleOpenReviseEvent);
   window.removeEventListener("c2dOpenTrumanMap", handleOpenTrumanMapEvent);

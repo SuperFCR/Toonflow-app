@@ -34,11 +34,13 @@
         </div>
       </template>
 
-      <agent
-        v-else-if="projectOpen"
-        :modelValue="true"
-        :closable="false"
-        class="centerAgent" />
+      <template v-else-if="projectOpen">
+        <runRecordCard />
+        <agent
+          :modelValue="true"
+          :closable="false"
+          class="centerAgent" />
+      </template>
 
       <newProjectChat
         v-else
@@ -59,6 +61,7 @@
     <modelInstallDialog ref="modelInstaller" />
     <mobileConnect v-if="!publicWeb" v-model="mobileConnectVisible" />
     <workspacePicker ref="relocationPicker" hideTrigger />
+    <centerRunLauncher :projectOpen="projectOpen" />
   </div>
 </template>
 
@@ -81,8 +84,10 @@ import { multiTenantEnabled, toonflowAccountToken } from "@/stores/settings";
 import { useStudioRunStore } from "@/stores/studioRun";
 import { useWorkspaceStore, type Project } from "@/stores/workspace";
 import artifactPane from "./artifactPane.vue";
+import centerRunLauncher from "./centerRunLauncher.vue";
 import leftNav from "./leftNav.vue";
 import newProjectChat from "./newProjectChat.vue";
+import runRecordCard from "./runRecordCard.vue";
 
 const mobileConnect = defineAsyncComponent(() => import("@/components/mobileConnect.vue"));
 

@@ -55,32 +55,49 @@
         class="projectSearch" />
 
       <div class="projectListScroll">
-        <button
+        <div
           v-for="group in workGroups"
           :key="group.key"
-          type="button"
-          class="projectRow"
-          :class="{
-            active: projectOpen && studioRunStore.centerSection === 'chat' && activeProjectId === group.rep.projectId,
-            loading: openingId === group.rep.projectId,
-          }"
-          :data-project-id="group.rep.projectId"
-          :disabled="openingId !== ''"
-          @click="openC2dProject(group.rep.projectId)">
-          <div class="rowTop">
-            <span class="rowTitle" :title="group.rep.projectId">{{ group.rep.title }}</span>
-            <span v-if="group.runs.length > 1" class="runsCountBadge" :title="`共 ${group.runs.length} 条同源记录`">
-              {{ group.runs.length }}
-            </span>
+          class="projectGroup">
+          <button
+            type="button"
+            class="projectRow"
+            :class="{
+              active: isGroupActive(group),
+              loading: openingId === group.rep.projectId,
+            }"
+            :data-project-id="group.rep.projectId"
+            :disabled="openingId !== ''"
+            @click="openC2dProject(group.rep.projectId)">
+            <div class="rowTop">
+              <span class="rowTitle" :title="group.rep.projectId">{{ group.rep.title }}</span>
+              <span v-if="group.runs.length > 1" class="runsCountBadge" :title="`共 ${group.runs.length} 条同源记录`">
+                {{ group.runs.length }}
+              </span>
+            </div>
+            <div v-if="runningRunOf(group)" class="rowRunBadge">
+              {{ runLabel(runningRunOf(group)!) }}
+            </div>
+            <div class="rowSub">
+              <span :class="statusToneClass(group.rep)">{{ statusText(group.rep) }}</span>
+              <span>· {{ spendText(group.rep) }}</span>
+            </div>
+          </button>
+
+          <div
+            v-if="isGroupActive(group) && displayRunsOf(group.rep).length"
+            class="pastRunsBox"
+            aria-label="历次运行">
+            <div class="pastRunsTitle">历次运行</div>
+            <div
+              v-for="(runRow, rIdx) in displayRunsOf(group.rep)"
+              :key="`r-${rIdx}-${runRow.timeLabel}`"
+              class="pastRunItem">
+              <span class="pastRunTime">{{ runRow.timeLabel }}</span>
+              <span class="pastRunOutcome" :class="runRow.tone">{{ runRow.outcomeLabel }}</span>
+            </div>
           </div>
-          <div v-if="runningRunOf(group)" class="rowRunBadge">
-            {{ runLabel(runningRunOf(group)!) }}
-          </div>
-          <div class="rowSub">
-            <span :class="{ finalText: group.rep.hasFinalMp4 }">{{ statusText(group.rep) }}</span>
-            <span>· {{ spendText(group.rep) }}</span>
-          </div>
-        </button>
+        </div>
         <div v-if="loaded && !workGroups.length" class="emptyProjects">暂无匹配项目</div>
       </div>
     </div>
@@ -142,7 +159,7 @@ import logoUrl from "@toonflow/assets/logo.svg";
 import { formatSpent } from "@toonflow/node-shared/c2dCost";
 import http from "@/lib/http";
 import { currentUser } from "@/stores/multiTenant";
-import { useStudioRunStore, type CenterSectionId } from "@/stores/studioRun";
+import { useStudioRunStore, type CenterSectionId, type PastRunEntry } from "@/stores/studioRun";
 import { useWorkspaceStore } from "@/stores/workspace";
 import homeAccount from "@/pages/home/homeAccount.vue";
 
@@ -152,6 +169,17 @@ type ProjectRunState = {
   label_zh?: string | null;
   stage_zh?: string | null;
   startedAt?: string | null;
+};
+
+type AutoProjectBrief = {
+  runMode: "auto";
+  stopKind: string | null;
+  stopKind_zh: string | null;
+  delivered: boolean;
+  unfinishedCount: number;
+  current_zh: string[];
+  lastDone_zh: string | null;
+  runs: PastRunEntry[];
 };
 
 type C2dProjectItem = {
@@ -164,6 +192,7 @@ type C2dProjectItem = {
   callsReady: number;
   hasFinalMp4: boolean;
   status?: string;
+  updatedAt?: string | null;
   lastActivityAt?: number | null;
   workKey?: string | null;
   knownUsd: number;
@@ -172,6 +201,7 @@ type C2dProjectItem = {
   unknownCount?: number;
   spend?: { knownUsd: number; unknownCount: number; subscriptionCount: number } | null;
   runState?: ProjectRunState | null;
+  auto?: AutoProjectBrief | null;
 };
 
 type WorkGroup = { key: string; rep: C2dProjectItem; runs: C2dProjectItem[] };
@@ -233,8 +263,12 @@ const runningRunOf = (group: WorkGroup) =>
   isRunning(group.rep) ? group.rep : group.runs.find(isRunning) ?? null;
 
 function runLabel(item: C2dProjectItem): string {
+  const stage = item.runState?.stage_zh || item.auto?.current_zh?.join(" / ") || "";
+  if (typeof stage === "string" && /\p{Script=Han}/u.test(stage)) {
+    return `正在跑：${stage}`;
+  }
   const label = item.runState?.label_zh;
-  return typeof label === "string" && /\p{Script=Han}/u.test(label) ? label : "运行中";
+  return typeof label === "string" && /\p{Script=Han}/u.test(label) ? label : "正在运行";
 }
 
 const baseProjects = computed(() => projects.value.filter(p => !p.isEphemeral));
@@ -255,12 +289,109 @@ const workGroups = computed(() => {
   return onlyRunning.value ? groups.filter(g => g.runs.some(isRunning)) : groups;
 });
 
+const untilStageNames: Record<string, string> = {
+  upstream_01: "01 剧本",
+  assets_02a: "02A 资产",
+  storyboard_02b: "02B 分镜",
+  sync_03_01: "03 预演",
+  shot_package: "03 预演",
+  generation: "04 视频",
+  final_cut: "05 终剪",
+};
+
+function isGroupActive(group: WorkGroup): boolean {
+  return props.projectOpen && studioRunStore.centerSection === "chat" && activeProjectId.value === group.rep.projectId;
+}
+
+function statusToneClass(item: C2dProjectItem): string {
+  if (!isRunning(item) && item.auto?.stopKind_zh) return "stoppedText";
+  if (item.hasFinalMp4) return "finalText";
+  return "";
+}
+
 function statusText(item: C2dProjectItem): string {
+  if (isRunning(item)) {
+    const step = item.runState?.stage_zh || item.auto?.current_zh?.[0];
+    return step ? `正在跑 ${step}` : "运行中";
+  }
+  if (item.auto?.stopKind_zh) {
+    return `已停下：${item.auto.stopKind_zh}`;
+  }
+  if (item.auto?.delivered && item.hasFinalMp4) {
+    return item.auto.unfinishedCount > 0 ? `已交片（清单 ${item.auto.unfinishedCount}）` : "已交片";
+  }
+  if (item.auto && !item.hasFinalMp4 && item.auto.lastDone_zh) {
+    return `做到 ${item.auto.lastDone_zh}`;
+  }
   const failed = item.status === "failed" && !isRunning(item) ? " · 上次失败" : "";
   if (item.hasFinalMp4) return `已出成片${failed}`;
   if (item.callsTotal > 0 && item.callsReady > 0) return `已拍 ${item.callsReady}/${item.callsTotal} 段${failed}`;
   if (item.shotsCount > 0) return `${item.shotsCount} 镜${failed}`;
   return `待出分镜${failed}`;
+}
+
+function shortRunTime(raw?: string | null, epochSec?: number | null): string {
+  if (raw) {
+    const m = raw.match(/(\d{2}-\d{2})\s+(\d{2}:\d{2})/);
+    if (m) return `${m[1]} ${m[2]}`;
+    const d = new Date(raw);
+    if (!Number.isNaN(d.getTime())) {
+      const mm = String(d.getMonth() + 1).padStart(2, "0");
+      const dd = String(d.getDate()).padStart(2, "0");
+      const hh = String(d.getHours()).padStart(2, "0");
+      const mi = String(d.getMinutes()).padStart(2, "0");
+      return `${mm}-${dd} ${hh}:${mi}`;
+    }
+  }
+  if (typeof epochSec === "number" && epochSec > 0) {
+    const d = new Date(epochSec * 1000);
+    const mm = String(d.getMonth() + 1).padStart(2, "0");
+    const dd = String(d.getDate()).padStart(2, "0");
+    const hh = String(d.getHours()).padStart(2, "0");
+    const mi = String(d.getMinutes()).padStart(2, "0");
+    return `${mm}-${dd} ${hh}:${mi}`;
+  }
+  return "最近一次";
+}
+
+function formatPastRunOutcome(run: PastRunEntry, currentlyRunning: boolean): { outcomeLabel: string; tone: string } {
+  if (!run.endedAt && currentlyRunning) {
+    return { outcomeLabel: "进行中", tone: "toneRunning" };
+  }
+  if (run.delivered) {
+    return { outcomeLabel: "已交片", tone: "toneOk" };
+  }
+  if (run.stopKind_zh) {
+    return { outcomeLabel: `已停下：${run.stopKind_zh}`, tone: "toneStopped" };
+  }
+  if (run.until && untilStageNames[run.until]) {
+    return { outcomeLabel: `做到 ${untilStageNames[run.until]}`, tone: "toneOk" };
+  }
+  return { outcomeLabel: "已完成", tone: "toneOk" };
+}
+
+function displayRunsOf(item: C2dProjectItem): Array<{ timeLabel: string; outcomeLabel: string; tone: string }> {
+  const activeSummaryRuns =
+    item.projectId === studioRunStore.runSummary?.projectId ? studioRunStore.runSummary?.runs : undefined;
+  const runs = activeSummaryRuns?.length ? activeSummaryRuns : (item.auto?.runs ?? []);
+  const runningNow = isRunning(item);
+  if (runs.length) {
+    return runs.map((r, idx) => {
+      const { outcomeLabel, tone } = formatPastRunOutcome(r, runningNow && idx === runs.length - 1);
+      return {
+        timeLabel: shortRunTime(r.startedAt || r.endedAt, item.lastActivityAt),
+        outcomeLabel,
+        tone,
+      };
+    });
+  }
+  return [
+    {
+      timeLabel: shortRunTime(item.updatedAt, item.lastActivityAt),
+      outcomeLabel: statusText(item),
+      tone: item.auto?.stopKind_zh || item.status === "failed" ? "toneStopped" : item.hasFinalMp4 ? "toneOk" : "toneMuted",
+    },
+  ];
 }
 
 function spendText(item: C2dProjectItem): string {
@@ -310,6 +441,7 @@ async function openC2dProject(projectId: string) {
     });
     studioRunStore.resetProjectFilm(synced.projectId || projectId);
     studioRunStore.applyGraphFilm(synced.projectId || projectId, synced.graph);
+    void studioRunStore.loadRunSummary(synced.projectId || projectId);
     await workspaceStore.openProject(synced.workspaceDirectory);
     studioRunStore.setCenterSection("chat");
     if (fromHome) studioRunStore.setRightCollapsed(false);
@@ -660,6 +792,69 @@ onUnmounted(() => {
         .finalText {
           color: #10b981;
           font-weight: 500;
+        }
+
+        .stoppedText {
+          color: var(--el-color-danger);
+          font-weight: 500;
+        }
+      }
+    }
+
+    .projectGroup {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .pastRunsBox {
+      margin: 0 4px 4px 12px;
+      padding: 6px 8px;
+      border-inline-start: 2px solid var(--el-border-color);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 11px;
+
+      .pastRunsTitle {
+        font-size: 10px;
+        font-weight: 600;
+        color: var(--el-text-color-secondary);
+      }
+
+      .pastRunItem {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+
+        .pastRunTime {
+          color: var(--el-text-color-secondary);
+          white-space: nowrap;
+        }
+
+        .pastRunOutcome {
+          text-align: end;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+
+          &.toneOk {
+            color: #10b981;
+          }
+
+          &.toneStopped {
+            color: var(--el-color-danger);
+          }
+
+          &.toneRunning {
+            color: var(--el-color-primary);
+            font-weight: 500;
+          }
+
+          &.toneMuted {
+            color: var(--el-text-color-regular);
+          }
         }
       }
     }

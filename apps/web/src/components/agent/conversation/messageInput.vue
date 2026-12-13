@@ -37,8 +37,45 @@
     </div>
     <teleport v-for="target in draftMentionTargets" :key="target.key" :to="target.element"><mentionThumbnail v-bind="mentionThumbnailProps(target.mention)" :directory="directory"><icon-photo :size="14" /></mentionThumbnail></teleport>
     <mentionContent ref="draftMentionPreview" :mentions="draftMentions" :directory="directory" removable @remove="removeDraftMention" />
+    <div class="launchControlsBar" aria-label="运行方式与花钱档位">
+      <label class="selectorItem">
+        <span class="selectorTag">运行方式</span>
+        <el-select
+          :modelValue="studioRunStore.launchRunMode"
+          size="small"
+          class="modeSelector"
+          @update:modelValue="(val: LaunchRunMode) => studioRunStore.setLaunchRunMode(val)">
+          <el-option label="全自动" value="auto" />
+          <el-option label="原来的方式" value="default" />
+        </el-select>
+      </label>
+      <label class="selectorItem">
+        <span class="selectorTag">花钱档位</span>
+        <el-select
+          :modelValue="studioRunStore.launchSpendTier"
+          size="small"
+          class="tierSelector"
+          @update:modelValue="(val: LaunchSpendTier) => studioRunStore.setLaunchSpendTier(val)">
+          <el-option label="全流程出片（含视频）" value="full" />
+          <el-option label="先出预演（只出图音）" value="previs" />
+        </el-select>
+      </label>
+      <el-button
+        size="small"
+        type="success"
+        plain
+        class="launchRunBtn"
+        :disabled="studioRunStore.projectReadOnly"
+        :title="studioRunStore.projectReadOnly ? '项目正在运行（只读）' : '估价并确认后发起运行'"
+        @click="triggerButtonLaunch">
+        {{ studioRunStore.projectReadOnly ? "运行中（只读）" : "开始制作" }}
+      </el-button>
+    </div>
     <div class="senderActions">
-      <modelPopover v-model="selectedModel" v-model:reasoningEffort="reasoningEffort" :active="active" :disabled="disabled || running || submitting || voiceActive" />
+      <modelPopover v-model="selectedModel" v-model:reasoningEffort="reasoningEffort" :class="{ compactPopover: !hasChatModel }" :active="active" :disabled="disabled || running || submitting || voiceActive" />
+      <span v-if="!hasChatModel" class="noModelNotice" role="note">
+        还没有配置模型，助手暂时不能对话；运行记录和发起运行不受影响
+      </span>
       <el-button v-if="commandsEnabled && planActive" class="planButton" text size="small" :disabled="locked || !!editingId" aria-label="退出计划模式" title="退出计划模式（/plan off）" @click="emit('exitPlan')">计划<icon-x :size="12" aria-hidden="true" /></el-button>
       <input ref="attachmentInput" type="file" :accept="attachmentAccept" multiple hidden :disabled="locked || running" @change="selectAttachments" />
       <el-button text circle :disabled="locked || running" aria-label="添加附件" :title="running ? '生成期间仅支持发送文字' : '添加附件'" @click="attachmentInput?.click()"><icon-paperclip :size="16" /></el-button>
@@ -64,7 +101,8 @@ import type { CanvasContext } from "@toonflow/tool-canvas/runtime";
 import modelPopover from "@/components/modelPopover.vue";
 import { getClipboardFiles } from "@/lib/clipboard";
 import skillMenu from "../skillMenu.vue";
-import { multiTenantEnabled } from "@/stores/settings";
+import { modelChoices, multiTenantEnabled } from "@/stores/settings";
+import { useStudioRunStore, type LaunchRunMode, type LaunchSpendTier } from "@/stores/studioRun";
 import mentionMenu from "../mentionMenu.vue";
 import mentionContent from "../mentionContent.vue";
 import mentionThumbnail from "../mentionThumbnail.vue";
@@ -108,16 +146,33 @@ let insertingMentions = false;
 const senderHeight = ref(44);
 const senderMaxHeight = ref(Math.max(44, window.innerHeight / 2));
 let senderResize: { pointerId: number; y: number; height: number } | undefined;
+const studioRunStore = useStudioRunStore();
+const hasChatModel = computed(() => modelChoices.value.length > 0);
 const contextMenuVisible = ref(false);
 const running = computed(() => props.busy || props.remoteRunning);
 const locked = computed(() => props.disabled || props.submitting || props.stopping || props.deletingId !== undefined || restoringAttachment.value || voiceActive.value);
-const sendLabel = computed(() => running.value ? "排队发送" : editingId.value ? "重发消息" : "发送消息");
+const sendLabel = computed(() => running.value ? "排队发送" : editingId.value ? "重发消息" : studioRunStore.launchRunMode === "auto" ? "发起全自动" : "发送消息");
 const sendTitle = computed(() => running.value ? "排队发送，本轮完成后处理（Enter）；Ctrl/Cmd + Enter 引导当前任务" : `${sendLabel.value}（Enter）`);
 const placeholder = computed(() => {
   if (running.value) return translate("输入文字，Enter 排队，Ctrl/Cmd + Enter 引导…");
+  if (studioRunStore.launchRunMode === "auto") return "全自动模式：输入一句话需求并发送即可发起全自动，或直接点「开始制作」（确认估价后才开始）…";
   if (props.commandsEnabled && props.planActive) return translate("描述任务以生成计划…");
   return voiceSupported ? translate("输入消息，长按语音输入，@ 提及节点输出或全局素材…") : translate("输入消息，@ 提及节点输出或全局素材…");
 });
+
+function triggerButtonLaunch() {
+  const draftText = getDraft().prompt.trim();
+  studioRunStore.requestCenterLaunch(
+    draftText
+      ? {
+          prompt: draftText,
+          onAccepted: () => {
+            void clearDraft();
+          },
+        }
+      : undefined,
+  );
+}
 const { voiceSupported, voiceState, voiceText, voiceActive, voiceButtonLabel, voiceLevel, armVoiceInput, startVoiceInput, clearVoicePress, cancelVoiceInput } = useVoiceInput({
   getSender: () => sender,
   active: () => props.active,
@@ -745,12 +800,46 @@ defineExpose({ getDraft, clearDraft, clearCommandText, fillPrompt, fillQueuedMes
       .agentMentionLabel { min-width: 0; }
     }
 
+    .launchControlsBar {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 6px 10px;
+      border-top: 1px solid var(--el-border-color-lighter);
+      background: color-mix(in srgb, var(--el-fill-color-lighter) 65%, transparent);
+
+      .selectorItem {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        font-size: 12px;
+
+        .selectorTag {
+          color: var(--el-text-color-secondary);
+          white-space: nowrap;
+        }
+
+        .modeSelector {
+          width: 112px;
+        }
+
+        .tierSelector {
+          width: 172px;
+        }
+      }
+
+      .launchRunBtn {
+        margin-left: auto;
+      }
+    }
+
     .senderActions {
       display: flex;
       justify-content: flex-end;
       align-items: center;
       gap: 4px;
-      padding: 2px 8px 6px;
+      padding: 4px 8px 6px;
 
       > .el-button {
         margin-left: 0;
@@ -759,6 +848,20 @@ defineExpose({ getDraft, clearDraft, clearCommandText, fillPrompt, fillQueuedMes
       .modelPopover {
         flex: 1;
         margin-right: auto;
+
+        &.compactPopover {
+          flex: 0 0 auto;
+          margin-right: 4px;
+        }
+      }
+
+      .noModelNotice {
+        flex: 1 1 180px;
+        min-width: 0;
+        margin-right: auto;
+        font-size: 11px;
+        line-height: 1.35;
+        color: var(--el-text-color-secondary);
       }
 
       .planButton {
