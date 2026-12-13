@@ -176,8 +176,7 @@
   ],
   "供应商": [
     "apps/web/src/lib/pluginInstallConfirmation.ts",
-    "apps/server/src/utils/plugins/install.ts",
-    "packages/multiTenant/adminWeb/pages/providers.vue"
+    "apps/server/src/utils/plugins/install.ts"
   ],
   "此供应商可在你的电脑上运行任意命令行程序，能读写文件、联网或调用其他软件。请确认已检查代码，仅在完全信任来源时继续。": [
     "apps/web/src/lib/pluginInstallConfirmation.ts"
@@ -229,13 +228,7 @@
     "apps/web/src/components/settings/panels/pluginMarket/index.vue",
     "apps/web/src/components/settings/panels/developer/systemPromptDialog.vue",
     "apps/web/src/components/settings/panels/developer/index.vue",
-    "apps/web/src/components/settings/panels/multiTenant/index.vue",
     "apps/web/src/components/generationCostDialog.vue",
-    "packages/multiTenant/adminWeb/pages/models.vue",
-    "packages/multiTenant/adminWeb/pages/providers.vue",
-    "packages/multiTenant/adminWeb/pages/prices.vue",
-    "packages/multiTenant/adminWeb/pages/sourceMapping.vue",
-    "packages/multiTenant/adminWeb/pages/users.vue",
     "packages/providerWeb/providerEditor.vue",
     "packages/providerWeb/modelEditorDialog.vue"
   ],
@@ -450,9 +443,7 @@
     "apps/web/src/components/agent/index.vue"
   ],
   "确认": [
-    "apps/web/src/lib/i18n.ts",
-    "apps/web/src/components/settings/panels/multiTenant/index.vue",
-    "packages/multiTenant/adminWeb/pages/users.vue"
+    "apps/web/src/lib/i18n.ts"
   ],
   "错误": [
     "apps/web/src/lib/i18n.ts"
@@ -678,8 +669,7 @@
     "apps/web/src/components/settings/panels/mediaModel/providerCostSettings.vue"
   ],
   "设置已更新，请重新读取后保存": [
-    "apps/web/src/stores/settings.ts",
-    "packages/multiTenant/auth/index.ts"
+    "apps/web/src/stores/settings.ts"
   ],
   "设置保存失败，请稍后重试": [
     "apps/web/src/stores/settings.ts",
@@ -729,10 +719,6 @@
   ],
   "操作": [
     "apps/web/src/pages/home/workspacePicker.vue",
-    "packages/multiTenant/adminWeb/pages/models.vue",
-    "packages/multiTenant/adminWeb/pages/providers.vue",
-    "packages/multiTenant/adminWeb/pages/prices.vue",
-    "packages/multiTenant/adminWeb/pages/users.vue",
     "packages/providerWeb/providerEditor.vue"
   ],
   "重命名 {0}": [
@@ -782,8 +768,7 @@
     "apps/web/src/pages/workspace/panels/document/components/fileTree.vue",
     "apps/web/src/pages/workspace/panels/canvas/components/assetBrowser.vue",
     "apps/web/src/pages/workspace/panels/canvas/components/assetLibrary.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/skillEditorDialog.vue",
-    "packages/multiTenant/adminWeb/pages/users.vue"
+    "apps/web/src/components/settings/panels/pluginMarket/skillEditorDialog.vue"
   ],
   "保存": [
     "apps/web/src/pages/home/workspacePicker.vue",
@@ -806,11 +791,7 @@
     "apps/web/src/components/settings/panels/pluginMarket/a2aSettingsDialog.vue",
     "apps/web/src/components/settings/panels/developer/systemPromptDialog.vue",
     "apps/web/src/components/settings/panels/developer/index.vue",
-    "apps/web/src/components/settings/panels/multiTenant/index.vue",
     "apps/web/src/components/settings/panels/mcp/index.vue",
-    "packages/multiTenant/adminWeb/pages/models.vue",
-    "packages/multiTenant/adminWeb/pages/prices.vue",
-    "packages/multiTenant/adminWeb/pages/users.vue",
     "packages/providerWeb/providerEditor.vue"
   ],
   "操作失败，请重试": [
@@ -982,12 +963,10 @@
     "apps/web/src/pages/home/index.vue"
   ],
   "展开侧栏": [
-    "apps/web/src/pages/home/index.vue",
-    "packages/multiTenant/adminWeb/index.vue"
+    "apps/web/src/pages/home/index.vue"
   ],
   "收起侧栏": [
-    "apps/web/src/pages/home/index.vue",
-    "packages/multiTenant/adminWeb/index.vue"
+    "apps/web/src/pages/home/index.vue"
   ],
   "首页导航": [
     "apps/web/src/pages/home/index.vue"
@@ -1029,21 +1008,10 @@
     "apps/web/src/pages/home/index.vue",
     "apps/web/src/pages/shell/index.vue"
   ],
-  "账号": [
-    "apps/web/src/pages/home/homeAccount.vue",
-    "apps/web/src/components/settings/index.vue",
-    "packages/multiTenant/adminWeb/pages/users.vue",
-    "packages/multiTenant/userWeb/index.vue"
-  ],
   "更多": [
     "apps/web/src/pages/home/homeAccount.vue",
     "apps/web/src/pages/workspace/panels/canvas/components/assetLibrary.vue",
     "apps/web/src/pages/workspace/panels/canvas/components/canvasMenu.vue"
-  ],
-  "余额": [
-    "apps/web/src/pages/home/homeAccount.vue",
-    "packages/multiTenant/adminWeb/pages/users.vue",
-    "packages/multiTenant/userWeb/account.vue"
   ],
   "设置": [
     "apps/web/src/pages/home/homeAccount.vue",
@@ -1051,16 +1019,6 @@
     "apps/web/src/pages/shell/leftNav.vue",
     "apps/web/src/components/settings/panels/general/index.vue",
     "apps/web/src/components/settings/index.vue"
-  ],
-  "退出登录": [
-    "apps/web/src/pages/home/homeAccount.vue",
-    "packages/multiTenant/userWeb/account.vue"
-  ],
-  "加载余额失败，请刷新重试": [
-    "apps/web/src/pages/home/homeAccount.vue"
-  ],
-  "退出登录失败": [
-    "apps/web/src/pages/home/homeAccount.vue"
   ],
   "文档操作失败": [
     "apps/web/src/pages/workspace/panels/document/documentSession.ts"
@@ -1227,8 +1185,7 @@
     "apps/web/src/components/settings/panels/pluginMarket/index.vue",
     "apps/web/src/components/settings/panels/pluginMarket/modelInstallDialog.vue",
     "apps/web/src/components/videoPlayer.vue",
-    "apps/web/src/components/languageSelect.vue",
-    "packages/multiTenant/adminWeb/pages/users.vue"
+    "apps/web/src/components/languageSelect.vue"
   ],
   "关闭其他标签": [
     "apps/web/src/pages/workspace/panels/document/components/editorTab.vue"
@@ -2043,8 +2000,7 @@
   ],
   "全部": [
     "apps/web/src/pages/workspace/panels/canvas/components/assetBrowser.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue",
-    "packages/multiTenant/adminWeb/pages/users.vue"
+    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
   ],
   "图片": [
     "apps/web/src/pages/workspace/panels/canvas/components/assetBrowser.vue",
@@ -3038,9 +2994,6 @@
   "可以先添加自己的模型供应商，也可以直接进入工作台查看项目与运行记录。": [
     "apps/web/src/pages/hello/index.vue"
   ],
-  "进入工作台": [
-    "apps/web/src/pages/hello/index.vue"
-  ],
   "稍后配置，直接进入": [
     "apps/web/src/pages/hello/index.vue"
   ],
@@ -3721,8 +3674,6 @@
     "apps/web/src/components/settings/panels/pluginMarket/mcpServers.vue",
     "apps/web/src/components/settings/panels/pluginMarket/index.vue",
     "apps/web/src/components/generationCostDialog.vue",
-    "packages/multiTenant/adminWeb/pages/models.vue",
-    "packages/multiTenant/adminWeb/pages/providers.vue",
     "packages/providerWeb/providerEditor.vue"
   ],
   "暂停": [
@@ -3774,9 +3725,7 @@
   "刷新": [
     "apps/web/src/components/agent/automationDialog.vue",
     "apps/web/src/components/settings/panels/deviceLink/index.vue",
-    "apps/web/src/components/settings/panels/mcp/index.vue",
-    "packages/multiTenant/adminWeb/pages/users.vue",
-    "packages/multiTenant/userWeb/account.vue"
+    "apps/web/src/components/settings/panels/mcp/index.vue"
   ],
   "新建任务": [
     "apps/web/src/components/agent/automationDialog.vue"
@@ -3904,14 +3853,10 @@
     "apps/web/src/components/agent/conversation/contextUsage.vue"
   ],
   "输入": [
-    "apps/web/src/components/agent/conversation/contextUsage.vue",
-    "apps/server/src/utils/multiTenant/modelAdapters.ts",
-    "packages/multiTenant/adminWeb/pages/prices.vue"
+    "apps/web/src/components/agent/conversation/contextUsage.vue"
   ],
   "输出": [
-    "apps/web/src/components/agent/conversation/contextUsage.vue",
-    "apps/server/src/utils/multiTenant/modelAdapters.ts",
-    "packages/multiTenant/adminWeb/pages/prices.vue"
+    "apps/web/src/components/agent/conversation/contextUsage.vue"
   ],
   "缓存命中": [
     "apps/web/src/components/agent/conversation/contextUsage.vue"
@@ -4002,10 +3947,6 @@
   ],
   "消息": [
     "apps/web/src/components/agent/conversation/messageInput.vue"
-  ],
-  "多租户模式下暂不支持后台自动化任务": [
-    "apps/web/src/components/agent/conversation/messageInput.vue",
-    "apps/server/src/agent/runtime/automations.ts"
   ],
   "生成期间仅支持发送文字，请先移除附件和提及；当前草稿已保留": [
     "apps/web/src/components/agent/conversation/messageInput.vue"
@@ -4258,8 +4199,7 @@
     "apps/web/src/components/mobileConnect.vue"
   ],
   "手动连接": [
-    "apps/web/src/components/mobileConnect.vue",
-    "packages/multiTenant/adminWeb/pages/providers.vue"
+    "apps/web/src/components/mobileConnect.vue"
   ],
   "在对方“设备互联”中展开“手动连接信息”，查看地址和配对码。": [
     "apps/web/src/components/mobileConnect.vue"
@@ -4389,7 +4329,6 @@
     "apps/web/src/components/settings/panels/languageModel/addCustomProviderDialog.vue",
     "apps/web/src/components/settings/panels/mediaModel/index.vue",
     "apps/web/src/components/settings/panels/mediaModel/addCustomProviderDialog.vue",
-    "packages/multiTenant/adminWeb/pages/providers.vue",
     "packages/providerWeb/providerEditor.vue"
   ],
   "配置格式错误": [
@@ -4605,10 +4544,6 @@
   "重新加载": [
     "apps/web/src/components/settings/panels/personalization/index.vue",
     "apps/web/src/components/settings/panels/deviceLink/index.vue",
-    "packages/multiTenant/adminWeb/pages/models.vue",
-    "packages/multiTenant/adminWeb/pages/providers.vue",
-    "packages/multiTenant/adminWeb/pages/prices.vue",
-    "packages/multiTenant/adminWeb/pages/sourceMapping.vue",
     "packages/providerWeb/providerEditor.vue"
   ],
   "保存 Code2Verse Studio 说明": [
@@ -5213,9 +5148,7 @@
     "apps/web/src/components/settings/panels/mediaModel/addCustomProviderDialog.vue"
   ],
   "启用": [
-    "apps/web/src/components/settings/panels/mediaModel/providerCostFields.vue",
-    "packages/multiTenant/adminWeb/pages/models.vue",
-    "packages/multiTenant/adminWeb/pages/users.vue"
+    "apps/web/src/components/settings/panels/mediaModel/providerCostFields.vue"
   ],
   "生成费用提醒": [
     "apps/web/src/components/settings/panels/mediaModel/providerCostFields.vue"
@@ -5678,8 +5611,7 @@
     "apps/web/src/components/settings/panels/deviceLink/index.vue"
   ],
   "连接地址": [
-    "apps/web/src/components/settings/panels/deviceLink/index.vue",
-    "packages/multiTenant/adminWeb/pages/configuration.vue"
+    "apps/web/src/components/settings/panels/deviceLink/index.vue"
   ],
   "复制地址": [
     "apps/web/src/components/settings/panels/deviceLink/index.vue"
@@ -5923,15 +5855,11 @@
   ],
   "已启用": [
     "apps/web/src/components/settings/panels/pluginMarket/mcpServers.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue",
-    "packages/multiTenant/adminWeb/pages/models.vue",
-    "packages/multiTenant/adminWeb/pages/users.vue"
+    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
   ],
   "已禁用": [
     "apps/web/src/components/settings/panels/pluginMarket/mcpServers.vue",
-    "apps/web/src/components/settings/panels/pluginMarket/index.vue",
-    "packages/multiTenant/adminWeb/pages/models.vue",
-    "packages/multiTenant/adminWeb/pages/users.vue"
+    "apps/web/src/components/settings/panels/pluginMarket/index.vue"
   ],
   "启用 {0}": [
     "apps/web/src/components/settings/panels/pluginMarket/mcpServers.vue",
@@ -6310,9 +6238,7 @@
     "apps/web/src/components/settings/panels/pluginMarket/agentEditorDialog.vue"
   ],
   "说明": [
-    "apps/web/src/components/settings/panels/pluginMarket/agentEditorDialog.vue",
-    "packages/multiTenant/adminWeb/pages/users.vue",
-    "packages/multiTenant/userWeb/account.vue"
+    "apps/web/src/components/settings/panels/pluginMarket/agentEditorDialog.vue"
   ],
   "保存当前文件": [
     "apps/web/src/components/settings/panels/pluginMarket/agentEditorDialog.vue"
@@ -6718,81 +6644,6 @@
   "打开开发者工具失败，请重试。": [
     "apps/web/src/components/settings/panels/developer/index.vue"
   ],
-  "开启多租户": [
-    "apps/web/src/components/settings/panels/multiTenant/index.vue",
-    "packages/multiTenant/adminWeb/pages/configuration.vue"
-  ],
-  "已开启": [
-    "apps/web/src/components/settings/panels/multiTenant/index.vue",
-    "apps/web/src/components/settings/panels/mcp/index.vue",
-    "packages/multiTenant/adminWeb/pages/overview.vue",
-    "packages/multiTenant/adminWeb/index.vue"
-  ],
-  "未开启": [
-    "apps/web/src/components/settings/panels/multiTenant/index.vue",
-    "packages/multiTenant/adminWeb/pages/overview.vue",
-    "packages/multiTenant/adminWeb/index.vue"
-  ],
-  "进入超管后台": [
-    "apps/web/src/components/settings/panels/multiTenant/index.vue"
-  ],
-  "超级管理员": [
-    "apps/web/src/components/settings/panels/multiTenant/index.vue",
-    "packages/multiTenant/adminWeb/index.vue"
-  ],
-  "超级管理员账号": [
-    "apps/web/src/components/settings/panels/multiTenant/index.vue",
-    "packages/multiTenant/adminWeb/index.vue"
-  ],
-  "超级管理员密码": [
-    "apps/web/src/components/settings/panels/multiTenant/index.vue",
-    "packages/multiTenant/adminWeb/index.vue"
-  ],
-  "确认密码": [
-    "apps/web/src/components/settings/panels/multiTenant/index.vue",
-    "packages/multiTenant/adminWeb/pages/users.vue",
-    "packages/multiTenant/userWeb/index.vue"
-  ],
-  "请在服务端本机设置超级管理员账号和密码": [
-    "apps/web/src/components/settings/panels/multiTenant/index.vue"
-  ],
-  "重新读取": [
-    "apps/web/src/components/settings/panels/multiTenant/index.vue"
-  ],
-  "验证超级管理员": [
-    "apps/web/src/components/settings/panels/multiTenant/index.vue"
-  ],
-  "读取多租户状态失败": [
-    "apps/web/src/components/settings/panels/multiTenant/index.vue",
-    "packages/multiTenant/adminWeb/index.vue"
-  ],
-  "账号长度应为 1 到 64 个字符": [
-    "apps/web/src/components/settings/panels/multiTenant/index.vue",
-    "packages/multiTenant/adminWeb/pages/users.vue",
-    "packages/multiTenant/adminWeb/index.vue",
-    "packages/multiTenant/userWeb/index.vue"
-  ],
-  "账号不能包含空白或控制字符": [
-    "apps/web/src/components/settings/panels/multiTenant/index.vue",
-    "packages/multiTenant/adminWeb/pages/users.vue",
-    "packages/multiTenant/adminWeb/index.vue",
-    "packages/multiTenant/userWeb/index.vue"
-  ],
-  "密码长度应为 8 到 128 个字符": [
-    "apps/web/src/components/settings/panels/multiTenant/index.vue",
-    "packages/multiTenant/adminWeb/pages/users.vue",
-    "packages/multiTenant/adminWeb/index.vue",
-    "packages/multiTenant/userWeb/index.vue"
-  ],
-  "两次输入的密码不一致": [
-    "apps/web/src/components/settings/panels/multiTenant/index.vue",
-    "packages/multiTenant/adminWeb/pages/users.vue",
-    "packages/multiTenant/userWeb/index.vue"
-  ],
-  "保存多租户设置失败": [
-    "apps/web/src/components/settings/panels/multiTenant/index.vue",
-    "packages/multiTenant/adminWeb/index.vue"
-  ],
   "开启 MCP": [
     "apps/web/src/components/settings/panels/mcp/index.vue"
   ],
@@ -6800,6 +6651,9 @@
     "apps/web/src/components/settings/panels/mcp/index.vue"
   ],
   "连接状态": [
+    "apps/web/src/components/settings/panels/mcp/index.vue"
+  ],
+  "已开启": [
     "apps/web/src/components/settings/panels/mcp/index.vue"
   ],
   "已关闭": [
@@ -6878,8 +6732,7 @@
     "apps/web/src/components/settings/index.vue"
   ],
   "插件管理": [
-    "apps/web/src/components/settings/index.vue",
-    "packages/multiTenant/adminWeb/pages/sourceMapping.vue"
+    "apps/web/src/components/settings/index.vue"
   ],
   "扩展": [
     "apps/web/src/components/settings/index.vue"
@@ -7380,21 +7233,10 @@
   "模型上下文不能超过 8 MB": [
     "apps/server/src/routes/ai/generate.ts"
   ],
-  "模型请求失败，请稍后重试": [
-    "apps/server/src/routes/ai/generate.ts",
-    "apps/server/src/utils/ai/index.ts",
-    "apps/server/src/agent/runtime/requests.ts"
-  ],
-  "模型账务处理失败，请联系管理员": [
-    "apps/server/src/routes/ai/generate.ts",
-    "apps/server/src/agent/runtime/requests.ts",
-    "packages/multiTenant/gateway/index.ts"
-  ],
   "模型请求失败": [
     "apps/server/src/routes/ai/generate.ts",
     "apps/server/src/utils/singleAgent/index.ts",
-    "apps/server/src/agent/runtime/index.ts",
-    "packages/multiTenant/gateway/index.ts"
+    "apps/server/src/agent/runtime/index.ts"
   ],
   "请在桌面端或服务器本机安装节点": [
     "apps/server/src/routes/nodes/install.ts"
@@ -7687,23 +7529,10 @@
   "插件服务尚未初始化": [
     "apps/server/src/utils/pluginServer/index.ts"
   ],
-  "请先登录 Code2Verse Studio": [
-    "apps/server/src/utils/pluginServer/index.ts",
-    "apps/server/src/utils/media/tasks.ts",
-    "apps/server/src/utils/workspace/index.ts",
-    "apps/server/src/utils/multiTenant/management.ts",
-    "apps/server/src/utils/multiTenant/runtime.ts",
-    "apps/server/src/agent/runtime/model.ts",
-    "apps/server/src/agent/tools/index.ts",
-    "packages/multiTenant/gateway/index.ts"
-  ],
   "插件服务连接数量超过限制": [
     "apps/server/src/utils/pluginServer/index.ts"
   ],
   "插件服务连接已关闭": [
-    "apps/server/src/utils/pluginServer/index.ts"
-  ],
-  "运行模式已变化，请重新连接插件服务": [
     "apps/server/src/utils/pluginServer/index.ts"
   ],
   "设备未配对或授权已撤销": [
@@ -7748,10 +7577,6 @@
   ],
   "当前运行环境不支持共享后端": [
     "apps/server/src/utils/mobileLink/index.ts"
-  ],
-  "请通过端口 10888 访问创作功能": [
-    "apps/server/src/utils/mobileLink/index.ts",
-    "apps/server/src/utils/multiTenant/runtime.ts"
   ],
   "共享连接不能访问本机管理接口": [
     "apps/server/src/utils/mobileLink/index.ts"
@@ -7864,14 +7689,6 @@
   "参考媒体已变化，请重试估价": [
     "apps/server/src/utils/media/priceReference.ts"
   ],
-  "多租户媒体生成必须通过持久任务提交": [
-    "apps/server/src/utils/media/generation.ts"
-  ],
-  "多租户模型路由尚未开启": [
-    "apps/server/src/utils/media/generation.ts",
-    "apps/server/src/utils/media/tasks.ts",
-    "packages/multiTenant/gateway/index.ts"
-  ],
   "参考媒体须为不超过 100 MB 的文件": [
     "apps/server/src/utils/media/generation.ts"
   ],
@@ -7917,9 +7734,6 @@
   "读取参考媒体信息超时，请稍后重试": [
     "apps/server/src/utils/media/generation.ts"
   ],
-  "平台售价，按实际用量结算": [
-    "apps/server/src/utils/media/generation.ts"
-  ],
   "请输入生成提示词": [
     "apps/server/src/utils/media/generation.ts"
   ],
@@ -7927,8 +7741,7 @@
     "apps/server/src/utils/media/generation.ts"
   ],
   "任务结果文件已被修改，不能覆盖": [
-    "apps/server/src/utils/media/generation.ts",
-    "apps/server/src/utils/media/tasks.ts"
+    "apps/server/src/utils/media/generation.ts"
   ],
   "该任务没有可恢复的供应商凭据，不能重新提交生成": [
     "apps/server/src/utils/media/generation.ts"
@@ -8062,8 +7875,7 @@
     "apps/server/src/utils/media/provider.ts"
   ],
   "文本供应商配置无效": [
-    "apps/server/src/utils/media/provider.ts",
-    "apps/server/src/utils/multiTenant/providerAdapters.ts"
+    "apps/server/src/utils/media/provider.ts"
   ],
   "供应商目录不能是符号链接或文件": [
     "apps/server/src/utils/media/provider.ts",
@@ -8147,9 +7959,6 @@
   "任务媒体引用无效": [
     "apps/server/src/utils/media/tasks.ts"
   ],
-  "只能访问当前账号的媒体任务": [
-    "apps/server/src/utils/media/tasks.ts"
-  ],
   "任务数据目录不能是文件或符号链接": [
     "apps/server/src/utils/media/tasks.ts"
   ],
@@ -8186,16 +7995,10 @@
   "任务不属于当前工作区": [
     "apps/server/src/utils/media/tasks.ts"
   ],
-  "媒体任务扣费记录无效": [
-    "apps/server/src/utils/media/tasks.ts"
-  ],
   "生成已停止": [
     "apps/server/src/utils/media/tasks.ts"
   ],
   "保存媒体任务失败": [
-    "apps/server/src/utils/media/tasks.ts"
-  ],
-  "媒体任务扣费状态已变更，不能重新提交": [
     "apps/server/src/utils/media/tasks.ts"
   ],
   "生成任务过多，请稍后重试": [
@@ -8350,9 +8153,6 @@
   ],
   "下载重定向无效": [
     "apps/server/src/utils/workspace/download.ts"
-  ],
-  "账号工作区身份无效": [
-    "apps/server/src/utils/workspace/index.ts"
   ],
   "工作区目录必须是普通目录": [
     "apps/server/src/utils/workspace/index.ts"
@@ -9144,12 +8944,6 @@
   "模型列表返回了重复的分页游标，已停止获取后续模型。": [
     "apps/server/src/utils/ai/models.ts"
   ],
-  "模型用量事件超过读取限制": [
-    "apps/server/src/utils/ai/billingUsage.ts"
-  ],
-  "模型用量响应超过读取限制": [
-    "apps/server/src/utils/ai/billingUsage.ts"
-  ],
   "请求头名称无效": [
     "apps/server/src/utils/ai/provider.ts"
   ],
@@ -9427,82 +9221,6 @@
   ],
   "供应商文件已被移动或删除，请重新选择": [
     "apps/server/src/utils/desktop/index.ts"
-  ],
-  "多租户模式下只能使用已发布的平台模型": [
-    "apps/server/src/utils/multiTenant/gateway.ts"
-  ],
-  "多租户尚未开启": [
-    "apps/server/src/utils/multiTenant/index.ts",
-    "apps/server/src/utils/multiTenant/runtime.ts"
-  ],
-  "只允许 Code2Verse Studio 页面访问账号接口": [
-    "apps/server/src/utils/multiTenant/index.ts"
-  ],
-  "创作入口不能访问主机管理接口": [
-    "apps/server/src/utils/multiTenant/index.ts",
-    "apps/server/src/utils/multiTenant/runtime.ts"
-  ],
-  "多租户数据源访问失败，请检查配置与数据库状态": [
-    "apps/server/src/utils/multiTenant/index.ts"
-  ],
-  "主机身份凭据无效": [
-    "apps/server/src/utils/multiTenant/index.ts"
-  ],
-  "主机身份验证失败": [
-    "apps/server/src/utils/multiTenant/index.ts"
-  ],
-  "请在宿主本机页面首次设置超级管理员账号和密码": [
-    "apps/server/src/utils/multiTenant/index.ts"
-  ],
-  "供应商源码不能为空": [
-    "apps/server/src/utils/multiTenant/providerAdapters.ts"
-  ],
-  "供应商 ID 与代码不一致": [
-    "apps/server/src/utils/multiTenant/providerAdapters.ts"
-  ],
-  "次": [
-    "apps/server/src/utils/multiTenant/modelAdapters.ts"
-  ],
-  "秒": [
-    "apps/server/src/utils/multiTenant/modelAdapters.ts"
-  ],
-  "平台云端模型同步未启用": [
-    "apps/server/src/utils/multiTenant/modelAdapters.ts"
-  ],
-  "Responses 模型的输出上限不能低于 16 Token": [
-    "apps/server/src/utils/multiTenant/modelAdapters.ts"
-  ],
-  "平台模型上游配置无效": [
-    "apps/server/src/utils/multiTenant/modelAdapters.ts"
-  ],
-  "平台模型上游不存在": [
-    "apps/server/src/utils/multiTenant/modelAdapters.ts"
-  ],
-  "媒体任务路由快照无效": [
-    "apps/server/src/utils/multiTenant/modelAdapters.ts",
-    "packages/multiTenant/gateway/index.ts"
-  ],
-  "模型参数不在平台允许的范围内": [
-    "apps/server/src/utils/multiTenant/modelAdapters.ts"
-  ],
-  "平台模型能力配置无效": [
-    "apps/server/src/utils/multiTenant/modelAdapters.ts",
-    "packages/multiTenant/gateway/index.ts"
-  ],
-  "请求路径无效": [
-    "apps/server/src/utils/multiTenant/runtime.ts"
-  ],
-  "多租户服务尚未初始化": [
-    "apps/server/src/utils/multiTenant/runtime.ts"
-  ],
-  "无法监听多租户端口 10888，请检查端口占用": [
-    "apps/server/src/utils/multiTenant/runtime.ts"
-  ],
-  "多租户服务尚未启动": [
-    "apps/server/src/utils/multiTenant/runtime.ts"
-  ],
-  "当前账号尚未开放此功能": [
-    "apps/server/src/utils/multiTenant/runtime.ts"
   ],
   "DXT 启动命令不能为空": [
     "apps/server/src/utils/mcp/dxt.ts"
@@ -9931,9 +9649,6 @@
     "apps/server/src/agent/runtime/subAgent.ts"
   ],
   "图片请求预算必须为正安全整数": [
-    "apps/server/src/agent/runtime/requests.ts"
-  ],
-  "模型路由与当前运行时不匹配": [
     "apps/server/src/agent/runtime/requests.ts"
   ],
   "历史图片附件记录无效": [
@@ -10736,778 +10451,13 @@
   "FFmpeg 不能操作悬空符号链接": [
     "packages/ffmpeg/src/runtime.ts"
   ],
-  "计费金额无效": [
-    "packages/multiTenant/billing/index.ts"
-  ],
-  "计费金额超出可处理范围": [
-    "packages/multiTenant/billing/index.ts"
-  ],
-  "计费记录无效，请联系管理员": [
-    "packages/multiTenant/billing/index.ts"
-  ],
-  "余额记录无效，请联系管理员": [
-    "packages/multiTenant/billing/index.ts"
-  ],
-  "计费记录尚未结算": [
-    "packages/multiTenant/billing/index.ts"
-  ],
-  "计费数据源尚未初始化，请联系管理员": [
-    "packages/multiTenant/billing/index.ts"
-  ],
-  "请先设置超级管理员账号": [
-    "packages/multiTenant/billing/index.ts",
-    "packages/multiTenant/models/index.ts",
-    "packages/multiTenant/sourceMapping/index.ts",
-    "packages/multiTenant/auth/index.ts"
-  ],
-  "计费记录归属不一致，请联系管理员": [
-    "packages/multiTenant/billing/index.ts",
-    "packages/multiTenant/gateway/index.ts"
-  ],
-  "计费记录不存在": [
-    "packages/multiTenant/billing/index.ts"
-  ],
-  "无权操作此计费记录": [
-    "packages/multiTenant/billing/index.ts"
-  ],
-  "账号不存在": [
-    "packages/multiTenant/billing/index.ts",
-    "packages/multiTenant/auth/index.ts"
-  ],
-  "请求标识已被其他操作使用": [
-    "packages/multiTenant/billing/index.ts"
-  ],
-  "模型路由已停用": [
-    "packages/multiTenant/billing/index.ts"
-  ],
-  "无法确定本次请求的计费用量": [
-    "packages/multiTenant/billing/index.ts"
-  ],
-  "账号已禁用": [
-    "packages/multiTenant/billing/index.ts",
-    "packages/multiTenant/adminWeb/pages/users.vue",
-    "packages/multiTenant/auth/index.ts"
-  ],
-  "余额不足，请联系管理员充值": [
-    "packages/multiTenant/billing/index.ts"
-  ],
-  "计费请求与原预占记录不一致": [
-    "packages/multiTenant/billing/index.ts"
-  ],
-  "请求已处理，请勿重复提交": [
-    "packages/multiTenant/billing/index.ts"
-  ],
-  "无法确定本次请求的实际计费用量": [
-    "packages/multiTenant/billing/index.ts"
-  ],
-  "计费状态发生冲突，请联系管理员": [
-    "packages/multiTenant/billing/index.ts"
-  ],
-  "充值金额必须大于 0": [
-    "packages/multiTenant/billing/config.ts"
-  ],
-  "模型路由": [
-    "packages/multiTenant/adminWeb/pages/models.vue",
-    "packages/multiTenant/adminWeb/index.vue"
-  ],
-  "创作端模型统一经过多租户后端，转发到指定模型。": [
-    "packages/multiTenant/adminWeb/pages/models.vue"
-  ],
-  "新增模型路由": [
-    "packages/multiTenant/adminWeb/pages/models.vue"
-  ],
-  "模型服务配置": [
-    "packages/multiTenant/adminWeb/pages/models.vue"
-  ],
-  "管理供应商": [
-    "packages/multiTenant/adminWeb/pages/models.vue"
-  ],
-  "配置售价与成本": [
-    "packages/multiTenant/adminWeb/pages/models.vue"
-  ],
-  "读取模型路由失败": [
-    "packages/multiTenant/adminWeb/pages/models.vue"
-  ],
-  "暂无模型路由": [
-    "packages/multiTenant/adminWeb/pages/models.vue",
-    "packages/multiTenant/adminWeb/pages/prices.vue"
-  ],
-  "创作端模型": [
-    "packages/multiTenant/adminWeb/pages/models.vue"
-  ],
-  "平台转发目标": [
-    "packages/multiTenant/adminWeb/pages/models.vue"
-  ],
-  "类型": [
-    "packages/multiTenant/adminWeb/pages/models.vue",
-    "packages/multiTenant/adminWeb/pages/prices.vue",
-    "packages/multiTenant/adminWeb/pages/users.vue",
-    "packages/multiTenant/userWeb/account.vue",
-    "packages/providerWeb/providerEditor.vue"
-  ],
-  "状态": [
-    "packages/multiTenant/adminWeb/pages/models.vue",
-    "packages/multiTenant/adminWeb/pages/users.vue",
-    "packages/multiTenant/userWeb/account.vue"
-  ],
-  "禁用": [
-    "packages/multiTenant/adminWeb/pages/models.vue",
-    "packages/multiTenant/adminWeb/pages/users.vue"
-  ],
-  "编辑模型路由": [
-    "packages/multiTenant/adminWeb/pages/models.vue"
-  ],
-  "转发关系": [
-    "packages/multiTenant/adminWeb/pages/models.vue"
-  ],
-  "创作端模型 ID": [
-    "packages/multiTenant/adminWeb/pages/models.vue"
-  ],
-  "多租户后端": [
-    "packages/multiTenant/adminWeb/pages/models.vue"
-  ],
-  "实际请求模型": [
-    "packages/multiTenant/adminWeb/pages/models.vue"
-  ],
-  "创作端显示名称": [
-    "packages/multiTenant/adminWeb/pages/models.vue"
-  ],
-  "模型类型": [
-    "packages/multiTenant/adminWeb/pages/models.vue",
-    "packages/providerWeb/modelEditorDialog.vue"
-  ],
-  "启用路由": [
-    "packages/multiTenant/adminWeb/pages/models.vue"
-  ],
-  "目标来源": [
-    "packages/multiTenant/adminWeb/pages/models.vue"
-  ],
-  "第三方模型": [
-    "packages/multiTenant/adminWeb/pages/models.vue"
-  ],
-  "目标供应商": [
-    "packages/multiTenant/adminWeb/pages/models.vue"
-  ],
-  "当前没有可用的供应商": [
-    "packages/multiTenant/adminWeb/pages/models.vue"
-  ],
-  "当前没有可用模型": [
-    "packages/multiTenant/adminWeb/pages/models.vue"
-  ],
-  "所选模型已不可用，请重新选择。": [
-    "packages/multiTenant/adminWeb/pages/models.vue"
-  ],
-  "当前没有可用模型，请先配置供应商。": [
-    "packages/multiTenant/adminWeb/pages/models.vue"
-  ],
-  "初始价格": [
-    "packages/multiTenant/adminWeb/pages/models.vue"
-  ],
-  "修改转发目标不影响售价与成本。": [
-    "packages/multiTenant/adminWeb/pages/models.vue"
-  ],
-  "读取可用模型失败": [
-    "packages/multiTenant/adminWeb/pages/models.vue"
-  ],
-  "重新加载会放弃当前编辑，是否继续？": [
-    "packages/multiTenant/adminWeb/pages/models.vue",
-    "packages/multiTenant/adminWeb/pages/providers.vue",
-    "packages/multiTenant/adminWeb/pages/prices.vue"
-  ],
-  "请检查创作端模型 ID、显示名称、转发目标和价格格式，价格最多支持 6 位小数。": [
-    "packages/multiTenant/adminWeb/pages/models.vue"
-  ],
-  "模型路由已保存": [
-    "packages/multiTenant/adminWeb/pages/models.vue"
-  ],
-  "保存模型路由失败": [
-    "packages/multiTenant/adminWeb/pages/models.vue"
-  ],
-  "供应商管理": [
-    "packages/multiTenant/adminWeb/pages/providers.vue",
-    "packages/multiTenant/adminWeb/index.vue"
-  ],
-  "配置模型连接与上游能力，再由模型路由发布给创作端。": [
-    "packages/multiTenant/adminWeb/pages/providers.vue"
-  ],
-  "文本供应商": [
-    "packages/multiTenant/adminWeb/pages/providers.vue"
-  ],
-  "媒体供应商": [
-    "packages/multiTenant/adminWeb/pages/providers.vue"
-  ],
-  "暂无供应商": [
-    "packages/multiTenant/adminWeb/pages/providers.vue",
-    "packages/providerWeb/providerEditor.vue"
-  ],
-  "配置来源": [
-    "packages/multiTenant/adminWeb/pages/providers.vue"
-  ],
-  "TypeScript 供应商": [
-    "packages/multiTenant/adminWeb/pages/providers.vue"
-  ],
-  "上游模型": [
-    "packages/multiTenant/adminWeb/pages/providers.vue",
-    "packages/providerWeb/providerEditor.vue"
-  ],
-  "读取供应商配置失败": [
-    "packages/multiTenant/adminWeb/pages/providers.vue",
-    "packages/providerWeb/providerEditor.vue"
-  ],
-  "解析供应商失败": [
-    "packages/multiTenant/adminWeb/pages/providers.vue",
-    "packages/providerWeb/providerEditor.vue"
-  ],
-  "不能修改已有供应商的 ID": [
-    "packages/multiTenant/adminWeb/pages/providers.vue",
-    "packages/providerWeb/providerEditor.vue"
-  ],
-  "供应商配置已变更，请重新加载": [
-    "packages/multiTenant/adminWeb/pages/providers.vue"
-  ],
-  "供应商 ID 不能重复": [
-    "packages/multiTenant/adminWeb/pages/providers.vue",
-    "packages/multiTenant/models/config.ts"
-  ],
-  "供应商配置已保存": [
-    "packages/multiTenant/adminWeb/pages/providers.vue"
-  ],
-  "保存供应商失败": [
-    "packages/multiTenant/adminWeb/pages/providers.vue",
-    "packages/providerWeb/providerEditor.vue"
-  ],
-  "系统配置": [
-    "packages/multiTenant/adminWeb/pages/configuration.vue",
-    "packages/multiTenant/adminWeb/index.vue"
-  ],
-  "管理当前服务的访问方式与创作入口。": [
-    "packages/multiTenant/adminWeb/pages/configuration.vue",
-    "packages/multiTenant/adminWeb/pages/overview.vue"
-  ],
-  "多租户服务": [
-    "packages/multiTenant/adminWeb/pages/configuration.vue",
-    "packages/multiTenant/adminWeb/pages/overview.vue"
-  ],
-  "开启后，用户登录后即可访问创作 Web。": [
-    "packages/multiTenant/adminWeb/pages/configuration.vue",
-    "packages/multiTenant/adminWeb/pages/overview.vue"
-  ],
-  "关闭服务不会删除账号、项目或设置。": [
-    "packages/multiTenant/adminWeb/pages/configuration.vue"
-  ],
-  "允许注册": [
-    "packages/multiTenant/adminWeb/pages/configuration.vue"
-  ],
-  "关闭后，新用户需由管理员创建账号，已有账号仍可登录。": [
-    "packages/multiTenant/adminWeb/pages/configuration.vue"
-  ],
-  "创作入口": [
-    "packages/multiTenant/adminWeb/pages/configuration.vue",
-    "packages/multiTenant/adminWeb/pages/overview.vue"
-  ],
-  "访问端口": [
-    "packages/multiTenant/adminWeb/pages/configuration.vue"
-  ],
-  "价格配置": [
-    "packages/multiTenant/adminWeb/pages/prices.vue",
-    "packages/multiTenant/adminWeb/index.vue"
-  ],
-  "按对外模型配置用户售价与上游成本，路由映射在模型路由中维护。": [
-    "packages/multiTenant/adminWeb/pages/prices.vue"
-  ],
-  "读取模型价格失败": [
-    "packages/multiTenant/adminWeb/pages/prices.vue"
-  ],
-  "对外模型 ID": [
-    "packages/multiTenant/adminWeb/pages/prices.vue"
-  ],
-  "用户售价": [
-    "packages/multiTenant/adminWeb/pages/prices.vue",
-    "packages/multiTenant/adminWeb/pages/components/priceEditor.vue"
-  ],
-  "上游成本": [
-    "packages/multiTenant/adminWeb/pages/prices.vue",
-    "packages/multiTenant/adminWeb/pages/components/priceEditor.vue"
-  ],
-  "未配置": [
-    "packages/multiTenant/adminWeb/pages/prices.vue"
-  ],
-  "编辑价格": [
-    "packages/multiTenant/adminWeb/pages/prices.vue"
-  ],
-  "每百万 Token": [
-    "packages/multiTenant/adminWeb/pages/prices.vue",
-    "packages/multiTenant/adminWeb/pages/components/priceEditor.vue"
-  ],
-  "每秒": [
-    "packages/multiTenant/adminWeb/pages/prices.vue",
-    "packages/multiTenant/adminWeb/pages/components/priceEditor.vue"
-  ],
-  "每次请求": [
-    "packages/multiTenant/adminWeb/pages/prices.vue",
-    "packages/multiTenant/adminWeb/pages/components/priceEditor.vue"
-  ],
-  "缓存读取": [
-    "packages/multiTenant/adminWeb/pages/prices.vue"
-  ],
-  "缓存写入": [
-    "packages/multiTenant/adminWeb/pages/prices.vue"
-  ],
-  "请检查价格格式，价格最多支持 6 位小数。": [
-    "packages/multiTenant/adminWeb/pages/prices.vue"
-  ],
-  "模型价格已保存": [
-    "packages/multiTenant/adminWeb/pages/prices.vue"
-  ],
-  "保存模型价格失败": [
-    "packages/multiTenant/adminWeb/pages/prices.vue"
-  ],
-  "数据源映射": [
-    "packages/multiTenant/adminWeb/pages/sourceMapping.vue",
-    "packages/multiTenant/adminWeb/index.vue"
-  ],
-  "为业务能力选择由多租户后端处理的方式。": [
-    "packages/multiTenant/adminWeb/pages/sourceMapping.vue"
-  ],
-  "本页保存其他业务来源草稿；模型请求使用“模型路由”中的已启用映射。": [
-    "packages/multiTenant/adminWeb/pages/sourceMapping.vue"
-  ],
-  "多租户后端处理": [
-    "packages/multiTenant/adminWeb/pages/sourceMapping.vue"
-  ],
-  "保存草稿": [
-    "packages/multiTenant/adminWeb/pages/sourceMapping.vue"
-  ],
-  "供应商来源": [
-    "packages/multiTenant/adminWeb/pages/sourceMapping.vue"
-  ],
-  "文本与媒体供应商来源。": [
-    "packages/multiTenant/adminWeb/pages/sourceMapping.vue"
-  ],
-  "本地已安装插件与配置。": [
-    "packages/multiTenant/adminWeb/pages/sourceMapping.vue"
-  ],
-  "读取数据源映射失败": [
-    "packages/multiTenant/adminWeb/pages/sourceMapping.vue"
-  ],
-  "重新加载会放弃未保存的映射修改，是否继续？": [
-    "packages/multiTenant/adminWeb/pages/sourceMapping.vue"
-  ],
-  "映射草稿已保存": [
-    "packages/multiTenant/adminWeb/pages/sourceMapping.vue"
-  ],
-  "保存数据源映射失败": [
-    "packages/multiTenant/adminWeb/pages/sourceMapping.vue"
-  ],
-  "用户管理": [
-    "packages/multiTenant/adminWeb/pages/users.vue",
-    "packages/multiTenant/adminWeb/index.vue"
-  ],
-  "查询": [
-    "packages/multiTenant/adminWeb/pages/users.vue"
-  ],
-  "新增账号": [
-    "packages/multiTenant/adminWeb/pages/users.vue"
-  ],
-  "读取用户列表失败": [
-    "packages/multiTenant/adminWeb/pages/users.vue"
-  ],
-  "暂无用户": [
-    "packages/multiTenant/adminWeb/pages/users.vue"
-  ],
-  "创建时间": [
-    "packages/multiTenant/adminWeb/pages/users.vue"
-  ],
-  "最近登录": [
-    "packages/multiTenant/adminWeb/pages/users.vue"
-  ],
-  "重置密码": [
-    "packages/multiTenant/adminWeb/pages/users.vue"
-  ],
-  "重置密码后，该账号需要重新登录。": [
-    "packages/multiTenant/adminWeb/pages/users.vue"
-  ],
-  "密码": [
-    "packages/multiTenant/adminWeb/pages/users.vue",
-    "packages/multiTenant/userWeb/index.vue"
-  ],
-  "账户余额": [
-    "packages/multiTenant/adminWeb/pages/users.vue"
-  ],
-  "已预占": [
-    "packages/multiTenant/adminWeb/pages/users.vue",
-    "packages/multiTenant/userWeb/account.vue"
-  ],
-  "可用余额": [
-    "packages/multiTenant/adminWeb/pages/users.vue",
-    "packages/multiTenant/userWeb/account.vue"
-  ],
-  "增加余额": [
-    "packages/multiTenant/adminWeb/pages/users.vue",
-    "packages/multiTenant/userWeb/account.vue"
-  ],
-  "币种": [
-    "packages/multiTenant/adminWeb/pages/users.vue",
-    "packages/multiTenant/adminWeb/pages/components/priceEditor.vue"
-  ],
-  "金额": [
-    "packages/multiTenant/adminWeb/pages/users.vue",
-    "packages/multiTenant/adminWeb/pages/components/priceEditor.vue",
-    "packages/multiTenant/userWeb/account.vue"
-  ],
-  "备注": [
-    "packages/multiTenant/adminWeb/pages/users.vue"
-  ],
-  "最近 20 笔账目": [
-    "packages/multiTenant/adminWeb/pages/users.vue"
-  ],
-  "暂无账目": [
-    "packages/multiTenant/adminWeb/pages/users.vue",
-    "packages/multiTenant/userWeb/account.vue"
-  ],
-  "时间": [
-    "packages/multiTenant/adminWeb/pages/users.vue",
-    "packages/multiTenant/userWeb/account.vue"
-  ],
-  "模型扣费": [
-    "packages/multiTenant/adminWeb/pages/users.vue"
-  ],
-  "释放预占": [
-    "packages/multiTenant/adminWeb/pages/users.vue"
-  ],
-  "重试增加余额": [
-    "packages/multiTenant/adminWeb/pages/users.vue"
-  ],
-  "未记录": [
-    "packages/multiTenant/adminWeb/pages/users.vue",
-    "packages/multiTenant/userWeb/account.vue"
-  ],
-  "待结算": [
-    "packages/multiTenant/adminWeb/pages/users.vue",
-    "packages/multiTenant/userWeb/account.vue"
-  ],
-  "已结算": [
-    "packages/multiTenant/adminWeb/pages/users.vue",
-    "packages/multiTenant/userWeb/account.vue"
-  ],
-  "已释放": [
-    "packages/multiTenant/adminWeb/pages/users.vue",
-    "packages/multiTenant/userWeb/account.vue"
-  ],
-  "读取余额失败，请重试": [
-    "packages/multiTenant/adminWeb/pages/users.vue",
-    "packages/multiTenant/userWeb/account.vue"
-  ],
-  "金额须大于 0，最多 6 位小数且不超过 1000000000": [
-    "packages/multiTenant/adminWeb/pages/users.vue"
-  ],
-  "余额已增加": [
-    "packages/multiTenant/adminWeb/pages/users.vue"
-  ],
-  "增加余额失败，请重试": [
-    "packages/multiTenant/adminWeb/pages/users.vue"
-  ],
-  "释放后本次请求不再扣费，仍在进行的上游调用费用由平台承担。": [
-    "packages/multiTenant/adminWeb/pages/users.vue"
-  ],
-  "释放原因": [
-    "packages/multiTenant/adminWeb/pages/users.vue"
-  ],
-  "请输入 1 到 256 个字符的释放原因": [
-    "packages/multiTenant/adminWeb/pages/users.vue"
-  ],
-  "预占已释放": [
-    "packages/multiTenant/adminWeb/pages/users.vue"
-  ],
-  "该预占已结束，请查看最新账目": [
-    "packages/multiTenant/adminWeb/pages/users.vue"
-  ],
-  "释放预占失败，请重试": [
-    "packages/multiTenant/adminWeb/pages/users.vue"
-  ],
-  "密码已重置": [
-    "packages/multiTenant/adminWeb/pages/users.vue"
-  ],
-  "账号已创建": [
-    "packages/multiTenant/adminWeb/pages/users.vue"
-  ],
-  "账号操作失败，请重试": [
-    "packages/multiTenant/adminWeb/pages/users.vue",
-    "packages/multiTenant/userWeb/index.vue"
-  ],
-  "确定禁用账号“{0}”？": [
-    "packages/multiTenant/adminWeb/pages/users.vue"
-  ],
-  "确定启用账号“{0}”？": [
-    "packages/multiTenant/adminWeb/pages/users.vue"
-  ],
-  "账号已启用": [
-    "packages/multiTenant/adminWeb/pages/users.vue"
-  ],
-  "总览": [
-    "packages/multiTenant/adminWeb/pages/overview.vue",
-    "packages/multiTenant/adminWeb/index.vue"
-  ],
-  "前往配置": [
-    "packages/multiTenant/adminWeb/pages/overview.vue"
-  ],
-  "通过此地址登录或注册 Code2Verse Studio。": [
-    "packages/multiTenant/adminWeb/pages/overview.vue"
-  ],
-  "账号与数据": [
-    "packages/multiTenant/adminWeb/pages/overview.vue"
-  ],
-  "登录与注册": [
-    "packages/multiTenant/adminWeb/pages/overview.vue"
-  ],
-  "用户可注册独立账号，登录后进入创作 Web。": [
-    "packages/multiTenant/adminWeb/pages/overview.vue"
-  ],
-  "项目与设置": [
-    "packages/multiTenant/adminWeb/pages/overview.vue"
-  ],
-  "普通账号的项目与设置彼此独立，超级管理员可访问原有项目。": [
-    "packages/multiTenant/adminWeb/pages/overview.vue"
-  ],
-  "计价方式": [
-    "packages/multiTenant/adminWeb/pages/components/priceEditor.vue"
-  ],
-  "记录上游成本": [
-    "packages/multiTenant/adminWeb/pages/components/priceEditor.vue"
-  ],
-  "输入价格（每百万 Token）": [
-    "packages/multiTenant/adminWeb/pages/components/priceEditor.vue"
-  ],
-  "输出价格（每百万 Token）": [
-    "packages/multiTenant/adminWeb/pages/components/priceEditor.vue"
-  ],
-  "缓存读取价格（每百万 Token）": [
-    "packages/multiTenant/adminWeb/pages/components/priceEditor.vue"
-  ],
-  "缓存写入价格（每百万 Token）": [
-    "packages/multiTenant/adminWeb/pages/components/priceEditor.vue"
-  ],
-  "超管后台": [
-    "packages/multiTenant/adminWeb/index.vue"
-  ],
-  "登录超级管理员账号，管理多租户服务。": [
-    "packages/multiTenant/adminWeb/index.vue"
-  ],
-  "登录": [
-    "packages/multiTenant/adminWeb/index.vue",
-    "packages/multiTenant/userWeb/index.vue"
-  ],
-  "后台导航": [
-    "packages/multiTenant/adminWeb/index.vue"
-  ],
-  "模型服务": [
-    "packages/multiTenant/adminWeb/index.vue"
-  ],
-  "平台设置": [
-    "packages/multiTenant/adminWeb/index.vue"
-  ],
-  "打开创作 Web": [
-    "packages/multiTenant/adminWeb/index.vue"
-  ],
-  "账号登录已失效，请重新登录": [
-    "packages/multiTenant/adminWeb/index.vue"
-  ],
-  "登录失败": [
-    "packages/multiTenant/adminWeb/index.vue"
-  ],
-  "模型路由配置访问失败": [
-    "packages/multiTenant/gateway/index.ts"
-  ],
-  "请选择已发布的平台模型": [
-    "packages/multiTenant/gateway/index.ts"
-  ],
-  "请先配置平台云端凭据": [
-    "packages/multiTenant/gateway/index.ts"
-  ],
-  "平台云端配置无效": [
-    "packages/multiTenant/gateway/index.ts"
-  ],
-  "供应商配置无效，请检查后重试": [
-    "packages/multiTenant/gateway/index.ts"
-  ],
-  "平台供应商配置读取失败，请联系管理员": [
-    "packages/multiTenant/gateway/index.ts"
-  ],
-  "平台模型不存在或已停用": [
-    "packages/multiTenant/gateway/index.ts"
-  ],
-  "模型路由已被更新，请重新加载后再保存": [
-    "packages/multiTenant/gateway/index.ts",
-    "packages/multiTenant/models/index.ts"
-  ],
-  "启用的模型路由必须绑定可用的上游模型": [
-    "packages/multiTenant/gateway/index.ts"
-  ],
-  "不能移除已有供应商，请保留供应商 ID": [
-    "packages/multiTenant/gateway/index.ts"
-  ],
-  "请求已取消": [
-    "packages/multiTenant/gateway/index.ts"
-  ],
-  "平台云端配置获取失败": [
-    "packages/multiTenant/gateway/index.ts"
-  ],
-  "当前模型暂时无法报价": [
-    "packages/multiTenant/gateway/index.ts"
-  ],
-  "模型加密密钥无效，必须为 32 字节 Base64": [
-    "packages/multiTenant/models/secret.ts"
-  ],
-  "多租户数据目录尚未初始化": [
-    "packages/multiTenant/models/secret.ts"
-  ],
-  "多租户数据目录必须是普通目录": [
-    "packages/multiTenant/models/secret.ts",
-    "packages/multiTenant/db/index.ts"
-  ],
-  "多租户数据源配置文件无效": [
-    "packages/multiTenant/models/secret.ts",
-    "packages/multiTenant/db/index.ts"
-  ],
-  "MySQL 部署必须配置 TOONFLOW_MULTI_TENANT_SECRET": [
-    "packages/multiTenant/models/secret.ts"
-  ],
-  "模型加密密钥文件缺失，请恢复原密钥": [
-    "packages/multiTenant/models/secret.ts"
-  ],
-  "模型加密密钥文件无效": [
-    "packages/multiTenant/models/secret.ts"
-  ],
-  "模型加密密钥文件权限必须为 0600": [
-    "packages/multiTenant/models/secret.ts"
-  ],
-  "模型执行配置不能超过 8 MB": [
-    "packages/multiTenant/models/secret.ts"
-  ],
-  "模型加密配置无效，请检查原始记录与密钥": [
-    "packages/multiTenant/models/secret.ts"
-  ],
-  "模型加密配置无法解密，请检查原始记录与密钥": [
-    "packages/multiTenant/models/secret.ts"
-  ],
-  "模型路由配置无效，请检查数据库记录": [
-    "packages/multiTenant/models/index.ts"
-  ],
-  "不能移除已有模型路由，请改为停用": [
-    "packages/multiTenant/models/index.ts"
-  ],
-  "模型价格不能超过 1000000000": [
-    "packages/multiTenant/models/config.ts"
-  ],
-  "对外模型 ID 须为 1 到 128 个字符，以字母或数字开头，仅支持字母、数字、点、下划线、冒号和短横线": [
-    "packages/multiTenant/models/config.ts"
-  ],
-  "文本模型须按百万 Token 计价，图片与音频须按次计价，视频可按次或按秒计价": [
-    "packages/multiTenant/models/config.ts"
-  ],
-  "模型路由 ID 不能重复": [
-    "packages/multiTenant/models/config.ts"
-  ],
-  "对外模型 ID 不能重复，也不能与其他路由的内部 ID 相同": [
-    "packages/multiTenant/models/config.ts"
-  ],
-  "模型计价参数无效": [
-    "packages/multiTenant/models/pricing.ts"
-  ],
-  "最近账目": [
-    "packages/multiTenant/userWeb/account.vue"
-  ],
-  "模型调用": [
-    "packages/multiTenant/userWeb/account.vue"
-  ],
-  "退出登录失败，请重试": [
-    "packages/multiTenant/userWeb/account.vue"
-  ],
-  "注册": [
-    "packages/multiTenant/userWeb/index.vue"
-  ],
-  "注册账号": [
-    "packages/multiTenant/userWeb/index.vue"
-  ],
-  "返回登录": [
-    "packages/multiTenant/userWeb/index.vue"
-  ],
-  "数据源映射配置无效，请检查数据库记录": [
-    "packages/multiTenant/sourceMapping/index.ts"
-  ],
-  "数据源映射已被更新，请重新加载后再保存": [
-    "packages/multiTenant/sourceMapping/index.ts"
-  ],
-  "账号已存在，请使用其他账号": [
-    "packages/multiTenant/auth/index.ts"
-  ],
-  "当前已关闭注册，请联系管理员创建账号": [
-    "packages/multiTenant/auth/index.ts"
-  ],
-  "多租户数据库尚未初始化": [
-    "packages/multiTenant/auth/index.ts"
-  ],
-  "超级管理员账号已设置，请登录管理后台": [
-    "packages/multiTenant/auth/index.ts"
-  ],
-  "超级管理员账号保存失败": [
-    "packages/multiTenant/auth/index.ts"
-  ],
-  "尝试次数过多，请稍后重试": [
-    "packages/multiTenant/auth/index.ts"
-  ],
-  "超级管理员账号或密码错误": [
-    "packages/multiTenant/auth/index.ts"
-  ],
-  "请先登录多租户管理后台": [
-    "packages/multiTenant/auth/index.ts"
-  ],
-  "管理会话已失效，请重新登录": [
-    "packages/multiTenant/auth/index.ts"
-  ],
-  "账号状态已变更，请重新登录": [
-    "packages/multiTenant/auth/index.ts"
-  ],
-  "账号或密码错误": [
-    "packages/multiTenant/auth/index.ts"
-  ],
-  "设置内容过大": [
-    "packages/multiTenant/auth/index.ts"
-  ],
-  "钱包数据表尚未初始化或存储引擎不支持事务": [
-    "packages/multiTenant/db/mysql.ts"
-  ],
-  "余额不足": [
-    "packages/multiTenant/db/mysql.ts"
-  ],
-  "多租户数据源配置无效，请检查配置文件": [
-    "packages/multiTenant/db/index.ts"
-  ],
-  "SQLite 数据库必须位于多租户数据目录内": [
-    "packages/multiTenant/db/index.ts"
-  ],
-  "SQLite 数据库必须是普通文件": [
-    "packages/multiTenant/db/index.ts"
-  ],
-  "账单数量必须为 1 到 100": [
-    "packages/multiTenant/db/sqlite.ts"
-  ],
-  "钱包金额必须是安全范围内的非负整数": [
-    "packages/multiTenant/db/billing.ts"
-  ],
-  "钱包账本状态不一致，请联系管理员": [
-    "packages/multiTenant/db/billing.ts"
-  ],
-  "钱包余额超过安全范围": [
-    "packages/multiTenant/db/billing.ts"
-  ],
-  "结算金额不能超过预占金额": [
-    "packages/multiTenant/db/billing.ts"
-  ],
   "配置方式": [
     "packages/providerWeb/providerEditor.vue"
   ],
   "内置供应商": [
+    "packages/providerWeb/providerEditor.vue"
+  ],
+  "暂无供应商": [
     "packages/providerWeb/providerEditor.vue"
   ],
   "复用现有 TypeScript 供应商格式，解析后配置连接与上游模型。": [
@@ -11525,9 +10475,15 @@
   "接口协议": [
     "packages/providerWeb/providerEditor.vue"
   ],
+  "上游模型": [
+    "packages/providerWeb/providerEditor.vue"
+  ],
   "添加模型": [
     "packages/providerWeb/providerEditor.vue",
     "packages/providerWeb/modelEditorDialog.vue"
+  ],
+  "类型": [
+    "packages/providerWeb/providerEditor.vue"
   ],
   "最大输出 Token": [
     "packages/providerWeb/providerEditor.vue"
@@ -11538,10 +10494,19 @@
   "内置预设": [
     "packages/providerWeb/providerEditor.vue"
   ],
+  "读取供应商配置失败": [
+    "packages/providerWeb/providerEditor.vue"
+  ],
   "请选择不超过 2 MB 的 TypeScript 供应商文件": [
     "packages/providerWeb/providerEditor.vue"
   ],
   "请求头必须是 JSON 对象": [
+    "packages/providerWeb/providerEditor.vue"
+  ],
+  "不能修改已有供应商的 ID": [
+    "packages/providerWeb/providerEditor.vue"
+  ],
+  "解析供应商失败": [
     "packages/providerWeb/providerEditor.vue"
   ],
   "请填写显示名称和模型 ID": [
@@ -11560,6 +10525,12 @@
   ],
   "请填写接口地址": [
     "packages/providerWeb/providerEditor.vue"
+  ],
+  "保存供应商失败": [
+    "packages/providerWeb/providerEditor.vue"
+  ],
+  "模型类型": [
+    "packages/providerWeb/modelEditorDialog.vue"
   ],
   "文本（旧配置）": [
     "packages/providerWeb/modelEditorDialog.vue"

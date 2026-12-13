@@ -163,7 +163,6 @@ declare module 'vue' {
     MobileConnect: typeof import('./../components/mobileConnect.vue')['default']
     ModelInstallProgress: typeof import('./../components/settings/panels/pluginMarket/modelInstallProgress.vue')['default']
     ModelPopover: typeof import('./../components/modelPopover.vue')['default']
-    MultiTenant: typeof import('./../components/settings/panels/multiTenant/index.vue')['default']
     NodeMenuSettings: typeof import('./../components/settings/panels/general/nodeMenuSettings.vue')['default']
     NodeToolsDialog: typeof import('./../components/agent/nodeToolsDialog.vue')['default']
     Personalization: typeof import('./../components/settings/panels/personalization/index.vue')['default']

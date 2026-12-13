@@ -1,22 +1,16 @@
 <template>
   <div class="homeAccount" :class="{ collapsed }">
-    <el-dropdown class="accountDropdown" trigger="click" placement="top-start" popperClass="homeAccountMenu" @command="handleCommand" @visibleChange="(opened: boolean) => { if (opened) refreshBalance(); }">
-      <button class="accountTrigger" type="button" :aria-label="loggedIn ? '账号' : '更多'" :title="loggedIn ? accountName : '更多'" aria-haspopup="menu">
-        <span v-if="loggedIn" class="accountInfo">
-          <span class="accountName">{{ accountName }}</span>
-          <span v-if="showBalance" class="accountBalance" :title="balanceError || balanceText"><span>余额</span><span>{{ balanceText || '—' }}</span></span>
-        </span>
-        <icon-dots v-else class="moreIcon" :size="18" aria-hidden="true" />
-        <span v-if="!loggedIn" class="moreLabel">更多</span>
-        <icon-chevron-up v-if="loggedIn" class="accountChevron" :size="14" aria-hidden="true" />
+    <el-dropdown class="accountDropdown" trigger="click" placement="top-start" popperClass="homeAccountMenu" @command="handleCommand">
+      <button class="accountTrigger" type="button" aria-label="更多" title="更多" aria-haspopup="menu">
+        <icon-dots class="moreIcon" :size="18" aria-hidden="true" />
+        <span class="moreLabel">更多</span>
       </button>
       <template #dropdown>
         <el-dropdown-menu>
           <el-dropdown-item class="accountMenuItem" :icon="IconSettings" command="settings">设置</el-dropdown-item>
-          <el-dropdown-item v-if="!publicWeb" class="accountMenuItem" :class="{ connected: deviceHubEnabled || mobileConnection.online === true }" command="deviceLink" :icon="deviceHubEnabled || mobileConnection.mode === 'remote' ? IconDeviceDesktop : IconQrcode">
+          <el-dropdown-item class="accountMenuItem" :class="{ connected: deviceHubEnabled || mobileConnection.online === true }" command="deviceLink" :icon="deviceHubEnabled || mobileConnection.mode === 'remote' ? IconDeviceDesktop : IconQrcode">
             <span>{{ mobileConnectionLabel }}</span>
           </el-dropdown-item>
-          <el-dropdown-item v-if="loggedIn" class="accountMenuItem" :icon="IconLogout" command="logout" :disabled="loggingOut">退出登录</el-dropdown-item>
         </el-dropdown-menu>
       </template>
     </el-dropdown>
@@ -24,66 +18,16 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from "vue";
-import { ElMessage } from "element-plus";
-import { IconDeviceDesktop, IconLogout, IconQrcode, IconSettings } from "@tabler/icons-vue";
-import { translate } from "@toonflow/i18n/vue";
-import http from "@/lib/http";
-import { currentUser, publicWeb } from "@/stores/multiTenant";
+import { IconDeviceDesktop, IconQrcode, IconSettings } from "@tabler/icons-vue";
 import { deviceHubEnabled, mobileConnection, mobileConnectionLabel } from "@/lib/mobile";
 
 defineProps<{ collapsed: boolean }>();
 const emit = defineEmits<{ openSettings: []; openDeviceLink: [] }>();
-const loggedIn = computed(() => publicWeb.value && !!currentUser.value);
-const accountName = computed(() => currentUser.value?.userName ?? "");
-const showBalance = computed(() => loggedIn.value && currentUser.value?.role === "user");
-const balanceText = ref("");
-const balanceError = ref("");
-const loggingOut = ref(false);
-let controller: AbortController | undefined;
 
-async function refreshBalance() {
-  controller?.abort();
-  if (!showBalance.value || document.hidden) return;
-  const request = new AbortController();
-  controller = request;
-  balanceError.value = "";
-  try {
-    const result = await http<{ wallets: { currency: "CNY" | "USD"; balance: string }[] }>({ method: "GET", url: "/api/multiTenant/user/balance", signal: request.signal });
-    if (!request.signal.aborted) balanceText.value = result.wallets.map(wallet => `${wallet.balance} ${wallet.currency}`).join(" / ");
-  } catch (error) {
-    if (!request.signal.aborted) balanceError.value = error instanceof Error ? error.message : translate("加载余额失败，请刷新重试");
-  }
-}
-
-async function handleCommand(command: string) {
+function handleCommand(command: string) {
   if (command === "settings") emit("openSettings");
   if (command === "deviceLink") emit("openDeviceLink");
-  if (command !== "logout" || loggingOut.value) return;
-  loggingOut.value = true;
-  try {
-    await http({ method: "POST", url: "/api/multiTenant/user/logout" });
-    window.location.reload();
-  } catch (error) {
-    ElMessage.error(error instanceof Error ? error.message : translate("退出登录失败"));
-  } finally {
-    loggingOut.value = false;
-  }
 }
-
-watch([publicWeb, currentUser], () => {
-  controller?.abort();
-  balanceText.value = "";
-  balanceError.value = "";
-  void refreshBalance();
-}, { immediate: true, flush: "sync" });
-window.addEventListener("focus", refreshBalance);
-document.addEventListener("visibilitychange", refreshBalance);
-onBeforeUnmount(() => {
-  controller?.abort();
-  window.removeEventListener("focus", refreshBalance);
-  document.removeEventListener("visibilitychange", refreshBalance);
-});
 </script>
 
 <style lang="scss" scoped>

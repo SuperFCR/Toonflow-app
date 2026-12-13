@@ -25,7 +25,7 @@
           <el-select :modelValue="selectedModelChoice ? selectedModel : ''" filterable :disabled="disabled" :teleported="false" placeholder="选择模型" aria-label="选择模型" noDataText="还没有配置模型，请到设置里添加" @update:modelValue="selectedModel = $event" @change="reasoningEffort = ''">
             <template #prefix><modelIcon v-if="selectedModelChoice" :model="selectedModelChoice.modelId" :size="18" /></template>
             <template #label="{ label }"><modelLabel :label="label" :providerId="selectedModelChoice?.providerId" /></template>
-            <template v-if="!modelChoices.length && !multiTenantEnabled && openSettingsPanel" #empty>
+            <template v-if="!modelChoices.length && openSettingsPanel" #empty>
               <div class="emptyModelNotice">
                 <p>还没有配置模型，请到设置里添加。</p>
                 <el-button type="primary" size="small" @click="openModelSettings">打开模型设置</el-button>
@@ -64,7 +64,7 @@ import { modelIcon } from "@toonflow/model-icons";
 import { useNodeModelSelection } from "@toonflow/nodes-scaffold/nodeAi";
 import modelLabel from "@toonflow/node-shared/modelLabel";
 import type { ThinkingLevel } from "@toonflow/server/modelReasoning";
-import { modelChoices, multiTenantEnabled, refreshModelChoices } from "@/stores/settings";
+import { modelChoices, refreshModelChoices } from "@/stores/settings";
 
 const selectedModel = defineModel<string>({ default: "" });
 const reasoningEffort = defineModel<string>("reasoningEffort", { default: "" });

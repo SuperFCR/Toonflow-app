@@ -4,7 +4,7 @@
     <vue-flow v-if="nodes" :id="flowId" :nodes="nodes" :nodeTypes="nodeTypes" :nodesDraggable="false" :nodesConnectable="false" :elementsSelectable="false" :deleteKeyCode="null" />
   </div>
   <!-- 素材库面板不显示，只借用它的“保存到素材库”对话框选导出位置和名称。 -->
-  <assetLibrary v-if="canSaveAssets" ref="assetLibraryRef" />
+  <assetLibrary ref="assetLibraryRef" />
 </template>
 
 <script setup lang="ts">
@@ -16,7 +16,6 @@ import type { NodePersistenceContext, NodeProjectContext } from "@toonflow/nodes
 import { useNodeToolsContext } from "@toonflow/nodes-scaffold/nodeTools";
 import { uploadNodeFile } from "@toonflow/nodes-scaffold/workspaceFiles";
 import useWorkspaceFiles from "@/lib/workspaceFiles";
-import { currentUser } from "@/stores/multiTenant";
 import { useWorkspaceStore } from "@/stores/workspace";
 import { loadNodeComponent } from "@/pages/workspace/panels/canvas/loadNodeComponent";
 import assetLibrary from "@/pages/workspace/panels/canvas/components/assetLibrary.vue";
@@ -38,8 +37,6 @@ const flowId = `trumanMap-${crypto.randomUUID()}`;
 const flow = useVueFlow(flowId);
 const getNodeTools = useNodeToolsContext(flow);
 const workspaceStore = useWorkspaceStore();
-// 子账号没有全局素材库权限，插件据此只保留下载。
-const canSaveAssets = currentUser.value?.role !== "user";
 const assetLibraryRef = shallowRef<InstanceType<typeof assetLibrary>>();
 const nodes = shallowRef<Node[]>();
 const nodeTypes = shallowRef<NodeTypesObject>({});
@@ -88,8 +85,8 @@ provide("nodeProject", {
     if (error) showError(error);
     emit("close");
   },
-  chooseAssetFolder: canSaveAssets ? async (name: string) => assetLibraryRef.value?.chooseFolder(name) : undefined,
-  saveAssets: canSaveAssets ? saveAssets : undefined,
+  chooseAssetFolder: async (name: string) => assetLibraryRef.value?.chooseFolder(name),
+  saveAssets,
 } satisfies NodeProjectContext);
 
 // 素材库建目录不递归：先建不重名的导出文件夹，再逐级建子文件夹；文件只新建不覆盖。

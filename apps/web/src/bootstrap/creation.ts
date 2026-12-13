@@ -1,15 +1,13 @@
-import { createApp, watch, type App } from "vue";
+import { createApp, type App } from "vue";
 import { createPinia } from "pinia";
 import { createPersistedState } from "pinia-plugin-persistedstate";
-import type { UserSession } from "@toonflow/multi-tenant-user-web/types";
 import { actualPlatform } from "@/lib/platform";
 import { pluginServerKey } from "@toonflow/plugin-server/vue";
 import { createPluginServerHost } from "@/lib/pluginServer";
 
-export async function createCreationApp(session: UserSession): Promise<App<Element>> {
-  // ACT: 创作端的模块会注册设备轮询和 MCP 等能力；确认身份后才加载，登录页不接触全局设置。
+export async function createCreationApp(): Promise<App<Element>> {
   const [
-    { default: appRoot }, { default: router }, { loadSettings, settingsStorage, multiTenantEnabled }, { registerLanguage },
+    { default: appRoot }, { default: router }, { loadSettings, settingsStorage }, { registerLanguage },
     { registerDownloads }, { registerDesktopProtocol },
   ] = await Promise.all([
     import("@/App.vue"), import("@/router"), import("@/stores/settings"), import("@/lib/i18n"),
@@ -25,8 +23,7 @@ export async function createCreationApp(session: UserSession): Promise<App<Eleme
   app.use(router);
   await router.isReady();
   app.onUnmount(registerDownloads());
-  if (!session.publicWeb) app.onUnmount(watch(multiTenantEnabled, enabled => { if (enabled) window.location.reload(); }));
-  if (actualPlatform.isLocalDesktop && !session.publicWeb) {
+  if (actualPlatform.isLocalDesktop) {
     app.onUnmount(registerDesktopProtocol());
   }
   return app;

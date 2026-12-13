@@ -113,7 +113,6 @@
         <span class="navItemText">最近</span>
       </button>
       <button
-        v-if="currentUser?.role !== 'user'"
         type="button"
         class="navItem"
         :class="{ active: studioRunStore.centerSection === 'assets' }"
@@ -156,7 +155,6 @@ import {
 import logoUrl from "@toonflow/assets/logo.svg";
 import { formatSpent } from "@toonflow/node-shared/c2dCost";
 import http from "@/lib/http";
-import { currentUser } from "@/stores/multiTenant";
 import { useStudioRunStore, type CenterSectionId, type PastRunEntry } from "@/stores/studioRun";
 import { useWorkspaceStore } from "@/stores/workspace";
 import homeAccount from "@/pages/home/homeAccount.vue";

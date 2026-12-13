@@ -1,8 +1,8 @@
 <template>
-  <main class="hello" :class="{ configuring: !multiTenantEnabled && view !== 'welcome' }">
+  <main class="hello" :class="{ configuring: view !== 'welcome' }">
     <div class="pageLanguage"><languageSelect popover /></div>
     <section class="welcomePanel" aria-labelledby="welcomeTitle">
-      <div v-if="!multiTenantEnabled && view !== 'welcome'" class="providerContent">
+      <div v-if="view !== 'welcome'" class="providerContent">
         <header class="providerHeader">
           <el-button text :icon="IconArrowLeft" :disabled="saving" @click="view = 'welcome'">返回</el-button>
           <h1 id="welcomeTitle">配置模型供应商</h1>
@@ -21,12 +21,11 @@
       <div v-else class="welcomeContent">
         <h1 id="welcomeTitle">欢迎使用 Code2Verse Studio</h1>
         <p class="description">可以先添加自己的模型供应商，也可以直接进入工作台查看项目与运行记录。</p>
-        <el-button v-if="!multiTenantEnabled" class="startButton" type="primary" :disabled="saving" @click="view = 'custom'">
+        <el-button class="startButton" type="primary" :disabled="saving" @click="view = 'custom'">
           <icon-key class="buttonIcon" />
           配置模型供应商
         </el-button>
-        <el-button v-else class="startButton" type="primary" :loading="saving" @click="completeSetup">进入工作台</el-button>
-        <div v-if="!multiTenantEnabled" class="secondaryActions">
+        <div class="secondaryActions">
           <el-button class="secondaryButton" round :loading="saving" @click="completeSetup">稍后配置，直接进入</el-button>
         </div>
       </div>
@@ -52,7 +51,7 @@ import { defineAsyncComponent, ref } from "vue";
 import { useRouter } from "vue-router";
 import { ElMessage } from "element-plus";
 import { IconArrowLeft, IconDevices } from "@tabler/icons-vue";
-import { customProviders, multiTenantEnabled } from "@/stores/settings";
+import { customProviders } from "@/stores/settings";
 import { useHelloStore } from "@/stores/hello";
 import logoSvg from "@toonflow/assets/logo.svg?raw";
 import bg from "./bg.vue";

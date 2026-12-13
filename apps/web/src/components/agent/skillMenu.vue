@@ -29,7 +29,6 @@ import axios from "axios";
 import { IconArrowsMinimize, IconBook, IconCalendarClock, IconClock, IconListDetails, IconTarget } from "@tabler/icons-vue";
 import { ClickOutside as vClickOutside } from "element-plus";
 import { translate } from "@toonflow/i18n/vue";
-import { multiTenantEnabled } from "@/stores/settings";
 
 const props = defineProps<{ directory?: string; active: boolean; disabled: boolean; commandsEnabled: boolean; commandsOnly?: boolean; running: boolean; query?: string; editor?: HTMLElement }>();
 const emit = defineEmits<{ select: [token: string]; dismiss: [] }>();
@@ -51,10 +50,8 @@ const groups = computed(() => {
       { token: "/goal", name: translate("目标模式"), description: translate("设定持续推进的目标"), icon: IconTarget, command: true },
       { token: "/compact", name: translate("压缩上下文"), description: translate("总结已有对话，释放上下文空间"), icon: IconArrowsMinimize, command: true },
     ]),
-    ...(multiTenantEnabled.value ? [] : [
-      { token: "/automations", name: translate("自动化任务"), description: translate("管理项目的定时任务"), icon: IconCalendarClock, command: true },
-      { token: "/timer", name: translate("定时器"), description: translate("定时在当前对话继续"), icon: IconClock, command: true },
-    ]),
+    { token: "/automations", name: translate("自动化任务"), description: translate("管理项目的定时任务"), icon: IconCalendarClock, command: true },
+    { token: "/timer", name: translate("定时器"), description: translate("定时在当前对话继续"), icon: IconClock, command: true },
   ].filter(matches).sort((a, b) => prefixRank(a.token) - prefixRank(b.token)) : [];
   const result = [{ label: translate("命令"), start: 0, items: commands, status: "" }];
   if (!props.running && !props.commandsOnly) {

@@ -9,7 +9,7 @@
       <generationCostDialog v-if="costPrompt" :key="costPrompt.key" :modelValue="true" v-bind="costPrompt.props"
         @update:modelValue="costPrompt.setVisible" @confirm="costPrompt.confirm" />
       <loadingPage v-model:visible="workspaceStore.projectLoadingVisible" v-model:drawn="workspaceStore.projectLoadingDrawn" :active="workspaceStore.projectLoading" />
-      <ffmpegRequired v-if="currentUser?.role !== 'user'" />
+      <ffmpegRequired />
       <desktopQuit v-if="actualPlatform.isDesktop" />
     </config-provider>
   </el-config-provider>
@@ -33,7 +33,6 @@ import { registerAppearance } from "@/lib/appearance";
 import { actualPlatform, isMobile } from "@/lib/platform";
 import { uiSettings } from "@/stores/settings";
 import { useWorkspaceStore } from "@/stores/workspace";
-import { currentUser } from "@/stores/multiTenant";
 import loadingPage from "@/components/loadingPage.vue";
 import generationCostDialog from "@/components/generationCostDialog.vue";
 import { useMediaCostReminder } from "@/lib/mediaCostReminder";
@@ -42,7 +41,7 @@ import ffmpegRequired from "@/components/settings/ffmpegRequired.vue";
 import desktopQuit from "@/components/desktopQuit.vue";
 import "element-plus/theme-chalk/dark/css-vars.css";
 
-if (currentUser.value?.role !== "user") useMcpControl();
+useMcpControl();
 const workspaceStore = useWorkspaceStore();
 const costPrompt = useMediaCostReminder();
 

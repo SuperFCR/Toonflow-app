@@ -24,7 +24,7 @@
         </el-scrollbar>
       </template>
 
-      <template v-else-if="studioRunStore.centerSection === 'assets' && currentUser?.role !== 'user'">
+      <template v-else-if="studioRunStore.centerSection === 'assets'">
         <header class="sectionBar">
           <strong class="sectionHeading">素材库</strong>
           <el-button v-if="projectOpen" size="small" @click="studioRunStore.setCenterSection('chat')">返回当前项目对话</el-button>
@@ -59,7 +59,7 @@
 
     <settings ref="settingsDialog" v-model="settingsVisible" />
     <modelInstallDialog ref="modelInstaller" />
-    <mobileConnect v-if="!publicWeb" v-model="mobileConnectVisible" />
+    <mobileConnect v-model="mobileConnectVisible" />
     <workspacePicker ref="relocationPicker" hideTrigger />
     <centerRunLauncher :projectOpen="projectOpen" />
   </div>
@@ -78,7 +78,6 @@ import workspacePicker from "@/pages/home/workspacePicker.vue";
 import projectsPage from "@/pages/home/pages/projects/index.vue";
 import assetsPage from "@/pages/home/pages/assets/index.vue";
 import workspaceView from "@/pages/workspace/index.vue";
-import { currentUser, publicWeb } from "@/stores/multiTenant";
 import { useStudioRunStore } from "@/stores/studioRun";
 import { useWorkspaceStore, type Project } from "@/stores/workspace";
 import artifactPane from "./artifactPane.vue";
@@ -105,12 +104,6 @@ const mobileConnectVisible = ref(false);
 const openingLocal = ref(false);
 
 const projectOpen = computed(() => route.path === "/workspace" && Boolean(workspaceStore.project));
-
-watch(() => currentUser.value?.role, role => {
-  if (role === "user" && studioRunStore.centerSection === "assets") {
-    studioRunStore.setCenterSection("chat");
-  }
-});
 
 watch(projectOpen, open => {
   if (!open) workspaceStore.projectLoading = false;

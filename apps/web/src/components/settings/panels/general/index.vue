@@ -1,7 +1,7 @@
 <template>
   <div class="general">
     <ui />
-    <section v-if="!publicWeb" class="settingSection" aria-labelledby="extensionAssociationsTitle">
+    <section class="settingSection" aria-labelledby="extensionAssociationsTitle">
       <div class="settingHeader">
         <div class="settingInfo">
           <h3 id="extensionAssociationsTitle">默认打开方式</h3>
@@ -45,7 +45,7 @@
           @change="(value) => updateGeneralSettings({ agentNotificationsEnabled: value === true })" />
       </div>
     </section>
-    <section v-if="currentUser?.role !== 'user'" class="settingSection" aria-labelledby="assetFoldersExpandedTitle">
+    <section class="settingSection" aria-labelledby="assetFoldersExpandedTitle">
       <div class="settingHeader">
         <div class="settingInfo">
           <h3 id="assetFoldersExpandedTitle">素材库文件夹默认展开</h3>
@@ -107,7 +107,7 @@
     </section>
     <nodeMenuSettings />
     <canvasShortcuts />
-    <extensionAssociationsDialog v-if="!publicWeb" v-model="associationsVisible" />
+    <extensionAssociationsDialog v-model="associationsVisible" />
   </div>
 </template>
 
@@ -115,7 +115,6 @@
 import { onBeforeUnmount, onMounted, ref } from "vue";
 import { ElMessage } from "element-plus";
 import { defaultUiSettings, generalSettings, uiSettings, updateGeneralSettings, updateUiSettings } from "@/stores/settings";
-import { currentUser, publicWeb } from "@/stores/multiTenant";
 import { getNotificationPermission, requestNotificationPermission } from "@/lib/notification";
 import { actualPlatform } from "@/lib/platform";
 import ui from "./ui.vue";

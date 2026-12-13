@@ -25,7 +25,6 @@ export default router.put("/", validateFields({ expectedRevision: z.number().int
   const saving = saveQueue.then(async () => {
     u.removeLegacySettings(settings);
     u.cleanNodeMenuSettings(settings);
-    delete settings.multiTenantEnabled;
     u.conf.set("settings", settings);
     await u.mcpRuntime.reloadMcpRuntime();
     return { customProviders: settings.customProviders ?? [], mediaProviderConfigs: settings.mediaProviderConfigs ?? {},

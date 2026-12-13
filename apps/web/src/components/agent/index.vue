@@ -18,7 +18,7 @@
       @remove="removeConversation"
       @close="visible = false">
       <template #actions>
-        <el-button v-if="!multiTenantEnabled && !selectedConversation?.parentFile" text circle :disabled="!initialized || loading"
+        <el-button v-if="!selectedConversation?.parentFile" text circle :disabled="!initialized || loading"
           :aria-label="automationLabel" :title="automationLabel" @click="conversationRefs.get(conversationKey)?.openAutomations(false)">
           <el-badge isDot :hidden="!unreadRuns.size" type="primary"><icon-calendar-clock :size="16" aria-hidden="true" /></el-badge>
         </el-button>
@@ -63,7 +63,7 @@ import { translate } from "@toonflow/i18n/vue";
 import { ElButton, ElMessage, ElMessageBox, ElNotification } from "element-plus";
 import { IconCalendarClock } from "@tabler/icons-vue";
 import { useWorkspaceStore } from "@/stores/workspace";
-import { multiTenantEnabled, settings } from "@/stores/settings";
+import { settings } from "@/stores/settings";
 import { mobileConnection } from "@/lib/mobile";
 import useWorkspaceFiles from "@/lib/workspaceFiles";
 import http from "@/lib/http";
@@ -105,7 +105,7 @@ const automationEntry = ref<(AgentAutomationEntry & { key: number; saved?: boole
 const automationSource = computed(() => conversations.value.find(item => item.key === automationEntry.value?.key));
 const readScope = computed(() => {
   const directory = workspaceStore.project?.directory;
-  if (!directory || multiTenantEnabled.value) return;
+  if (!directory) return;
   const host = mobileConnection.value.mode === "remote" ? mobileConnection.value.url ?? "remote" : "local";
   return "toonflow.automationReadRuns." + JSON.stringify([host, directory, null]);
 });
@@ -221,7 +221,7 @@ async function refreshTimerResults(directory: string, tasks: AgentAutomation[]) 
 function loadAutomations() {
   if (automationRead) return automationRead;
   const directory = workspaceStore.project?.directory;
-  if (!directory || multiTenantEnabled.value) return Promise.resolve();
+  if (!directory) return Promise.resolve();
   const version = automationVersion;
   const pending = http<AgentAutomation[]>({ method: "GET", url: "/api/agent/automations/list", params: { directory } }).then(tasks => {
     if (version !== automationVersion || directory !== projectDirectory) return;

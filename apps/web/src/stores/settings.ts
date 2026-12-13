@@ -8,7 +8,6 @@ import { resolveCanvasLayout } from "@/lib/canvasLayouts";
 import { normalizeNodeMenu, type StoredNodeMenuItem } from "@toonflow/server/nodeMenu";
 import { nodeToolPermissionsSchema } from "@toonflow/tool-canvas/runtime";
 import type { ReasoningEfforts, ThinkingLevel } from "@toonflow/server/modelReasoning";
-import { publicWeb } from "@/stores/multiTenant";
 import "element-plus/es/components/message/style/css";
 
 export const settings = ref<Record<string, unknown>>({});
@@ -17,25 +16,12 @@ export const agentNodeToolPermissions = computed(() => nodeToolPermissionsSchema
 let settingsReady = false;
 let saveQueue = Promise.resolve();
 let applyingSettings = false;
-let multiTenantVersion = 0;
 let settingsRevision: number | undefined;
-
-export const multiTenantEnabled = computed(() => settings.value.multiTenantEnabled === true);
-
-export function applyMultiTenantEnabled(enabled: boolean) {
-  multiTenantVersion++;
-  if (settings.value.multiTenantEnabled === enabled) return;
-  const previous = applyingSettings;
-  applyingSettings = true;
-  try { settings.value = { ...settings.value, multiTenantEnabled: enabled }; }
-  finally { applyingSettings = previous; }
-}
 
 export const settingsStorage = {
   getItem(key: string) {
     const stores = settings.value.stores as Record<string, unknown> | undefined;
     if (stores && Object.hasOwn(stores, key)) return JSON.stringify(stores[key]);
-    if (publicWeb.value) return null;
     // ACT: 只迁移当前来源可读取的旧缓存，保留原值；不同端口的 localStorage 不能互读。
     const value = localStorage.getItem(key);
     if (value !== null) settingsStorage.setItem(key, value);
@@ -140,7 +126,7 @@ export const customProviders = computed<CustomProvider[]>(() => {
     && item.models.every((model: CustomProviderModel) => !!model && typeof model.id === "string" && typeof model.label === "string"));
 });
 
-type ResolvedAiModel = { providerId: string; providerLabel: string; modelId: string; routeId?: string; label: string; contextWindow: number; reasoningLevels: ThinkingLevel[] };
+type ResolvedAiModel = { providerId: string; providerLabel: string; modelId: string; label: string; contextWindow: number; reasoningLevels: ThinkingLevel[] };
 const availableModels = ref<ResolvedAiModel[]>([]);
 export const modelChoices = computed(() => availableModels.value.map(model => ({ ...model, value: getNodeModelKey(model) })));
 
@@ -149,9 +135,8 @@ function applyModelReasoning(models: ResolvedAiModel[]) {
 }
 
 export async function refreshModelChoices(fresh = false, signal?: AbortSignal) {
-  const version = multiTenantVersion;
   const models = await readNodeModels<ResolvedAiModel>("language", signal, fresh);
-  if (version === multiTenantVersion) applyModelReasoning(models);
+  applyModelReasoning(models);
 }
 
 subscribeNodeModels(type => {
@@ -181,21 +166,16 @@ export function saveSettings(update?: (current: Record<string, unknown>) => Reco
     const patch = update?.(settings.value);
     if (update && !patch) return false;
     const requestedSettings = { ...settings.value, ...patch };
-    const requestedMultiTenantVersion = multiTenantVersion;
     const providerFields = ["customProviders", "mediaProviderConfigs"] as const;
     const requestedProviders = providerFields.map(field => JSON.stringify(requestedSettings[field]));
     const requestedNodeMenu = JSON.stringify(((patch?.general ?? settings.value.general) as { nodeMenu?: unknown } | undefined)?.nodeMenu);
-    const { data, headers } = await axios.put<{ code: number; data: { customProviders?: CustomProvider[]; mediaProviderConfigs?: Record<string, unknown>; nodeMenu?: StoredNodeMenuItem[] | null; aiModels?: ResolvedAiModel[]; multiTenantEnabled?: boolean } | null }>(
+    const { data, headers } = await axios.put<{ code: number; data: { customProviders?: CustomProvider[]; mediaProviderConfigs?: Record<string, unknown>; nodeMenu?: StoredNodeMenuItem[] | null; aiModels?: ResolvedAiModel[] } | null }>(
       "/api/settings/save", { settings: requestedSettings, ...(settingsRevision === undefined ? {} : { expectedRevision: settingsRevision }) }, { signal, headers: { "x-toonflow-workspace": "1" } },
     );
     signal?.throwIfAborted();
     if (data.code !== 200) throw new Error("保存设置失败");
     if (headers["x-toonflow-settings-revision"] !== undefined) settingsRevision = Number(headers["x-toonflow-settings-revision"]);
-    if (typeof data.data?.multiTenantEnabled === "boolean" && requestedMultiTenantVersion === multiTenantVersion) {
-      applyMultiTenantEnabled(data.data.multiTenantEnabled);
-    }
     const savedPatch = { ...patch };
-    delete savedPatch.multiTenantEnabled;
     providerFields.forEach((field, index) => {
       const value = data.data?.[field];
       const current = JSON.stringify(settings.value[field]);
