@@ -33,7 +33,7 @@ function job(status: string, result: unknown, message = "") {
 }
 
 const okResult = { ok: true, stage: "apply", apply: { affected_calls: ["C01"], llm_calls: 0 }, message: "白模已重做（免费，没有调用大模型）" };
-const routes = (call: Call) => call.url.split("?")[0]!.replace("/api/c2d/", "");
+const routes = (call: Call) => call.url.split("?")[0]!.replace("api/c2d/", "");
 
 beforeAll(async () => {
   const store = new Map<string, string>();

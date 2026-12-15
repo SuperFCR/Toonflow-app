@@ -45,8 +45,8 @@ describe("requests", () => {
     await tm.prepareTrumanMap("p1", "S01", true);
     expect(board.generation).toBe(1);
     expect(calls.map(c => [c.url, c.method, c.workspaceHeader])).toEqual([
-      ["/api/c2d/trumanMapPrepare", "POST", "1"],
-      ["/api/c2d/trumanMapPrepare", "POST", "1"],
+      ["api/c2d/trumanMapPrepare", "POST", "1"],
+      ["api/c2d/trumanMapPrepare", "POST", "1"],
     ]);
     expect(calls[0].body).toEqual({ projectId: "p1", locationId: "S01" });
     expect(calls[1].body).toEqual({ projectId: "p1", locationId: "S01", newGeneration: true });
@@ -65,7 +65,7 @@ describe("requests", () => {
     answerWith(() => ({ code: 200, data: { projectId: "p1", locationId: "S01", generation: 1, rows: [row], changedShots: ["B01_S02"] } }));
     const pull = await tm.getTrumanMapPull("p1", "S01");
     expect(calls.map(c => [c.url, c.method, c.workspaceHeader, c.body])).toEqual([
-      ["/api/c2d/trumanMapPull?projectId=p1&locationId=S01", "GET", "1", undefined],
+      ["api/c2d/trumanMapPull?projectId=p1&locationId=S01", "GET", "1", undefined],
     ]);
     expect(pull.changedShots).toEqual(["B01_S02"]);
     expect(pull.rows[0].record?.interpolation).toBe("linear");
@@ -113,7 +113,7 @@ describe("shared status", () => {
     expect(tm.readTrumanMapStatus("pa")?.loading).toBe(true);
     await Promise.all(loads);
     window.removeEventListener(tm.TRUMANMAP_STATUS_EVENT, listener);
-    expect(calls.map(c => c.url)).toEqual(["/api/c2d/trumanMapStatus?projectId=pa"]);
+    expect(calls.map(c => c.url)).toEqual(["api/c2d/trumanMapStatus?projectId=pa"]);
     expect(events).toEqual(["pa"]);
     const entry = tm.readTrumanMapStatus("pa");
     expect(entry?.loading).toBe(false);
@@ -172,7 +172,7 @@ describe("status for the cards", () => {
     tm.emitC2dTrumanMapChanged("pd");
     tm.emitC2dTrumanMapChanged("other");
     await settle();
-    expect(calls.map(c => c.url)).toEqual(Array(3).fill("/api/c2d/trumanMapStatus?projectId=pd"));
+    expect(calls.map(c => c.url)).toEqual(Array(3).fill("api/c2d/trumanMapStatus?projectId=pd"));
     scope.stop();
     tm.emitC2dTrumanMapChanged("pd");
     await settle();
