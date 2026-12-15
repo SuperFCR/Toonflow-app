@@ -3,7 +3,7 @@
     <div class="composerStage">
       <div class="heroBlock">
         <h1 class="heroTitle">新建项目：说一句话</h1>
-        <p class="heroSubtitle">写下你想拍的故事梗概或粘贴现成剧本，选好运行方式与花钱档位后即可发起制作；所有计费步骤在开始前都会弹出费用确认框。</p>
+        <p class="heroSubtitle">写下故事梗概或粘贴剧本，确认估价后开始制作。选择「交互确认」，可在付费生成和返修前查看导演提案。</p>
       </div>
 
       <div class="composerCard">
@@ -25,8 +25,7 @@
               size="small"
               class="modeSelect"
               @update:modelValue="(val: LaunchRunMode) => studioRunStore.setLaunchRunMode(val)">
-              <el-option label="全自动" value="auto" />
-              <el-option label="原来的方式" value="default" />
+              <el-option v-for="(label, mode) in studioRunStore.runModeLabels" :key="mode" :value="mode" :label="label" />
             </el-select>
           </label>
           <label class="selectorField">
@@ -41,7 +40,7 @@
             </el-select>
           </label>
           <span v-if="!hasChatModel" class="noModelHint">
-            还没有配置模型，助手暂时不能对话；运行记录和发起运行不受影响
+            未配置聊天模型，仍可制作短片和回应导演提案。
           </span>
         </div>
 
@@ -91,7 +90,7 @@
               :loading="creating && launchingAfterCreate"
               :disabled="!form.scriptText.trim() || creating || sampleOpening"
               @click="submitNewProject(true)">
-              {{ studioRunStore.launchRunMode === "auto" ? "开始制作（全自动）" : "开始制作" }}
+              开始制作
             </el-button>
           </div>
         </div>

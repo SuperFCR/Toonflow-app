@@ -1,12 +1,56 @@
 import { defineStore } from "pinia";
-import { ref } from "vue";
-import { toRelativeApiUrl } from "@code2verse/node-shared/c2dClient";
+import { computed, ref, shallowRef } from "vue";
+import { toRelativeApiUrl, type C2dRunTarget } from "@code2verse/node-shared/c2dClient";
+import { callLabel } from "@code2verse/node-shared/c2dLabels";
+import { t, translate } from "@code2verse/i18n/vue";
 import http from "@/lib/http";
 
 export type ArtifactTabId = "canvas" | "film" | "unfinished";
 export type CenterSectionId = "chat" | "projects" | "assets";
-export type LaunchRunMode = "auto" | "default";
+export type DirectorRunMode = "auto" | "ask";
+export type LaunchRunMode = DirectorRunMode | "default";
 export type LaunchSpendTier = "full" | "previs";
+export type RunStopKind = "needs_clarification" | "awaiting_approval" | "input_invalid" | "tool_unconfigured" | "limit" | "step_failed";
+
+export type ApprovalCost = {
+  known_usd: number;
+  unknown_items: unknown[];
+};
+
+export type ApprovalOption = Partial<ApprovalCost> & {
+  id: string;
+  label_zh?: string;
+  estimated_usd?: number | null;
+  action?: {
+    name: "inspect" | "dispatch" | "recut" | "ask_user" | "deliver";
+    args: Record<string, unknown>;
+  };
+};
+
+export type PendingApprovalPayload = {
+  approval_id: `appr_${string}`;
+  kind: "clarification" | "before_spend" | "repair_proposal" | "stage";
+  stage: string;
+  title_zh: string;
+  director_diagnosis_zh: string;
+  estimate: ApprovalCost & { estimate_token: `est_${string}` };
+  state_fingerprint: `sha256:${string}`;
+  options: [ApprovalOption, ...ApprovalOption[]];
+  can_grant_extra_take_for?: string[];
+  allow_freeform_directive?: boolean;
+};
+
+export type ProductionBriefPayload = {
+  goal_sha256: string;
+  logline_and_tone: string;
+  narrative_anchors: string[];
+  hard_constraints: {
+    target_duration_s?: number | null;
+    duration_hardness?: string;
+    dialogue_fidelity?: string;
+  };
+  director_notes_by_stage: Record<string, string>;
+};
 
 export type RunSummaryPlan = {
   live: string | null;
@@ -65,7 +109,7 @@ export type PastRunEntry = {
   live: string | null;
   until: string | null;
   firstEvent: number | null;
-  stopKind: string | null;
+  stopKind: RunStopKind | null;
   stopKind_zh: string | null;
   delivered: boolean;
 };
@@ -81,11 +125,13 @@ export type RunSummaryEvent = {
 
 export type RunSummaryPayload = {
   projectId: string;
-  runMode: "auto" | "default" | null;
+  runMode: LaunchRunMode | null;
+  pendingApproval: PendingApprovalPayload | null;
+  productionBrief?: ProductionBriefPayload | null;
   state: string | null;
   stage: string | null;
   stage_zh: string | null;
-  stopKind: string | null;
+  stopKind: RunStopKind | null;
   stopKind_zh: string | null;
   stoppedReason_zh: string | null;
   terminated: boolean;
@@ -124,11 +170,20 @@ export type CanvasLocateTarget = {
   fixLayer?: string | null;
 };
 
+type ApprovalAction = { option: ApprovalOption } | { grantExtraTake: string } | { directive: string };
+type ApprovalDecision = { approve: string } | { choose: string } | { grantExtraTake: string } | { directive: string };
+
 export type CenterLaunchRequest = {
-  seq: number;
+  projectId: string;
+  runMode: LaunchRunMode;
+  target: C2dRunTarget;
   prompt?: string;
-  fromStage?: "upstream_01" | null;
-  targetOverride?: LaunchSpendTier | "continue" | null;
+  fromStage?: "upstream_01";
+  approval?: {
+    id: string;
+    label: string;
+    response: ApprovalDecision & { approvalEstimateToken: string };
+  };
   onAccepted?: () => void;
 };
 
@@ -188,7 +243,7 @@ function readStoredTab(fallback: ArtifactTabId): ArtifactTabId {
 function readStoredRunMode(fallback: LaunchRunMode): LaunchRunMode {
   try {
     const raw = localStorage.getItem(storageKey("launchRunMode"));
-    if (raw === "auto" || raw === "default") return raw;
+    if (raw === "auto" || raw === "ask" || raw === "default") return raw;
   } catch {
     // storage disabled
   }
@@ -220,6 +275,11 @@ export const useStudioRunStore = defineStore("studioRun", () => {
   const activeTab = ref<ArtifactTabId>(readStoredTab("canvas"));
   const centerSection = ref<CenterSectionId>("chat");
   const runRecordCollapsed = ref(readStoredBool("runRecordCollapsed", false));
+  const runModeLabels = computed(() => ({
+    auto: translate("全自动"),
+    ask: translate("交互确认"),
+    default: translate("逐步手动"),
+  }));
   const launchRunMode = ref<LaunchRunMode>(readStoredRunMode("auto"));
   const launchSpendTier = ref<LaunchSpendTier>(readStoredSpendTier("full"));
 
@@ -239,11 +299,16 @@ export const useStudioRunStore = defineStore("studioRun", () => {
   const runSummaryLoading = ref(false);
   const projectReadOnly = ref(false);
   const projectCallOrder = ref<string[]>([]);
-  const launchRequest = ref<CenterLaunchRequest | null>(null);
+  const pendingApproval = computed(() => {
+    const summary = runSummary.value;
+    if (summary?.projectId !== activeProjectId.value || summary.state === "running") return null;
+    return summary.pendingApproval;
+  });
+  const canSendDirective = computed(() => !!pendingApproval.value && pendingApproval.value.allow_freeform_directive !== false);
+  const launchRequest = shallowRef<CenterLaunchRequest | null>(null);
   const pendingNewProjectLaunch = ref<{ projectId: string; runMode: LaunchRunMode; target: LaunchSpendTier } | null>(null);
 
   let summarySeq = 0;
-  let launchSeq = 0;
 
   function setLeftCollapsed(next: boolean) {
     leftCollapsed.value = next;
@@ -379,6 +444,7 @@ export const useStudioRunStore = defineStore("studioRun", () => {
     readyClipsCount.value = 0;
     totalClipsCount.value = 0;
     loadedFilmFor.value = "";
+    launchRequest.value = null;
     runSummary.value = null;
     runEvents.value = [];
     runCursor.value = 0;
@@ -401,19 +467,42 @@ export const useStudioRunStore = defineStore("studioRun", () => {
     }
   }
 
-  function requestCenterLaunch(options?: {
-    prompt?: string;
-    fromStage?: "upstream_01" | null;
-    targetOverride?: LaunchSpendTier | "continue" | null;
-    onAccepted?: () => void;
-  }) {
+  function requestCenterLaunch(options: Partial<CenterLaunchRequest> = {}) {
     launchRequest.value = {
-      seq: ++launchSeq,
-      prompt: options?.prompt,
-      fromStage: options?.fromStage ?? null,
-      targetOverride: options?.targetOverride ?? null,
-      onAccepted: options?.onAccepted,
+      projectId: activeProjectId.value,
+      runMode: launchRunMode.value,
+      target: launchSpendTier.value,
+      ...options,
     };
+  }
+
+  function respondToApproval(action: ApprovalAction, onAccepted?: () => void) {
+    const pending = pendingApproval.value;
+    const summary = runSummary.value;
+    if (!pending || !summary || projectReadOnly.value) return;
+    const id = pending.approval_id;
+    let decision: ApprovalDecision;
+    let label: string;
+    if ("option" in action) {
+      const option = action.option;
+      decision = option.id === pending.options[0].id ? { approve: id } : { choose: `${id}:${option.id}` };
+      label = option.label_zh || option.id;
+    } else if ("grantExtraTake" in action) {
+      decision = action;
+      label = t`特批 ${callLabel(action.grantExtraTake, projectCallOrder.value)} 重拍 +1 条`;
+    } else {
+      const directive = action.directive.trim();
+      if (!canSendDirective.value || !directive) return;
+      decision = { directive };
+      label = directive;
+    }
+    requestCenterLaunch({
+      projectId: summary.projectId,
+      runMode: pending.kind === "clarification" && summary.runMode === "auto" ? "auto" : "ask",
+      target: summary.plan?.until === "shot_package" ? "previs" : "full",
+      approval: { id, label, response: { ...decision, approvalEstimateToken: pending.estimate.estimate_token } },
+      onAccepted,
+    });
   }
 
   function queueNewProjectLaunch(projectId: string, runMode: LaunchRunMode, target: LaunchSpendTier) {
@@ -434,6 +523,7 @@ export const useStudioRunStore = defineStore("studioRun", () => {
     activeTab,
     centerSection,
     runRecordCollapsed,
+    runModeLabels,
     launchRunMode,
     launchSpendTier,
     activeProjectId,
@@ -451,6 +541,8 @@ export const useStudioRunStore = defineStore("studioRun", () => {
     runSummaryLoading,
     projectReadOnly,
     projectCallOrder,
+    pendingApproval,
+    canSendDirective,
     launchRequest,
     pendingNewProjectLaunch,
     setLeftCollapsed,
@@ -468,6 +560,7 @@ export const useStudioRunStore = defineStore("studioRun", () => {
     resetProjectFilm,
     locateOnCanvas,
     requestCenterLaunch,
+    respondToApproval,
     queueNewProjectLaunch,
     consumeNewProjectLaunch,
   };

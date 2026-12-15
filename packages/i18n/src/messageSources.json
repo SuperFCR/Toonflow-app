@@ -515,6 +515,19 @@
   "右上搜索": [
     "apps/web/src/lib/canvasLayouts.ts"
   ],
+  "全自动": [
+    "apps/web/src/stores/studioRun.ts"
+  ],
+  "交互确认": [
+    "apps/web/src/stores/studioRun.ts"
+  ],
+  "逐步手动": [
+    "apps/web/src/stores/studioRun.ts"
+  ],
+  "特批 {0} 重拍 +1 条": [
+    "apps/web/src/stores/studioRun.ts",
+    "apps/web/src/pages/shell/directorProposal.vue"
+  ],
   "供应商 ID 无效": [
     "apps/web/src/stores/settings.ts",
     "apps/server/src/utils/media/provider.ts"
@@ -2476,6 +2489,7 @@
   ],
   "开始制作": [
     "apps/web/src/pages/workspace/components/c2dRunDialog.vue",
+    "apps/web/src/pages/shell/centerRunLauncher.vue",
     "apps/web/src/pages/shell/newProjectChat.vue",
     "apps/web/src/components/agent/conversation/messageInput.vue"
   ],
@@ -2605,7 +2619,38 @@
   "已自动处理": [
     "apps/web/src/pages/shell/unfinishedTab.vue"
   ],
-  "已开始{0}。上方「运行记录」会实时更新每一步进度。": [
+  "继续制作": [
+    "apps/web/src/pages/shell/centerRunLauncher.vue"
+  ],
+  "先出预演（只出图音）": [
+    "apps/web/src/pages/shell/centerRunLauncher.vue",
+    "apps/web/src/pages/shell/newProjectChat.vue",
+    "apps/web/src/components/agent/conversation/messageInput.vue"
+  ],
+  "全流程出片（含视频）": [
+    "apps/web/src/pages/shell/centerRunLauncher.vue",
+    "apps/web/src/pages/shell/newProjectChat.vue",
+    "apps/web/src/components/agent/conversation/messageInput.vue"
+  ],
+  "付费生成和返修前，导演会暂停并请你确认方案。": [
+    "apps/web/src/pages/shell/centerRunLauncher.vue"
+  ],
+  "导演会自动推进制作，缺少关键信息时会请你补充。": [
+    "apps/web/src/pages/shell/centerRunLauncher.vue"
+  ],
+  "按新剧本从 01 阶段重新制作。": [
+    "apps/web/src/pages/shell/centerRunLauncher.vue"
+  ],
+  "确认{0}": [
+    "apps/web/src/pages/shell/centerRunLauncher.vue"
+  ],
+  "费用估价已失效，请重新确认。": [
+    "apps/web/src/pages/shell/centerRunLauncher.vue"
+  ],
+  "项目或提案已变化，请重新确认。": [
+    "apps/web/src/pages/shell/centerRunLauncher.vue"
+  ],
+  "已提交制作任务，可在运行记录中查看进度。": [
     "apps/web/src/pages/shell/centerRunLauncher.vue"
   ],
   "请先打开或创建一个项目": [
@@ -2613,6 +2658,48 @@
   ],
   "项目正在运行（只读），停止后可发起新的运行": [
     "apps/web/src/pages/shell/centerRunLauncher.vue"
+  ],
+  "请先回应运行记录中的导演提案。": [
+    "apps/web/src/pages/shell/centerRunLauncher.vue"
+  ],
+  "无法发起运行": [
+    "apps/web/src/pages/shell/centerRunLauncher.vue"
+  ],
+  "补充信息": [
+    "apps/web/src/pages/shell/directorProposal.vue"
+  ],
+  "导演提案": [
+    "apps/web/src/pages/shell/directorProposal.vue"
+  ],
+  "预估费用 {0}": [
+    "apps/web/src/pages/shell/directorProposal.vue"
+  ],
+  "推荐": [
+    "apps/web/src/pages/shell/directorProposal.vue"
+  ],
+  "导演指令": [
+    "apps/web/src/pages/shell/directorProposal.vue"
+  ],
+  "补充剧情或制作要求…": [
+    "apps/web/src/pages/shell/directorProposal.vue",
+    "apps/web/src/components/agent/conversation/messageInput.vue"
+  ],
+  "输入导演修改指令…": [
+    "apps/web/src/pages/shell/directorProposal.vue",
+    "apps/web/src/components/agent/conversation/messageInput.vue"
+  ],
+  "提交给导演": [
+    "apps/web/src/pages/shell/directorProposal.vue",
+    "apps/web/src/components/agent/conversation/messageInput.vue"
+  ],
+  "当前已释放运行锁，也可先在右栏画布直接改卡或调机位后再继续。": [
+    "apps/web/src/pages/shell/directorProposal.vue"
+  ],
+  "{0}，另有 {1} 项待定": [
+    "apps/web/src/pages/shell/directorProposal.vue"
+  ],
+  "费用待定": [
+    "apps/web/src/pages/shell/directorProposal.vue"
   ],
   "成片播放": [
     "apps/web/src/pages/shell/finalFilmTab.vue"
@@ -2672,13 +2759,19 @@
   "最近": [
     "apps/web/src/pages/shell/leftNav.vue"
   ],
+  "待补充信息": [
+    "apps/web/src/pages/shell/leftNav.vue"
+  ],
+  "待确认方案": [
+    "apps/web/src/pages/shell/leftNav.vue"
+  ],
   "打开项目失败": [
     "apps/web/src/pages/shell/leftNav.vue"
   ],
   "新建项目：说一句话": [
     "apps/web/src/pages/shell/newProjectChat.vue"
   ],
-  "写下你想拍的故事梗概或粘贴现成剧本，选好运行方式与花钱档位后即可发起制作；所有计费步骤在开始前都会弹出费用确认框。": [
+  "写下故事梗概或粘贴剧本，确认估价后开始制作。选择「交互确认」，可在付费生成和返修前查看导演提案。": [
     "apps/web/src/pages/shell/newProjectChat.vue"
   ],
   "例如：雨夜老式居民楼 302 室，外卖员林川送餐时发现门缝渗水、屋内传来求救声……": [
@@ -2693,28 +2786,11 @@
     "apps/web/src/components/agent/conversation/messageInput.vue",
     "apps/web/src/components/settings/panels/pluginManagement/ffmpeg.vue"
   ],
-  "全自动": [
-    "apps/web/src/pages/shell/newProjectChat.vue",
-    "apps/web/src/pages/shell/runRecordCard.vue",
-    "apps/web/src/components/agent/conversation/messageInput.vue"
-  ],
-  "原来的方式": [
-    "apps/web/src/pages/shell/newProjectChat.vue",
-    "apps/web/src/components/agent/conversation/messageInput.vue"
-  ],
   "花钱档位": [
     "apps/web/src/pages/shell/newProjectChat.vue",
     "apps/web/src/components/agent/conversation/messageInput.vue"
   ],
-  "全流程出片（含视频）": [
-    "apps/web/src/pages/shell/newProjectChat.vue",
-    "apps/web/src/components/agent/conversation/messageInput.vue"
-  ],
-  "先出预演（只出图音）": [
-    "apps/web/src/pages/shell/newProjectChat.vue",
-    "apps/web/src/components/agent/conversation/messageInput.vue"
-  ],
-  "还没有配置模型，助手暂时不能对话；运行记录和发起运行不受影响": [
+  "未配置聊天模型，仍可制作短片和回应导演提案。": [
     "apps/web/src/pages/shell/newProjectChat.vue",
     "apps/web/src/components/agent/conversation/messageInput.vue"
   ],
@@ -2731,9 +2807,6 @@
     "apps/web/src/pages/shell/newProjectChat.vue"
   ],
   "仅保存项目": [
-    "apps/web/src/pages/shell/newProjectChat.vue"
-  ],
-  "开始制作（全自动）": [
     "apps/web/src/pages/shell/newProjectChat.vue"
   ],
   "项目已创建，请确认费用后开始运行": [
@@ -2781,6 +2854,9 @@
   "停下原因{0}：": [
     "apps/web/src/pages/shell/runRecordCard.vue"
   ],
+  "导演手记": [
+    "apps/web/src/pages/shell/runRecordCard.vue"
+  ],
   "各步骤进度与结局": [
     "apps/web/src/pages/shell/runRecordCard.vue"
   ],
@@ -2800,6 +2876,12 @@
     "apps/web/src/pages/shell/runRecordCard.vue"
   ],
   "提醒 {0} 条": [
+    "apps/web/src/pages/shell/runRecordCard.vue"
+  ],
+  "等待补充信息": [
+    "apps/web/src/pages/shell/runRecordCard.vue"
+  ],
+  "等待确认方案": [
     "apps/web/src/pages/shell/runRecordCard.vue"
   ],
   "项目产物窗格": [
@@ -3298,7 +3380,7 @@
   "请输入一句话需求后再发送，或直接点「开始制作」续跑当前项目": [
     "apps/web/src/components/agent/conversation.vue"
   ],
-  "还没有配置模型，助手暂时不能对话；如需出片，请把运行方式切到「全自动」或点「开始制作」": [
+  "未配置聊天模型。请选择「全自动」或「交互确认」发起制作。": [
     "apps/web/src/components/agent/conversation.vue"
   ],
   "工具正在等待你的确认": [
@@ -3710,6 +3792,15 @@
   "正在识别…": [
     "apps/web/src/components/agent/conversation/messageInput.vue"
   ],
+  "回车提交给导演，确认估价后继续制作。": [
+    "apps/web/src/components/agent/conversation/messageInput.vue"
+  ],
+  "请在提案卡中选择方案。": [
+    "apps/web/src/components/agent/conversation/messageInput.vue"
+  ],
+  "查看导演提案": [
+    "apps/web/src/components/agent/conversation/messageInput.vue"
+  ],
   "项目正在运行（只读）": [
     "apps/web/src/components/agent/conversation/messageInput.vue"
   ],
@@ -3744,9 +3835,6 @@
   "重发消息": [
     "apps/web/src/components/agent/conversation/messageInput.vue"
   ],
-  "发起全自动": [
-    "apps/web/src/components/agent/conversation/messageInput.vue"
-  ],
   "发送消息": [
     "apps/web/src/components/agent/conversation/messageInput.vue",
     "apps/web/src/components/singleAgentDialog.vue"
@@ -3755,6 +3843,12 @@
     "apps/web/src/components/agent/conversation/messageInput.vue"
   ],
   "输入文字，Enter 排队，Ctrl/Cmd + Enter 引导…": [
+    "apps/web/src/components/agent/conversation/messageInput.vue"
+  ],
+  "输入故事或剧本，付费生成和返修前会请你确认…": [
+    "apps/web/src/components/agent/conversation/messageInput.vue"
+  ],
+  "输入故事或剧本，确认估价后自动制作…": [
     "apps/web/src/components/agent/conversation/messageInput.vue"
   ],
   "描述任务以生成计划…": [
@@ -3767,6 +3861,9 @@
     "apps/web/src/components/agent/conversation/messageInput.vue"
   ],
   "消息": [
+    "apps/web/src/components/agent/conversation/messageInput.vue"
+  ],
+  "导演指令仅支持文字，请先移除附件和提及。": [
     "apps/web/src/components/agent/conversation/messageInput.vue"
   ],
   "生成期间仅支持发送文字，请先移除附件和提及；当前草稿已保留": [

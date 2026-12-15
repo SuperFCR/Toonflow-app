@@ -152,9 +152,10 @@ import {
   IconSettings,
 } from "@tabler/icons-vue";
 import logoUrl from "@code2verse/assets/logo.svg";
+import { translate } from "@code2verse/i18n/vue";
 import { formatSpent } from "@code2verse/node-shared/c2dCost";
 import http from "@/lib/http";
-import { useStudioRunStore, type CenterSectionId, type PastRunEntry } from "@/stores/studioRun";
+import { useStudioRunStore, type CenterSectionId, type DirectorRunMode, type PastRunEntry, type RunStopKind } from "@/stores/studioRun";
 import { useWorkspaceStore } from "@/stores/workspace";
 import homeMoreMenu from "@/pages/home/homeMoreMenu.vue";
 
@@ -166,9 +167,9 @@ type ProjectRunState = {
   startedAt?: string | null;
 };
 
-type AutoProjectBrief = {
-  runMode: "auto";
-  stopKind: string | null;
+type DirectorProjectBrief = {
+  runMode: DirectorRunMode;
+  stopKind: RunStopKind | null;
   stopKind_zh: string | null;
   delivered: boolean;
   unfinishedCount: number;
@@ -196,7 +197,7 @@ type C2dProjectItem = {
   unknownCount?: number;
   spend?: { knownUsd: number; unknownCount: number; subscriptionCount: number } | null;
   runState?: ProjectRunState | null;
-  auto?: AutoProjectBrief | null;
+  auto?: DirectorProjectBrief | null;
 };
 
 type WorkGroup = { key: string; rep: C2dProjectItem; runs: C2dProjectItem[] };
@@ -297,10 +298,17 @@ function isGroupActive(group: WorkGroup): boolean {
   return props.projectOpen && studioRunStore.centerSection === "chat" && activeProjectId.value === group.rep.projectId;
 }
 
-function statusToneClass(item: C2dProjectItem): string {
-  if (!isRunning(item) && item.auto?.stopKind_zh) return "stoppedText";
-  if (item.hasFinalMp4) return "finalText";
+function waitingLabel(kind?: RunStopKind | null): string {
+  if (kind === "needs_clarification") return translate("待补充信息");
+  if (kind === "awaiting_approval") return translate("待确认方案");
   return "";
+}
+
+function statusToneClass(item: C2dProjectItem): string {
+  if (isRunning(item)) return "toneRunning";
+  if (waitingLabel(item.auto?.stopKind)) return "toneWaiting";
+  if (item.auto?.stopKind_zh || item.status === "failed") return "toneStopped";
+  return item.hasFinalMp4 ? "toneOk" : "toneMuted";
 }
 
 function statusText(item: C2dProjectItem): string {
@@ -308,6 +316,8 @@ function statusText(item: C2dProjectItem): string {
     const step = item.runState?.stage_zh || item.auto?.current_zh?.[0];
     return step ? `正在跑 ${step}` : "运行中";
   }
+  const waiting = waitingLabel(item.auto?.stopKind);
+  if (waiting) return waiting;
   if (item.auto?.stopKind_zh) {
     return `已停下：${item.auto.stopKind_zh}`;
   }
@@ -352,6 +362,8 @@ function formatPastRunOutcome(run: PastRunEntry, currentlyRunning: boolean): { o
   if (!run.endedAt && currentlyRunning) {
     return { outcomeLabel: "进行中", tone: "toneRunning" };
   }
+  const waiting = waitingLabel(run.stopKind);
+  if (waiting) return { outcomeLabel: waiting, tone: "toneWaiting" };
   if (run.delivered) {
     return { outcomeLabel: "已交片", tone: "toneOk" };
   }
@@ -383,7 +395,7 @@ function displayRunsOf(item: C2dProjectItem): Array<{ timeLabel: string; outcome
     {
       timeLabel: shortRunTime(item.updatedAt, item.lastActivityAt),
       outcomeLabel: statusText(item),
-      tone: item.auto?.stopKind_zh || item.status === "failed" ? "toneStopped" : item.hasFinalMp4 ? "toneOk" : "toneMuted",
+      tone: statusToneClass(item),
     },
   ];
 }
@@ -783,12 +795,17 @@ onUnmounted(() => {
         text-overflow: ellipsis;
         white-space: nowrap;
 
-        .finalText {
+        .toneOk {
           color: #10b981;
           font-weight: 500;
         }
 
-        .stoppedText {
+        .toneWaiting {
+          color: var(--el-color-warning-dark-2, #d97706);
+          font-weight: 500;
+        }
+
+        .toneStopped {
           color: var(--el-color-danger);
           font-weight: 500;
         }
@@ -835,6 +852,10 @@ onUnmounted(() => {
 
           &.toneOk {
             color: #10b981;
+          }
+
+          &.toneWaiting {
+            color: var(--el-color-warning-dark-2, #d97706);
           }
 
           &.toneStopped {

@@ -3,7 +3,7 @@ import { createToolConfig } from "@code2verse/tools-scaffold";
 await createToolConfig({
   name: "c2dOperator",
   displayName: "Code2Verse 全阶段受控操作器",
-  description: "连接 Code2Verse Python Studio Sidecar，安全读写 Stage 01 剧本、02A 资产卡片、04 生成段与 05 终剪，并按 Studio 的两种跑法出片。",
+  description: "连接 Code2Verse Python Studio Sidecar，安全读写 Stage 01 剧本、02A 资产卡片、04 生成段与 05 终剪，支持全自动、交互确认和逐步手动出片。",
   prompt: `你是 Code2Verse Agentic Video Canvas 的常驻导演助手。
 1. 在修改任何阶段前，优先调用 c2dGetContext 读取当前激活项目、运行状态、画布选中节点、上下游血缘和已花金额。项目运行中时只读，不要尝试修改。
 2. 严禁直接裸改工作区底层 JSON 文件绕过门禁；所有改动一律走受控工具：c2dRunStart / c2dCardOp / c2dRollout / c2dSelectTake / c2dEditTimeline。

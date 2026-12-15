@@ -15,7 +15,7 @@
           <icon-chevron-down v-else :size="15" aria-hidden="true" />
         </button>
         <strong class="recordTitle">运行记录</strong>
-        <span v-if="summary?.runMode === 'auto'" class="modePill">全自动</span>
+        <span v-if="summary?.runMode && summary.runMode !== 'default'" class="modePill">{{ studioRunStore.runModeLabels[summary.runMode] }}</span>
         <span class="statusPill" :class="overallStatusTone">{{ overallStatusText }}</span>
       </div>
 
@@ -40,11 +40,20 @@
       </div>
     </div>
 
-    <div v-show="!studioRunStore.runRecordCollapsed" class="recordBody">
-      <div v-if="stopReasonText" class="stopBanner" role="alert">
+    <div v-show="!studioRunStore.runRecordCollapsed" :key="pending?.approval_id" class="recordBody">
+      <directorProposal v-if="pending" :approval="pending" />
+      <div v-else-if="stopReasonText" class="stopBanner" role="alert">
         <strong class="stopTitle">停下原因{{ summary?.stopKind_zh ? `（${summary.stopKind_zh}）` : "" }}：</strong>
         <span class="stopMsg">{{ stopReasonText }}</span>
       </div>
+
+      <details v-if="brief" class="directorNotes">
+        <summary><strong>导演手记</strong> · {{ brief.logline_and_tone }}</summary>
+        <p v-for="(anchor, index) in brief.narrative_anchors" :key="index">{{ anchor }}</p>
+        <p v-for="(note, stage) in brief.director_notes_by_stage" :key="stage">
+          <strong>{{ summary?.steps.find(step => step.name === stage)?.name_zh || stage }}</strong> · {{ note }}
+        </p>
+      </details>
 
       <ul v-if="visibleSteps.length" class="stepsList" aria-label="各步骤进度与结局">
         <li
@@ -94,12 +103,21 @@
 
 <script setup lang="ts">
 import { computed } from "vue";
+import { translate } from "@code2verse/i18n/vue";
+import directorProposal from "./directorProposal.vue";
 import { IconChevronDown, IconChevronRight } from "@tabler/icons-vue";
 import { useStudioRunStore, type RunSummaryStep } from "@/stores/studioRun";
 
 const studioRunStore = useStudioRunStore();
 
 const summary = computed(() => studioRunStore.runSummary);
+const pending = computed(() => studioRunStore.pendingApproval);
+const brief = computed(() => summary.value?.productionBrief);
+const waitingLabel = computed(() => {
+  if (summary.value?.stopKind === "needs_clarification") return translate("等待补充信息");
+  if (summary.value?.stopKind === "awaiting_approval") return translate("等待确认方案");
+  return "";
+});
 const unfinishedCount = computed(() => summary.value?.unfinished?.affecting?.length ?? 0);
 const remindersCount = computed(() => summary.value?.unfinished?.reminders?.length ?? 0);
 const hasFilm = computed(() => Boolean(studioRunStore.hasFinalMp4 || summary.value?.delivery?.filmUrl));
@@ -116,7 +134,7 @@ const visibleSteps = computed<RunSummaryStep[]>(() => {
 const hasRecord = computed(() => {
   const s = summary.value;
   if (!s) return false;
-  if (s.runMode === "auto") return true;
+  if (s.runMode === "auto" || s.runMode === "ask" || pending.value || brief.value) return true;
   return Boolean(
     s.state === "running" ||
     s.stoppedReason_zh ||
@@ -142,6 +160,7 @@ const overallStatusTone = computed(() => {
   const s = summary.value;
   if (!s) return "neutral";
   if (s.state === "running") return "running";
+  if (waitingLabel.value) return "waiting";
   if (s.delivered) return "ok";
   if (s.stopKind || s.state === "stopped" || s.state === "failed") return "stopped";
   if (lastDoneStepZh.value) return "ok";
@@ -155,6 +174,7 @@ const overallStatusText = computed(() => {
     const where = s.stage_zh || s.current_zh?.join(" / ") || "";
     return where ? `正在跑：${where}` : "正在运行";
   }
+  if (waitingLabel.value) return waitingLabel.value;
   if (s.delivered) {
     return unfinishedCount.value > 0 ? `已交片（清单 ${unfinishedCount.value} 条）` : "已交片";
   }
@@ -167,7 +187,7 @@ const overallStatusText = computed(() => {
 
 const showResultFooter = computed(() => {
   const s = summary.value;
-  if (!s || s.state === "running") return false;
+  if (!s || s.state === "running" || pending.value) return false;
   return Boolean(s.delivered || s.terminated || hasFilm.value || unfinishedCount.value > 0 || lastDoneStepZh.value);
 });
 
@@ -287,6 +307,11 @@ function toggleCollapsed() {
         color: var(--el-color-primary);
       }
 
+      &.waiting {
+        background: var(--el-color-warning-light-9);
+        color: var(--el-color-warning-dark-2);
+      }
+
       &.stopped {
         background: color-mix(in srgb, var(--el-color-danger) 18%, transparent);
         color: var(--el-color-danger);
@@ -349,8 +374,28 @@ function toggleCollapsed() {
     gap: 8px;
     padding: 8px 12px 10px;
     border-top: 1px solid var(--el-border-color-lighter);
-    max-height: 250px;
+    max-height: min(42vh, 420px);
     overflow-y: auto;
+
+    .directorNotes {
+      font-size: 12px;
+      line-height: 1.6;
+      color: var(--el-text-color-regular);
+      overflow-wrap: anywhere;
+
+      summary {
+        cursor: pointer;
+        color: var(--el-text-color-primary);
+      }
+
+      &:not([open]) summary {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      p { margin: 5px 0 0 14px; }
+    }
   }
 
   .stopBanner {

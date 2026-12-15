@@ -21,10 +21,10 @@ import {
   type C2dOpenRunDialogDetail,
   type C2dRunTarget,
 } from "@code2verse/node-shared/c2dClient";
-import type { C2dJob } from "@code2verse/node-shared/c2dCameraEdit";
+import { t, translate } from "@code2verse/i18n/vue";
 import c2dSpendConfirm from "@code2verse/node-shared/c2dSpendConfirm";
 import c2dRunDialog from "@/pages/workspace/components/c2dRunDialog.vue";
-import { useStudioRunStore, type LaunchSpendTier } from "@/stores/studioRun";
+import { useStudioRunStore, type CenterLaunchRequest } from "@/stores/studioRun";
 import { useWorkspaceStore } from "@/stores/workspace";
 
 const props = defineProps<{ projectOpen: boolean }>();
@@ -60,102 +60,92 @@ async function preparePromptIfProvided(projectId: string, prompt?: string, onAcc
   return hadRunBefore ? ("upstream_01" as const) : null;
 }
 
-async function openAutoConfirm(options: {
-  projectId: string;
-  target: LaunchSpendTier;
-  fromStage?: "upstream_01" | null;
-}) {
+async function confirmRun(req: CenterLaunchRequest) {
   await nextTick();
   if (!spendConfirm.value) return;
-  const isPrevis = options.target === "previs";
-  const actionLabel = isPrevis ? "全自动先出预演" : "全自动出片";
-  const lines = [
-    "按「全自动」一路往前做，中途不停下来问人；修不好的镜头用保底做法顶上，并记进右栏「清单」。",
-    isPrevis
-      ? "本次档位：先出图、声音和 03 预演（做到 03 编译为止，不拍 04 视频）。"
-      : "本次档位：全流程出片（包含图片、声音、04 视频拍摄与 05 终剪交片）。",
-    ...(options.fromStage === "upstream_01"
-      ? ["将按刚输入的一句话需求从「01 剧本」开始重新生成。"]
-      : []),
-    "点击确认前不会开始运行，也不会产生任何费用。",
-  ];
+  const { projectId, runMode, target, fromStage, approval } = req;
+  const actionLabel = approval ? translate("继续制作") : translate("开始制作");
+  const mode = studioRunStore.runModeLabels[runMode];
+  const goal = target === "previs" ? translate("先出预演（只出图音）") : translate("全流程出片（含视频）");
+  const lines = [`${mode} · ${goal}`];
+  if (approval) {
+    lines.push(approval.label);
+  } else {
+    lines.push(runMode === "ask"
+      ? translate("付费生成和返修前，导演会暂停并请你确认方案。")
+      : translate("导演会自动推进制作，缺少关键信息时会请你补充。"));
+    if (fromStage) lines.push(translate("按新剧本从 01 阶段重新制作。"));
+  }
 
+  const request = { projectId, target, fromStage };
   const outcome = await spendConfirm.value.run({
-    title: `确认${actionLabel}`,
+    title: t`确认${actionLabel}`,
     actionLabel,
     lines,
-    request: {
-      projectId: options.projectId,
-      kind: "run",
-      target: options.target,
-      ...(options.fromStage ? { fromStage: options.fromStage } : {}),
-    },
-    exec: estimateToken =>
-      c2dPost<{ ok: boolean; job?: C2dJob<unknown> }>("runStart", {
-        projectId: options.projectId,
-        target: options.target,
-        runMode: "auto",
-        ...(options.fromStage ? { fromStage: options.fromStage } : {}),
+    request: { ...request, kind: "run" },
+    exec: estimateToken => {
+      if (!estimateToken) throw new Error(translate("费用估价已失效，请重新确认。"));
+      const pending = studioRunStore.pendingApproval;
+      if (
+        projectId !== activeProjectId.value ||
+        approval?.id !== pending?.approval_id ||
+        approval?.response.approvalEstimateToken !== pending?.estimate.estimate_token
+      ) {
+        throw new Error(translate("项目或提案已变化，请重新确认。"));
+      }
+      return c2dPost("runStart", {
+        ...request,
+        runMode,
+        ...approval?.response,
         confirmSpend: true,
         estimateToken,
-      }),
+      });
+    },
   });
   if (!outcome.ok) return;
-  ElMessage.success(`已开始${actionLabel}。上方「运行记录」会实时更新每一步进度。`);
-  emitC2dRefresh();
-  void studioRunStore.loadRunSummary(options.projectId, { incremental: true });
+  if (approval) req.onAccepted?.();
+  ElMessage.success("已提交制作任务，可在运行记录中查看进度。");
+  onDialogStarted();
 }
 
 watch(
   () => studioRunStore.launchRequest,
   async req => {
     if (!req) return;
-    const pid = activeProjectId.value;
-    if (!pid) {
+    const projectId = activeProjectId.value;
+    if (!projectId || !props.projectOpen || (req.projectId && req.projectId !== projectId)) {
       ElMessage.warning("请先打开或创建一个项目");
       return;
     }
-    if (studioRunStore.projectReadOnly) {
+    if (studioRunStore.projectReadOnly || studioRunStore.runSummary?.state === "running") {
       ElMessage.warning("项目正在运行（只读），停止后可发起新的运行");
       return;
     }
+    if (studioRunStore.pendingApproval && !req.approval) {
+      studioRunStore.setRunRecordCollapsed(false);
+      ElMessage.warning("请先回应运行记录中的导演提案。");
+      return;
+    }
     try {
-      const savedFromStage = await preparePromptIfProvided(pid, req.prompt, req.onAccepted);
-      const fromStage = savedFromStage ?? req.fromStage ?? null;
-      if (studioRunStore.launchRunMode === "default" || req.targetOverride === "continue") {
-        openDefaultDialog({
-          target: req.targetOverride ?? studioRunStore.launchSpendTier,
-          fromStage,
-        });
+      const savedFromStage = await preparePromptIfProvided(projectId, req.prompt, req.onAccepted);
+      const fromStage = savedFromStage ?? req.fromStage;
+      if (req.runMode === "default" || (req.runMode === "auto" && req.target === "continue")) {
+        openDefaultDialog({ target: req.target, fromStage });
         return;
       }
-      const target: LaunchSpendTier = req.targetOverride === "previs"
-        ? "previs"
-        : req.targetOverride === "full"
-          ? "full"
-          : studioRunStore.launchSpendTier;
-      await openAutoConfirm({ projectId: pid, target, fromStage });
+      await confirmRun({ ...req, projectId, fromStage });
     } catch (err) {
-      ElMessage.error(c2dErrorText(err, "无法发起运行"));
+      ElMessage.error(c2dErrorText(err, translate("无法发起运行")));
     }
   },
 );
 
 watch(
   () => [props.projectOpen, activeProjectId.value] as const,
-  async ([open, pid]) => {
+  ([open, pid]) => {
     if (!open || !pid) return;
     const queued = studioRunStore.consumeNewProjectLaunch(pid);
-    if (!queued) return;
-    try {
-      if (queued.runMode === "default") {
-        openDefaultDialog({ target: queued.target, fromStage: null });
-      } else {
-        await openAutoConfirm({ projectId: pid, target: queued.target, fromStage: null });
-      }
-    } catch (err) {
-      ElMessage.error(c2dErrorText(err, "无法打开发起确认框"));
-    }
+    if (queued) studioRunStore.requestCenterLaunch(queued);
   },
   { immediate: true },
 );
@@ -164,21 +154,16 @@ function handleOpenRunDialogEvent(ev: Event) {
   const detail = (ev as CustomEvent<C2dOpenRunDialogDetail>).detail;
   const pid = activeProjectId.value;
   if (!pid || (detail?.projectId && detail.projectId !== pid)) return;
-  if (studioRunStore.launchRunMode === "auto" && detail?.target !== "continue") {
-    const target: LaunchSpendTier = detail?.target === "previs" ? "previs" : studioRunStore.launchSpendTier;
-    void openAutoConfirm({
-      projectId: pid,
-      target,
-      fromStage: detail?.fromStage ?? null,
-    }).catch(err => ElMessage.error(c2dErrorText(err, "无法打开发起确认框")));
-    return;
-  }
-  openDefaultDialog({ target: detail?.target ?? null, fromStage: detail?.fromStage ?? null });
+  studioRunStore.requestCenterLaunch({
+    projectId: pid,
+    target: detail?.target ?? studioRunStore.launchSpendTier,
+    fromStage: detail?.fromStage,
+  });
 }
 
 function onDialogStarted() {
   const pid = activeProjectId.value;
-  emitC2dRefresh();
+  emitC2dRefresh(pid);
   if (pid) void studioRunStore.loadRunSummary(pid, { incremental: true });
 }
 

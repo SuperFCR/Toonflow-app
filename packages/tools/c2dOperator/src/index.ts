@@ -195,6 +195,14 @@ const runStartSchema = z.object({
   projectId: z.string().max(128).optional(),
   target: z.enum(["full", "previs", "continue"]).describe("full=一键出片（一路到成片）；previs=先出预演（01→03 白模，停下，不拍视频）；continue=预演之后开始出片"),
   fromStage: z.literal("upstream_01").optional().describe("从 01 剧本开始重跑（剧本改过之后）"),
+  runMode: z.enum(["auto", "ask", "default"]).optional().describe("auto 全自动，ask 交互确认，default 逐步手动"),
+  askPolicy: z.enum(["spend_and_repairs", "every_stage"]).optional().describe("交互确认时，在付费和返修前或每个阶段暂停"),
+  onClarification: z.enum(["ask", "assume"]).optional().describe("缺少信息时向用户提问或按已有材料补全"),
+  approve: z.string().startsWith("appr_").optional().describe("批准推荐方案，传 approval_id"),
+  choose: z.string().regex(/^appr_[^:]+:.+$/).optional().describe("选择备选方案，传 approval_id:option_id"),
+  grantExtraTake: z.string().min(1).optional().describe("交互确认时特批重拍一条，传获准的 call_id"),
+  directive: z.string().trim().min(1).optional().describe("用户补充的剧情或导演指令"),
+  approvalEstimateToken: z.string().startsWith("est_").optional().describe("续跑时传 pendingApproval.estimate.estimate_token"),
 });
 
 const cardOpSchema = z.object({
@@ -233,6 +241,7 @@ const editTimelineSchema = z.object({
   reassemble: z.boolean().optional().describe("为 true 时保存后按当前选片和切点导出成片（免费，纯程序出片，会替换当前成片）"),
 });
 
+const runModeLabels = { auto: "全自动", ask: "交互确认", default: "逐步手动" } as const;
 const runTitles = { full: "一键出片", previs: "先出预演", continue: "开始出片" } as const;
 
 const plugin: ToolPlugin = {
@@ -298,8 +307,8 @@ const plugin: ToolPlugin = {
         name: "c2dRunStart",
         label: "出片（一键出片 / 先出预演 / 开始出片）",
         description:
-          "按 Studio 唯一的两种跑法运行流水线：full=一键出片（从当前状态一路到成片，已是最新的阶段跳过），previs=先出预演（01 到 03 白模就停，不拍视频），"
-          + "continue=预演之后开始出片。先估价，再通过提问让用户确认（确认选项上写着金额）；没有提问通道时拒绝。项目运行中（只读）时侧车会拒绝。",
+          "启动或续跑出片，先估价再由用户确认。回应提案时沿用原目标 full 或 previs，附带 approvalEstimateToken，按用户决定传 approve、choose、grantExtraTake 或 directive。"
+          + "全自动项目补充剧情时沿用 auto，其他提案用 ask。没有提问通道或项目运行中时拒绝。",
         promptSnippet: "估价并经用户确认后启动出片（付费）。",
         parameters: z.toJSONSchema(runStartSchema, { io: "input", target: "draft-07" }),
         executionMode: "sequential",
@@ -307,24 +316,27 @@ const plugin: ToolPlugin = {
           const req = runStartSchema.parse(params);
           const projectId = resolvePid(req.projectId);
           const title = runTitles[req.target];
-          const from = req.fromStage ? { fromStage: req.fromStage } : {};
           const outcome = await confirmPaid({
             origin: cfg.sidecarOrigin,
             question,
             toolCallId: id,
             projectId,
-            request: { kind: "run", target: req.target, ...from },
+            request: { kind: "run", target: req.target, fromStage: req.fromStage },
             title: `确认${title}`,
             action: title,
             lines: [
-              `${title}${req.fromStage ? "（从「01 剧本」开始重新生成）" : ""}。`,
+              `${runModeLabels[req.runMode ?? "default"]} · ${title}${req.fromStage ? "（从「01 剧本」开始重新生成）" : ""}。`,
+              ...(req.approve ? ["批准导演推荐方案"] : []),
+              ...(req.choose ? [`选择方案 ${req.choose.slice(req.choose.indexOf(":") + 1)}`] : []),
+              ...(req.grantExtraTake ? [`特批${segmentName(req.grantExtraTake)}额外重拍一条`] : []),
+              ...(req.directive ? [`导演指令「${req.directive}」`] : []),
               req.target === "previs"
                 ? "依次做 01 剧本、02A 资产（生成图片和声音，付费媒体）、02B 分镜、03 白模，出完白模就停，不拍视频。"
                 : "本次花费上限：确认时的已知最高估价，超过就自动停下；算不出的部分无法封顶。运行期间项目只读。",
             ],
             exec: estimateToken => callSidecar(cfg.sidecarOrigin, "runStart", {
               method: "POST",
-              body: { projectId, target: req.target, ...from, confirmSpend: true, estimateToken },
+              body: { ...req, projectId, confirmSpend: true, estimateToken },
               signal,
             }),
             signal,

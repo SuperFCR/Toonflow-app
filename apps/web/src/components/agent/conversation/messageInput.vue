@@ -37,7 +37,13 @@
     </div>
     <teleport v-for="target in draftMentionTargets" :key="target.key" :to="target.element"><mentionThumbnail v-bind="mentionThumbnailProps(target.mention)" :directory="directory"><icon-photo :size="14" /></mentionThumbnail></teleport>
     <mentionContent ref="draftMentionPreview" :mentions="draftMentions" :directory="directory" removable @remove="removeDraftMention" />
-    <div class="launchControlsBar" aria-label="运行方式与花钱档位">
+    <div v-if="studioRunStore.pendingApproval && !editingId" class="launchControlsBar">
+      <span>{{ studioRunStore.canSendDirective ? "回车提交给导演，确认估价后继续制作。" : "请在提案卡中选择方案。" }}</span>
+      <el-button class="launchRunBtn" size="small" plain @click="studioRunStore.setRunRecordCollapsed(false)">
+        查看导演提案
+      </el-button>
+    </div>
+    <div v-else class="launchControlsBar" aria-label="运行方式与花钱档位">
       <label class="selectorItem">
         <span class="selectorTag">运行方式</span>
         <el-select
@@ -45,8 +51,7 @@
           size="small"
           class="modeSelector"
           @update:modelValue="(val: LaunchRunMode) => studioRunStore.setLaunchRunMode(val)">
-          <el-option label="全自动" value="auto" />
-          <el-option label="原来的方式" value="default" />
+          <el-option v-for="(label, mode) in studioRunStore.runModeLabels" :key="mode" :value="mode" :label="label" />
         </el-select>
       </label>
       <label class="selectorItem">
@@ -73,14 +78,14 @@
     </div>
     <div class="senderActions">
       <modelPopover v-model="selectedModel" v-model:reasoningEffort="reasoningEffort" :class="{ compactPopover: !hasChatModel }" :active="active" :disabled="disabled || running || submitting || voiceActive" />
-      <span v-if="!hasChatModel" class="noModelNotice" role="note">
-        还没有配置模型，助手暂时不能对话；运行记录和发起运行不受影响
+      <span v-if="!hasChatModel && !studioRunStore.pendingApproval" class="noModelNotice" role="note">
+        未配置聊天模型，仍可制作短片和回应导演提案。
       </span>
       <el-button v-if="commandsEnabled && planActive" class="planButton" text size="small" :disabled="locked || !!editingId" aria-label="退出计划模式" title="退出计划模式（/plan off）" @click="emit('exitPlan')">计划<icon-x :size="12" aria-hidden="true" /></el-button>
       <input ref="attachmentInput" type="file" :accept="attachmentAccept" multiple hidden :disabled="locked || running" @change="selectAttachments" />
-      <el-button text circle :disabled="locked || running" aria-label="添加附件" :title="running ? '生成期间仅支持发送文字' : '添加附件'" @click="attachmentInput?.click()"><icon-paperclip :size="16" /></el-button>
-      <mentionMenu ref="mentionMenuRef" :directory="directory" :active="active" :disabled="locked || running || !directory" :query="mentionQuery" :editor="senderElement" :currentCanvasId="createCanvasContext?.()?.id" @open="captureMentionPosition" @select="insertMentions" @dismiss="mentionQuery = undefined" />
-      <skillMenu ref="skillMenuRef" :directory="directory" :active="active" :disabled="locked || !directory || (running && (!commandsEnabled || !!editingId))" :commandsEnabled="commandsEnabled && !editingId" :running="running" :query="skillQuery" :editor="senderElement" @select="insertCommand" @dismiss="skillQuery = undefined" />
+      <el-button v-if="!replying" text circle :disabled="locked || running" aria-label="添加附件" :title="running ? '生成期间仅支持发送文字' : '添加附件'" @click="attachmentInput?.click()"><icon-paperclip :size="16" /></el-button>
+      <mentionMenu ref="mentionMenuRef" :directory="directory" :active="active" :disabled="locked || running || replying || !directory" :query="mentionQuery" :editor="senderElement" :currentCanvasId="createCanvasContext?.()?.id" @open="captureMentionPosition" @select="insertMentions" @dismiss="mentionQuery = undefined" />
+      <skillMenu ref="skillMenuRef" :directory="directory" :active="active" :disabled="locked || replying || !directory || (running && (!commandsEnabled || !!editingId))" :commandsEnabled="commandsEnabled && !editingId" :running="running" :query="skillQuery" :editor="senderElement" @select="insertCommand" @dismiss="skillQuery = undefined" />
       <el-button class="voiceButton" :class="{ voiceActive }" text circle :disabled="!voiceSupported || (!voiceActive && locked)" :aria-label="voiceButtonLabel" :aria-pressed="voiceActive" :title="voiceButtonLabel" @click="voiceActive ? cancelVoiceInput() : startVoiceInput()"><icon-microphone :size="18" /></el-button>
       <contextUsagePopover v-model:visible="contextMenuVisible" :usage="contextUsage" :stats="stats" :contextWindow="contextWindow" :disabled="voiceActive" />
       <el-button v-if="running" class="stopButton" text circle :disabled="stopping" aria-label="停止生成" title="停止生成" @click="emit('stop')"><icon-player-stop-filled :size="14" /></el-button>
@@ -150,12 +155,24 @@ const studioRunStore = useStudioRunStore();
 const hasChatModel = computed(() => modelChoices.value.length > 0);
 const contextMenuVisible = ref(false);
 const running = computed(() => props.busy || props.remoteRunning);
-const locked = computed(() => props.disabled || props.submitting || props.stopping || props.deletingId !== undefined || restoringAttachment.value || voiceActive.value);
-const sendLabel = computed(() => running.value ? "排队发送" : editingId.value ? "重发消息" : studioRunStore.launchRunMode === "auto" ? "发起全自动" : "发送消息");
-const sendTitle = computed(() => running.value ? "排队发送，本轮完成后处理（Enter）；Ctrl/Cmd + Enter 引导当前任务" : `${sendLabel.value}（Enter）`);
+const awaitingChoice = computed(() => studioRunStore.pendingApproval && !studioRunStore.canSendDirective && !editingId.value);
+const locked = computed(() => !!awaitingChoice.value || props.disabled || props.submitting || props.stopping || props.deletingId !== undefined || restoringAttachment.value || voiceActive.value);
+const replying = computed(() => studioRunStore.canSendDirective && !editingId.value);
+const sendLabel = computed(() => {
+  if (replying.value) return translate("提交给导演");
+  if (running.value) return translate("排队发送");
+  if (editingId.value) return translate("重发消息");
+  return studioRunStore.launchRunMode === "default" ? translate("发送消息") : translate("开始制作");
+});
+const sendTitle = computed(() => running.value && !replying.value ? "排队发送，本轮完成后处理（Enter）；Ctrl/Cmd + Enter 引导当前任务" : `${sendLabel.value}（Enter）`);
 const placeholder = computed(() => {
+  if (awaitingChoice.value) return translate("请在提案卡中选择方案。");
+  if (replying.value) return studioRunStore.pendingApproval?.kind === "clarification"
+    ? translate("补充剧情或制作要求…")
+    : translate("输入导演修改指令…");
   if (running.value) return translate("输入文字，Enter 排队，Ctrl/Cmd + Enter 引导…");
-  if (studioRunStore.launchRunMode === "auto") return "全自动模式：输入一句话需求并发送即可发起全自动，或直接点「开始制作」（确认估价后才开始）…";
+  if (studioRunStore.launchRunMode === "ask") return translate("输入故事或剧本，付费生成和返修前会请你确认…");
+  if (studioRunStore.launchRunMode === "auto") return translate("输入故事或剧本，确认估价后自动制作…");
   if (props.commandsEnabled && props.planActive) return translate("描述任务以生成计划…");
   return voiceSupported ? translate("输入消息，长按语音输入，@ 提及节点输出或全局素材…") : translate("输入消息，@ 提及节点输出或全局素材…");
 });
@@ -214,6 +231,11 @@ watch(running, value => {
 function submitDraft(mode: "steer" | "followUp" = "followUp") {
   if (locked.value || pendingPastes.value || !props.active || (running.value && editingId.value)) return;
   const draft = getDraftContent();
+  if (replying.value) {
+    if (draftAttachments.value.length || sender?.getTagData().mention.length) return ElMessage.warning("导演指令仅支持文字，请先移除附件和提及。");
+    studioRunStore.respondToApproval({ directive: draft }, () => void clearCommandText(draft));
+    return;
+  }
   const automation = props.commandsEnabled && !editingId.value && draft.trim().match(/^\/(automations|timer)(?:\s+([\s\S]+))?$/);
   if (automation) {
     if (sender?.getTagData().mention.length) return ElMessage.warning("此命令仅支持文字");
@@ -442,7 +464,7 @@ async function pasteAttachments(event: ClipboardEvent) {
   const attachments = draftAttachments.value;
   pendingPastes.value++;
   try {
-    const pending = getClipboardFiles(event, running.value ? undefined : createPastedTextFile);
+    const pending = getClipboardFiles(event, running.value || replying.value ? undefined : createPastedTextFile);
     if (!pending) return;
     event.preventDefault();
     event.stopImmediatePropagation();
@@ -478,7 +500,7 @@ function dragOverAttachments(event: DragEvent) {
   if (!event.dataTransfer?.types.includes("Files")) return;
   event.preventDefault();
   event.stopPropagation();
-  draggingAttachments.value = !locked.value && !running.value && props.active;
+  draggingAttachments.value = !locked.value && !running.value && !replying.value && props.active;
   if (draggingAttachments.value) attachmentDragDepth = Math.max(1, attachmentDragDepth);
   event.dataTransfer.dropEffect = draggingAttachments.value ? "copy" : "none";
 }
@@ -500,6 +522,7 @@ function dropAttachments(event: DragEvent) {
 
 function addAttachments(files: File[]) {
   if (locked.value) return;
+  if (replying.value) return ElMessage.warning("导演指令仅支持文字，请先移除附件和提及。");
   if (running.value) return ElMessage.warning("生成期间仅支持发送文字，请在本轮完成后添加附件");
   for (const file of files) {
     const readableMimeType = getReadableFileMimeType(file.name, file.type);
@@ -801,6 +824,8 @@ defineExpose({ getDraft, clearDraft, clearCommandText, fillPrompt, fillQueuedMes
 
     .launchControlsBar {
       display: flex;
+      font-size: 12px;
+      color: var(--el-text-color-secondary);
       align-items: center;
       flex-wrap: wrap;
       gap: 8px;

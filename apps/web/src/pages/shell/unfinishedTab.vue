@@ -66,7 +66,10 @@ import { useStudioRunStore, type UnfinishedRow } from "@/stores/studioRun";
 const studioRunStore = useStudioRunStore();
 const activateCanvasPanel = inject<(() => Promise<boolean>) | undefined>("activateCanvasPanel", undefined);
 
-const isAutoProject = computed(() => studioRunStore.runSummary?.runMode === "auto");
+const isAutoProject = computed(() => {
+  const mode = studioRunStore.runSummary?.runMode;
+  return mode === "auto" || mode === "ask";
+});
 const affectingRows = computed(() => studioRunStore.runSummary?.unfinished?.affecting ?? []);
 const reminderRows = computed(() => studioRunStore.runSummary?.unfinished?.reminders ?? []);
 
