@@ -3799,6 +3799,114 @@
   "生成速度": [
     "apps/web/src/components/agent/conversation/contextUsage.vue"
   ],
+  "制作播报": [
+    "apps/web/src/components/agent/conversation/runReport.vue"
+  ],
+  "导演助手": [
+    "apps/web/src/components/agent/conversation/runReport.vue"
+  ],
+  "本轮已运行 {0}": [
+    "apps/web/src/components/agent/conversation/runReport.vue"
+  ],
+  "制作进展": [
+    "apps/web/src/components/agent/conversation/runReport.vue"
+  ],
+  "进度同步延迟，正在等待新的运行状态。": [
+    "apps/web/src/components/agent/conversation/runReport.vue"
+  ],
+  "已等待 {0}": [
+    "apps/web/src/components/agent/conversation/runReport.vue"
+  ],
+  "等待下一条进度消息": [
+    "apps/web/src/components/agent/conversation/runReport.vue"
+  ],
+  "查看画布更新": [
+    "apps/web/src/components/agent/conversation/runReport.vue"
+  ],
+  "查看待补充信息": [
+    "apps/web/src/components/agent/conversation/runReport.vue"
+  ],
+  "查看待确认方案": [
+    "apps/web/src/components/agent/conversation/runReport.vue"
+  ],
+  "已交片": [
+    "apps/web/src/components/agent/conversation/runReport.vue"
+  ],
+  "本轮运行已结束": [
+    "apps/web/src/components/agent/conversation/runReport.vue"
+  ],
+  "正在制作": [
+    "apps/web/src/components/agent/conversation/runReport.vue"
+  ],
+  "导演梳理创作要求": [
+    "apps/web/src/components/agent/conversation/runReport.vue"
+  ],
+  "检查 {0} 是否可用": [
+    "apps/web/src/components/agent/conversation/runReport.vue"
+  ],
+  "撰写剧本初稿": [
+    "apps/web/src/components/agent/conversation/runReport.vue"
+  ],
+  "核对原文与剧本": [
+    "apps/web/src/components/agent/conversation/runReport.vue"
+  ],
+  "核验剧本整体质量": [
+    "apps/web/src/components/agent/conversation/runReport.vue"
+  ],
+  "核验剧情与台词": [
+    "apps/web/src/components/agent/conversation/runReport.vue"
+  ],
+  "根据核验意见修订剧本": [
+    "apps/web/src/components/agent/conversation/runReport.vue"
+  ],
+  "规划角色、场景和道具": [
+    "apps/web/src/components/agent/conversation/runReport.vue"
+  ],
+  "完善角色设定": [
+    "apps/web/src/components/agent/conversation/runReport.vue"
+  ],
+  "完善场景设定": [
+    "apps/web/src/components/agent/conversation/runReport.vue"
+  ],
+  "完善道具设定": [
+    "apps/web/src/components/agent/conversation/runReport.vue"
+  ],
+  "{0} · 第 {1} 批": [
+    "apps/web/src/components/agent/conversation/runReport.vue"
+  ],
+  "完善视觉风格": [
+    "apps/web/src/components/agent/conversation/runReport.vue"
+  ],
+  "核验全片设定": [
+    "apps/web/src/components/agent/conversation/runReport.vue"
+  ],
+  "制作任务": [
+    "apps/web/src/components/agent/conversation/runReport.vue"
+  ],
+  "剧本初稿已返回。正在梳理人物关系、场景和道具，供后续分镜使用。": [
+    "apps/web/src/components/agent/conversation/runReport.vue"
+  ],
+  "正在按剧本逐项补齐角色、场景和道具的细节。": [
+    "apps/web/src/components/agent/conversation/runReport.vue"
+  ],
+  "正在核对初稿中的情节、人物和台词，检查是否需要修订。": [
+    "apps/web/src/components/agent/conversation/runReport.vue"
+  ],
+  "正在按核验结果修订剧本，修订后会再次检查。": [
+    "apps/web/src/components/agent/conversation/runReport.vue"
+  ],
+  "正在核对角色、场景和道具在全片中是否一致。": [
+    "apps/web/src/components/agent/conversation/runReport.vue"
+  ],
+  "正在根据原文撰写初稿。初稿生成后会核对剧情和台词。": [
+    "apps/web/src/components/agent/conversation/runReport.vue"
+  ],
+  "{0}，本次调用失败（{1}）": [
+    "apps/web/src/components/agent/conversation/runReport.vue"
+  ],
+  "{0}，已返回（{1}）": [
+    "apps/web/src/components/agent/conversation/runReport.vue"
+  ],
   "松开添加附件": [
     "apps/web/src/components/agent/conversation/messageInput.vue"
   ],

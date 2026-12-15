@@ -1,0 +1,202 @@
+<template>
+  <section class="runReport" :class="{ compact }" aria-label="制作播报">
+    <header>
+      <img :src="logoUrl" width="26" height="26" alt="" />
+      <strong>导演助手</strong>
+      <span>制作播报</span>
+      <time v-if="running && run.runStartedAt">本轮已运行 {{ elapsed(run.runStartedAt) }}</time>
+    </header>
+    <p v-if="running && !delayed && updateText" class="updateText">{{ updateText }}</p>
+    <div ref="history" class="history" role="log" aria-label="制作进展" @scroll="follow = atBottom()">
+      <div v-for="line in lines" :key="line.id" class="line" :class="{ failed: line.failed }">
+        <time>{{ line.time }}</time>
+        <span>{{ line.text }}</span>
+      </div>
+    </div>
+    <footer>
+      <template v-if="running">
+        <div v-if="delayed" class="warning">进度同步延迟，正在等待新的运行状态。</div>
+        <template v-else>
+          <div v-for="op in active" :key="op.id" class="current">
+            <i aria-hidden="true" />
+            <strong>{{ operationLabel(op) }}</strong>
+            <span>{{ op.model }}</span>
+            <time>已等待 {{ elapsed(op.start) }}</time>
+          </div>
+          <div v-if="!active.length" class="current">
+            <i aria-hidden="true" />
+            <strong>{{ stageName }}</strong>
+            <span>等待下一条进度消息</span>
+          </div>
+        </template>
+      </template>
+      <el-button v-else-if="run.pendingApproval" type="primary" size="small" @click="run.setRunRecordCollapsed(false)">
+        {{ run.approvalStale ? "查看画布更新" : run.canSendDirective && run.pendingApproval.kind === "clarification" ? "查看待补充信息" : "查看待确认方案" }}
+      </el-button>
+      <span v-else>{{ summary?.stoppedReason_zh || (summary?.delivered ? "已交片" : "本轮运行已结束") }}</span>
+    </footer>
+  </section>
+</template>
+
+<script setup lang="ts">
+import { computed, ref, useTemplateRef, watch } from "vue";
+import { t, translate } from "@code2verse/i18n/vue";
+import logoUrl from "@code2verse/assets/logo.svg";
+import { useStudioRunStore, type RunOperation } from "@/stores/studioRun";
+
+defineProps<{ compact: boolean }>();
+const run = useStudioRunStore();
+const summary = computed(() => run.runSummary);
+const running = computed(() => summary.value?.state === "running");
+const stageName = computed(() => summary.value?.current_zh.join(" / ") || summary.value?.stage_zh || translate("正在制作"));
+const now = ref(Date.now());
+const delayed = computed(() => now.value - run.summaryUpdatedAt > 45000);
+watch(running, (live, _, cleanup) => {
+  if (!live) return;
+  now.value = Date.now();
+  const timer = window.setInterval(() => { now.value = Date.now(); }, 1000);
+  cleanup(() => window.clearInterval(timer));
+}, { immediate: true });
+
+function duration(ms: number) {
+  const seconds = Math.max(0, Math.floor(ms / 1000));
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+}
+
+function elapsed(start: number) {
+  return duration(now.value - start);
+}
+
+function operationLabel(op: RunOperation) {
+  const id = op.call;
+  if (op.stage === "director") return translate("导演梳理创作要求");
+  if (id.startsWith("probe_")) return t`检查 ${id.slice(6)} 是否可用`;
+  if (/^ch\d_.*(writer|enrich)/.test(id)) return translate("撰写剧本初稿");
+  if (id.startsWith("g1_canon")) return translate("核对原文与剧本");
+  if (id.startsWith("general_script_verifier")) return translate("核验剧本整体质量");
+  if (id.startsWith("v1_script_verifier")) return translate("核验剧情与台词");
+  if (id.startsWith("ch_v1_script_repair")) return translate("根据核验意见修订剧本");
+  if (id === "lead_global_blueprint") return translate("规划角色、场景和道具");
+  const batch = /^fill_(char|scene|prop)_batch_(\d+)/.exec(id);
+  if (batch) {
+    const kind = batch[1] === "char" ? translate("完善角色设定") : batch[1] === "scene" ? translate("完善场景设定") : translate("完善道具设定");
+    return t`${kind} · 第 ${Number(batch[2])} 批`;
+  }
+  if (id.startsWith("fill_style")) return translate("完善视觉风格");
+  if (id.includes("world_verifier")) return translate("核验全片设定");
+  return summary.value?.steps.find(step => step.name === op.stage)?.name_zh || translate("制作任务");
+}
+
+const active = computed(() => run.runOperations.filter(op => !op.end &&
+  (op.stage === "director" || summary.value?.current.includes(op.stage))));
+
+const updateText = computed(() => {
+  const calls = active.value.map(op => op.call);
+  if (calls.includes("lead_global_blueprint")) return translate("剧本初稿已返回。正在梳理人物关系、场景和道具，供后续分镜使用。");
+  if (calls.some(id => id.startsWith("fill_"))) return translate("正在按剧本逐项补齐角色、场景和道具的细节。");
+  if (calls.some(id => id.includes("script_verifier"))) return translate("正在核对初稿中的情节、人物和台词，检查是否需要修订。");
+  if (calls.some(id => id.includes("script_repair"))) return translate("正在按核验结果修订剧本，修订后会再次检查。");
+  if (calls.some(id => id.includes("world_verifier"))) return translate("正在核对角色、场景和道具在全片中是否一致。");
+  if (calls.some(id => id.includes("writer")) && summary.value?.stage === "upstream_01") {
+    return translate("正在根据原文撰写初稿。初稿生成后会核对剧情和台词。");
+  }
+  return "";
+});
+
+type ReportLine = { id: string; time: string; text: string; order: number; failed?: boolean };
+const lines = computed(() => {
+  const last = summary.value?.runs.at(-1);
+  const first = last?.firstEvent ?? summary.value?.plan?.firstEvent ?? 0;
+  const events = run.runEvents.filter(event => event.index >= first && event.text_zh);
+  // Stage timestamps use the server's wall clock. Ledger timestamps are Unix seconds.
+  const origin = Date.parse((last?.startedAt || events[0]?.ts || "").replace(" ", "T"));
+  const rows: ReportLine[] = events.map(event => {
+    const offset = Date.parse(event.ts?.replace(" ", "T") || "") - origin;
+    return { id: `event-${event.index}`, time: Number.isFinite(offset) ? duration(offset) : "", order: offset || 0, text: event.text_zh! };
+  });
+  for (const op of run.runOperations) {
+    if (!op.end) continue;
+    const order = op.end - run.runStartedAt;
+    const label = operationLabel(op);
+    const took = duration(op.end - op.start);
+    const text = op.failed ? t`${label}，本次调用失败（${took}）` : t`${label}，已返回（${took}）`;
+    rows.push({ id: op.id, order, time: duration(order), text, failed: op.failed });
+  }
+  return rows.sort((a, b) => a.order - b.order).slice(-80);
+});
+
+const history = useTemplateRef("history");
+const follow = ref(true);
+function atBottom() {
+  const el = history.value;
+  return !el || el.scrollHeight - el.scrollTop - el.clientHeight < 32;
+}
+watch([history, () => lines.value.at(-1)?.id], () => {
+  if (follow.value && history.value) history.value.scrollTop = history.value.scrollHeight;
+}, { flush: "post" });
+</script>
+
+<style scoped lang="scss">
+.runReport {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  margin: 8px 16px 14px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--el-text-color-regular);
+
+  &.compact { max-height: 32%; }
+  header, .line, .current {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+  }
+  header {
+    align-items: center;
+    padding: 6px 0 10px;
+    color: var(--el-text-color-secondary);
+    time { margin-inline-start: auto; }
+  }
+  strong { color: var(--el-text-color-primary); }
+  time {
+    flex: none;
+    font-size: 12px;
+    color: var(--el-text-color-secondary);
+    font-variant-numeric: tabular-nums;
+  }
+  .updateText {
+    margin: 0 0 10px;
+    font-size: 14px;
+    line-height: 1.7;
+    color: var(--el-text-color-primary);
+  }
+  .history {
+    overflow-y: auto;
+    min-height: 0;
+    .line {
+      padding: 5px 0;
+      overflow-wrap: anywhere;
+      time { min-width: 42px; }
+    }
+    .failed { color: var(--el-color-warning); }
+  }
+  footer {
+    margin-top: 10px;
+    border-top: 1px solid var(--el-border-color-lighter);
+    padding-top: 9px;
+    overflow: auto;
+    max-height: 35%;
+    .warning { color: var(--el-color-warning); }
+    .current {
+      align-items: center;
+      flex-wrap: wrap;
+      padding: 3px 0;
+      i { width: 7px; height: 7px; border-radius: 50%; background: var(--el-color-primary); }
+      span { font-size: 12px; color: var(--el-text-color-secondary); overflow-wrap: anywhere; }
+      time { margin-inline-start: auto; color: var(--el-color-primary); }
+    }
+  }
+}
+</style>

@@ -124,6 +124,26 @@ export type PastRunEntry = {
   delivered: boolean;
 };
 
+export type RunLedgerEntry = {
+  kind: string;
+  operation_id?: string;
+  timestamp?: number;
+  stage?: string;
+  call_id?: string;
+  context?: { model?: string };
+  result?: { outcome?: { ok?: boolean }; rc?: number };
+};
+
+export type RunOperation = {
+  id: string;
+  stage: string;
+  call: string;
+  model?: string;
+  start: number;
+  end?: number;
+  failed?: boolean;
+};
+
 export type RunSummaryEvent = {
   index: number;
   kind: string;
@@ -294,6 +314,9 @@ export const useStudioRunStore = defineStore("studioRun", () => {
   const runSummary = ref<RunSummaryPayload | null>(null);
   const runEvents = ref<RunSummaryEvent[]>([]);
   const runCursor = ref(0);
+  const runStartedAt = ref(0);
+  const runOperations = shallowRef<RunOperation[]>([]);
+  const summaryUpdatedAt = ref(0);
   const runSummaryLoading = ref(false);
   const projectReadOnly = ref(false);
   const projectCallOrder = ref<string[]>([]);
@@ -393,6 +416,34 @@ export const useStudioRunStore = defineStore("studioRun", () => {
     loadedFilmFor.value = projectId;
   }
 
+  // Keep only display metadata. The graph contains the last 25 ledger rows, including large raw replies.
+  function syncRunActivity(projectId: string, startedAt?: string | null, entries?: RunLedgerEntry[]) {
+    if (projectId !== activeProjectId.value || !startedAt) return;
+    const start = Date.parse(startedAt);
+    if (!Number.isFinite(start)) return;
+    if (start !== runStartedAt.value) {
+      runStartedAt.value = start;
+      runOperations.value = [];
+    }
+    if (!entries?.length) return;
+    const ops = new Map(runOperations.value.map(op => [op.id, op]));
+    for (const entry of entries) {
+      const id = entry.operation_id;
+      if (!id || !entry.timestamp || !entry.stage) continue;
+      const time = Math.round(entry.timestamp * 1000);
+      if (time < start) continue;
+      if (entry.kind === "operation_reserved" && !ops.has(id)) {
+        ops.set(id, { id, start: time, stage: entry.stage, call: entry.call_id ?? "", model: entry.context?.model });
+      }
+      const op = ops.get(id);
+      if (op && !op.end && (entry.kind === "operation_result" || entry.kind === "cli_result")) {
+        const failed = entry.result?.outcome?.ok === false || !!entry.result?.rc;
+        ops.set(id, { ...op, end: time, failed });
+      }
+    }
+    runOperations.value = [...ops.values()].slice(-80);
+  }
+
   async function loadRunSummary(projectId: string, options?: { incremental?: boolean }) {
     const pid = projectId.trim();
     if (!pid) return null;
@@ -429,6 +480,7 @@ export const useStudioRunStore = defineStore("studioRun", () => {
       }
       runCursor.value = typeof data.nextCursor === "number" ? data.nextCursor : runEvents.value.length;
       runSummary.value = data;
+      summaryUpdatedAt.value = Date.now();
       return data;
     } catch {
       return null;
@@ -451,6 +503,9 @@ export const useStudioRunStore = defineStore("studioRun", () => {
     launchRequest.value = null;
     runSummary.value = null;
     runEvents.value = [];
+    runOperations.value = [];
+    runStartedAt.value = 0;
+    summaryUpdatedAt.value = 0;
     runCursor.value = 0;
     runSummaryLoading.value = false;
     projectReadOnly.value = false;
@@ -544,6 +599,10 @@ export const useStudioRunStore = defineStore("studioRun", () => {
     loadedFilmFor,
     runSummary,
     runEvents,
+    runOperations,
+    runStartedAt,
+    summaryUpdatedAt,
+    syncRunActivity,
     runCursor,
     runSummaryLoading,
     projectReadOnly,

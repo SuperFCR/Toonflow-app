@@ -19,7 +19,7 @@
           title="剧本已保存但尚未生效：点击顶栏「开始制作」从 01 剧本重新生成即可应用新剧本">已修改 · 待生效</el-tag>
       </div>
 
-      <div class="statsGrid">
+      <div v-if="info.linesCount || !info.sourceText" class="statsGrid">
         <div class="statItem">
           <span class="statVal">{{ info.linesCount ?? 0 }}</span>
           <span class="statKey">总行数（对白 {{ info.dialogueCount ?? 0 }} 行）</span>
@@ -41,7 +41,11 @@
       <div v-if="arcSummary" class="arcSummary" :title="arcSummary">
         <strong>{{ arcLabel[c2dLang] }}</strong> {{ arcSummary }}
       </div>
-      <div class="excerptBox nowheel">{{ info.sourceExcerpt || "暂无剧本摘要" }}</div>
+      <div v-if="info.sourceText" class="sourceHeader nodrag nopan" @pointerdown.stop>
+        <strong>{{ sourceLabel }}</strong>
+        <el-button size="small" link type="primary" @click.stop="reading = true">{{ fullLabel }}</el-button>
+      </div>
+      <div class="excerptBox nowheel nodrag">{{ info.sourceText || info.sourceExcerpt || "暂无剧本摘要" }}</div>
 
       <div class="actionRow nodrag nopan" @pointerdown.stop>
         <el-button size="small" text type="primary" :disabled="readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click.stop="openEditor">编辑剧本</el-button>
@@ -50,6 +54,9 @@
     </div>
   </nodeSkeleton>
 
+  <el-dialog v-model="reading" :title="sourceLabel" width="min(720px, 92vw)" appendToBody destroyOnClose>
+    <div class="sourceReader nowheel nodrag nopan" tabindex="0">{{ info.sourceText }}</div>
+  </el-dialog>
   <el-dialog v-model="dialogVisible" title="编辑剧本" width="640px" appendToBody>
     <div class="editorBody">
       <p class="editorNote">保存剧本仅更新文本，不触发生成或计费。保存后将自动打开「开始制作」弹窗，由您选择从 01 剧本重新生成。</p>
@@ -120,6 +127,12 @@ defineOptions({
 
 const { node, nodeProps, outputs } = useNode({ label: "01 剧本" });
 const info = computed<ScriptData>(() => ((node.data as { c2d?: ScriptData }).c2d ?? {}));
+const reading = ref(false);
+const fullLabel = computed(() => c2dLang.value === "en" ? "View full text" : "查看全文");
+const sourceLabel = computed(() => {
+  const count = Array.from(info.value.sourceText || "").length.toLocaleString();
+  return c2dLang.value === "en" ? `Source · ${count} characters` : `原文 · 共 ${count} 个字符`;
+});
 const arcLabel = { zh: "全片弧线", en: "Story arc" };
 const arcSummary = computed(() => info.value.episodeSpine?.arc_summary?.trim());
 const channelLabel = computed(() => {
@@ -304,7 +317,17 @@ nodeTools.register({
     color: var(--el-text-color-regular);
   }
 
+  .sourceHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    color: var(--el-text-color-regular);
+  }
+
   .excerptBox {
+    overflow-wrap: anywhere;
+    user-select: text;
     max-height: 104px;
     overflow-y: auto;
     padding: 7px 8px;
@@ -321,6 +344,18 @@ nodeTools.register({
     gap: 6px;
     justify-content: flex-end;
   }
+}
+
+.sourceReader {
+  max-height: 65vh;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+  font-size: 15px;
+  line-height: 1.9;
+  padding: 0 12px 12px;
+  color: var(--el-text-color-primary);
 }
 
 .editorBody {

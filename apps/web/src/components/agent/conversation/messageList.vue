@@ -1,7 +1,7 @@
 <template>
-  <div class="messageViewport t-chat t-chat--normal">
+  <div v-show="messages.length || !showReport" class="messageViewport t-chat t-chat--normal">
     <div ref="messageList" class="messageList t-chat__list" role="region" aria-label="对话消息" tabindex="0">
-      <chat-item v-if="!messages.length && !disabled" role="assistant" variant="text">
+      <chat-item v-if="!messages.length && !disabled && !showReport" role="assistant" variant="text">
         <template #content>
           <section class="welcomeMessage" aria-label="开始新对话">
             <div class="welcomeHeader">
@@ -84,6 +84,7 @@
     </div>
     <el-button v-if="messages.length && !atLatestMessage" class="scrollBottom" circle aria-label="回到最新消息" title="回到最新消息" @click="messageVirtualizer.scrollToEnd()"><icon-arrow-down :size="18" /></el-button>
   </div>
+  <runReport v-if="showReport && active" :key="run.activeProjectId" :compact="!!messages.length" />
 </template>
 
 <script setup lang="ts">
@@ -101,12 +102,20 @@ import attachmentList from "../attachmentList.vue";
 import mentionContent from "../mentionContent.vue";
 import { mentionPlainText } from "../mentionText";
 import toolMessage from "../toolMessage.vue";
+import { useStudioRunStore } from "@/stores/studioRun";
+import runReport from "./runReport.vue";
 import type { AgentMessage } from "../types";
 import "tdesign-vue-next/es/style/index.css";
 import "@tdesign-vue-next/chat/es/style/index.css";
 
 const props = defineProps<{ messages: AgentMessage[]; directory?: string; active: boolean; disabled: boolean; locked: boolean; busy: boolean; remoteRunning: boolean; compacting: boolean; editingId?: string; deletingId?: string; branchingId?: string; voiceActive: boolean }>();
 const emit = defineEmits<{ fillPrompt: [prompt: string]; copy: [content: string]; edit: [message: AgentMessage]; branch: [message: AgentMessage]; delete: [message: AgentMessage]; cancelEdit: [] }>();
+const run = useStudioRunStore();
+const showReport = computed(() => {
+  const s = run.runSummary;
+  if (!s || s.projectId !== run.activeProjectId) return false;
+  return s.state === "running" || !!run.pendingApproval || (!props.messages.length && !!run.runEvents.length);
+});
 const browserMessages = computed(() => {
   const groups = new Map<string, { id: string; tools: AgentToolCall[] }>();
   const taskIds = new Map<string, string>();

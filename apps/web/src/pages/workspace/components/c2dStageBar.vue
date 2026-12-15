@@ -344,7 +344,7 @@ import c2dWriteBackSheet from "./c2dWriteBackSheet.vue";
 import { CAMERA_PREPARE_EVENT, getTrumanMapPull, type TrumanMapPull } from "@code2verse/node-shared/c2dTrumanMap";
 import { preparePrevisSnapshot } from "@code2verse/node-shared/c2dCameraEdit";
 import { installAiFence } from "./c2dAiFence";
-import { useStudioRunStore } from "@/stores/studioRun";
+import { useStudioRunStore, type RunLedgerEntry } from "@/stores/studioRun";
 import { useWorkspaceStore } from "@/stores/workspace";
 import { writeClipboardText } from "@/lib/clipboard";
 import {
@@ -433,6 +433,7 @@ type ProjectSummaryFields = {
   offlineData?: OfflineDataView | null;
 };
 type LedgerSummary = {
+  recentEntries?: RunLedgerEntry[];
   knownUsd: number;
   cashUsd?: number;
   subscriptionEquivalentUsd?: number;
@@ -793,6 +794,9 @@ async function refreshRunSummary(projectId: string) {
     const graph = await c2dGet<GraphSummary>("graph", { projectId });
     if (projectId !== activeProjectId.value) return;
     applyProjectFields(graph, projectId);
+    if (Date.now() - studioRunStore.summaryUpdatedAt > 12000) {
+      await studioRunStore.loadRunSummary(projectId, { incremental: true });
+    }
   } catch {
     // keep the last known state
   }
@@ -817,6 +821,7 @@ function applyProjectFields(graph: GraphSummary, projectId: string) {
   runLock.value = graph.project?.runLock ?? null;
   lockShownFor = projectId;
   run.value = graph.project?.run ?? null;
+  studioRunStore.syncRunActivity(projectId, run.value?.startedAt, graph.ledger?.recentEntries);
   spend.value = graph.project?.spend ?? null;
   ledger.knownUsd = graph.ledger?.knownUsd ?? 0;
   ledger.cashUsd = graph.ledger?.cashUsd ?? ledger.knownUsd;
