@@ -107,6 +107,9 @@
       <div v-if="beat.transitionFromPrev?.cut_motivation" class="goalText" :title="[beat.cutTransition, beat.transitionFromPrev.cut_motivation].filter(Boolean).join(' · ')">
         {{ [enumLabel("transition", beat.cutTransition), hasChinese(beat.transitionFromPrev.cut_motivation) ? beat.transitionFromPrev.cut_motivation : ""].filter(Boolean).join(" · ") }}
       </div>
+      <div v-if="emotionalCarryover" class="goalText" :title="emotionalCarryover">
+        <strong>{{ carryoverLabel[c2dLang] }}</strong> {{ emotionalCarryover }}
+      </div>
       <div class="goalText">{{ beat.goal || beatLabel("goalPlaceholder") }}</div>
       <div v-if="beat.studioNote" class="noteText">📝 {{ beat.studioNote }}</div>
 
@@ -267,6 +270,7 @@ import {
   waitC2dJob,
   type SceneReviewJobResult,
 } from "@code2verse/node-shared/c2dCameraEdit";
+import { c2dLang } from "@code2verse/node-shared/c2dLang";
 import { callLabel, enumLabel, hasChinese, sceneLabel, shotLabel } from "@code2verse/node-shared/c2dLabels";
 import { emitC2dTrumanMapChanged, loadTrumanMapStatus, readTrumanMapStatus, trumanMapLocationOfShot } from "@code2verse/node-shared/c2dTrumanMap";
 import { useVideoSegment } from "@code2verse/node-shared/useVideoSegment";
@@ -285,6 +289,7 @@ type BeatData = BeatMediaFields & {
   shotId?: string;
   sceneId?: string;
   goal?: string;
+  emotionalCarryover?: string | null;
   shotSize?: string;
   cameraMotion?: string;
   cameraYawDeg?: number;
@@ -310,6 +315,8 @@ defineOptions({
 const { id: currentNodeId, node, nodeProps, outputs } = useNode({ label: "分镜卡" });
 const flow = useVueFlow();
 const beat = computed<BeatData>(() => (node.data as { c2d?: BeatData }).c2d ?? {});
+const carryoverLabel = { zh: "情绪承接", en: "Emotional carryover" };
+const emotionalCarryover = computed(() => beat.value.emotionalCarryover?.trim());
 // D7: while the project runs every write button is grey (the stage bar publishes the run state).
 const { readOnly: runReadOnly } = useC2dRunState(() => beat.value.projectId);
 const spendConfirm = useTemplateRef<InstanceType<typeof c2dSpendConfirm>>("spendConfirm");

@@ -38,33 +38,14 @@
     <teleport v-for="target in draftMentionTargets" :key="target.key" :to="target.element"><mentionThumbnail v-bind="mentionThumbnailProps(target.mention)" :directory="directory"><icon-photo :size="14" /></mentionThumbnail></teleport>
     <mentionContent ref="draftMentionPreview" :mentions="draftMentions" :directory="directory" removable @remove="removeDraftMention" />
     <div v-if="studioRunStore.pendingApproval && !editingId" class="launchControlsBar">
-      <span>{{ studioRunStore.canSendDirective ? "回车提交给导演，确认估价后继续制作。" : "请在提案卡中选择方案。" }}</span>
+      <span v-if="studioRunStore.approvalStale">画布内容已更新，请在提案卡中继续。</span>
+      <span v-else>{{ studioRunStore.canSendDirective ? "回车提交给导演，确认估价后继续制作。" : "请在提案卡中选择方案。" }}</span>
       <el-button class="launchRunBtn" size="small" plain @click="studioRunStore.setRunRecordCollapsed(false)">
         查看导演提案
       </el-button>
     </div>
     <div v-else class="launchControlsBar" aria-label="运行方式与花钱档位">
-      <label class="selectorItem">
-        <span class="selectorTag">运行方式</span>
-        <el-select
-          :modelValue="studioRunStore.launchRunMode"
-          size="small"
-          class="modeSelector"
-          @update:modelValue="(val: LaunchRunMode) => studioRunStore.setLaunchRunMode(val)">
-          <el-option v-for="(label, mode) in studioRunStore.runModeLabels" :key="mode" :value="mode" :label="label" />
-        </el-select>
-      </label>
-      <label class="selectorItem">
-        <span class="selectorTag">花钱档位</span>
-        <el-select
-          :modelValue="studioRunStore.launchSpendTier"
-          size="small"
-          class="tierSelector"
-          @update:modelValue="(val: LaunchSpendTier) => studioRunStore.setLaunchSpendTier(val)">
-          <el-option label="全流程出片（含视频）" value="full" />
-          <el-option label="先出预演（只出图音）" value="previs" />
-        </el-select>
-      </label>
+      <launchOptions />
       <el-button
         size="small"
         type="success"
@@ -107,7 +88,8 @@ import modelPopover from "@/components/modelPopover.vue";
 import { getClipboardFiles } from "@/lib/clipboard";
 import skillMenu from "../skillMenu.vue";
 import { modelChoices } from "@/stores/settings";
-import { useStudioRunStore, type LaunchRunMode, type LaunchSpendTier } from "@/stores/studioRun";
+import { useStudioRunStore } from "@/stores/studioRun";
+import launchOptions from "@/components/launchOptions.vue";
 import mentionMenu from "../mentionMenu.vue";
 import mentionContent from "../mentionContent.vue";
 import mentionThumbnail from "../mentionThumbnail.vue";
@@ -166,12 +148,16 @@ const sendLabel = computed(() => {
 });
 const sendTitle = computed(() => running.value && !replying.value ? "排队发送，本轮完成后处理（Enter）；Ctrl/Cmd + Enter 引导当前任务" : `${sendLabel.value}（Enter）`);
 const placeholder = computed(() => {
-  if (awaitingChoice.value) return translate("请在提案卡中选择方案。");
+  if (awaitingChoice.value) return studioRunStore.approvalStale
+    ? translate("画布内容已更新，请在提案卡中继续。")
+    : translate("请在提案卡中选择方案。");
   if (replying.value) return studioRunStore.pendingApproval?.kind === "clarification"
     ? translate("补充剧情或制作要求…")
     : translate("输入导演修改指令…");
   if (running.value) return translate("输入文字，Enter 排队，Ctrl/Cmd + Enter 引导…");
-  if (studioRunStore.launchRunMode === "ask") return translate("输入故事或剧本，付费生成和返修前会请你确认…");
+  if (studioRunStore.launchRunMode === "ask") return studioRunStore.launchAskPolicy === "every_stage"
+    ? translate("输入故事或剧本，每个阶段都会请你确认…")
+    : translate("输入故事或剧本，付费生成和返修前会请你确认…");
   if (studioRunStore.launchRunMode === "auto") return translate("输入故事或剧本，确认估价后自动制作…");
   if (props.commandsEnabled && props.planActive) return translate("描述任务以生成计划…");
   return voiceSupported ? translate("输入消息，长按语音输入，@ 提及节点输出或全局素材…") : translate("输入消息，@ 提及节点输出或全局素材…");
@@ -832,26 +818,6 @@ defineExpose({ getDraft, clearDraft, clearCommandText, fillPrompt, fillQueuedMes
       padding: 6px 10px;
       border-top: 1px solid var(--el-border-color-lighter);
       background: color-mix(in srgb, var(--el-fill-color-lighter) 65%, transparent);
-
-      .selectorItem {
-        display: inline-flex;
-        align-items: center;
-        gap: 5px;
-        font-size: 12px;
-
-        .selectorTag {
-          color: var(--el-text-color-secondary);
-          white-space: nowrap;
-        }
-
-        .modeSelector {
-          width: 112px;
-        }
-
-        .tierSelector {
-          width: 172px;
-        }
-      }
 
       .launchRunBtn {
         margin-left: auto;

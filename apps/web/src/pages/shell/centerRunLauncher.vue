@@ -63,17 +63,15 @@ async function preparePromptIfProvided(projectId: string, prompt?: string, onAcc
 async function confirmRun(req: CenterLaunchRequest) {
   await nextTick();
   if (!spendConfirm.value) return;
-  const { projectId, runMode, target, fromStage, approval } = req;
+  const { projectId, runMode, askPolicy, target, fromStage, approval } = req;
   const actionLabel = approval ? translate("继续制作") : translate("开始制作");
   const mode = studioRunStore.runModeLabels[runMode];
   const goal = target === "previs" ? translate("先出预演（只出图音）") : translate("全流程出片（含视频）");
-  const lines = [`${mode} · ${goal}`];
+  const lines = [runMode === "ask" ? `${mode} · ${studioRunStore.askPolicyLabels[askPolicy]} · ${goal}` : `${mode} · ${goal}`];
   if (approval) {
     lines.push(approval.label);
   } else {
-    lines.push(runMode === "ask"
-      ? translate("付费生成和返修前，导演会暂停并请你确认方案。")
-      : translate("导演会自动推进制作，缺少关键信息时会请你补充。"));
+    if (runMode === "auto") lines.push(translate("导演会自动推进制作，缺少关键信息时会请你补充。"));
     if (fromStage) lines.push(translate("按新剧本从 01 阶段重新制作。"));
   }
 
@@ -89,6 +87,7 @@ async function confirmRun(req: CenterLaunchRequest) {
       if (
         projectId !== activeProjectId.value ||
         approval?.id !== pending?.approval_id ||
+        !!approval?.stale !== studioRunStore.approvalStale ||
         approval?.response.approvalEstimateToken !== pending?.estimate.estimate_token
       ) {
         throw new Error(translate("项目或提案已变化，请重新确认。"));
@@ -96,6 +95,7 @@ async function confirmRun(req: CenterLaunchRequest) {
       return c2dPost("runStart", {
         ...request,
         runMode,
+        ...(runMode === "ask" && { askPolicy }),
         ...approval?.response,
         confirmSpend: true,
         estimateToken,

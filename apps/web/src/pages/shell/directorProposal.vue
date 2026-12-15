@@ -1,5 +1,18 @@
 <template>
-  <section class="directorProposal" :aria-label="approval.title_zh">
+  <section v-if="studioRunStore.approvalStale" class="directorProposal" aria-label="画布内容已更新">
+    <header>
+      <strong>画布内容已更新</strong>
+      <el-button
+        type="primary"
+        size="small"
+        :disabled="studioRunStore.projectReadOnly"
+        @click="studioRunStore.respondToApproval({ option: approval.options[0] })">
+        按最新画布继续
+      </el-button>
+    </header>
+    <p>原提案已过期。确认估价后，导演会根据最新画布重新处理受影响的阶段。</p>
+  </section>
+  <section v-else class="directorProposal" :aria-label="approval.title_zh">
     <header>
       <strong>{{ clarification ? "补充信息" : "导演提案" }}</strong>
       <span>预估费用 {{ costLabel(approval.estimate) }}</span>
@@ -93,6 +106,7 @@ function submitDirective() {
   }
 
   header {
+    flex-wrap: wrap;
     justify-content: space-between;
     font-size: 12px;
     color: var(--el-color-primary);

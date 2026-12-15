@@ -47,10 +47,25 @@
         <span class="stopMsg">{{ stopReasonText }}</span>
       </div>
 
-      <details v-if="brief" class="directorNotes">
-        <summary><strong>导演手记</strong> · {{ brief.logline_and_tone }}</summary>
-        <p v-for="(anchor, index) in brief.narrative_anchors" :key="index">{{ anchor }}</p>
-        <p v-for="(note, stage) in brief.director_notes_by_stage" :key="stage">
+      <details v-if="brief || spine" class="directorNotes">
+        <summary><strong>导演手记</strong> · {{ brief?.logline_and_tone || spine?.arc_summary }}</summary>
+        <div v-if="brief" class="constraints">
+          <span v-if="brief.hard_constraints.target_duration_s">目标时长 {{ brief.hard_constraints.target_duration_s }} 秒</span>
+          <span v-if="fidelity">{{ fidelity }}</span>
+          <span v-if="brief.ref_bindings">已绑定 {{ Object.keys(brief.ref_bindings).length }} 个参考件</span>
+        </div>
+        <template v-if="spine">
+          <p v-if="brief?.logline_and_tone"><strong>全片弧线</strong> · {{ spine.arc_summary }}</p>
+          <p><strong>母题</strong> · {{ spine.motifs.join(" · ") }}</p>
+          <p><strong>高潮场次</strong> · {{ sceneLabel(spine.climax_scene_id) }}</p>
+          <ol class="sceneBeats">
+            <li v-for="beat in spine.scene_beats" :key="beat.scene_id" :class="{ climax: beat.scene_id === spine.climax_scene_id }">
+              <strong>{{ sceneLabel(beat.scene_id) }}</strong> · 情绪 {{ beat.emotional_level }}/10 · {{ beat.dramatic_task }}
+            </li>
+          </ol>
+        </template>
+        <p v-for="(anchor, index) in brief?.narrative_anchors" :key="index">{{ anchor }}</p>
+        <p v-for="(note, stage) in brief?.director_notes_by_stage" :key="stage">
           <strong>{{ summary?.steps.find(step => step.name === stage)?.name_zh || stage }}</strong> · {{ note }}
         </p>
       </details>
@@ -104,6 +119,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { translate } from "@code2verse/i18n/vue";
+import { sceneLabel } from "@code2verse/node-shared/c2dLabels";
 import directorProposal from "./directorProposal.vue";
 import { IconChevronDown, IconChevronRight } from "@tabler/icons-vue";
 import { useStudioRunStore, type RunSummaryStep } from "@/stores/studioRun";
@@ -113,6 +129,18 @@ const studioRunStore = useStudioRunStore();
 const summary = computed(() => studioRunStore.runSummary);
 const pending = computed(() => studioRunStore.pendingApproval);
 const brief = computed(() => summary.value?.productionBrief);
+const spine = computed(() => summary.value?.episodeSpine);
+const fidelity = computed(() => {
+  const mode = brief.value?.hard_constraints.dialogue_fidelity;
+  if (!mode) return "";
+  const labels: Record<string, string> = {
+    verbatim_lock: translate("原词锁定"),
+    lyric_locked: translate("歌词锁定"),
+    preserve_core_lines: translate("保留核心台词"),
+    free_rewrite: translate("自由改写"),
+  };
+  return labels[mode] ?? mode;
+});
 const waitingLabel = computed(() => {
   if (summary.value?.stopKind === "needs_clarification") return translate("等待补充信息");
   if (summary.value?.stopKind === "awaiting_approval") return translate("等待确认方案");
@@ -134,7 +162,7 @@ const visibleSteps = computed<RunSummaryStep[]>(() => {
 const hasRecord = computed(() => {
   const s = summary.value;
   if (!s) return false;
-  if (s.runMode === "auto" || s.runMode === "ask" || pending.value || brief.value) return true;
+  if (s.runMode === "auto" || s.runMode === "ask" || pending.value || brief.value || spine.value) return true;
   return Boolean(
     s.state === "running" ||
     s.stoppedReason_zh ||
@@ -394,7 +422,31 @@ function toggleCollapsed() {
         text-overflow: ellipsis;
       }
 
-      p { margin: 5px 0 0 14px; }
+      p, .constraints, .sceneBeats { margin: 5px 0 0 14px; }
+
+      .constraints {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+        span {
+          background: var(--el-fill-color-light);
+          padding: 1px 6px;
+          border-radius: 4px;
+        }
+      }
+
+      .sceneBeats {
+        list-style: none;
+        padding: 0;
+        li {
+          border-inline-start: 2px solid var(--el-border-color);
+          padding: 2px 8px;
+          &.climax {
+            border-color: var(--el-color-primary);
+            background: var(--el-color-primary-light-9);
+          }
+        }
+      }
     }
   }
 

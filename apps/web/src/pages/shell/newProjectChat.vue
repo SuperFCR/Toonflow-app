@@ -3,7 +3,7 @@
     <div class="composerStage">
       <div class="heroBlock">
         <h1 class="heroTitle">新建项目：说一句话</h1>
-        <p class="heroSubtitle">写下故事梗概或粘贴剧本，确认估价后开始制作。选择「交互确认」，可在付费生成和返修前查看导演提案。</p>
+        <p class="heroSubtitle">写下故事梗概或粘贴剧本，确认估价后开始制作。选择「交互确认」，可设置导演暂停并请你确认的时机。</p>
       </div>
 
       <div class="composerCard">
@@ -18,27 +18,7 @@
           @keydown.meta.enter.prevent="submitNewProject(true)" />
 
         <div class="launchSelectorsRow" aria-label="运行方式与花钱档位">
-          <label class="selectorField">
-            <span class="selectorLabel">运行方式</span>
-            <el-select
-              :modelValue="studioRunStore.launchRunMode"
-              size="small"
-              class="modeSelect"
-              @update:modelValue="(val: LaunchRunMode) => studioRunStore.setLaunchRunMode(val)">
-              <el-option v-for="(label, mode) in studioRunStore.runModeLabels" :key="mode" :value="mode" :label="label" />
-            </el-select>
-          </label>
-          <label class="selectorField">
-            <span class="selectorLabel">花钱档位</span>
-            <el-select
-              :modelValue="studioRunStore.launchSpendTier"
-              size="small"
-              class="tierSelect"
-              @update:modelValue="(val: LaunchSpendTier) => studioRunStore.setLaunchSpendTier(val)">
-              <el-option label="全流程出片（含视频）" value="full" />
-              <el-option label="先出预演（只出图音）" value="previs" />
-            </el-select>
-          </label>
+          <launchOptions />
           <span v-if="!hasChatModel" class="noModelHint">
             未配置聊天模型，仍可制作短片和回应导演提案。
           </span>
@@ -105,7 +85,8 @@ import { ElMessage } from "element-plus";
 import { IconPaperclip } from "@tabler/icons-vue";
 import http from "@/lib/http";
 import { modelChoices } from "@/stores/settings";
-import { useStudioRunStore, type LaunchRunMode, type LaunchSpendTier } from "@/stores/studioRun";
+import { useStudioRunStore } from "@/stores/studioRun";
+import launchOptions from "@/components/launchOptions.vue";
 
 const emit = defineEmits<{
   opened: [projectId: string];
@@ -154,7 +135,7 @@ async function submitNewProject(startRunAfterCreate: boolean) {
     form.scriptText = "";
     form.title = "";
     if (startRunAfterCreate) {
-      studioRunStore.queueNewProjectLaunch(res.projectId, studioRunStore.launchRunMode, studioRunStore.launchSpendTier);
+      studioRunStore.queueNewProjectLaunch(res.projectId);
       ElMessage.success("项目已创建，请确认费用后开始运行");
     } else {
       ElMessage.success("项目已创建（尚未执行任何付费生成）");
@@ -271,26 +252,6 @@ onMounted(async () => {
       padding: 8px 10px;
       border-radius: 9px;
       background: var(--el-fill-color-lighter);
-
-      .selectorField {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        font-size: 12px;
-
-        .selectorLabel {
-          color: var(--el-text-color-secondary);
-          white-space: nowrap;
-        }
-
-        .modeSelect {
-          width: 118px;
-        }
-
-        .tierSelect {
-          width: 176px;
-        }
-      }
 
       .noModelHint {
         font-size: 12px;

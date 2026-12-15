@@ -524,6 +524,16 @@
   "逐步手动": [
     "apps/web/src/stores/studioRun.ts"
   ],
+  "付费与返修前": [
+    "apps/web/src/stores/studioRun.ts"
+  ],
+  "每阶段确认": [
+    "apps/web/src/stores/studioRun.ts"
+  ],
+  "按最新画布继续": [
+    "apps/web/src/stores/studioRun.ts",
+    "apps/web/src/pages/shell/directorProposal.vue"
+  ],
   "特批 {0} 重拍 +1 条": [
     "apps/web/src/stores/studioRun.ts",
     "apps/web/src/pages/shell/directorProposal.vue"
@@ -2624,16 +2634,11 @@
   ],
   "先出预演（只出图音）": [
     "apps/web/src/pages/shell/centerRunLauncher.vue",
-    "apps/web/src/pages/shell/newProjectChat.vue",
-    "apps/web/src/components/agent/conversation/messageInput.vue"
+    "apps/web/src/components/launchOptions.vue"
   ],
   "全流程出片（含视频）": [
     "apps/web/src/pages/shell/centerRunLauncher.vue",
-    "apps/web/src/pages/shell/newProjectChat.vue",
-    "apps/web/src/components/agent/conversation/messageInput.vue"
-  ],
-  "付费生成和返修前，导演会暂停并请你确认方案。": [
-    "apps/web/src/pages/shell/centerRunLauncher.vue"
+    "apps/web/src/components/launchOptions.vue"
   ],
   "导演会自动推进制作，缺少关键信息时会请你补充。": [
     "apps/web/src/pages/shell/centerRunLauncher.vue"
@@ -2664,6 +2669,12 @@
   ],
   "无法发起运行": [
     "apps/web/src/pages/shell/centerRunLauncher.vue"
+  ],
+  "画布内容已更新": [
+    "apps/web/src/pages/shell/directorProposal.vue"
+  ],
+  "原提案已过期。确认估价后，导演会根据最新画布重新处理受影响的阶段。": [
+    "apps/web/src/pages/shell/directorProposal.vue"
   ],
   "补充信息": [
     "apps/web/src/pages/shell/directorProposal.vue"
@@ -2771,22 +2782,13 @@
   "新建项目：说一句话": [
     "apps/web/src/pages/shell/newProjectChat.vue"
   ],
-  "写下故事梗概或粘贴剧本，确认估价后开始制作。选择「交互确认」，可在付费生成和返修前查看导演提案。": [
+  "写下故事梗概或粘贴剧本，确认估价后开始制作。选择「交互确认」，可设置导演暂停并请你确认的时机。": [
     "apps/web/src/pages/shell/newProjectChat.vue"
   ],
   "例如：雨夜老式居民楼 302 室，外卖员林川送餐时发现门缝渗水、屋内传来求救声……": [
     "apps/web/src/pages/shell/newProjectChat.vue"
   ],
   "运行方式与花钱档位": [
-    "apps/web/src/pages/shell/newProjectChat.vue",
-    "apps/web/src/components/agent/conversation/messageInput.vue"
-  ],
-  "运行方式": [
-    "apps/web/src/pages/shell/newProjectChat.vue",
-    "apps/web/src/components/agent/conversation/messageInput.vue",
-    "apps/web/src/components/settings/panels/pluginManagement/ffmpeg.vue"
-  ],
-  "花钱档位": [
     "apps/web/src/pages/shell/newProjectChat.vue",
     "apps/web/src/components/agent/conversation/messageInput.vue"
   ],
@@ -2857,6 +2859,24 @@
   "导演手记": [
     "apps/web/src/pages/shell/runRecordCard.vue"
   ],
+  "目标时长 {0} 秒": [
+    "apps/web/src/pages/shell/runRecordCard.vue"
+  ],
+  "已绑定 {0} 个参考件": [
+    "apps/web/src/pages/shell/runRecordCard.vue"
+  ],
+  "全片弧线": [
+    "apps/web/src/pages/shell/runRecordCard.vue"
+  ],
+  "母题": [
+    "apps/web/src/pages/shell/runRecordCard.vue"
+  ],
+  "高潮场次": [
+    "apps/web/src/pages/shell/runRecordCard.vue"
+  ],
+  "· 情绪 {0}/10 · {1}": [
+    "apps/web/src/pages/shell/runRecordCard.vue"
+  ],
   "各步骤进度与结局": [
     "apps/web/src/pages/shell/runRecordCard.vue"
   ],
@@ -2876,6 +2896,18 @@
     "apps/web/src/pages/shell/runRecordCard.vue"
   ],
   "提醒 {0} 条": [
+    "apps/web/src/pages/shell/runRecordCard.vue"
+  ],
+  "原词锁定": [
+    "apps/web/src/pages/shell/runRecordCard.vue"
+  ],
+  "歌词锁定": [
+    "apps/web/src/pages/shell/runRecordCard.vue"
+  ],
+  "保留核心台词": [
+    "apps/web/src/pages/shell/runRecordCard.vue"
+  ],
+  "自由改写": [
     "apps/web/src/pages/shell/runRecordCard.vue"
   ],
   "等待补充信息": [
@@ -3792,6 +3824,9 @@
   "正在识别…": [
     "apps/web/src/components/agent/conversation/messageInput.vue"
   ],
+  "画布内容已更新，请在提案卡中继续。": [
+    "apps/web/src/components/agent/conversation/messageInput.vue"
+  ],
   "回车提交给导演，确认估价后继续制作。": [
     "apps/web/src/components/agent/conversation/messageInput.vue"
   ],
@@ -3843,6 +3878,9 @@
     "apps/web/src/components/agent/conversation/messageInput.vue"
   ],
   "输入文字，Enter 排队，Ctrl/Cmd + Enter 引导…": [
+    "apps/web/src/components/agent/conversation/messageInput.vue"
+  ],
+  "输入故事或剧本，每个阶段都会请你确认…": [
     "apps/web/src/components/agent/conversation/messageInput.vue"
   ],
   "输入故事或剧本，付费生成和返修前会请你确认…": [
@@ -5728,6 +5766,10 @@
   "· 组件 {0}/2": [
     "apps/web/src/components/settings/panels/pluginManagement/ffmpeg.vue"
   ],
+  "运行方式": [
+    "apps/web/src/components/settings/panels/pluginManagement/ffmpeg.vue",
+    "apps/web/src/components/launchOptions.vue"
+  ],
   "FFmpeg 运行方式": [
     "apps/web/src/components/settings/panels/pluginManagement/ffmpeg.vue"
   ],
@@ -6209,6 +6251,12 @@
   ],
   "关于": [
     "apps/web/src/components/settings/index.vue"
+  ],
+  "暂停时机": [
+    "apps/web/src/components/launchOptions.vue"
+  ],
+  "花钱档位": [
+    "apps/web/src/components/launchOptions.vue"
   ],
   "本次图片生成预计费用": [
     "apps/web/src/components/generationCostDialog.vue"

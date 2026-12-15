@@ -60,15 +60,14 @@
 
       <div v-if="card.status === 'needs_attention'" class="noticeBar" role="alert">
         <span :title="card.lastError || undefined">{{ attentionText }}</span>
-        <small v-if="card.gateSummary" :title="gateTip">自动审图：{{ reviewStatusText(card.gateSummary.l1_status) }}<template v-if="card.gateSummary.arcface_score != null"> · 人脸相似度 {{ Number(card.gateSummary.arcface_score).toFixed(2) }}</template></small>
-        <small v-if="card.gateSummary?.arcfaceNote">{{ faceNote }}</small>
+        <small v-if="card.gateSummary" :title="card.gateSummary.l1_status">自动审图：{{ reviewStatusText(card.gateSummary.l1_status) }}</small>
         <small v-if="card.gateSummary?.defects?.length">{{ card.gateSummary.defects.join(" · ") }}</small>
       </div>
       <div v-if="card.status === 'deferred' && card.writeback" class="noticeBar" :title="[card.writeback.shotId, card.writeback.producerCall].filter(Boolean).join(' · ')">
         这张图取自{{ shotLabel(card.writeback.shotId) || "某一镜" }}视频的最后一帧
       </div>
       <div v-else-if="card.status === 'deferred'" class="noticeBar">等视频拍完后，从最后一帧取图</div>
-      <c2dProvenance :provenance="card.provenance" :basePrompt="card.basePrompt" :title="cardName" :note="faceNote || undefined" />
+      <c2dProvenance :provenance="card.provenance" :basePrompt="card.basePrompt" :title="cardName" />
       <div class="summaryRow">
         <span class="summaryText" :title="card.summary">{{ card.summary || "暂无资产描述" }}</span>
         <el-button
@@ -192,7 +191,7 @@ type VisualCardData = {
   executionMode?: string;
   warnings?: string[];
   lastError?: string | null;
-  gateSummary?: { l1_status?: string; arcface_score?: number; arcface_embedding_model?: string; defects?: string[]; arcfaceNote?: string };
+  gateSummary?: { l1_status?: string; defects?: string[] };
   parentUpdatedNotice?: { message?: string } | null;
   basePromptSource?: string;
   basePromptLabel?: string;
@@ -241,8 +240,6 @@ const attentionText = computed(() => {
   const err = card.value.lastError;
   return err ? c2dErrorText(new Error(err), "上次生成出错了") : "资产没通过质检";
 });
-// The sidecar's ArcFace note, worded like the rest of the card (人脸相似度).
-const faceNote = computed(() => String(card.value.gateSummary?.arcfaceNote || "").replace(/ArcFace\s*分数/g, "人脸相似度"));
 const emptyStateText = computed(() => {
   if (card.value.category === "style" && card.value.producer === "text_only") return "纯文字画风说明，没有生成过图片";
   const st = card.value.status;
@@ -251,7 +248,6 @@ const emptyStateText = computed(() => {
   if (st === "needs_attention") return "需重新生成或上传参考图";
   return "待生成，或上传参考图";
 });
-// 自动审图 (L1) result; the raw status, score and embedding model stay in the tooltip.
 const REVIEW_STATUS: Record<string, string> = {
   passed: "通过",
   rejected: "未通过",
@@ -261,10 +257,6 @@ const REVIEW_STATUS: Record<string, string> = {
   planned: "待审",
 };
 const reviewStatusText = (status?: string) => (status && REVIEW_STATUS[status]) || "结果未记录";
-const gateTip = computed(() => {
-  const g = card.value.gateSummary;
-  return g ? [g.l1_status, g.arcface_score != null ? `ArcFace ${g.arcface_score}` : "", g.arcface_embedding_model].filter(Boolean).join(" · ") : "";
-});
 /** The override as written, without the pipeline's mode tag (EDIT_SELF: / REPLACE_T2I: / REPLACE:). */
 const stripPromptTag = (text?: string) => String(text || "").replace(/^\s*(?:EDIT_SELF|REPLACE_T2I|REPLACE)\s*:\s*/i, "");
 

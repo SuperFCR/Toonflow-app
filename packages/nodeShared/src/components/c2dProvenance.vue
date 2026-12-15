@@ -83,11 +83,9 @@
 
       <section>
         <h4>审核</h4>
-        <p v-if="note" class="promptLabel warn">{{ note }}</p>
         <div v-for="(r, i) in provenance?.review || []" :key="i" class="reviewRow">
           <span v-if="r.attempt != null">第 {{ r.attempt + attemptBase }} 次</span>
           <span class="seg" :class="toneOf(r.status)">{{ r.statusLabel || reviewStatusText(r.status) }}</span>
-          <span v-if="r.arcfaceScore != null">人脸相似度 {{ Number(r.arcfaceScore).toFixed(2) }}</span>
           <span v-if="r.defects?.length">{{ r.defects.join("；") }}</span>
           <span v-if="r.detail" class="muted">{{ r.detail }}</span>
           <div v-if="r.repairClause" class="muted">修正要求：{{ r.repairClause }}</div>
@@ -144,14 +142,14 @@ export type C2dProvenance = {
   related?: { label: string; text: string }[];
   inputs?: MediaRef[];
   upstream?: Upstream[];
-  review?: { attempt?: number | null; status?: string; statusLabel?: string; defects?: string[]; detail?: string; repairClause?: string; error?: string; arcfaceScore?: number }[];
+  review?: { attempt?: number | null; status?: string; statusLabel?: string; defects?: string[]; detail?: string; repairClause?: string; error?: string }[];
   earlierReviewRuns?: number;
   cost?: { label?: string; kind?: string; calls?: number };
   missing?: string[];
   sources?: string[];
 };
 
-const props = defineProps<{ provenance?: C2dProvenance | null; basePrompt?: string; title?: string; note?: string }>();
+const props = defineProps<{ provenance?: C2dProvenance | null; basePrompt?: string; title?: string }>();
 const visible = ref(false);
 const flow = useVueFlow();
 

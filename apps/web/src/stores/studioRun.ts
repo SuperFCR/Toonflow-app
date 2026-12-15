@@ -9,6 +9,7 @@ export type ArtifactTabId = "canvas" | "film" | "unfinished";
 export type CenterSectionId = "chat" | "projects" | "assets";
 export type DirectorRunMode = "auto" | "ask";
 export type LaunchRunMode = DirectorRunMode | "default";
+export type LaunchAskPolicy = "spend_and_repairs" | "every_stage";
 export type LaunchSpendTier = "full" | "previs";
 export type RunStopKind = "needs_clarification" | "awaiting_approval" | "input_invalid" | "tool_unconfigured" | "limit" | "step_failed";
 
@@ -44,12 +45,21 @@ export type ProductionBriefPayload = {
   goal_sha256: string;
   logline_and_tone: string;
   narrative_anchors: string[];
+  ref_bindings?: Record<string, string>;
   hard_constraints: {
     target_duration_s?: number | null;
     duration_hardness?: string;
     dialogue_fidelity?: string;
   };
   director_notes_by_stage: Record<string, string>;
+};
+
+export type EpisodeSpinePayload = {
+  arc_summary: string;
+  climax_scene_id: string;
+  climax_line_id: string;
+  scene_beats: { scene_id: string; dramatic_task: string; emotional_level: number }[];
+  motifs: string[];
 };
 
 export type RunSummaryPlan = {
@@ -127,7 +137,9 @@ export type RunSummaryPayload = {
   projectId: string;
   runMode: LaunchRunMode | null;
   pendingApproval: PendingApprovalPayload | null;
-  productionBrief?: ProductionBriefPayload | null;
+  approvalStale: boolean;
+  productionBrief: ProductionBriefPayload | null;
+  episodeSpine: EpisodeSpinePayload | null;
   state: string | null;
   stage: string | null;
   stage_zh: string | null;
@@ -176,11 +188,13 @@ type ApprovalDecision = { approve: string } | { choose: string } | { grantExtraT
 export type CenterLaunchRequest = {
   projectId: string;
   runMode: LaunchRunMode;
+  askPolicy: LaunchAskPolicy;
   target: C2dRunTarget;
   prompt?: string;
   fromStage?: "upstream_01";
   approval?: {
     id: string;
+    stale: boolean;
     label: string;
     response: ApprovalDecision & { approvalEstimateToken: string };
   };
@@ -230,34 +244,13 @@ function readStoredNumber(field: string, fallback: number): number {
   return fallback;
 }
 
-function readStoredTab(fallback: ArtifactTabId): ArtifactTabId {
+function readStoredChoice<T extends string>(field: string, choices: [T, ...T[]]): T {
   try {
-    const raw = localStorage.getItem(storageKey("activeTab"));
-    if (raw === "canvas" || raw === "film" || raw === "unfinished") return raw;
+    const raw = localStorage.getItem(storageKey(field));
+    return choices.find(choice => choice === raw) ?? choices[0];
   } catch {
-    // storage disabled
+    return choices[0];
   }
-  return fallback;
-}
-
-function readStoredRunMode(fallback: LaunchRunMode): LaunchRunMode {
-  try {
-    const raw = localStorage.getItem(storageKey("launchRunMode"));
-    if (raw === "auto" || raw === "ask" || raw === "default") return raw;
-  } catch {
-    // storage disabled
-  }
-  return fallback;
-}
-
-function readStoredSpendTier(fallback: LaunchSpendTier): LaunchSpendTier {
-  try {
-    const raw = localStorage.getItem(storageKey("launchSpendTier"));
-    if (raw === "full" || raw === "previs") return raw;
-  } catch {
-    // storage disabled
-  }
-  return fallback;
 }
 
 function writeStored(field: string, value: string): void {
@@ -272,7 +265,7 @@ export const useStudioRunStore = defineStore("studioRun", () => {
   const leftCollapsed = ref(readStoredBool("leftCollapsed", false));
   const rightCollapsed = ref(readStoredBool("rightCollapsed", false));
   const rightWidth = ref(readStoredNumber("rightWidth", defaultRightWidth));
-  const activeTab = ref<ArtifactTabId>(readStoredTab("canvas"));
+  const activeTab = ref<ArtifactTabId>(readStoredChoice("activeTab", ["canvas", "film", "unfinished"]));
   const centerSection = ref<CenterSectionId>("chat");
   const runRecordCollapsed = ref(readStoredBool("runRecordCollapsed", false));
   const runModeLabels = computed(() => ({
@@ -280,8 +273,13 @@ export const useStudioRunStore = defineStore("studioRun", () => {
     ask: translate("交互确认"),
     default: translate("逐步手动"),
   }));
-  const launchRunMode = ref<LaunchRunMode>(readStoredRunMode("auto"));
-  const launchSpendTier = ref<LaunchSpendTier>(readStoredSpendTier("full"));
+  const askPolicyLabels = computed(() => ({
+    spend_and_repairs: translate("付费与返修前"),
+    every_stage: translate("每阶段确认"),
+  }));
+  const launchRunMode = ref<LaunchRunMode>(readStoredChoice("launchRunMode", ["auto", "ask", "default"]));
+  const launchAskPolicy = ref<LaunchAskPolicy>(readStoredChoice("launchAskPolicy", ["spend_and_repairs", "every_stage"]));
+  const launchSpendTier = ref<LaunchSpendTier>(readStoredChoice("launchSpendTier", ["full", "previs"]));
 
   const activeProjectId = ref("");
   const projectTitle = ref("");
@@ -304,9 +302,10 @@ export const useStudioRunStore = defineStore("studioRun", () => {
     if (summary?.projectId !== activeProjectId.value || summary.state === "running") return null;
     return summary.pendingApproval;
   });
-  const canSendDirective = computed(() => !!pendingApproval.value && pendingApproval.value.allow_freeform_directive !== false);
+  const approvalStale = computed(() => !!pendingApproval.value && !!runSummary.value?.approvalStale);
+  const canSendDirective = computed(() => !!pendingApproval.value && !approvalStale.value && pendingApproval.value.allow_freeform_directive !== false);
   const launchRequest = shallowRef<CenterLaunchRequest | null>(null);
-  const pendingNewProjectLaunch = ref<{ projectId: string; runMode: LaunchRunMode; target: LaunchSpendTier } | null>(null);
+  const pendingNewProjectLaunch = shallowRef<CenterLaunchRequest | null>(null);
 
   let summarySeq = 0;
 
@@ -344,6 +343,11 @@ export const useStudioRunStore = defineStore("studioRun", () => {
   function setLaunchRunMode(next: LaunchRunMode) {
     launchRunMode.value = next;
     writeStored("launchRunMode", next);
+  }
+
+  function setLaunchAskPolicy(next: LaunchAskPolicy) {
+    launchAskPolicy.value = next;
+    writeStored("launchAskPolicy", next);
   }
 
   function setLaunchSpendTier(next: LaunchSpendTier) {
@@ -467,13 +471,12 @@ export const useStudioRunStore = defineStore("studioRun", () => {
     }
   }
 
+  function launchDefaults(projectId: string) {
+    return { projectId, runMode: launchRunMode.value, askPolicy: launchAskPolicy.value, target: launchSpendTier.value };
+  }
+
   function requestCenterLaunch(options: Partial<CenterLaunchRequest> = {}) {
-    launchRequest.value = {
-      projectId: activeProjectId.value,
-      runMode: launchRunMode.value,
-      target: launchSpendTier.value,
-      ...options,
-    };
+    launchRequest.value = { ...launchDefaults(activeProjectId.value), ...options };
   }
 
   function respondToApproval(action: ApprovalAction, onAccepted?: () => void) {
@@ -481,12 +484,14 @@ export const useStudioRunStore = defineStore("studioRun", () => {
     const summary = runSummary.value;
     if (!pending || !summary || projectReadOnly.value) return;
     const id = pending.approval_id;
+    const stale = approvalStale.value;
+    if (stale && (!("option" in action) || action.option.id !== pending.options[0].id)) return;
     let decision: ApprovalDecision;
     let label: string;
     if ("option" in action) {
       const option = action.option;
       decision = option.id === pending.options[0].id ? { approve: id } : { choose: `${id}:${option.id}` };
-      label = option.label_zh || option.id;
+      label = stale ? translate("按最新画布继续") : option.label_zh || option.id;
     } else if ("grantExtraTake" in action) {
       decision = action;
       label = t`特批 ${callLabel(action.grantExtraTake, projectCallOrder.value)} 重拍 +1 条`;
@@ -500,13 +505,13 @@ export const useStudioRunStore = defineStore("studioRun", () => {
       projectId: summary.projectId,
       runMode: pending.kind === "clarification" && summary.runMode === "auto" ? "auto" : "ask",
       target: summary.plan?.until === "shot_package" ? "previs" : "full",
-      approval: { id, label, response: { ...decision, approvalEstimateToken: pending.estimate.estimate_token } },
+      approval: { id, stale, label, response: { ...decision, approvalEstimateToken: pending.estimate.estimate_token } },
       onAccepted,
     });
   }
 
-  function queueNewProjectLaunch(projectId: string, runMode: LaunchRunMode, target: LaunchSpendTier) {
-    pendingNewProjectLaunch.value = { projectId, runMode, target };
+  function queueNewProjectLaunch(projectId: string) {
+    pendingNewProjectLaunch.value = launchDefaults(projectId);
   }
 
   function consumeNewProjectLaunch(projectId: string) {
@@ -524,7 +529,9 @@ export const useStudioRunStore = defineStore("studioRun", () => {
     centerSection,
     runRecordCollapsed,
     runModeLabels,
+    askPolicyLabels,
     launchRunMode,
+    launchAskPolicy,
     launchSpendTier,
     activeProjectId,
     projectTitle,
@@ -542,6 +549,7 @@ export const useStudioRunStore = defineStore("studioRun", () => {
     projectReadOnly,
     projectCallOrder,
     pendingApproval,
+    approvalStale,
     canSendDirective,
     launchRequest,
     pendingNewProjectLaunch,
@@ -552,6 +560,7 @@ export const useStudioRunStore = defineStore("studioRun", () => {
     setCenterSection,
     setRunRecordCollapsed,
     setLaunchRunMode,
+    setLaunchAskPolicy,
     setLaunchSpendTier,
     setProjectRuntimeMeta,
     applyGraphFilm,

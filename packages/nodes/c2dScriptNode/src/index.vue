@@ -38,6 +38,9 @@
         </div>
       </div>
 
+      <div v-if="arcSummary" class="arcSummary" :title="arcSummary">
+        <strong>{{ arcLabel[c2dLang] }}</strong> {{ arcSummary }}
+      </div>
       <div class="excerptBox nowheel">{{ info.sourceExcerpt || "暂无剧本摘要" }}</div>
 
       <div class="actionRow nodrag nopan" @pointerdown.stop>
@@ -84,6 +87,7 @@ import {
   useC2dRunState,
 } from "@code2verse/node-shared/c2dClient";
 import c2dSpendConfirm from "@code2verse/node-shared/c2dSpendConfirm";
+import { c2dLang } from "@code2verse/node-shared/c2dLang";
 import { enumLabel } from "@code2verse/node-shared/c2dLabels";
 
 type ScriptData = {
@@ -99,6 +103,7 @@ type ScriptData = {
   propsCount?: number;
   /** null or missing: the canon audit has not run. */
   canonAuditOk?: boolean | null;
+  episodeSpine?: { arc_summary?: string } | null;
   sourceExcerpt?: string;
   sourceText?: string;
   /** D7: a saved text waits for 「从 01 剧本开始重跑」 (graph stage01.scriptPending). */
@@ -115,6 +120,8 @@ defineOptions({
 
 const { node, nodeProps, outputs } = useNode({ label: "01 剧本" });
 const info = computed<ScriptData>(() => ((node.data as { c2d?: ScriptData }).c2d ?? {}));
+const arcLabel = { zh: "全片弧线", en: "Story arc" };
+const arcSummary = computed(() => info.value.episodeSpine?.arc_summary?.trim());
 const channelLabel = computed(() => {
   const ch = info.value.channel || "";
   if (ch === "idea" || ch.includes("Ch1")) return "从创意扩写";
@@ -285,6 +292,16 @@ nodeTools.register({
   .readOnlyText {
     font-size: 12px;
     color: var(--el-color-warning-dark-2);
+  }
+
+  .arcSummary {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    font-size: 12px;
+    line-height: 1.45;
+    color: var(--el-text-color-regular);
   }
 
   .excerptBox {
