@@ -2458,7 +2458,7 @@
   "是否退出当前项目并返回首页？": [
     "apps/web/src/pages/workspace/components/workspaceMenu.vue"
   ],
-  "剧本已保存。本次将从「01 剧本」开始重新生成，后续阶段将按新剧本重建；此前已产生的费用不会退回。": [
+  "剧本已保存。本次将从「剧本」开始重新生成，后续阶段将按新剧本重建；此前已产生的费用不会退回。": [
     "apps/web/src/pages/workspace/components/c2dRunDialog.vue"
   ],
   "项目正在运行（只读），停止后可发起新的运行。": [
@@ -2503,25 +2503,25 @@
     "apps/web/src/pages/shell/newProjectChat.vue",
     "apps/web/src/components/agent/conversation/messageInput.vue"
   ],
-  "01 剧本": [
+  "剧本": [
     "apps/web/src/pages/workspace/components/c2dRunDialog.vue"
   ],
-  "02A 资产（图片与声音）": [
+  "资产（图片与声音）": [
     "apps/web/src/pages/workspace/components/c2dRunDialog.vue"
   ],
-  "02B 分镜": [
+  "分镜": [
     "apps/web/src/pages/workspace/components/c2dRunDialog.vue"
   ],
-  "03 预演 · 场景预演与首帧检查": [
+  "预演 · 场景预演与首帧检查": [
     "apps/web/src/pages/workspace/components/c2dRunDialog.vue"
   ],
-  "04 视频 · 写提示词、出开端图": [
+  "视频 · 写提示词、出开端图": [
     "apps/web/src/pages/workspace/components/c2dRunDialog.vue"
   ],
-  "04 视频 · 拍视频": [
+  "视频 · 拍视频": [
     "apps/web/src/pages/workspace/components/c2dRunDialog.vue"
   ],
-  "05 终剪": [
+  "终剪": [
     "apps/web/src/pages/workspace/components/c2dRunDialog.vue"
   ],
   "已开始{0}。运行期间作品只读，阶段栏可以看到进度，也可以停止。": [
@@ -2643,7 +2643,7 @@
   "导演会自动推进制作，缺少关键信息时会请你补充。": [
     "apps/web/src/pages/shell/centerRunLauncher.vue"
   ],
-  "按新剧本从 01 阶段重新制作。": [
+  "将按最新原文重新生成剧本。": [
     "apps/web/src/pages/shell/centerRunLauncher.vue"
   ],
   "确认{0}": [
@@ -3829,7 +3829,13 @@
   "制作环境底噪": [
     "apps/web/src/components/agent/conversation/runReport.vue"
   ],
-  "{0} 分镜设计": [
+  "分镜角色设计": [
+    "apps/web/src/components/agent/conversation/runReport.vue"
+  ],
+  "分场设计": [
+    "apps/web/src/components/agent/conversation/runReport.vue"
+  ],
+  "分镜设计": [
     "apps/web/src/components/agent/conversation/runReport.vue"
   ],
   "导演梳理创作要求": [
@@ -4107,7 +4113,7 @@
   "看看项目进度和花费": [
     "apps/web/src/components/agent/conversation/messageList.vue"
   ],
-  "01–05 各阶段进度、待处理的地方和已花费用": [
+  "各阶段进度、待处理的地方和已花费用": [
     "apps/web/src/components/agent/conversation/messageList.vue"
   ],
   "帮我改选中的卡片": [

@@ -360,9 +360,9 @@ const exportNotes = computed<string[]>(() => {
   const pick = d.takes?.find(t => t.selected);
   if (d.exportTakeSource === "current_final_cut" && (d.exportTakeId || d.exportOffListFile)) {
     if (pick && pick.takeId !== d.exportTakeId) {
-      notes.push(`04 视频自己选的是${takeName(pick)}（${PICK_SOURCE_LABELS[pick.selectedSource || ""] || "来源未记录"}），导出沿用当前成片`);
+      notes.push(`视频自己选的是${takeName(pick)}（${PICK_SOURCE_LABELS[pick.selectedSource || ""] || "来源未记录"}），导出沿用当前成片`);
     } else if (!pick) {
-      notes.push("04 视频没有选定生成版本，导出沿用当前成片");
+      notes.push("视频没有选定生成版本，导出沿用当前成片");
     }
   }
   return notes;
@@ -653,7 +653,7 @@ function highlightLineage() {
 
 nodeTools.register({
   name: "rolloutOrSelectTake",
-  description: "为此 Stage 04 镜头节点重拍 1 条（付费：先估价，用户在弹窗里确认金额后才开始）或切换导出用 Take",
+  description: "为此镜头节点重拍 1 条（付费：先估价，用户在弹窗里确认金额后才开始）或切换导出用 Take",
   parameters: z.strictObject({
     action: z.enum(["rollout", "selectTake"]),
     promptOverride: z.string().optional(),

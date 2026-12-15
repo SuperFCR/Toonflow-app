@@ -7,7 +7,7 @@
     :closeOnClickModal="false"
     @update:modelValue="(value: boolean) => emit('update:modelValue', value)">
     <div class="runDialog">
-      <p v-if="fromStage === 'upstream_01'" class="noticeText">剧本已保存。本次将从「01 剧本」开始重新生成，后续阶段将按新剧本重建；此前已产生的费用不会退回。</p>
+      <p v-if="fromStage === 'upstream_01'" class="noticeText">剧本已保存。本次将从「剧本」开始重新生成，后续阶段将按新剧本重建；此前已产生的费用不会退回。</p>
       <p v-if="readOnly" class="dangerText">项目正在运行（只读），停止后可发起新的运行。</p>
       <div class="cardGrid" :class="{ single: cards.length === 1 }">
         <section v-for="card in cards" :key="card.target" class="runCard">
@@ -34,7 +34,7 @@
               <table class="stageTable">
                 <tbody>
                   <tr v-for="stage in card.estimate.estimate.stages ?? []" :key="stage.stage" :class="{ idle: !stage.will_run }">
-                    <td :title="stage.stage">{{ stageRowLabel(stage.stage, stage.title_zh) }}</td>
+                    <td>{{ stageRowLabel(stage.stage, stage.title_zh) }}</td>
                     <td>{{ stage.reason_zh || (stage.will_run ? "要做" : "已是最新") }}</td>
                     <td class="num">{{ formatStageCost(stage) }}</td>
                   </tr>
@@ -152,8 +152,8 @@ function makeCard(target: C2dRunTarget): RunCard {
       button: "先出预演",
       actionLabel: "先出预演",
       lines: [
-        "依次完成 01 剧本、02A 资产（图片与音频，计费）、02B 分镜、03 预演（含首帧构图检查），并在预演完成后暂停。",
-        "暂不生成 04 视频提示词、开端图及视频。可点分镜卡的「调机位」在场景布局板里调整机位并写回预演，再点击「继续拍片」。",
+        "依次完成剧本、资产（图片与音频，计费）、分镜、预演（含首帧构图检查），并在预演完成后暂停。",
+        "暂不生成视频提示词、开端图及视频。可点分镜卡的「调机位」在场景布局板里调整机位并写回预演，再点击「继续拍片」。",
       ],
     };
   }
@@ -163,7 +163,7 @@ function makeCard(target: C2dRunTarget): RunCard {
     button: "继续拍片",
     actionLabel: "继续拍片",
     lines: [
-      "承接当前预演继续执行：生成视频提示词、04 视频拍摄与 05 终剪；已写回预演的机位将自动生效。",
+      "承接当前预演继续执行：生成视频提示词、视频拍摄与终剪；已写回预演的机位将自动生效。",
       "本次花费上限：确认时的已知最高估价，超出将自动暂停等待确认；未知部分无法封顶。",
     ],
   };
@@ -202,13 +202,13 @@ watch(() => [props.modelValue, props.projectId, props.target, props.fromStage] a
 // Estimate rows by stage key (Code2Verse run_estimate STAGE_ROWS), named with the glossary stage names; a sub-step
 // goes after a dot. The raw key stays in the cell's title.
 const STAGE_ROW_LABELS: Record<string, string> = {
-  "01": "01 剧本",
-  "02A": "02A 资产（图片与声音）",
-  "02B": "02B 分镜",
-  "03": "03 预演 · 场景预演与首帧检查",
-  "04C": "04 视频 · 写提示词、出开端图",
-  "04": "04 视频 · 拍视频",
-  "05": "05 终剪",
+  "01": "剧本",
+  "02A": "资产（图片与声音）",
+  "02B": "分镜",
+  "03": "预演 · 场景预演与首帧检查",
+  "04C": "视频 · 写提示词、出开端图",
+  "04": "视频 · 拍视频",
+  "05": "终剪",
 };
 
 function stageRowLabel(stage: string, title: string) {

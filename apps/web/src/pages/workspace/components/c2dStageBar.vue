@@ -498,12 +498,12 @@ const visibleProjects = computed(() => {
   return persist.length ? persist : projects.value;
 });
 const stages = ref<StageItem[]>([
-  { id: "01", label: "01 剧本", status: "pending" },
-  { id: "02A", label: "02A 资产", status: "pending" },
-  { id: "02B", label: "02B 分镜", status: "pending" },
-  { id: "03", label: "03 空间", status: "pending" },
-  { id: "04", label: "04 Rollout", status: "pending" },
-  { id: "05", label: "05 终剪", status: "pending" },
+  { id: "01", label: "剧本", status: "pending" },
+  { id: "02A", label: "资产", status: "pending" },
+  { id: "02B", label: "分镜", status: "pending" },
+  { id: "03", label: "空间", status: "pending" },
+  { id: "04", label: "Rollout", status: "pending" },
+  { id: "05", label: "终剪", status: "pending" },
 ]);
 const activeStageId = ref("02A");
 const ledger = reactive({ knownUsd: 0, cashUsd: 0, subscriptionEquivalentUsd: 0, subscriptionCount: 0, unknownCount: 0 });

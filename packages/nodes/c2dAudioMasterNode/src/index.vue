@@ -111,7 +111,7 @@
         <span class="costHint">计费生成，提交前会先估价确认</span>
       </div>
       <div class="sectionLabel">{{ card.basePromptLabel || (isBgmCard ? "基础配乐描述（英文）" : "基础声线描述（英文）") }}</div>
-      <div class="basePromptBox">{{ card.basePrompt || card.promptText || (isBgmCard ? "（暂无记录；生成时将按 01 剧本配乐设定自动编写）" : "（暂无记录；生成时将按 01 剧本角色声线设定自动编写）") }}</div>
+      <div class="basePromptBox">{{ card.basePrompt || card.promptText || (isBgmCard ? "（暂无记录；生成时将按剧本配乐设定自动编写）" : "（暂无记录；生成时将按剧本角色声线设定自动编写）") }}</div>
       <details v-if="card.provenance?.prompt?.source === 'voice_meta' && card.provenance.prompt.text" class="sentPrompt">
         <summary>上次实际发送的提示词</summary>
         <div class="basePromptBox">{{ card.provenance.prompt.text }}</div>
@@ -213,7 +213,7 @@ defineOptions({
   ] satisfies NodeHandle[],
 });
 
-const { node, nodeProps, outputs } = useNode({ label: "02A 声音卡" });
+const { node, nodeProps, outputs } = useNode({ label: "声音卡" });
 const localCard = ref<AudioCardData | null>(null);
 watch(() => (node.data as { c2d?: AudioCardData }).c2d, () => {
   localCard.value = null;
@@ -449,7 +449,7 @@ async function revertVersion(versionId: string) {
 nodeTools.register({
   name: "audioCardOp",
   description:
-    "操作此 02A 音频/歌唱母带卡。generate_one / reroll_one 是付费媒体：界面上先弹估价，用户点带金额的确认按钮才会生成，"
+    "操作此音频/歌唱母带卡。generate_one / reroll_one 是付费媒体：界面上先弹估价，用户点带金额的确认按钮才会生成，"
     + "用户不确认就返回 started=false；revert_version（切回历史版本）和 lock_card（锁定/解锁）免费。项目运行中（只读）时全部拒绝。",
   parameters: z.strictObject({
     op: z.enum(["generate_one", "reroll_one", "revert_version", "lock_card"]),

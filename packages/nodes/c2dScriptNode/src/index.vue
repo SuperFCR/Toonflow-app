@@ -2,7 +2,7 @@
   <nodeSkeleton v-bind="nodeProps" :previewReady="true" :topVisible="Boolean(node.selected) && !busy" topWidth="max-content">
     <template #top>
       <div class="c2dTopToolbar nodrag nopan" @pointerdown.stop @mousedown.stop @dblclick.stop>
-        <el-button size="small" type="primary" :disabled="readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click.stop="openEditor">编辑剧本</el-button>
+        <el-button size="small" type="primary" :disabled="readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click.stop="openEditor">编辑原文</el-button>
       </div>
     </template>
 
@@ -16,7 +16,7 @@
           size="small"
           type="warning"
           effect="plain"
-          title="剧本已保存但尚未生效：点击顶栏「开始制作」从 01 剧本重新生成即可应用新剧本">已修改 · 待生效</el-tag>
+          title="原文已保存，重新生成剧本后生效">已修改 · 待生效</el-tag>
       </div>
 
       <div v-if="info.linesCount || !info.sourceText" class="statsGrid">
@@ -41,25 +41,43 @@
       <div v-if="arcSummary" class="arcSummary" :title="arcSummary">
         <strong>{{ arcLabel[c2dLang] }}</strong> {{ arcSummary }}
       </div>
-      <div v-if="info.sourceText" class="sourceHeader nodrag nopan" @pointerdown.stop>
-        <strong>{{ sourceLabel }}</strong>
-        <el-button size="small" link type="primary" @click.stop="reading = true">{{ fullLabel }}</el-button>
+      <div v-if="screenplay.length" class="excerptBox nowheel nodrag">
+        <p v-for="(line, i) in screenplay" :key="i" :class="{ scene: line.type === 'STAGE' }">
+          <strong v-if="line.speaker">{{ line.speaker }} · </strong>{{ line.text }}
+        </p>
       </div>
-      <div class="excerptBox nowheel nodrag">{{ info.sourceText || info.sourceExcerpt || "暂无剧本摘要" }}</div>
+      <div v-else-if="!info.sourceText && info.sourceExcerpt" class="excerptBox nowheel">{{ info.sourceExcerpt }}</div>
+      <div class="sourceHeader nodrag nopan" @pointerdown.stop>
+        <el-button v-if="screenplay.length" size="small" link type="primary" @click.stop="reading = 'script'">
+          {{ c2dLang === "en" ? "View screenplay" : "查看剧本" }}
+        </el-button>
+        <el-button v-if="info.sourceText" size="small" link @click.stop="reading = 'source'">
+          {{ c2dLang === "en" ? "View source" : "查看原文" }}
+        </el-button>
+      </div>
 
       <div class="actionRow nodrag nopan" @pointerdown.stop>
-        <el-button size="small" text type="primary" :disabled="readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click.stop="openEditor">编辑剧本</el-button>
+        <el-button size="small" text type="primary" :disabled="readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click.stop="openEditor">编辑原文</el-button>
         <span v-if="readOnly" class="readOnlyText">{{ c2dReadOnlyTip }}</span>
       </div>
     </div>
   </nodeSkeleton>
 
-  <el-dialog v-model="reading" :title="sourceLabel" width="min(720px, 92vw)" appendToBody destroyOnClose>
-    <div class="sourceReader nowheel nodrag nopan" tabindex="0">{{ info.sourceText }}</div>
+  <el-dialog :modelValue="!!reading" :title="readerTitle" width="min(740px, 92vw)" appendToBody destroyOnClose @close="reading = null">
+    <div v-if="reading === 'source'" class="sourceReader nowheel nodrag nopan" tabindex="0">{{ info.sourceText }}</div>
+    <div v-else class="sourceReader screenplay nowheel nodrag nopan" tabindex="0">
+      <template v-for="(line, index) in screenplay" :key="index">
+        <h3 v-if="line.sceneId && screenplay[index - 1]?.sceneId !== line.sceneId">{{ sceneLabel(line.sceneId) }}</h3>
+        <p :class="{ dialogue: line.speaker, scene: line.type === 'STAGE' }">
+          <strong v-if="line.speaker">{{ line.speaker }}</strong>
+          <em v-if="line.action">（{{ line.action }}）</em>{{ line.text }}
+        </p>
+      </template>
+    </div>
   </el-dialog>
-  <el-dialog v-model="dialogVisible" title="编辑剧本" width="640px" appendToBody>
+  <el-dialog v-model="dialogVisible" title="编辑原文" width="640px" appendToBody>
     <div class="editorBody">
-      <p class="editorNote">保存剧本仅更新文本，不触发生成或计费。保存后将自动打开「开始制作」弹窗，由您选择从 01 剧本重新生成。</p>
+      <p class="editorNote">保存原文后，可选择重新生成剧本。确认估价前不会开始制作。</p>
       <div class="editorRow">
         <span>项目名称</span>
         <el-input v-model="draftTitle" placeholder="输入项目名称" :maxlength="120" showWordLimit />
@@ -73,7 +91,7 @@
     </div>
     <template #footer>
       <el-button @click="dialogVisible = false">取消</el-button>
-      <el-button type="primary" :loading="busy" :disabled="readOnly || !draftText.trim()" @click="submitSave">保存剧本</el-button>
+      <el-button type="primary" :loading="busy" :disabled="readOnly || !draftText.trim()" @click="submitSave">保存原文</el-button>
     </template>
   </el-dialog>
   <c2dSpendConfirm ref="spendConfirm" />
@@ -95,7 +113,7 @@ import {
 } from "@code2verse/node-shared/c2dClient";
 import c2dSpendConfirm from "@code2verse/node-shared/c2dSpendConfirm";
 import { c2dLang } from "@code2verse/node-shared/c2dLang";
-import { enumLabel } from "@code2verse/node-shared/c2dLabels";
+import { enumLabel, sceneLabel } from "@code2verse/node-shared/c2dLabels";
 
 type ScriptData = {
   projectId?: string;
@@ -111,6 +129,7 @@ type ScriptData = {
   /** null or missing: the canon audit has not run. */
   canonAuditOk?: boolean | null;
   episodeSpine?: { arc_summary?: string } | null;
+  screenplay?: { sceneId?: string; type: string; text: string; speaker?: string; action?: string }[];
   sourceExcerpt?: string;
   sourceText?: string;
   /** D7: a saved text waits for 「从 01 剧本开始重跑」 (graph stage01.scriptPending). */
@@ -125,11 +144,12 @@ defineOptions({
   ] satisfies NodeHandle[],
 });
 
-const { node, nodeProps, outputs } = useNode({ label: "01 剧本" });
+const { node, nodeProps, outputs } = useNode({ label: "剧本" });
 const info = computed<ScriptData>(() => ((node.data as { c2d?: ScriptData }).c2d ?? {}));
-const reading = ref(false);
-const fullLabel = computed(() => c2dLang.value === "en" ? "View full text" : "查看全文");
-const sourceLabel = computed(() => {
+const screenplay = computed(() => info.value.screenplay ?? []);
+const reading = ref<"source" | "script" | null>(null);
+const readerTitle = computed(() => {
+  if (reading.value === "script") return info.value.title || (c2dLang.value === "en" ? "Screenplay" : "剧本");
   const count = Array.from(info.value.sourceText || "").length.toLocaleString();
   return c2dLang.value === "en" ? `Source · ${count} characters` : `原文 · 共 ${count} 个字符`;
 });
@@ -212,7 +232,7 @@ async function submitSave() {
 nodeTools.register({
   name: "rerunFromScript",
   description:
-    "保存此项目的剧本（免费），然后从 01 剧本开始重跑：full=一键出片（一路到成片），previs=先出预演（停在白模，不拍视频）。"
+    "保存此项目的剧本（免费），然后从剧本开始重跑：full=一键出片（一路到成片），previs=先出预演（停在白模，不拍视频）。"
     + "开始前会在界面上弹出估价，由用户点带金额的确认按钮；用户不确认就只保存剧本、不运行。项目运行中（只读）时会拒绝。",
   parameters: z.strictObject({
     scriptText: z.string().min(1),
@@ -227,10 +247,10 @@ nodeTools.register({
     await saveScript(projectId, scriptText, title);
     emitC2dRefresh(projectId);
     const outcome = await spendConfirm.value.run({
-      title: target === "full" ? "确认一键出片（从 01 剧本开始重新生成）" : "确认先出预演（从 01 剧本开始重新生成）",
+      title: target === "full" ? "确认一键出片（从剧本开始重新生成）" : "确认先出预演（从剧本开始重新生成）",
       actionLabel: target === "full" ? "一键出片" : "先出预演",
       request: { projectId, kind: "run", target, fromStage: "upstream_01" },
-      lines: ["剧本已保存。这次从「01 剧本」开始重新生成，后面的阶段都按新剧本重做；已经花掉的钱不会退。"],
+      lines: ["剧本已保存。这次从「剧本」开始重新生成，后面的阶段都按新剧本重做；已经花掉的钱不会退。"],
       signal,
       exec: estimateToken => c2dPost<{ ok?: boolean; job?: unknown }>("runStart", {
         projectId,
@@ -326,6 +346,8 @@ nodeTools.register({
   }
 
   .excerptBox {
+    p { margin: 0 0 5px; }
+    .scene { font-weight: 600; color: var(--el-text-color-primary); }
     overflow-wrap: anywhere;
     user-select: text;
     max-height: 104px;
@@ -347,6 +369,20 @@ nodeTools.register({
 }
 
 .sourceReader {
+  &.screenplay {
+    white-space: normal;
+    h3 { font-size: 15px; margin: 20px 0 4px; color: var(--el-color-primary); }
+    h3:first-child { margin-top: 0; }
+    p { margin: 0 0 10px; white-space: pre-line; }
+    .scene { font-weight: 600; }
+    .dialogue {
+      margin-inline-start: 6%;
+      padding-inline-start: 12px;
+      border-inline-start: 2px solid var(--el-border-color);
+      strong { display: block; color: var(--el-color-primary); }
+      em { color: var(--el-text-color-secondary); }
+    }
+  }
   max-height: 65vh;
   overflow-y: auto;
   white-space: pre-wrap;

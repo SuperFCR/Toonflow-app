@@ -100,7 +100,7 @@
 
       <div class="promptSection">
         <div class="sectionLabel">{{ card.basePromptLabel || "基础生成提示词（英文）" }}</div>
-        <div class="basePromptBox">{{ card.basePrompt || card.promptText || "（暂无记录；生成时将按 01 剧本自动编写英文提示词）" }}</div>
+        <div class="basePromptBox">{{ card.basePrompt || card.promptText || "（暂无记录；生成时将按剧本自动编写英文提示词）" }}</div>
         <div class="liveNote">重新生成时将结合当前剧本与下方的修改说明。</div>
       </div>
 
@@ -217,7 +217,7 @@ defineOptions({
   ] satisfies NodeHandle[],
 });
 
-const { node, nodeProps, outputs } = useNode({ label: "02A 资产卡" });
+const { node, nodeProps, outputs } = useNode({ label: "资产卡" });
 const localCardOverride = ref<VisualCardData | null>(null);
 watch(() => (node.data as { c2d?: VisualCardData }).c2d, () => {
   localCardOverride.value = null;
@@ -495,7 +495,7 @@ async function revertTo(versionId: string) {
 nodeTools.register({
   name: "cardOp",
   description:
-    "对当前 02A 视觉资产卡执行单卡操作。generate_one / reroll_one 是付费媒体：界面上先弹估价，用户点带金额的确认按钮才会生成，"
+    "对当前视觉资产卡执行单卡操作。generate_one / reroll_one 是付费媒体：界面上先弹估价，用户点带金额的确认按钮才会生成，"
     + "用户不确认就返回 started=false；revert_version（切回历史版本）和 lock_card（锁定/解锁）免费。项目运行中（只读）时全部拒绝。",
   parameters: z.strictObject({
     op: z.enum(["generate_one", "reroll_one", "revert_version", "lock_card"]),

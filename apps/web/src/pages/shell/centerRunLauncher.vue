@@ -72,7 +72,7 @@ async function confirmRun(req: CenterLaunchRequest) {
     lines.push(approval.label);
   } else {
     if (runMode === "auto") lines.push(translate("导演会自动推进制作，缺少关键信息时会请你补充。"));
-    if (fromStage) lines.push(translate("按新剧本从 01 阶段重新制作。"));
+    if (fromStage) lines.push(translate("将按最新原文重新生成剧本。"));
   }
 
   const request = { projectId, target, fromStage };

@@ -30,7 +30,7 @@
           <table v-if="estimate.stages?.length" class="stageTable">
             <tbody>
               <tr v-for="stage in estimate.stages" :key="stage.stage" :class="{ idle: !stage.will_run }">
-                <td :title="stage.stage">{{ stageCode(stage.stage) }} {{ stage.title_zh }}</td>
+                <td>{{ stage.title_zh }}</td>
                 <td>{{ stage.reason_zh || (stage.will_run ? "要做" : "已是最新") }}</td>
                 <td class="num">{{ stage.will_run ? formatStageCost(stage) : "不用重做" }}</td>
               </tr>
@@ -164,9 +164,6 @@ const canConfirm = computed(() => {
 });
 const amountSummary = computed(() => (estimate.value ? formatCost(estimate.value.total, { short: true }) : fallbackLabel.value || "费用未知"));
 const confirmText = computed(() => `确认${actionLabel.value}`);
-
-// 04C (writing the video prompts and opening frames) is a step of 04 视频, not a stage of its own.
-const stageCode = (stage: string) => (stage === "04C" ? "04" : stage);
 
 // Reasons for blockers that come without a Chinese message; the code itself stays in the row's title.
 const BLOCKER_TEXT: Record<string, string> = {

@@ -429,11 +429,18 @@ export const useStudioRunStore = defineStore("studioRun", () => {
     project?: { run?: { startedAt?: string | null } | null };
     ledger?: { recentEntries?: RunLedgerEntry[] };
     stage02aMeta?: { totalCards: number; readyCards: number };
-    cards02a?: { cardId: string; title: string }[];
+    cards02a?: { cardId: string; title: string; entityId?: string }[];
   }) {
     if (projectId !== activeProjectId.value) return;
     if (graph.stage02aMeta) assetProgress.value = graph.stage02aMeta;
-    if (graph.cards02a) cardTitles.value = Object.fromEntries(graph.cards02a.map(card => [card.cardId, card.title]));
+    if (graph.cards02a) {
+      const titles: Record<string, string> = {};
+      for (const card of graph.cards02a) {
+        titles[card.cardId] = card.title;
+        if (card.entityId && card.title) titles[card.entityId] ??= card.title.split(" · ")[0]!;
+      }
+      cardTitles.value = titles;
+    }
     const startedAt = graph.project?.run?.startedAt;
     const entries = graph.ledger?.recentEntries;
     if (!startedAt) return;

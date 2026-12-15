@@ -285,13 +285,13 @@ const workGroups = computed(() => {
 });
 
 const untilStageNames: Record<string, string> = {
-  upstream_01: "01 剧本",
-  assets_02a: "02A 资产",
-  storyboard_02b: "02B 分镜",
-  sync_03_01: "03 预演",
-  shot_package: "03 预演",
-  generation: "04 视频",
-  final_cut: "05 终剪",
+  upstream_01: "剧本",
+  assets_02a: "资产",
+  storyboard_02b: "分镜",
+  sync_03_01: "预演",
+  shot_package: "预演",
+  generation: "视频",
+  final_cut: "终剪",
 };
 
 function isGroupActive(group: WorkGroup): boolean {

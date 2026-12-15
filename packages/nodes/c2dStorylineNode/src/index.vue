@@ -153,20 +153,20 @@ const TERMS = {
   },
   boardEdited: { zh: "布局板已调整 {n} 处机位", en: "{n} cameras edited on board" },
   boardEditedTip: {
-    zh: "修改仅保存在场景布局板中，尚未同步至 03 预演与 04 视频",
+    zh: "修改仅保存在场景布局板中，尚未同步至预演与视频",
     en: "Changes stay on the layout board and are not synced to 03/04",
   },
   boardStale: { zh: "布局板待更新", en: "Board outdated" },
   boardStaleTip: {
-    zh: "03 预演在第 {n} 版布局板之后已更新，打开时可新建版本",
-    en: "03 previs updated after board version {n}; you can create a new version when opening",
+    zh: "预演在第 {n} 版布局板之后已更新，打开时可新建版本",
+    en: "previs updated after board version {n}; you can create a new version when opening",
   },
   boardBroken: { zh: "布局板文件异常", en: "Board file error" },
   // Short verb + object (glossary rule_names); the tooltip (the sidecar's reason) says it is free and calls no AI.
   prepare: { zh: "准备调机位", en: "Prepare camera edit" },
   prepareTip: {
-    zh: "这个项目的 03 是 V4 预演，打开场景布局板、调机位前要先准备一次（免费，不调用 AI）",
-    en: "This project's 03 is a V4 previs: prepare it once before opening the layout board or editing cameras (free, no AI)",
+    zh: "这个项目使用 V4 预演，打开场景布局板、调机位前要先准备一次（免费，不调用 AI）",
+    en: "This project uses V4 previs: prepare it once before opening the layout board or editing cameras (free, no AI)",
   },
 } satisfies Record<string, C2dTerm>;
 type TermKey = keyof typeof TERMS;

@@ -42,6 +42,7 @@
 import { computed, ref, useTemplateRef, watch } from "vue";
 import { t, translate } from "@code2verse/i18n/vue";
 import logoUrl from "@code2verse/assets/logo.svg";
+import { sceneLabel } from "@code2verse/node-shared/c2dLabels";
 import { useStudioRunStore, type RunOperation } from "@/stores/studioRun";
 
 defineProps<{ compact: boolean }>();
@@ -73,7 +74,12 @@ function operationLabel(op: RunOperation) {
   if (op.stage === "assets_v2_image") return translate("生成参考图");
   if (op.stage === "assets_v2_voice") return translate("设计角色声线");
   if (op.stage === "assets_v2_room_tone") return translate("制作环境底噪");
-  if (op.stage.startsWith("02B.")) return t`${op.stage.split("_")[0]} 分镜设计`;
+  if (op.stage.startsWith("02B.")) {
+    const label = op.stage.endsWith("_entity") ? translate("分镜角色设计") :
+      op.stage.endsWith("_scene") ? translate("分场设计") : translate("分镜设计");
+    const subject = op.stage.endsWith("_scene") ? sceneLabel(id) : run.cardTitles[id];
+    return subject ? `${label} · ${subject}` : label;
+  }
   if (op.stage === "director") return translate("导演梳理创作要求");
   if (id.startsWith("probe_")) return t`检查 ${id.slice(6)} 是否可用`;
   if (/^ch\d_.*(writer|enrich)/.test(id)) return translate("撰写剧本初稿");

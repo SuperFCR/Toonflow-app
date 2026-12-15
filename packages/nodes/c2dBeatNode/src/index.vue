@@ -487,7 +487,7 @@ function onReviseNavigate(target: ReviseNavigate) {
   if (target.kind === "openCard") {
     const found = target.nodeId ? focusNodes([target.nodeId]) : false;
     if (found) ElMessage.info(target.message);
-    else ElMessage.warning("画布上没找到这张资产卡，请在「02A 资产」区域里找它。");
+    else ElMessage.warning("画布上没找到这张资产卡，请在「资产」区域里找它。");
     return;
   }
   if (!target.callId) return;
