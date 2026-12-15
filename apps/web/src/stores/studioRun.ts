@@ -4,6 +4,7 @@ import { toRelativeApiUrl, type C2dRunTarget } from "@code2verse/node-shared/c2d
 import { callLabel } from "@code2verse/node-shared/c2dLabels";
 import { t, translate } from "@code2verse/i18n/vue";
 import http from "@/lib/http";
+import { useDirectorThread } from "./directorThread";
 
 export type ArtifactTabId = "canvas" | "film" | "unfinished";
 export type CenterSectionId = "chat" | "projects" | "assets";
@@ -335,6 +336,14 @@ export const useStudioRunStore = defineStore("studioRun", () => {
   const runStartedAt = ref(0);
   const assetProgress = shallowRef<{ totalCards: number; readyCards: number; images: number; audio: number; blocked: number; quota: boolean }>();
   const statusQuestion = ref("");
+  const director = useDirectorThread(
+    () => {
+      const s = runSummary.value;
+      return s?.projectId === activeProjectId.value && (s.runMode === "ask" || s.runMode === "auto") ? s.projectId : "";
+    },
+    () => [runSummary.value?.state, runSummary.value?.pendingApproval?.approval_id, runSummary.value?.approvalStale,
+      runSummary.value?.stopKind, assetProgress.value?.blocked, assetProgress.value?.images].join("|"),
+  );
   const cardTitles = shallowRef<Record<string, string>>({});
   const runOperations = shallowRef<RunOperation[]>([]);
   const summaryUpdatedAt = ref(0);
@@ -667,6 +676,7 @@ export const useStudioRunStore = defineStore("studioRun", () => {
     runStartedAt,
     assetProgress,
     statusQuestion,
+    director,
     cardTitles,
     summaryUpdatedAt,
     syncRunActivity,

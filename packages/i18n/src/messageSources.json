@@ -567,6 +567,9 @@
     "apps/web/src/stores/settings.ts",
     "apps/web/src/components/generationCostDialog.vue"
   ],
+  "请将每条导演消息控制在 4000 个字符以内。": [
+    "apps/web/src/stores/directorThread.ts"
+  ],
   "工作目录校验失败": [
     "apps/web/src/stores/workspace.ts"
   ],
@@ -3856,6 +3859,11 @@
   "制作播报": [
     "apps/web/src/components/agent/conversation/runReport.vue"
   ],
+  "总导演": [
+    "apps/web/src/components/agent/conversation/runReport.vue",
+    "apps/web/src/components/agent/conversation/directorConversation.vue",
+    "apps/web/src/components/settings/panels/productionModels/index.vue"
+  ],
   "导演助手": [
     "apps/web/src/components/agent/conversation/runReport.vue"
   ],
@@ -3878,6 +3886,12 @@
     "apps/web/src/components/agent/conversation/runReport.vue"
   ],
   "{0}{1} 张视觉卡待处理": [
+    "apps/web/src/components/agent/conversation/runReport.vue"
+  ],
+  "收起制作记录": [
+    "apps/web/src/components/agent/conversation/runReport.vue"
+  ],
+  "查看制作记录": [
     "apps/web/src/components/agent/conversation/runReport.vue"
   ],
   "制作进展": [
@@ -4044,6 +4058,9 @@
   "运行中（只读）": [
     "apps/web/src/components/agent/conversation/messageInput.vue"
   ],
+  "总导演 · {0} · 订阅额度": [
+    "apps/web/src/components/agent/conversation/messageInput.vue"
+  ],
   "回车提交给导演，确认估价后继续制作。": [
     "apps/web/src/components/agent/conversation/messageInput.vue"
   ],
@@ -4086,6 +4103,9 @@
     "apps/web/src/components/singleAgentDialog.vue"
   ],
   "排队发送，本轮完成后处理（Enter）；Ctrl/Cmd + Enter 引导当前任务": [
+    "apps/web/src/components/agent/conversation/messageInput.vue"
+  ],
+  "和总导演聊进度、修改建议或重试范围，付费前会请你确认…": [
     "apps/web/src/components/agent/conversation/messageInput.vue"
   ],
   "画布内容已更新，请在提案卡中继续。": [
@@ -4162,6 +4182,45 @@
   ],
   "每条消息最多添加 20 个附件": [
     "apps/web/src/components/agent/conversation/messageInput.vue"
+  ],
+  "{0} · 每张可能出图 1–2 次，审图费用另计。只重试这些图，不启动视频制作。": [
+    "apps/web/src/components/agent/conversation/directorRetry.vue"
+  ],
+  "项目仍在运行，解除只读后请再确认。不会自动扣费。": [
+    "apps/web/src/components/agent/conversation/directorRetry.vue"
+  ],
+  "确认费用并重试 {0} 张": [
+    "apps/web/src/components/agent/conversation/directorRetry.vue"
+  ],
+  "正在获取图片估价…": [
+    "apps/web/src/components/agent/conversation/directorRetry.vue"
+  ],
+  "当前无法重试图片。": [
+    "apps/web/src/components/agent/conversation/directorRetry.vue"
+  ],
+  "无法确定图片价格，暂不重试。": [
+    "apps/web/src/components/agent/conversation/directorRetry.vue"
+  ],
+  "估价失败，请稍后再试。": [
+    "apps/web/src/components/agent/conversation/directorRetry.vue"
+  ],
+  "项目、提案或价格发生变化，已停止后续重试。请重新确认。": [
+    "apps/web/src/components/agent/conversation/directorRetry.vue"
+  ],
+  "正在重试 {0}/{1} · {2}": [
+    "apps/web/src/components/agent/conversation/directorRetry.vue"
+  ],
+  "{0} 这次没有通过。已暂停，要继续尝试吗？": [
+    "apps/web/src/components/agent/conversation/directorRetry.vue"
+  ],
+  "已完成 {0} 张图片，画布已更新。": [
+    "apps/web/src/components/agent/conversation/directorRetry.vue"
+  ],
+  "已完成 {0} 张。": [
+    "apps/web/src/components/agent/conversation/directorRetry.vue"
+  ],
+  "重试中断，请核对画布后再决定是否继续。": [
+    "apps/web/src/components/agent/conversation/directorRetry.vue"
   ],
   "对话消息": [
     "apps/web/src/components/agent/conversation/messageList.vue",
@@ -4284,6 +4343,21 @@
   ],
   "语音文字回填失败，未能将识别结果填入输入框。": [
     "apps/web/src/components/agent/conversation/useVoiceInput.ts"
+  ],
+  "总导演对话": [
+    "apps/web/src/components/agent/conversation/directorConversation.vue"
+  ],
+  "你": [
+    "apps/web/src/components/agent/conversation/directorConversation.vue"
+  ],
+  "总导演正在查看项目记录…": [
+    "apps/web/src/components/agent/conversation/directorConversation.vue"
+  ],
+  "查看修改指令和估价": [
+    "apps/web/src/components/agent/conversation/directorConversation.vue"
+  ],
+  "查看所选方案和估价": [
+    "apps/web/src/components/agent/conversation/directorConversation.vue"
   ],
   "新对话": [
     "apps/web/src/components/agent/index.vue",
@@ -6261,9 +6335,6 @@
   "MV 音乐提取": [
     "apps/web/src/components/settings/panels/productionModels/index.vue"
   ],
-  "总导演": [
-    "apps/web/src/components/settings/panels/productionModels/index.vue"
-  ],
   "剧本扩写": [
     "apps/web/src/components/settings/panels/productionModels/index.vue"
   ],
@@ -7269,6 +7340,21 @@
   ],
   "本次对话图片总量不能超过 64 MiB": [
     "apps/server/src/routes/singleAgent/run.ts"
+  ],
+  "此服务尚未接入总导演": [
+    "apps/server/src/routes/c2d/directorThread.ts"
+  ],
+  "总导演正在回复上一条消息，请稍候。": [
+    "apps/server/src/routes/c2d/directorThread.ts"
+  ],
+  "导演提案或对话已更新，请查看后再发送。": [
+    "apps/server/src/routes/c2d/directorThread.ts"
+  ],
+  "总导演的订阅登录已失效，未切换到付费 API。": [
+    "apps/server/src/routes/c2d/directorThread.ts"
+  ],
+  "暂时无法连接总导演，请稍后重试。": [
+    "apps/server/src/routes/c2d/directorThread.ts"
   ],
   "FFmpeg 请求已在执行": [
     "apps/server/src/routes/ffmpeg/execute.ts"

@@ -45,17 +45,20 @@
         type="success"
         plain
         class="launchRunBtn"
-        :disabled="studioRunStore.projectReadOnly"
+        :disabled="studioRunStore.projectReadOnly || !!studioRunStore.director.question || !!studioRunStore.director.retrying"
         :title="studioRunStore.projectReadOnly ? '项目正在运行（只读）' : '估价并确认后发起运行'"
         @click="triggerButtonLaunch">
         {{ studioRunStore.projectReadOnly ? "运行中（只读）" : "开始制作" }}
       </el-button>
     </div>
     <div class="senderActions">
-      <span v-if="replying" class="noModelNotice">回车提交给导演，确认估价后继续制作。</span>
+      <span v-if="talkingToDirector" class="noModelNotice">
+        总导演 · {{ studioRunStore.director.data?.model }} · 订阅额度
+      </span>
+      <span v-else-if="replying" class="noModelNotice">回车提交给导演，确认估价后继续制作。</span>
       <span v-else-if="progressOnly" class="noModelNotice">制作中仅查询进度，不会提交修改或开始新任务。</span>
       <modelPopover v-else v-model="selectedModel" v-model:reasoningEffort="reasoningEffort" :class="{ compactPopover: !hasChatModel }" :active="active" :disabled="disabled || running || submitting || voiceActive" />
-      <span v-if="!hasChatModel && !studioRunStore.pendingApproval && !progressOnly" class="noModelNotice" role="note">
+      <span v-if="!hasChatModel && !studioRunStore.pendingApproval && !progressOnly && !replying" class="noModelNotice" role="note">
         未配置聊天模型，仍可制作短片和回应导演提案。
       </span>
       <el-button v-if="commandsEnabled && planActive" class="planButton" text size="small" :disabled="locked || !!editingId" aria-label="退出计划模式" title="退出计划模式（/plan off）" @click="emit('exitPlan')">计划<icon-x :size="12" aria-hidden="true" /></el-button>
@@ -134,10 +137,12 @@ const studioRunStore = useStudioRunStore();
 const hasChatModel = computed(() => modelChoices.value.length > 0);
 const contextMenuVisible = ref(false);
 const running = computed(() => props.busy || props.remoteRunning);
-const awaitingChoice = computed(() => studioRunStore.pendingApproval && !studioRunStore.canSendDirective && !editingId.value);
-const locked = computed(() => !!awaitingChoice.value || props.disabled || props.submitting || props.stopping || props.deletingId !== undefined || restoringAttachment.value || voiceActive.value);
-const replying = computed(() => studioRunStore.canSendDirective && !editingId.value);
-const progressOnly = computed(() => studioRunStore.runSummary?.state === "running" && !editingId.value && !running.value
+const talkingToDirector = computed(() => studioRunStore.director.active && !editingId.value && !running.value
+  && (studioRunStore.launchRunMode !== "default" || !!studioRunStore.pendingApproval || !hasChatModel.value));
+const awaitingChoice = computed(() => !talkingToDirector.value && studioRunStore.pendingApproval && !studioRunStore.canSendDirective && !editingId.value);
+const locked = computed(() => (talkingToDirector.value && (!!studioRunStore.director.question || !!studioRunStore.director.retrying)) || !!awaitingChoice.value || props.disabled || props.submitting || props.stopping || props.deletingId !== undefined || restoringAttachment.value || voiceActive.value);
+const replying = computed(() => talkingToDirector.value || (studioRunStore.canSendDirective && !editingId.value));
+const progressOnly = computed(() => !talkingToDirector.value && studioRunStore.runSummary?.state === "running" && !editingId.value && !running.value
   && (studioRunStore.launchRunMode !== "default" || !hasChatModel.value));
 const sendLabel = computed(() => {
   if (progressOnly.value) return translate("查询制作进度");
@@ -148,6 +153,7 @@ const sendLabel = computed(() => {
 });
 const sendTitle = computed(() => running.value && !replying.value ? "排队发送，本轮完成后处理（Enter）；Ctrl/Cmd + Enter 引导当前任务" : `${sendLabel.value}（Enter）`);
 const placeholder = computed(() => {
+  if (talkingToDirector.value) return translate("和总导演聊进度、修改建议或重试范围，付费前会请你确认…");
   if (awaitingChoice.value) return studioRunStore.approvalStale
     ? translate("画布内容已更新，请在提案卡中继续。")
     : translate("请在提案卡中选择方案。");
@@ -226,7 +232,13 @@ function submitDraft(mode: "steer" | "followUp" = "followUp") {
   }
   if (replying.value) {
     if (draftAttachments.value.length || sender?.getTagData().mention.length) return ElMessage.warning("导演指令仅支持文字，请先移除附件和提及。");
-    studioRunStore.respondToApproval({ directive: draft }, () => void clearCommandText(draft));
+    if (talkingToDirector.value) {
+      void studioRunStore.director.send(draft).then(sent => {
+        if (sent && getDraftContent() === draft) void clearDraft();
+      });
+    } else {
+      studioRunStore.respondToApproval({ directive: draft }, () => void clearCommandText(draft));
+    }
     return;
   }
   const automation = props.commandsEnabled && !editingId.value && draft.trim().match(/^\/(automations|timer)(?:\s+([\s\S]+))?$/);

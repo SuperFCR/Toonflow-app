@@ -1,8 +1,8 @@
 <template>
-  <section class="runReport" :class="{ compact }" aria-label="制作播报">
+  <section class="runReport" :class="{ compact, withDirector: run.director.active }" aria-label="制作播报">
     <header>
       <img :src="logoUrl" width="26" height="26" alt="" />
-      <strong>导演助手</strong>
+      <strong>{{ run.director.active ? "总导演" : "导演助手" }}</strong>
       <span>制作播报</span>
       <time v-if="running && run.runStartedAt">本轮已运行 {{ elapsed(run.runStartedAt) }}</time>
     </header>
@@ -19,7 +19,10 @@
         {{ run.assetProgress.quota ? "图片额度已耗尽，出图已暂停。" : "" }}{{ run.assetProgress.blocked }} 张视觉卡待处理
       </span>
     </div>
-    <div ref="history" class="history" role="log" aria-label="制作进展" @scroll="follow = atBottom()">
+    <button v-if="run.director.active && lines.length" class="toggleLog" type="button" :aria-expanded="showLog" @click="showLog = !showLog">
+      {{ showLog ? "收起制作记录" : "查看制作记录" }} · {{ lines.length }}
+    </button>
+    <div v-show="!run.director.active || showLog" ref="history" class="history" role="log" aria-label="制作进展" @scroll="follow = atBottom()">
       <div v-for="line in lines" :key="line.id" class="line" :class="{ failed: line.failed }">
         <time>{{ line.time }}</time>
         <span>{{ line.text }}</span>
@@ -48,18 +51,21 @@
       </template>
       <span v-else>{{ summary?.stoppedReason_zh || (summary?.delivered ? "已交片" : "本轮运行已结束") }}</span>
     </footer>
+    <directorConversation v-if="run.director.active" />
   </section>
 </template>
 
 <script setup lang="ts">
 import { computed, ref, useTemplateRef, watch } from "vue";
 import { t, translate } from "@code2verse/i18n/vue";
+import directorConversation from "./directorConversation.vue";
 import logoUrl from "@code2verse/assets/logo.svg";
 import { sceneLabel } from "@code2verse/node-shared/c2dLabels";
 import { useStudioRunStore, type RunOperation } from "@/stores/studioRun";
 
 defineProps<{ compact: boolean }>();
 const run = useStudioRunStore();
+const showLog = ref(false);
 const summary = computed(() => run.runSummary);
 const running = computed(() => summary.value?.state === "running");
 const stageName = computed(() => summary.value?.current_zh.join(" / ") || summary.value?.stage_zh || translate("正在制作"));
@@ -174,7 +180,7 @@ function atBottom() {
   const el = history.value;
   return !el || el.scrollHeight - el.scrollTop - el.clientHeight < 32;
 }
-watch([history, () => lines.value.at(-1)?.id], () => {
+watch([history, showLog, () => lines.value.at(-1)?.id], () => {
   if (follow.value && history.value) history.value.scrollTop = history.value.scrollHeight;
 }, { flush: "post" });
 </script>
@@ -191,6 +197,21 @@ watch([history, () => lines.value.at(-1)?.id], () => {
   color: var(--el-text-color-regular);
 
   &.compact { max-height: 32%; }
+  &.withDirector {
+    overflow-y: auto;
+    &.compact { max-height: 55%; }
+    .history, footer { max-height: 22%; }
+    footer { margin-top: 4px; padding-top: 4px; }
+    .toggleLog {
+      align-self: flex-start;
+      border: none;
+      padding: 4px 0;
+      font: inherit;
+      background: transparent;
+      color: var(--el-color-primary);
+      cursor: pointer;
+    }
+  }
   header, .line, .current {
     display: flex;
     align-items: baseline;

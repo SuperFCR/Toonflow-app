@@ -114,7 +114,7 @@ const run = useStudioRunStore();
 const showReport = computed(() => {
   const s = run.runSummary;
   if (!s || s.projectId !== run.activeProjectId) return false;
-  return s.state === "running" || !!run.pendingApproval || (!props.messages.length && !!run.runEvents.length);
+  return run.director.active || s.state === "running" || !!run.pendingApproval || (!props.messages.length && !!run.runEvents.length);
 });
 const browserMessages = computed(() => {
   const groups = new Map<string, { id: string; tools: AgentToolCall[] }>();
