@@ -20,6 +20,8 @@
       </div>
 
       <div class="headerActions" @click.stop>
+        <button v-if="studioRunStore.scriptSummary?.linesCount" type="button" class="quickLink"
+          @click="studioRunStore.scriptResultsVisible = true">剧本成果</button>
         <button
           v-if="hasFilm"
           type="button"
@@ -162,6 +164,7 @@ const visibleSteps = computed<RunSummaryStep[]>(() => {
 const hasRecord = computed(() => {
   const s = summary.value;
   if (!s) return false;
+  if (studioRunStore.scriptSummary?.linesCount) return true;
   if (s.runMode === "auto" || s.runMode === "ask" || pending.value || brief.value || spine.value) return true;
   return Boolean(
     s.state === "running" ||
@@ -273,6 +276,7 @@ function toggleCollapsed() {
 
   .recordHeader {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 8px;
@@ -355,6 +359,8 @@ function toggleCollapsed() {
 
   .headerActions {
     display: flex;
+    max-width: 100%;
+    flex-wrap: wrap;
     align-items: center;
     gap: 6px;
     flex-shrink: 0;

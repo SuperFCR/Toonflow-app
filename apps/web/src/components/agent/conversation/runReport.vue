@@ -6,10 +6,19 @@
       <span>制作播报</span>
       <time v-if="running && run.runStartedAt">本轮已运行 {{ elapsed(run.runStartedAt) }}</time>
     </header>
+    <button v-if="!compact && run.scriptSummary?.linesCount" type="button" class="scriptLink" @click="run.scriptResultsVisible = true">
+      <strong>{{ run.scriptSummary.scriptTitle || run.projectTitle }}</strong>
+      <span>{{ run.scriptSummary.scenesCount }} 场 · {{ run.scriptSummary.linesCount }} 行 · {{ run.scriptSummary.dialogueCount }} 行对白</span>
+      <span>查看剧本成果 →</span>
+    </button>
     <p v-if="running && !delayed && updateText" class="updateText">{{ updateText }}</p>
-    <p v-if="running && run.assetProgress?.totalCards && summary?.current.includes('assets_02a')" class="updateText">
-      资产卡已就绪 {{ run.assetProgress.readyCards }} / {{ run.assetProgress.totalCards }}
-    </p>
+    <div v-if="run.assetProgress?.totalCards && (!compact || running)" class="assetStatus">
+      <span>资产卡已就绪 {{ run.assetProgress.readyCards }} / {{ run.assetProgress.totalCards }}</span>
+      <span>可用图片 {{ run.assetProgress.images }} 张 · 音频 {{ run.assetProgress.audio }} 条</span>
+      <span v-if="run.assetProgress.blocked" class="warning">
+        {{ run.assetProgress.quota ? "图片额度已耗尽，出图已暂停。" : "" }}{{ run.assetProgress.blocked }} 张视觉卡待处理
+      </span>
+    </div>
     <div ref="history" class="history" role="log" aria-label="制作进展" @scroll="follow = atBottom()">
       <div v-for="line in lines" :key="line.id" class="line" :class="{ failed: line.failed }">
         <time>{{ line.time }}</time>
@@ -18,6 +27,10 @@
     </div>
     <footer v-if="!run.pendingApproval">
       <template v-if="running">
+        <div v-if="run.statusQuestion" class="progressReply" role="status">
+          <strong>{{ run.statusQuestion }}</strong>
+          <p>{{ progressReply }}</p>
+        </div>
         <div v-if="delayed" class="warning">进度同步延迟，正在等待新的运行状态。</div>
         <template v-else>
           <div v-for="op in active" :key="op.id" class="current">
@@ -50,6 +63,14 @@ const run = useStudioRunStore();
 const summary = computed(() => run.runSummary);
 const running = computed(() => summary.value?.state === "running");
 const stageName = computed(() => summary.value?.current_zh.join(" / ") || summary.value?.stage_zh || translate("正在制作"));
+const progressReply = computed(() => {
+  const stats = run.assetProgress;
+  const stage = t`当前阶段：${stageName.value}。`;
+  if (!stats) return stage;
+  const media = t`目前有 ${stats.images} 张图片和 ${stats.audio} 条音频可用。`;
+  if (stats.quota) return media + translate("图片 API 额度耗尽，已停止出图。其他任务仍可独立运行。");
+  return stage + media;
+});
 const now = ref(Date.now());
 const delayed = computed(() => now.value - run.summaryUpdatedAt > 45000);
 watch(running, (live, _, cleanup) => {
@@ -140,6 +161,7 @@ const lines = computed(() => {
     const took = op.start && op.end - op.start >= 1000 ? duration(op.end - op.start) : "";
     let text = took ? t`${label}，已返回（${took}）` : t`${label}，已返回`;
     if (op.failed) text = took ? t`${label}，本次调用失败（${took}）` : t`${label}，本次调用失败`;
+    if (op.billingError) text = t`${label}，计费请求被拒绝（HTTP 402）`;
     if (op.flowTimeout) text = t`${label}，Flow 等待新建项目按钮超时`;
     rows.push({ id: op.id, order, time: duration(order), text, failed: op.failed });
   }
@@ -187,11 +209,42 @@ watch([history, () => lines.value.at(-1)?.id], () => {
     color: var(--el-text-color-secondary);
     font-variant-numeric: tabular-nums;
   }
+  .scriptLink {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    border: 1px solid var(--el-border-color-lighter);
+    border-radius: 10px;
+    background: var(--el-fill-color-lighter);
+    color: var(--el-text-color-regular);
+    margin: 0 0 10px;
+    padding: 10px 12px;
+    cursor: pointer;
+    font: inherit;
+    text-align: start;
+    span:last-child { margin-inline-start: auto; color: var(--el-color-primary); }
+    &:hover { border-color: var(--el-color-primary-light-5); }
+  }
   .updateText {
     margin: 0 0 10px;
     font-size: 14px;
     line-height: 1.7;
     color: var(--el-text-color-primary);
+  }
+  .assetStatus {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 12px;
+    margin-bottom: 8px;
+    .warning { color: var(--el-color-warning); }
+  }
+  .progressReply {
+    padding: 8px 10px;
+    background: var(--el-fill-color-lighter);
+    border-radius: 8px;
+    overflow-wrap: anywhere;
+    p { margin: 4px 0 0; }
   }
   .history {
     overflow-y: auto;

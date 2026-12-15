@@ -18,12 +18,19 @@
       <el-option label="先出预演（只出图音）" value="previs" />
     </el-select>
   </label>
+  <el-button v-if="openSettingsPanel" size="small" text @click="openSettingsPanel('productionModels')">
+    <icon-adjustments-horizontal :size="15" aria-hidden="true" />
+    制作模型
+  </el-button>
 </template>
 
 <script setup lang="ts">
+import { inject } from "vue";
+import { IconAdjustmentsHorizontal } from "@tabler/icons-vue";
 import { useStudioRunStore } from "@/stores/studioRun";
 
 const run = useStudioRunStore();
+const openSettingsPanel = inject<(id: string) => void>("openSettingsPanel");
 </script>
 
 <style scoped lang="scss">

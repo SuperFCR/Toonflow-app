@@ -1,4 +1,6 @@
 import { request as httpRequest } from "node:http";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 import type { Request, Response } from "express";
 import { error, success } from "@/lib/responseFormat";
 
@@ -32,6 +34,27 @@ export async function forwardJson(
     return res.status(status >= 400 && status < 600 ? status : 500).json(error(payload?.message || "Code2Verse Sidecar 请求失败", payload?.data ?? null, status));
   }
   return res.json(success(payload?.data ?? null, payload?.message || "成功"));
+}
+
+// A busy Sidecar can keep its runner attached while the new read-only views roll out.
+export async function viewerDetails(res: Response, view: "productionModels" | "scriptResults", projectId?: string) {
+  res.set("Cache-Control", "no-store");
+  const reader = process.env.C2D_VIEWER_QUERY;
+  if (!reader) return forwardJson(res, `/api/c2d/${view}`, { query: { projectId } });
+
+  const { HOME, TMPDIR, PATH } = process.env;
+  try {
+    const { stdout } = await promisify(execFile)(reader, [view, projectId ?? ""], {
+      env: { HOME, TMPDIR, PATH, LANG: "C.UTF-8", C2D_ALLOW_NETWORK: "0", OMP_NUM_THREADS: "1" },
+      maxBuffer: 8 * 1024 * 1024,
+      timeout: 15000,
+    });
+    return res.json(success(JSON.parse(stdout)));
+  } catch (err) {
+    const missing = (err as { code?: number }).code === 4;
+    const status = missing ? 404 : 503;
+    return res.status(status).json(error(missing ? "找不到项目" : "暂时无法读取制作记录，请稍后刷新。", null, status));
+  }
 }
 
 export function forwardMediaStream(req: Request, res: Response, query: { projectId?: string; path?: string; v?: string }) {

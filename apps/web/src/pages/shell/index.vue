@@ -55,6 +55,7 @@
       </template>
     </artifactPane>
 
+    <scriptResults v-if="projectOpen && studioRunStore.scriptResultsVisible" :key="studioRunStore.activeProjectId" />
     <settings ref="settingsDialog" v-model="settingsVisible" />
     <modelInstallDialog ref="modelInstaller" />
     <workspacePicker ref="relocationPicker" hideTrigger />
@@ -81,6 +82,7 @@ import artifactPane from "./artifactPane.vue";
 import centerRunLauncher from "./centerRunLauncher.vue";
 import leftNav from "./leftNav.vue";
 import newProjectChat from "./newProjectChat.vue";
+import scriptResults from "./scriptResults.vue";
 
 const route = useRoute();
 const router = useRouter();

@@ -25,7 +25,7 @@
             <component
               :is="activePanel.component"
               v-bind="
-                ['pluginManagement', 'languageModel', 'mediaModel', 'personalization'].includes(activePanel.id) ? { visible } : {}
+                ['pluginManagement', 'productionModels', 'languageModel', 'mediaModel', 'personalization'].includes(activePanel.id) ? { visible } : {}
               " />
           </keep-alive>
         </div>
@@ -38,6 +38,7 @@
 import { defineAsyncComponent, shallowRef } from "vue";
 import {
   IconSettings,
+  IconAdjustmentsHorizontal,
   IconPhotoVideo,
   IconPuzzle,
   IconInfoCircle,
@@ -58,12 +59,13 @@ type SettingsPanelItem = {
 const settingsPanels: SettingsPanelItem[] = [
   { id: "general", label: "通用设置", icon: IconSettings, component: defineAsyncComponent(() => import("./panels/general/index.vue")) },
   {
-    id: "languageModel",
-    label: "文本模型",
-    icon: IconSubtitlesAi,
+    id: "productionModels",
+    label: "制作模型",
+    icon: IconAdjustmentsHorizontal,
     groupLabel: "模型",
-    component: defineAsyncComponent(() => import("./panels/languageModel/index.vue")),
+    component: defineAsyncComponent(() => import("./panels/productionModels/index.vue")),
   },
+  { id: "languageModel", label: "文本模型", icon: IconSubtitlesAi, component: defineAsyncComponent(() => import("./panels/languageModel/index.vue")) },
   { id: "mediaModel", label: "媒体模型", icon: IconPhotoVideo, component: defineAsyncComponent(() => import("./panels/mediaModel/index.vue")) },
   {
     id: "pluginManagement",

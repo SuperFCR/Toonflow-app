@@ -147,6 +147,7 @@ export type RunOperation = {
   end?: number;
   assetId?: string;
   flowTimeout?: boolean;
+  billingError?: boolean;
   failed?: boolean;
 };
 
@@ -227,7 +228,16 @@ export type CenterLaunchRequest = {
   onAccepted?: () => void;
 };
 
+export type ScriptSummary = {
+  scriptTitle?: string;
+  linesCount: number;
+  dialogueCount: number;
+  scenesCount: number;
+  scriptPending?: boolean;
+};
+
 type GraphFilmSource = {
+  stage01?: ScriptSummary;
   project?: {
     title?: string | null;
     hasFinalMp4?: boolean | null;
@@ -317,11 +327,14 @@ export const useStudioRunStore = defineStore("studioRun", () => {
   const totalClipsCount = ref(0);
   const loadedFilmFor = ref("");
 
+  const scriptSummary = shallowRef<ScriptSummary>();
+  const scriptResultsVisible = ref(false);
   const runSummary = ref<RunSummaryPayload | null>(null);
   const runEvents = ref<RunSummaryEvent[]>([]);
   const runCursor = ref(0);
   const runStartedAt = ref(0);
-  const assetProgress = shallowRef<{ totalCards: number; readyCards: number }>();
+  const assetProgress = shallowRef<{ totalCards: number; readyCards: number; images: number; audio: number; blocked: number; quota: boolean }>();
+  const statusQuestion = ref("");
   const cardTitles = shallowRef<Record<string, string>>({});
   const runOperations = shallowRef<RunOperation[]>([]);
   const summaryUpdatedAt = ref(0);
@@ -397,6 +410,10 @@ export const useStudioRunStore = defineStore("studioRun", () => {
     activeProjectId.value = projectId;
     if (!graph) return;
     if (graph.project?.title) projectTitle.value = graph.project.title;
+    if (graph.stage01) {
+      const { scriptTitle, linesCount, dialogueCount, scenesCount, scriptPending } = graph.stage01;
+      scriptSummary.value = { scriptTitle, linesCount, dialogueCount, scenesCount, scriptPending };
+    }
     const cut = graph.finalCut05;
     if (cut !== undefined) {
       const nextFinal = toRelativeApiUrl(cut?.finalMp4Url ?? null);
@@ -429,17 +446,27 @@ export const useStudioRunStore = defineStore("studioRun", () => {
     project?: { run?: { startedAt?: string | null } | null };
     ledger?: { recentEntries?: RunLedgerEntry[] };
     stage02aMeta?: { totalCards: number; readyCards: number };
-    cards02a?: { cardId: string; title: string; entityId?: string }[];
+    cards02a?: {
+      cardId: string; title: string; entityId?: string; nodeType: string; status: string;
+      mediaUrl?: string; gateSummary?: { defects?: string[] };
+    }[];
   }) {
     if (projectId !== activeProjectId.value) return;
-    if (graph.stage02aMeta) assetProgress.value = graph.stage02aMeta;
     if (graph.cards02a) {
       const titles: Record<string, string> = {};
+      const counts = { images: 0, audio: 0, blocked: 0, quota: false };
       for (const card of graph.cards02a) {
         titles[card.cardId] = card.title;
         if (card.entityId && card.title) titles[card.entityId] ??= card.title.split(" · ")[0]!;
+        const image = card.nodeType === "c2dVisualCardNode";
+        if (card.status === "ready" && card.mediaUrl) counts[image ? "images" : "audio"]++;
+        if (image && card.status === "needs_attention") {
+          counts.blocked++;
+          if (card.gateSummary?.defects?.includes("quota_exhausted")) counts.quota = true;
+        }
       }
       cardTitles.value = titles;
+      if (graph.stage02aMeta) assetProgress.value = { ...graph.stage02aMeta, ...counts };
     }
     const startedAt = graph.project?.run?.startedAt;
     const entries = graph.ledger?.recentEntries;
@@ -448,6 +475,7 @@ export const useStudioRunStore = defineStore("studioRun", () => {
     if (!Number.isFinite(start)) return;
     if (start !== runStartedAt.value) {
       runStartedAt.value = start;
+      statusQuestion.value = "";
       runOperations.value = [];
     }
     if (!entries?.length) return;
@@ -466,7 +494,8 @@ export const useStudioRunStore = defineStore("studioRun", () => {
         const invoice = entry.result?.cost_invoices?.[0];
         const failed = outcome?.ok === false || outcome?.success === false || !!entry.result?.rc || invoice?.result_status === "failed";
         const flowTimeout = outcome?.error?.includes("new-project button");
-        ops.set(id, { ...op, end: time, failed, flowTimeout, assetId: op.assetId ?? invoice?.context?.asset_id });
+        const billingError = /\b402\b/.test(outcome?.error ?? "");
+        ops.set(id, { ...op, end: time, failed, flowTimeout, billingError, assetId: op.assetId ?? invoice?.context?.asset_id });
       }
     }
     runOperations.value = [...ops.values()].slice(-80);
@@ -529,11 +558,14 @@ export const useStudioRunStore = defineStore("studioRun", () => {
     totalClipsCount.value = 0;
     loadedFilmFor.value = "";
     launchRequest.value = null;
+    scriptSummary.value = undefined;
+    scriptResultsVisible.value = false;
     runSummary.value = null;
     runEvents.value = [];
     runOperations.value = [];
     runStartedAt.value = 0;
     assetProgress.value = undefined;
+    statusQuestion.value = "";
     cardTitles.value = {};
     summaryUpdatedAt.value = 0;
     runCursor.value = 0;
@@ -627,11 +659,14 @@ export const useStudioRunStore = defineStore("studioRun", () => {
     readyClipsCount,
     totalClipsCount,
     loadedFilmFor,
+    scriptSummary,
+    scriptResultsVisible,
     runSummary,
     runEvents,
     runOperations,
     runStartedAt,
     assetProgress,
+    statusQuestion,
     cardTitles,
     summaryUpdatedAt,
     syncRunActivity,

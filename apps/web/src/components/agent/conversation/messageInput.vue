@@ -53,13 +53,14 @@
     </div>
     <div class="senderActions">
       <span v-if="replying" class="noModelNotice">回车提交给导演，确认估价后继续制作。</span>
+      <span v-else-if="progressOnly" class="noModelNotice">制作中仅查询进度，不会提交修改或开始新任务。</span>
       <modelPopover v-else v-model="selectedModel" v-model:reasoningEffort="reasoningEffort" :class="{ compactPopover: !hasChatModel }" :active="active" :disabled="disabled || running || submitting || voiceActive" />
-      <span v-if="!hasChatModel && !studioRunStore.pendingApproval" class="noModelNotice" role="note">
+      <span v-if="!hasChatModel && !studioRunStore.pendingApproval && !progressOnly" class="noModelNotice" role="note">
         未配置聊天模型，仍可制作短片和回应导演提案。
       </span>
       <el-button v-if="commandsEnabled && planActive" class="planButton" text size="small" :disabled="locked || !!editingId" aria-label="退出计划模式" title="退出计划模式（/plan off）" @click="emit('exitPlan')">计划<icon-x :size="12" aria-hidden="true" /></el-button>
       <input ref="attachmentInput" type="file" :accept="attachmentAccept" multiple hidden :disabled="locked || running" @change="selectAttachments" />
-      <el-button v-if="!replying" text circle :disabled="locked || running" aria-label="添加附件" :title="running ? '生成期间仅支持发送文字' : '添加附件'" @click="attachmentInput?.click()"><icon-paperclip :size="16" /></el-button>
+      <el-button v-if="!replying && !progressOnly" text circle :disabled="locked || running" aria-label="添加附件" :title="running ? '生成期间仅支持发送文字' : '添加附件'" @click="attachmentInput?.click()"><icon-paperclip :size="16" /></el-button>
       <mentionMenu ref="mentionMenuRef" :directory="directory" :active="active" :disabled="locked || running || replying || !directory" :query="mentionQuery" :editor="senderElement" :currentCanvasId="createCanvasContext?.()?.id" @open="captureMentionPosition" @select="insertMentions" @dismiss="mentionQuery = undefined" />
       <skillMenu ref="skillMenuRef" :directory="directory" :active="active" :disabled="locked || replying || !directory || (running && (!commandsEnabled || !!editingId))" :commandsEnabled="commandsEnabled && !editingId" :running="running" :query="skillQuery" :editor="senderElement" @select="insertCommand" @dismiss="skillQuery = undefined" />
       <el-button class="voiceButton" :class="{ voiceActive }" text circle :disabled="!voiceSupported || (!voiceActive && locked)" :aria-label="voiceButtonLabel" :aria-pressed="voiceActive" :title="voiceButtonLabel" @click="voiceActive ? cancelVoiceInput() : startVoiceInput()"><icon-microphone :size="18" /></el-button>
@@ -136,7 +137,10 @@ const running = computed(() => props.busy || props.remoteRunning);
 const awaitingChoice = computed(() => studioRunStore.pendingApproval && !studioRunStore.canSendDirective && !editingId.value);
 const locked = computed(() => !!awaitingChoice.value || props.disabled || props.submitting || props.stopping || props.deletingId !== undefined || restoringAttachment.value || voiceActive.value);
 const replying = computed(() => studioRunStore.canSendDirective && !editingId.value);
+const progressOnly = computed(() => studioRunStore.runSummary?.state === "running" && !editingId.value && !running.value
+  && (studioRunStore.launchRunMode !== "default" || !hasChatModel.value));
 const sendLabel = computed(() => {
+  if (progressOnly.value) return translate("查询制作进度");
   if (replying.value) return translate("提交给导演");
   if (running.value) return translate("排队发送");
   if (editingId.value) return translate("重发消息");
@@ -150,6 +154,7 @@ const placeholder = computed(() => {
   if (replying.value) return studioRunStore.pendingApproval?.kind === "clarification"
     ? translate("补充剧情或制作要求…")
     : translate("输入导演修改指令…");
+  if (progressOnly.value) return translate("查询当前进度，例如「图片生成了吗？」");
   if (running.value) return translate("输入文字，Enter 排队，Ctrl/Cmd + Enter 引导…");
   if (studioRunStore.launchRunMode === "ask") return studioRunStore.launchAskPolicy === "every_stage"
     ? translate("输入故事或剧本，每个阶段都会请你确认…")
@@ -213,6 +218,12 @@ watch(running, value => {
 function submitDraft(mode: "steer" | "followUp" = "followUp") {
   if (locked.value || pendingPastes.value || !props.active || (running.value && editingId.value)) return;
   const draft = getDraftContent();
+  if (progressOnly.value) {
+    if (draftAttachments.value.length || sender?.getTagData().mention.length) return ElMessage.warning("进度查询只支持文字。");
+    studioRunStore.statusQuestion = draft.trim() || translate("查询制作进度");
+    void clearCommandText(draft);
+    return;
+  }
   if (replying.value) {
     if (draftAttachments.value.length || sender?.getTagData().mention.length) return ElMessage.warning("导演指令仅支持文字，请先移除附件和提及。");
     studioRunStore.respondToApproval({ directive: draft }, () => void clearCommandText(draft));
