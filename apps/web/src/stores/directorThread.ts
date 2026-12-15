@@ -12,8 +12,8 @@ type DirectorThread = {
   model: string;
   turnId: string | null;
   revision: string;
-  turns: { role: "user" | "director"; text: string }[];
-  notice: { id: string; text: string; english?: string } | null;
+  turns: { role: "user" | "director" | "studio"; text: string }[];
+  notice: { id: string; text: string; english?: string; imageCount?: number } | null;
   action: Proposal | null;
 };
 type Response = DirectorThread | { enabled: false };
@@ -28,7 +28,6 @@ export function useDirectorThread(project: () => string, activity: () => string)
   const thread = shallowRef<Response>();
   const question = ref("");
   const error = ref("");
-  const loading = ref(false);
   const retrying = ref("");
   const retryResult = ref("");
   let seq = 0;
@@ -37,14 +36,13 @@ export function useDirectorThread(project: () => string, activity: () => string)
     const projectId = project();
     if (!projectId || question.value || retrying.value) return;
     const current = ++seq;
-    loading.value = true;
     try {
       const data = await readDirectorThread(projectId);
-      if (seq === current) thread.value = data;
+      if (seq !== current) return;
+      if (data.enabled && thread.value?.enabled && data.revision !== thread.value.revision) error.value = "";
+      thread.value = data;
     } catch (err) {
       if (seq === current) error.value = (err as Error).message;
-    } finally {
-      if (seq === current) loading.value = false;
     }
   }
 
@@ -52,15 +50,14 @@ export function useDirectorThread(project: () => string, activity: () => string)
     seq++;
     thread.value = undefined;
     question.value = error.value = retrying.value = retryResult.value = "";
-    loading.value = false;
   }, { flush: "sync" });
   watch([project, activity], () => void refresh(), { immediate: true });
 
   const data = computed(() => thread.value?.enabled ? thread.value : undefined);
   const active = computed(() => !!project() && thread.value?.enabled !== false);
-  async function send(text: string) {
+  async function send(text: string, choice?: "quote" | "defer") {
     const projectId = project();
-    if (!projectId || !text.trim() || question.value) return false;
+    if (!projectId || !text.trim() || question.value || retrying.value) return false;
     if (text.trim().length > 4000) {
       error.value = translate("请将每条导演消息控制在 4000 个字符以内。");
       return false;
@@ -69,13 +66,12 @@ export function useDirectorThread(project: () => string, activity: () => string)
     if (!data.value) await refresh();
     if (!data.value || projectId !== project() || question.value) return false;
     const current = ++seq;
-    loading.value = false;
     retryResult.value = "";
     question.value = text.trim();
     try {
       const updated = await http<DirectorThread>({
         method: "POST", url, timeout: 115000,
-        data: { projectId, revision: data.value.revision, locale: locale.value, text: question.value },
+        data: { projectId, revision: data.value.revision, locale: locale.value, text: question.value, choice },
       });
       if (seq !== current) return false;
       thread.value = updated;
@@ -90,5 +86,5 @@ export function useDirectorThread(project: () => string, activity: () => string)
       }
     }
   }
-  return reactive({ active, data, question, error, loading, retrying, retryResult, send, refresh });
+  return reactive({ active, data, question, error, retrying, retryResult, send, refresh });
 }

@@ -2480,7 +2480,8 @@
     "apps/web/src/pages/workspace/components/c2dRunDialog.vue"
   ],
   "重新估价": [
-    "apps/web/src/pages/workspace/components/c2dRunDialog.vue"
+    "apps/web/src/pages/workspace/components/c2dRunDialog.vue",
+    "apps/web/src/components/agent/conversation/directorRetry.vue"
   ],
   "（近似估算）": [
     "apps/web/src/pages/workspace/components/c2dRunDialog.vue"
@@ -4052,10 +4053,16 @@
   "项目正在运行（只读）": [
     "apps/web/src/components/agent/conversation/messageInput.vue"
   ],
+  "沿用当前剧本，聊天草稿不会覆盖原文": [
+    "apps/web/src/components/agent/conversation/messageInput.vue"
+  ],
   "估价并确认后发起运行": [
     "apps/web/src/components/agent/conversation/messageInput.vue"
   ],
   "运行中（只读）": [
+    "apps/web/src/components/agent/conversation/messageInput.vue"
+  ],
+  "按当前剧本制作": [
     "apps/web/src/components/agent/conversation/messageInput.vue"
   ],
   "总导演 · {0} · 订阅额度": [
@@ -4065,6 +4072,12 @@
     "apps/web/src/components/agent/conversation/messageInput.vue"
   ],
   "制作中仅查询进度，不会提交修改或开始新任务。": [
+    "apps/web/src/components/agent/conversation/messageInput.vue"
+  ],
+  "收起制作设置": [
+    "apps/web/src/components/agent/conversation/messageInput.vue"
+  ],
+  "制作设置": [
     "apps/web/src/components/agent/conversation/messageInput.vue"
   ],
   "退出计划模式": [
@@ -4183,17 +4196,24 @@
   "每条消息最多添加 20 个附件": [
     "apps/web/src/components/agent/conversation/messageInput.vue"
   ],
-  "{0} · 每张可能出图 1–2 次，审图费用另计。只重试这些图，不启动视频制作。": [
+  "{0} 张图 · {1}": [
+    "apps/web/src/components/agent/conversation/directorRetry.vue"
+  ],
+  "每张包含 1–2 次出图尝试，审图费用另计。只重试这些图，不启动视频制作。": [
     "apps/web/src/components/agent/conversation/directorRetry.vue"
   ],
   "项目仍在运行，解除只读后请再确认。不会自动扣费。": [
     "apps/web/src/components/agent/conversation/directorRetry.vue"
   ],
+  "正在获取图片估价…": [
+    "apps/web/src/components/agent/conversation/directorRetry.vue"
+  ],
   "确认费用并重试 {0} 张": [
     "apps/web/src/components/agent/conversation/directorRetry.vue"
   ],
-  "正在获取图片估价…": [
-    "apps/web/src/components/agent/conversation/directorRetry.vue"
+  "暂不重试": [
+    "apps/web/src/components/agent/conversation/directorRetry.vue",
+    "apps/web/src/components/agent/conversation/directorConversation.vue"
   ],
   "当前无法重试图片。": [
     "apps/web/src/components/agent/conversation/directorRetry.vue"
@@ -4348,6 +4368,12 @@
     "apps/web/src/components/agent/conversation/directorConversation.vue"
   ],
   "你": [
+    "apps/web/src/components/agent/conversation/directorConversation.vue"
+  ],
+  "查看图片估价": [
+    "apps/web/src/components/agent/conversation/directorConversation.vue"
+  ],
+  "查看 {0} 张图的估价": [
     "apps/web/src/components/agent/conversation/directorConversation.vue"
   ],
   "总导演正在查看项目记录…": [
@@ -7341,6 +7367,30 @@
   "本次对话图片总量不能超过 64 MiB": [
     "apps/server/src/routes/singleAgent/run.ts"
   ],
+  "总导演没有返回可用的答复，请重新发送。": [
+    "apps/server/src/routes/c2d/directorThread.ts"
+  ],
+  "总导演的订阅登录已失效，未切换到付费 API。": [
+    "apps/server/src/routes/c2d/directorThread.ts"
+  ],
+  "当前订阅客户端不支持指定的导演模型，请检查客户端版本和模型权限。": [
+    "apps/server/src/routes/c2d/directorThread.ts"
+  ],
+  "总导演的订阅额度不足或已限流，请稍后再试。": [
+    "apps/server/src/routes/c2d/directorThread.ts"
+  ],
+  "等待总导演回复超时，请稍后重新发送。": [
+    "apps/server/src/routes/c2d/directorThread.ts"
+  ],
+  "总导演客户端配置有误，请检查服务配置。": [
+    "apps/server/src/routes/c2d/directorThread.ts"
+  ],
+  "总导演的订阅访问被拒绝，请检查订阅权限。": [
+    "apps/server/src/routes/c2d/directorThread.ts"
+  ],
+  "总导演服务连接中断，请稍后重新发送。": [
+    "apps/server/src/routes/c2d/directorThread.ts"
+  ],
   "此服务尚未接入总导演": [
     "apps/server/src/routes/c2d/directorThread.ts"
   ],
@@ -7348,9 +7398,6 @@
     "apps/server/src/routes/c2d/directorThread.ts"
   ],
   "导演提案或对话已更新，请查看后再发送。": [
-    "apps/server/src/routes/c2d/directorThread.ts"
-  ],
-  "总导演的订阅登录已失效，未切换到付费 API。": [
     "apps/server/src/routes/c2d/directorThread.ts"
   ],
   "暂时无法连接总导演，请稍后重试。": [

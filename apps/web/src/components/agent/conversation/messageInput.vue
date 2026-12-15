@@ -38,7 +38,7 @@
     </div>
     <teleport v-for="target in draftMentionTargets" :key="target.key" :to="target.element"><mentionThumbnail v-bind="mentionThumbnailProps(target.mention)" :directory="directory"><icon-photo :size="14" /></mentionThumbnail></teleport>
     <mentionContent ref="draftMentionPreview" :mentions="draftMentions" :directory="directory" removable @remove="removeDraftMention" />
-    <div v-if="!studioRunStore.pendingApproval" class="launchControlsBar" aria-label="运行方式与花钱档位">
+    <div v-if="!studioRunStore.pendingApproval && (!talkingToDirector || showOptions)" class="launchControlsBar" aria-label="运行方式与花钱档位">
       <launchOptions />
       <el-button
         size="small"
@@ -46,9 +46,9 @@
         plain
         class="launchRunBtn"
         :disabled="studioRunStore.projectReadOnly || !!studioRunStore.director.question || !!studioRunStore.director.retrying"
-        :title="studioRunStore.projectReadOnly ? '项目正在运行（只读）' : '估价并确认后发起运行'"
+        :title="studioRunStore.projectReadOnly ? '项目正在运行（只读）' : talkingToDirector ? '沿用当前剧本，聊天草稿不会覆盖原文' : '估价并确认后发起运行'"
         @click="triggerButtonLaunch">
-        {{ studioRunStore.projectReadOnly ? "运行中（只读）" : "开始制作" }}
+        {{ studioRunStore.projectReadOnly ? "运行中（只读）" : talkingToDirector ? "按当前剧本制作" : "开始制作" }}
       </el-button>
     </div>
     <div class="senderActions">
@@ -61,6 +61,9 @@
       <span v-if="!hasChatModel && !studioRunStore.pendingApproval && !progressOnly && !replying" class="noModelNotice" role="note">
         未配置聊天模型，仍可制作短片和回应导演提案。
       </span>
+      <el-button v-if="talkingToDirector && !studioRunStore.pendingApproval" text size="small" :aria-expanded="showOptions" @click="showOptions = !showOptions">
+        {{ showOptions ? "收起制作设置" : "制作设置" }}
+      </el-button>
       <el-button v-if="commandsEnabled && planActive" class="planButton" text size="small" :disabled="locked || !!editingId" aria-label="退出计划模式" title="退出计划模式（/plan off）" @click="emit('exitPlan')">计划<icon-x :size="12" aria-hidden="true" /></el-button>
       <input ref="attachmentInput" type="file" :accept="attachmentAccept" multiple hidden :disabled="locked || running" @change="selectAttachments" />
       <el-button v-if="!replying && !progressOnly" text circle :disabled="locked || running" aria-label="添加附件" :title="running ? '生成期间仅支持发送文字' : '添加附件'" @click="attachmentInput?.click()"><icon-paperclip :size="16" /></el-button>
@@ -136,6 +139,7 @@ let senderResize: { pointerId: number; y: number; height: number } | undefined;
 const studioRunStore = useStudioRunStore();
 const hasChatModel = computed(() => modelChoices.value.length > 0);
 const contextMenuVisible = ref(false);
+const showOptions = ref(false);
 const running = computed(() => props.busy || props.remoteRunning);
 const talkingToDirector = computed(() => studioRunStore.director.active && !editingId.value && !running.value
   && (studioRunStore.launchRunMode !== "default" || !!studioRunStore.pendingApproval || !hasChatModel.value));
@@ -171,7 +175,7 @@ const placeholder = computed(() => {
 });
 
 function triggerButtonLaunch() {
-  const draftText = getDraft().prompt.trim();
+  const draftText = talkingToDirector.value ? "" : getDraft().prompt.trim();
   studioRunStore.requestCenterLaunch(
     draftText
       ? {

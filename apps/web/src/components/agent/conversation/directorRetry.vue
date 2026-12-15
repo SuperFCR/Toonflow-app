@@ -1,15 +1,20 @@
 <template>
   <div class="directorRetry">
-    <div>{{ cards.map(c => c.title).join("、") }}</div>
-    <small>{{ models }} · 每张可能出图 1–2 次，审图费用另计。只重试这些图，不启动视频制作。</small>
+    <strong>{{ cards.length }} 张图 · {{ models }}</strong>
+    <div>{{ cards.map(c => c.title.split(" · ")[0]).join("、") }}</div>
     <p v-if="director.retrying" role="status">{{ director.retrying }}</p>
     <p v-else-if="error" role="alert">{{ error }}</p>
     <template v-else-if="quotes.length">
-      <strong>{{ price }}</strong>
+      <strong class="price">{{ price }}</strong>
+      <small>每张包含 1–2 次出图尝试，审图费用另计。只重试这些图，不启动视频制作。</small>
       <p v-if="readOnly">项目仍在运行，解除只读后请再确认。不会自动扣费。</p>
-      <el-button v-else type="primary" size="small" @click="confirm">确认费用并重试 {{ cards.length }} 张</el-button>
     </template>
     <p v-else>正在获取图片估价…</p>
+    <div v-if="!director.retrying" class="actions">
+      <el-button v-if="error" size="small" @click="revision++">重新估价</el-button>
+      <el-button v-else-if="quotes.length && !readOnly" type="primary" size="small" @click="confirm">确认费用并重试 {{ cards.length }} 张</el-button>
+      <el-button size="small" @click="director.send(translate('暂不重试'), 'defer')">暂不重试</el-button>
+    </div>
   </div>
 </template>
 
@@ -22,12 +27,14 @@ import { useStudioRunStore } from "@/stores/studioRun";
 import { readDirectorThread, type RetryImage } from "@/stores/directorThread";
 
 const props = defineProps<{ cards: RetryImage[] }>();
+const emit = defineEmits<{ resized: [] }>();
 const run = useStudioRunStore();
 const director = run.director;
 const projectId = run.activeProjectId;
 const turnId = director.data?.turnId;
 const readOnly = computed(() => run.projectReadOnly || run.runSummary?.state === "running");
 const models = computed(() => [...new Set(props.cards.map(c => c.model).filter(Boolean))].join(" / "));
+const revision = ref(0);
 const quotes = shallowRef<C2dEstimateResponse[]>([]);
 const error = ref("");
 const price = computed(() => {
@@ -51,7 +58,8 @@ async function quote(card: RetryImage, signal?: AbortSignal) {
   return q;
 }
 
-watch([() => JSON.stringify(props.cards), readOnly], async (_, __, cleanup) => {
+watch([quotes, error], () => emit("resized"), { flush: "post" });
+watch([() => JSON.stringify(props.cards), readOnly, revision], async (_, __, cleanup) => {
   if (director.retrying) return;
   const controller = new AbortController();
   cleanup(() => controller.abort());
@@ -115,7 +123,10 @@ async function confirm() {
   background: var(--el-fill-color-lighter);
   border-radius: 10px;
   overflow-wrap: anywhere;
-  small, strong { display: block; margin: 6px 0; }
+  small, strong { display: block; margin: 4px 0; }
+  .actions { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 8px; }
+  .actions .el-button { margin: 0; }
+  .price { color: var(--el-color-primary); font-size: 14px; }
   small { color: var(--el-text-color-secondary); }
   p { margin: 6px 0 0; color: var(--el-color-warning); }
 }
