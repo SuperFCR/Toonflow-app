@@ -130,8 +130,12 @@ export type RunLedgerEntry = {
   timestamp?: number;
   stage?: string;
   call_id?: string;
-  context?: { model?: string };
-  result?: { outcome?: { ok?: boolean }; rc?: number };
+  context?: { model?: string; asset_id?: string };
+  result?: {
+    outcome?: { ok?: boolean; success?: boolean; error?: string };
+    rc?: number;
+    cost_invoices?: { result_status?: string; context?: { asset_id?: string } }[];
+  };
 };
 
 export type RunOperation = {
@@ -139,8 +143,10 @@ export type RunOperation = {
   stage: string;
   call: string;
   model?: string;
-  start: number;
+  start?: number;
   end?: number;
+  assetId?: string;
+  flowTimeout?: boolean;
   failed?: boolean;
 };
 
@@ -287,7 +293,7 @@ export const useStudioRunStore = defineStore("studioRun", () => {
   const rightWidth = ref(readStoredNumber("rightWidth", defaultRightWidth));
   const activeTab = ref<ArtifactTabId>(readStoredChoice("activeTab", ["canvas", "film", "unfinished"]));
   const centerSection = ref<CenterSectionId>("chat");
-  const runRecordCollapsed = ref(readStoredBool("runRecordCollapsed", false));
+  const runRecordCollapsed = ref(readStoredBool("runRecordCollapsed", true));
   const runModeLabels = computed(() => ({
     auto: translate("全自动"),
     ask: translate("交互确认"),
@@ -315,6 +321,8 @@ export const useStudioRunStore = defineStore("studioRun", () => {
   const runEvents = ref<RunSummaryEvent[]>([]);
   const runCursor = ref(0);
   const runStartedAt = ref(0);
+  const assetProgress = shallowRef<{ totalCards: number; readyCards: number }>();
+  const cardTitles = shallowRef<Record<string, string>>({});
   const runOperations = shallowRef<RunOperation[]>([]);
   const summaryUpdatedAt = ref(0);
   const runSummaryLoading = ref(false);
@@ -417,8 +425,18 @@ export const useStudioRunStore = defineStore("studioRun", () => {
   }
 
   // Keep only display metadata. The graph contains the last 25 ledger rows, including large raw replies.
-  function syncRunActivity(projectId: string, startedAt?: string | null, entries?: RunLedgerEntry[]) {
-    if (projectId !== activeProjectId.value || !startedAt) return;
+  function syncRunActivity(projectId: string, graph: {
+    project?: { run?: { startedAt?: string | null } | null };
+    ledger?: { recentEntries?: RunLedgerEntry[] };
+    stage02aMeta?: { totalCards: number; readyCards: number };
+    cards02a?: { cardId: string; title: string }[];
+  }) {
+    if (projectId !== activeProjectId.value) return;
+    if (graph.stage02aMeta) assetProgress.value = graph.stage02aMeta;
+    if (graph.cards02a) cardTitles.value = Object.fromEntries(graph.cards02a.map(card => [card.cardId, card.title]));
+    const startedAt = graph.project?.run?.startedAt;
+    const entries = graph.ledger?.recentEntries;
+    if (!startedAt) return;
     const start = Date.parse(startedAt);
     if (!Number.isFinite(start)) return;
     if (start !== runStartedAt.value) {
@@ -432,13 +450,16 @@ export const useStudioRunStore = defineStore("studioRun", () => {
       if (!id || !entry.timestamp || !entry.stage) continue;
       const time = Math.round(entry.timestamp * 1000);
       if (time < start) continue;
-      if (entry.kind === "operation_reserved" && !ops.has(id)) {
-        ops.set(id, { id, start: time, stage: entry.stage, call: entry.call_id ?? "", model: entry.context?.model });
+      const op = ops.get(id) ?? { id, stage: entry.stage, call: entry.call_id ?? "" };
+      if (entry.kind === "operation_reserved" && !op.start) {
+        ops.set(id, { ...op, start: time, model: entry.context?.model, assetId: entry.context?.asset_id });
       }
-      const op = ops.get(id);
-      if (op && !op.end && (entry.kind === "operation_result" || entry.kind === "cli_result")) {
-        const failed = entry.result?.outcome?.ok === false || !!entry.result?.rc;
-        ops.set(id, { ...op, end: time, failed });
+      if (!op.end && (entry.kind === "operation_result" || entry.kind === "cli_result")) {
+        const outcome = entry.result?.outcome;
+        const invoice = entry.result?.cost_invoices?.[0];
+        const failed = outcome?.ok === false || outcome?.success === false || !!entry.result?.rc || invoice?.result_status === "failed";
+        const flowTimeout = outcome?.error?.includes("new-project button");
+        ops.set(id, { ...op, end: time, failed, flowTimeout, assetId: op.assetId ?? invoice?.context?.asset_id });
       }
     }
     runOperations.value = [...ops.values()].slice(-80);
@@ -505,6 +526,8 @@ export const useStudioRunStore = defineStore("studioRun", () => {
     runEvents.value = [];
     runOperations.value = [];
     runStartedAt.value = 0;
+    assetProgress.value = undefined;
+    cardTitles.value = {};
     summaryUpdatedAt.value = 0;
     runCursor.value = 0;
     runSummaryLoading.value = false;
@@ -601,6 +624,8 @@ export const useStudioRunStore = defineStore("studioRun", () => {
     runEvents,
     runOperations,
     runStartedAt,
+    assetProgress,
+    cardTitles,
     summaryUpdatedAt,
     syncRunActivity,
     runCursor,

@@ -34,7 +34,6 @@
       </template>
 
       <template v-else-if="projectOpen">
-        <runRecordCard />
         <agent
           :modelValue="true"
           :closable="false"
@@ -82,7 +81,6 @@ import artifactPane from "./artifactPane.vue";
 import centerRunLauncher from "./centerRunLauncher.vue";
 import leftNav from "./leftNav.vue";
 import newProjectChat from "./newProjectChat.vue";
-import runRecordCard from "./runRecordCard.vue";
 
 const route = useRoute();
 const router = useRouter();

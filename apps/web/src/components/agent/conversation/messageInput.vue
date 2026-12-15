@@ -1,5 +1,6 @@
 <template>
   <div class="messageInput" :class="{ draggingAttachments, voiceActive }" @dragenter.capture="dragEnterAttachments" @dragover.capture="dragOverAttachments" @dragleave.capture="dragLeaveAttachments" @drop.capture="dropAttachments">
+    <runRecordCard v-if="active" />
     <div v-if="draggingAttachments" class="attachmentDropHint" role="status">
       <icon-paperclip :size="20" aria-hidden="true" />
       <span>松开添加附件</span>
@@ -37,14 +38,7 @@
     </div>
     <teleport v-for="target in draftMentionTargets" :key="target.key" :to="target.element"><mentionThumbnail v-bind="mentionThumbnailProps(target.mention)" :directory="directory"><icon-photo :size="14" /></mentionThumbnail></teleport>
     <mentionContent ref="draftMentionPreview" :mentions="draftMentions" :directory="directory" removable @remove="removeDraftMention" />
-    <div v-if="studioRunStore.pendingApproval && !editingId" class="launchControlsBar">
-      <span v-if="studioRunStore.approvalStale">画布内容已更新，请在提案卡中继续。</span>
-      <span v-else>{{ studioRunStore.canSendDirective ? "回车提交给导演，确认估价后继续制作。" : "请在提案卡中选择方案。" }}</span>
-      <el-button class="launchRunBtn" size="small" plain @click="studioRunStore.setRunRecordCollapsed(false)">
-        查看导演提案
-      </el-button>
-    </div>
-    <div v-else class="launchControlsBar" aria-label="运行方式与花钱档位">
+    <div v-if="!studioRunStore.pendingApproval" class="launchControlsBar" aria-label="运行方式与花钱档位">
       <launchOptions />
       <el-button
         size="small"
@@ -58,7 +52,8 @@
       </el-button>
     </div>
     <div class="senderActions">
-      <modelPopover v-model="selectedModel" v-model:reasoningEffort="reasoningEffort" :class="{ compactPopover: !hasChatModel }" :active="active" :disabled="disabled || running || submitting || voiceActive" />
+      <span v-if="replying" class="noModelNotice">回车提交给导演，确认估价后继续制作。</span>
+      <modelPopover v-else v-model="selectedModel" v-model:reasoningEffort="reasoningEffort" :class="{ compactPopover: !hasChatModel }" :active="active" :disabled="disabled || running || submitting || voiceActive" />
       <span v-if="!hasChatModel && !studioRunStore.pendingApproval" class="noModelNotice" role="note">
         未配置聊天模型，仍可制作短片和回应导演提案。
       </span>
@@ -90,6 +85,7 @@ import skillMenu from "../skillMenu.vue";
 import { modelChoices } from "@/stores/settings";
 import { useStudioRunStore } from "@/stores/studioRun";
 import launchOptions from "@/components/launchOptions.vue";
+import runRecordCard from "@/pages/shell/runRecordCard.vue";
 import mentionMenu from "../mentionMenu.vue";
 import mentionContent from "../mentionContent.vue";
 import mentionThumbnail from "../mentionThumbnail.vue";

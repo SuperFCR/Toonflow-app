@@ -41,8 +41,7 @@
     </div>
 
     <div v-show="!studioRunStore.runRecordCollapsed" :key="pending?.approval_id" class="recordBody">
-      <directorProposal v-if="pending" :approval="pending" />
-      <div v-else-if="stopReasonText" class="stopBanner" role="alert">
+      <div v-if="!pending && stopReasonText" class="stopBanner" role="alert">
         <strong class="stopTitle">停下原因{{ summary?.stopKind_zh ? `（${summary.stopKind_zh}）` : "" }}：</strong>
         <span class="stopMsg">{{ stopReasonText }}</span>
       </div>
@@ -113,6 +112,7 @@
         </template>
       </div>
     </div>
+    <directorProposal v-if="pending" :key="pending.approval_id" :approval="pending" />
   </section>
 </template>
 
@@ -199,7 +199,7 @@ const overallStatusText = computed(() => {
   const s = summary.value;
   if (!s) return "暂无运行";
   if (s.state === "running") {
-    const where = s.stage_zh || s.current_zh?.join(" / ") || "";
+    const where = s.current_zh?.join(" / ") || s.stage_zh || "";
     return where ? `正在跑：${where}` : "正在运行";
   }
   if (waitingLabel.value) return waitingLabel.value;
@@ -264,9 +264,10 @@ function toggleCollapsed() {
 <style scoped lang="scss">
 .runRecordCard {
   flex-shrink: 0;
-  margin: 10px 14px 4px;
-  border: 1px solid var(--el-border-color);
-  border-radius: 10px;
+  border-bottom: 1px solid var(--el-border-color-light);
+  border-radius: inherit;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
   background: color-mix(in srgb, var(--el-bg-color-overlay) 95%, var(--el-fill-color-lighter));
   overflow: hidden;
 
@@ -402,7 +403,7 @@ function toggleCollapsed() {
     gap: 8px;
     padding: 8px 12px 10px;
     border-top: 1px solid var(--el-border-color-lighter);
-    max-height: min(42vh, 420px);
+    max-height: min(25vh, 300px);
     overflow-y: auto;
 
     .directorNotes {

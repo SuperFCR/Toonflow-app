@@ -7,13 +7,16 @@
       <time v-if="running && run.runStartedAt">本轮已运行 {{ elapsed(run.runStartedAt) }}</time>
     </header>
     <p v-if="running && !delayed && updateText" class="updateText">{{ updateText }}</p>
+    <p v-if="running && run.assetProgress?.totalCards && summary?.current.includes('assets_02a')" class="updateText">
+      资产卡已就绪 {{ run.assetProgress.readyCards }} / {{ run.assetProgress.totalCards }}
+    </p>
     <div ref="history" class="history" role="log" aria-label="制作进展" @scroll="follow = atBottom()">
       <div v-for="line in lines" :key="line.id" class="line" :class="{ failed: line.failed }">
         <time>{{ line.time }}</time>
         <span>{{ line.text }}</span>
       </div>
     </div>
-    <footer>
+    <footer v-if="!run.pendingApproval">
       <template v-if="running">
         <div v-if="delayed" class="warning">进度同步延迟，正在等待新的运行状态。</div>
         <template v-else>
@@ -21,7 +24,7 @@
             <i aria-hidden="true" />
             <strong>{{ operationLabel(op) }}</strong>
             <span>{{ op.model }}</span>
-            <time>已等待 {{ elapsed(op.start) }}</time>
+            <time v-if="op.start">已等待 {{ elapsed(op.start) }}</time>
           </div>
           <div v-if="!active.length" class="current">
             <i aria-hidden="true" />
@@ -30,9 +33,6 @@
           </div>
         </template>
       </template>
-      <el-button v-else-if="run.pendingApproval" type="primary" size="small" @click="run.setRunRecordCollapsed(false)">
-        {{ run.approvalStale ? "查看画布更新" : run.canSendDirective && run.pendingApproval.kind === "clarification" ? "查看待补充信息" : "查看待确认方案" }}
-      </el-button>
       <span v-else>{{ summary?.stoppedReason_zh || (summary?.delivered ? "已交片" : "本轮运行已结束") }}</span>
     </footer>
   </section>
@@ -69,6 +69,11 @@ function elapsed(start: number) {
 
 function operationLabel(op: RunOperation) {
   const id = op.call;
+  if (op.assetId && run.cardTitles[op.assetId]) return run.cardTitles[op.assetId]!;
+  if (op.stage === "assets_v2_image") return translate("生成参考图");
+  if (op.stage === "assets_v2_voice") return translate("设计角色声线");
+  if (op.stage === "assets_v2_room_tone") return translate("制作环境底噪");
+  if (op.stage.startsWith("02B.")) return t`${op.stage.split("_")[0]} 分镜设计`;
   if (op.stage === "director") return translate("导演梳理创作要求");
   if (id.startsWith("probe_")) return t`检查 ${id.slice(6)} 是否可用`;
   if (/^ch\d_.*(writer|enrich)/.test(id)) return translate("撰写剧本初稿");
@@ -87,8 +92,15 @@ function operationLabel(op: RunOperation) {
   return summary.value?.steps.find(step => step.name === op.stage)?.name_zh || translate("制作任务");
 }
 
-const active = computed(() => run.runOperations.filter(op => !op.end &&
-  (op.stage === "director" || summary.value?.current.includes(op.stage))));
+const active = computed(() => {
+  const stages = summary.value?.current ?? [];
+  return run.runOperations.filter(op => {
+    if (op.end) return false;
+    if (op.stage.startsWith("assets_v2_")) return stages.includes("assets_02a");
+    if (op.stage.startsWith("02B.")) return stages.includes("storyboard_02b");
+    return op.stage === "director" || stages.includes(op.stage);
+  });
+});
 
 const updateText = computed(() => {
   const calls = active.value.map(op => op.call);
@@ -107,7 +119,8 @@ type ReportLine = { id: string; time: string; text: string; order: number; faile
 const lines = computed(() => {
   const last = summary.value?.runs.at(-1);
   const first = last?.firstEvent ?? summary.value?.plan?.firstEvent ?? 0;
-  const events = run.runEvents.filter(event => event.index >= first && event.text_zh);
+  const events = run.runEvents.filter((event, index, all) =>
+    event.index >= first && event.text_zh && event.text_zh !== all[index - 1]?.text_zh);
   // Stage timestamps use the server's wall clock. Ledger timestamps are Unix seconds.
   const origin = Date.parse((last?.startedAt || events[0]?.ts || "").replace(" ", "T"));
   const rows: ReportLine[] = events.map(event => {
@@ -118,8 +131,10 @@ const lines = computed(() => {
     if (!op.end) continue;
     const order = op.end - run.runStartedAt;
     const label = operationLabel(op);
-    const took = duration(op.end - op.start);
-    const text = op.failed ? t`${label}，本次调用失败（${took}）` : t`${label}，已返回（${took}）`;
+    const took = op.start && op.end - op.start >= 1000 ? duration(op.end - op.start) : "";
+    let text = took ? t`${label}，已返回（${took}）` : t`${label}，已返回`;
+    if (op.failed) text = took ? t`${label}，本次调用失败（${took}）` : t`${label}，本次调用失败`;
+    if (op.flowTimeout) text = t`${label}，Flow 等待新建项目按钮超时`;
     rows.push({ id: op.id, order, time: duration(order), text, failed: op.failed });
   }
   return rows.sort((a, b) => a.order - b.order).slice(-80);

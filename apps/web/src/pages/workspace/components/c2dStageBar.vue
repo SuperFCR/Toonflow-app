@@ -821,7 +821,7 @@ function applyProjectFields(graph: GraphSummary, projectId: string) {
   runLock.value = graph.project?.runLock ?? null;
   lockShownFor = projectId;
   run.value = graph.project?.run ?? null;
-  studioRunStore.syncRunActivity(projectId, run.value?.startedAt, graph.ledger?.recentEntries);
+  studioRunStore.syncRunActivity(projectId, graph);
   spend.value = graph.project?.spend ?? null;
   ledger.knownUsd = graph.ledger?.knownUsd ?? 0;
   ledger.cashUsd = graph.ledger?.cashUsd ?? ledger.knownUsd;

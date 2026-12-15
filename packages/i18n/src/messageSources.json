@@ -2682,28 +2682,16 @@
   "导演提案": [
     "apps/web/src/pages/shell/directorProposal.vue"
   ],
-  "预估费用 {0}": [
-    "apps/web/src/pages/shell/directorProposal.vue"
-  ],
   "推荐": [
     "apps/web/src/pages/shell/directorProposal.vue"
   ],
-  "导演指令": [
+  "查看估价并继续": [
     "apps/web/src/pages/shell/directorProposal.vue"
   ],
-  "补充剧情或制作要求…": [
-    "apps/web/src/pages/shell/directorProposal.vue",
-    "apps/web/src/components/agent/conversation/messageInput.vue"
+  "也可以先在右栏修改卡片或调整机位。": [
+    "apps/web/src/pages/shell/directorProposal.vue"
   ],
-  "输入导演修改指令…": [
-    "apps/web/src/pages/shell/directorProposal.vue",
-    "apps/web/src/components/agent/conversation/messageInput.vue"
-  ],
-  "提交给导演": [
-    "apps/web/src/pages/shell/directorProposal.vue",
-    "apps/web/src/components/agent/conversation/messageInput.vue"
-  ],
-  "当前已释放运行锁，也可先在右栏画布直接改卡或调机位后再继续。": [
+  "是否开始制作「{0}」？": [
     "apps/web/src/pages/shell/directorProposal.vue"
   ],
   "{0}，另有 {1} 项待定": [
@@ -3808,6 +3796,9 @@
   "本轮已运行 {0}": [
     "apps/web/src/components/agent/conversation/runReport.vue"
   ],
+  "资产卡已就绪 {0} / {1}": [
+    "apps/web/src/components/agent/conversation/runReport.vue"
+  ],
   "制作进展": [
     "apps/web/src/components/agent/conversation/runReport.vue"
   ],
@@ -3820,15 +3811,6 @@
   "等待下一条进度消息": [
     "apps/web/src/components/agent/conversation/runReport.vue"
   ],
-  "查看画布更新": [
-    "apps/web/src/components/agent/conversation/runReport.vue"
-  ],
-  "查看待补充信息": [
-    "apps/web/src/components/agent/conversation/runReport.vue"
-  ],
-  "查看待确认方案": [
-    "apps/web/src/components/agent/conversation/runReport.vue"
-  ],
   "已交片": [
     "apps/web/src/components/agent/conversation/runReport.vue"
   ],
@@ -3836,6 +3818,18 @@
     "apps/web/src/components/agent/conversation/runReport.vue"
   ],
   "正在制作": [
+    "apps/web/src/components/agent/conversation/runReport.vue"
+  ],
+  "生成参考图": [
+    "apps/web/src/components/agent/conversation/runReport.vue"
+  ],
+  "设计角色声线": [
+    "apps/web/src/components/agent/conversation/runReport.vue"
+  ],
+  "制作环境底噪": [
+    "apps/web/src/components/agent/conversation/runReport.vue"
+  ],
+  "{0} 分镜设计": [
     "apps/web/src/components/agent/conversation/runReport.vue"
   ],
   "导演梳理创作要求": [
@@ -3901,10 +3895,19 @@
   "正在根据原文撰写初稿。初稿生成后会核对剧情和台词。": [
     "apps/web/src/components/agent/conversation/runReport.vue"
   ],
+  "{0}，已返回（{1}）": [
+    "apps/web/src/components/agent/conversation/runReport.vue"
+  ],
+  "{0}，已返回": [
+    "apps/web/src/components/agent/conversation/runReport.vue"
+  ],
   "{0}，本次调用失败（{1}）": [
     "apps/web/src/components/agent/conversation/runReport.vue"
   ],
-  "{0}，已返回（{1}）": [
+  "{0}，本次调用失败": [
+    "apps/web/src/components/agent/conversation/runReport.vue"
+  ],
+  "{0}，Flow 等待新建项目按钮超时": [
     "apps/web/src/components/agent/conversation/runReport.vue"
   ],
   "松开添加附件": [
@@ -3932,18 +3935,6 @@
   "正在识别…": [
     "apps/web/src/components/agent/conversation/messageInput.vue"
   ],
-  "画布内容已更新，请在提案卡中继续。": [
-    "apps/web/src/components/agent/conversation/messageInput.vue"
-  ],
-  "回车提交给导演，确认估价后继续制作。": [
-    "apps/web/src/components/agent/conversation/messageInput.vue"
-  ],
-  "请在提案卡中选择方案。": [
-    "apps/web/src/components/agent/conversation/messageInput.vue"
-  ],
-  "查看导演提案": [
-    "apps/web/src/components/agent/conversation/messageInput.vue"
-  ],
   "项目正在运行（只读）": [
     "apps/web/src/components/agent/conversation/messageInput.vue"
   ],
@@ -3951,6 +3942,9 @@
     "apps/web/src/components/agent/conversation/messageInput.vue"
   ],
   "运行中（只读）": [
+    "apps/web/src/components/agent/conversation/messageInput.vue"
+  ],
+  "回车提交给导演，确认估价后继续制作。": [
     "apps/web/src/components/agent/conversation/messageInput.vue"
   ],
   "退出计划模式": [
@@ -3972,6 +3966,9 @@
     "apps/web/src/components/agent/conversation/messageInput.vue",
     "apps/web/src/components/singleAgentDialog.vue"
   ],
+  "提交给导演": [
+    "apps/web/src/components/agent/conversation/messageInput.vue"
+  ],
   "排队发送": [
     "apps/web/src/components/agent/conversation/messageInput.vue"
   ],
@@ -3983,6 +3980,18 @@
     "apps/web/src/components/singleAgentDialog.vue"
   ],
   "排队发送，本轮完成后处理（Enter）；Ctrl/Cmd + Enter 引导当前任务": [
+    "apps/web/src/components/agent/conversation/messageInput.vue"
+  ],
+  "画布内容已更新，请在提案卡中继续。": [
+    "apps/web/src/components/agent/conversation/messageInput.vue"
+  ],
+  "请在提案卡中选择方案。": [
+    "apps/web/src/components/agent/conversation/messageInput.vue"
+  ],
+  "补充剧情或制作要求…": [
+    "apps/web/src/components/agent/conversation/messageInput.vue"
+  ],
+  "输入导演修改指令…": [
     "apps/web/src/components/agent/conversation/messageInput.vue"
   ],
   "输入文字，Enter 排队，Ctrl/Cmd + Enter 引导…": [
