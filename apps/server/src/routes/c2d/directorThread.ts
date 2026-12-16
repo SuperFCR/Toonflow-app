@@ -38,13 +38,13 @@ async function dialogue(req: Request, res: Response, id: string, reply?: Reply) 
   if (!bridge) return fail(4, "此服务尚未接入总导演");
 
   const {
-    PATH, TMPDIR, USER, LOGNAME,
+    PATH, TMPDIR, USER, LOGNAME, C2D_PYTHON,
     C2D_PROJECTS_ROOT, C2D_PROJECTS_DIR, C2D_DIRECTOR_THREADS_ROOT,
     C2D_STUDIO_DIRECTOR_CONFIG, C2D_STUDIO_CODEX, C2D_IMAGE_PROVIDER, C2D_IMAGE_MODEL,
   } = process.env;
   const child = spawn(bridge, [id, reply ? "reply" : "read", ...(streaming ? ["--stream-ndjson"] : [])], {
     env: {
-      PATH, TMPDIR, USER, LOGNAME,
+      PATH, TMPDIR, USER, LOGNAME, C2D_PYTHON,
       C2D_PROJECTS_ROOT, C2D_PROJECTS_DIR, C2D_DIRECTOR_THREADS_ROOT,
       C2D_STUDIO_DIRECTOR_CONFIG, C2D_STUDIO_CODEX, C2D_IMAGE_PROVIDER, C2D_IMAGE_MODEL,
       LANG: "C.UTF-8", OMP_NUM_THREADS: "1", OPENBLAS_NUM_THREADS: "1",

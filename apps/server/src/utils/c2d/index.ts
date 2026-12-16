@@ -43,14 +43,14 @@ export async function viewerDetails(res: Response, view: "productionModels" | "s
   if (!reader) return forwardJson(res, `/api/c2d/${view}`, { query: { projectId } });
 
   const {
-    HOME, TMPDIR, PATH,
+    HOME, TMPDIR, PATH, C2D_PYTHON,
     C2D_PROJECTS_ROOT, C2D_PROJECTS_DIR, C2D_VIEWER_POOL,
     C2D_STUDIO_DIRECTOR_CONFIG, C2D_IMAGE_PROVIDER, C2D_IMAGE_MODEL,
   } = process.env;
   try {
     const { stdout } = await promisify(execFile)(reader, [view, projectId ?? ""], {
       env: {
-        HOME, TMPDIR, PATH,
+        HOME, TMPDIR, PATH, C2D_PYTHON,
         C2D_PROJECTS_ROOT, C2D_PROJECTS_DIR, C2D_VIEWER_POOL,
         C2D_STUDIO_DIRECTOR_CONFIG, C2D_IMAGE_PROVIDER, C2D_IMAGE_MODEL,
         LANG: "C.UTF-8", C2D_ALLOW_NETWORK: "0", OMP_NUM_THREADS: "1",
