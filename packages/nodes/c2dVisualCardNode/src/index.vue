@@ -163,6 +163,7 @@ import {
   toRelativeApiUrl,
   useC2dRunState,
 } from "@code2verse/node-shared/c2dClient";
+import type { CardSourceChange } from "@code2verse/node-shared/c2dCost";
 import c2dSpendConfirm from "@code2verse/node-shared/c2dSpendConfirm";
 import c2dProvenance, { type C2dProvenance } from "@code2verse/node-shared/c2dProvenance";
 import { cardVersionLabel, enumLabel, hasChinese, hasEnumLabel, shotLabel } from "@code2verse/node-shared/c2dLabels";
@@ -413,6 +414,19 @@ async function confirmTweakReroll(clearOverride = false) {
   if (done) tweakVisible.value = false;
 }
 
+async function replaceSource(change: CardSourceChange, signal?: AbortSignal) {
+  const { projectId, cardId, activeVersionId } = card.value;
+  if (!projectId || !cardId || !spendConfirm.value) return null;
+  const outcome = await spendConfirm.value.runChange<CardOpResult>({ projectId, cardId, ...change },
+    () => !readOnly.value && projectId === card.value.projectId && cardId === card.value.cardId && activeVersionId === card.value.activeVersionId,
+    signal);
+  if (!outcome.ok) return null;
+  const res = outcome.result;
+  if (res.card && projectId === card.value.projectId && cardId === card.value.cardId) localCardOverride.value = { ...card.value, ...res.card };
+  emitC2dRefresh(projectId);
+  return res;
+}
+
 async function onUploadFile(ev: Event) {
   const input = ev.target as HTMLInputElement;
   const file = input.files?.[0];
@@ -420,17 +434,11 @@ async function onUploadFile(ev: Event) {
   if (!file || !card.value.projectId || !card.value.cardId || readOnly.value) return;
   busy.value = true;
   try {
-    const b64 = await readFileAsDataUrl(file);
-    const res = await c2dPost<{ card?: VisualCardData; warnings?: string[] }>("cardOp", {
-      projectId: card.value.projectId,
-      cardId: card.value.cardId,
-      op: "upload_override",
-      uploadBase64: b64,
-      uploadFilename: file.name,
-    });
-    if (res.card) localCardOverride.value = { ...card.value, ...res.card };
-    ElMessage.success("已用你上传的图替换并锁定");
-    emitC2dRefresh(card.value.projectId);
+    const source = card.value;
+    const uploadBase64 = await readFileAsDataUrl(file);
+    if (source !== card.value) return;
+    const res = await replaceSource({ op: "upload_override", uploadBase64, uploadFilename: file.name });
+    if (res) ElMessage.success("已用你上传的图替换并锁定");
   } catch (err) {
     ElMessage.error(opError(err, "上传失败"));
   } finally {
@@ -475,16 +483,9 @@ async function revertTo(versionId: string) {
   if (!card.value.projectId || !card.value.cardId || readOnly.value) return;
   busy.value = true;
   try {
-    const res = await c2dPost<{ card?: VisualCardData }>("cardOp", {
-      projectId: card.value.projectId,
-      cardId: card.value.cardId,
-      op: "revert_version",
-      versionId,
-    });
-    if (res.card) localCardOverride.value = { ...card.value, ...res.card };
+    if (!await replaceSource({ op: "revert_version", versionId })) return;
     ElMessage.success(`已切换为${cardVersionLabel(versionId)}`);
     await openHistory();
-    emitC2dRefresh(card.value.projectId);
   } catch (err) {
     ElMessage.error(opError(err, "换回这一版失败"));
   } finally {
@@ -496,7 +497,7 @@ nodeTools.register({
   name: "cardOp",
   description:
     "对当前视觉资产卡执行单卡操作。generate_one / reroll_one 是付费媒体：界面上先弹估价，用户点带金额的确认按钮才会生成，"
-    + "用户不确认就返回 started=false；revert_version（切回历史版本）和 lock_card（锁定/解锁）免费。项目运行中（只读）时全部拒绝。",
+    + "revert_version 切回历史版本前会估价，若影响已拍视频或需付费则要求确认。用户取消返回 started=false。lock_card 免费。项目运行中（只读）时全部拒绝。",
   parameters: z.strictObject({
     op: z.enum(["generate_one", "reroll_one", "revert_version", "lock_card"]),
     promptPatch: z.string().optional(),
@@ -515,11 +516,15 @@ nodeTools.register({
       emitC2dRefresh(projectId);
       return { started: true, ...res };
     }
+    if (args.op === "revert_version") {
+      if (!args.versionId) throw new Error("请指定要切换的历史版本");
+      const res = await replaceSource({ op: "revert_version", versionId: args.versionId }, signal);
+      return res ?? { started: false, message: "没有切换版本。" };
+    }
     const res = await c2dPost<{ card?: VisualCardData }>("cardOp", {
       projectId,
       cardId,
       op: args.op,
-      ...(args.versionId ? { versionId: args.versionId } : {}),
       ...(args.locked === undefined ? {} : { locked: args.locked }),
     });
     if (res.card) localCardOverride.value = { ...card.value, ...res.card };

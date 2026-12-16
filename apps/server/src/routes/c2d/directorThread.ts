@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { Router, type Request, type Response } from "express";
-import { directorDecoder, directorIdleMs, directorLimitMs, directorMime, focusKinds, type DirectorFrame, type FocusTarget } from "@/lib/directorStream";
+import { cleanFocusTitle, directorDecoder, directorIdleMs, directorLimitMs, directorMime, focusKinds, type DirectorFrame, type FocusTarget } from "@/lib/directorStream";
 import { z } from "zod";
 import { validateFields } from "@/lib/middleware";
 import { error, success } from "@/lib/responseFormat";
@@ -146,5 +146,8 @@ export default router.post("/", validateFields({
 }), async (req, res) => {
   u.mcpControl.assertAppRequest(req);
   const { projectId, text, revision, locale, choice, focusTargets } = req.body;
-  return dialogue(req, res, projectId, { text, revision, locale, choice, focusTargets });
+  return dialogue(req, res, projectId, {
+    text, revision, locale, choice,
+    focusTargets: focusTargets?.map((target: FocusTarget) => ({ ...target, title: cleanFocusTitle(target.title) })),
+  });
 });

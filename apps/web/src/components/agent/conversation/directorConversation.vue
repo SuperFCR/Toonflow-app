@@ -12,16 +12,16 @@
     </div>
     <template v-if="director.question">
       <p class="user"><strong>你</strong>{{ director.question }}</p>
-      <p class="muted" role="status">{{ director.status }}</p>
+      <p v-if="!director.partial" class="muted" role="status">{{ director.status }}</p>
       <details v-if="director.thinking" class="muted" :open="!director.partial">
         <summary>思考摘要</summary>
         <p>{{ director.thinking }}</p>
       </details>
-      <p v-if="director.partial" class="director">{{ director.partial }}</p>
+      <p v-if="director.partial" class="director"><strong>总导演</strong>{{ director.partial }}</p>
     </template>
     <p v-else-if="director.error" role="alert">{{ director.error }}</p>
     <template v-if="!director.question && action">
-      <directorRetry v-if="action.kind === 'retry'" :key="data?.turnId ?? ''" :cards="action.cards" @resized="followBottom" />
+      <directorRetry v-if="action.kind === 'retry'" :key="data?.turnId ?? ''" :cards="action.cards" :signedQuotes="action.quotes" @resized="followBottom" />
       <el-button v-else-if="action.approvalId === run.pendingApproval?.approval_id && !run.approvalStale"
         type="primary" size="small" :disabled="run.projectReadOnly" @click="reviewApproval">
         {{ action.kind === "directive" ? "查看修改指令和估价" : "查看所选方案和估价" }}

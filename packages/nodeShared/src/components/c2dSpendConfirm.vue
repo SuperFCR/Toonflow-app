@@ -25,6 +25,10 @@
           <strong class="costText">{{ formatCost(estimate.total) }}</strong>
           <span v-if="estimate.total.approximate" class="mutedText">（近似估算）</span>
         </div>
+        <div v-if="estimate.dirtyVideoCalls?.length" class="videoImpact" role="alert">
+          <strong>{{ impactMessage }}</strong>
+          <div>{{ dirtyVideoLabels(estimate.dirtyVideoCalls) }}</div>
+        </div>
         <button type="button" class="detailToggle" @click="detailOpen = !detailOpen">{{ detailOpen ? "收起明细" : "展开明细" }}</button>
         <div v-if="detailOpen" class="detailBox">
           <table v-if="estimate.stages?.length" class="stageTable">
@@ -46,8 +50,8 @@
         <ul v-if="estimate.notes_zh?.length" class="noteList">
           <li v-for="(line, i) in estimate.notes_zh" :key="`n${i}`">{{ line }}</li>
         </ul>
-        <div v-for="(blocker, i) in estimate.blockers ?? []" :key="`b${i}`" class="dangerText" :title="[blocker.call_id, blocker.code].filter(Boolean).join(' · ')">
-          不能开始{{ blocker.call_id ? `（${callLabel(blocker.call_id)}）` : "" }}：{{ blockerText(blocker) }}
+        <div v-for="(blocker, i) in estimate.blockers ?? []" :key="`b${i}`" class="dangerText" :title="blocker.code">
+          不能开始{{ blocker.call_id ? `（${dirtyVideoLabels([blocker.call_id])}）` : "" }}：{{ blockerText(blocker) }}
         </div>
       </template>
       <template v-else-if="fallbackLabel">
@@ -87,8 +91,11 @@ import {
   type C2dEstimateRequest,
   type C2dEstimateResponse,
   type C2dBlocker,
+  type CardSourceChange,
 } from "../c2dCost";
-import { callLabel, hasChinese } from "../c2dLabels";
+import { dirtyVideoLabels, hasChinese } from "../c2dLabels";
+import { c2dLang } from "../c2dLang";
+import { c2dPost } from "../c2dClient";
 
 // D7 A3: the one confirm for anything that may cost money or call an LLM. The estimate comes first; the confirm
 // button carries the amount; there is no "don't ask again". Use through the exposed `run`:
@@ -152,9 +159,22 @@ function stopWaitClock() {
   waitTimer = null;
 }
 
-onScopeDispose(stopWaitClock);
+onScopeDispose(() => {
+  runSeq++;
+  finish("cancel");
+  stopWaitClock();
+});
 
 const estimate = computed<C2dEstimate | null>(() => estimateRes.value?.estimate ?? null);
+const impactMessage = computed(() => {
+  const en = c2dLang.value === "en";
+  if (estimate.value?.kind === "saveScript") return en
+    ? "Saving the script is free. Rerunning it will invalidate these filmed segments and require reshoots."
+    : "保存剧本免费。按新剧本重跑时，以下已拍片段将过期，需要重拍。";
+  return en
+    ? "These filmed segments will be marked for reshooting. Reshoots may incur additional costs."
+    : "以下已拍片段将标为待重拍，后续重拍可能产生费用。";
+});
 const parts = computed(() => (estimate.value?.stages ?? []).filter(stage => stage.will_run).flatMap(stage => stage.parts ?? []));
 const classTagType = computed(() => ({ free: "success", llm: "warning", paid: "danger" } as const)[estimate.value?.costClass ?? "paid"] ?? "danger");
 const canConfirm = computed(() => {
@@ -163,7 +183,7 @@ const canConfirm = computed(() => {
   return Boolean(fallbackLabel.value);
 });
 const amountSummary = computed(() => (estimate.value ? formatCost(estimate.value.total, { short: true }) : fallbackLabel.value || "费用未知"));
-const confirmText = computed(() => `确认${actionLabel.value}`);
+const confirmText = computed(() => c2dLang.value === "en" && !hasChinese(actionLabel.value) ? `Confirm ${actionLabel.value}` : `确认${actionLabel.value}`);
 
 // Reasons for blockers that come without a Chinese message; the code itself stays in the row's title.
 const BLOCKER_TEXT: Record<string, string> = {
@@ -216,23 +236,26 @@ function hideWhileBusy() {
 }
 
 function onClosed() {
-  finish("cancel");
+  if (!visible.value) finish("cancel");
 }
 
-async function loadEstimate(request: C2dEstimateRequest, signal?: AbortSignal) {
+async function loadEstimate(seq: number, request: C2dEstimateRequest, signal?: AbortSignal) {
   loading.value = true;
   loadError.value = "";
   try {
-    estimateRes.value = await getC2dEstimate(request, signal);
+    const response = await getC2dEstimate(request, signal);
+    if (seq === runSeq) estimateRes.value = response;
   } catch (err) {
+    if (seq !== runSeq) return;
     estimateRes.value = null;
     loadError.value = err instanceof Error ? err.message : String(err);
   } finally {
-    loading.value = false;
+    if (seq === runSeq) loading.value = false;
   }
 }
 
 async function run<T>(options: SpendConfirmOptions<T>): Promise<SpendConfirmOutcome<T>> {
+  if (options.signal?.aborted) return { ok: false };
   finish("cancel");
   const seq = ++runSeq;
   stopWaitClock();
@@ -244,17 +267,18 @@ async function run<T>(options: SpendConfirmOptions<T>): Promise<SpendConfirmOutc
   notice.value = "";
   detailOpen.value = false;
   busy.value = false;
+  loading.value = false;
   estimateRes.value = options.estimate ?? null;
   loadError.value = "";
   visible.value = true;
-  const onAbort = () => cancel();
+  const onAbort = () => { if (seq === runSeq) cancel(); };
   options.signal?.addEventListener("abort", onAbort, { once: true });
   try {
-    if (!options.estimate && options.request) await loadEstimate(options.request, options.signal);
+    if (!options.estimate && options.request) await loadEstimate(seq, options.request, options.signal);
     for (;;) {
-      if (options.signal?.aborted) return { ok: false };
+      if (options.signal?.aborted || seq !== runSeq || !visible.value) return { ok: false };
       const choice = await waitChoice();
-      if (choice !== "confirm") return { ok: false };
+      if (choice !== "confirm" || options.signal?.aborted || seq !== runSeq) return { ok: false };
       busy.value = true;
       startWaitClock();
       try {
@@ -282,7 +306,36 @@ async function run<T>(options: SpendConfirmOptions<T>): Promise<SpendConfirmOutc
   }
 }
 
-defineExpose({ run });
+type SourceChange =
+  | { projectId: string; scriptText: string; title?: string }
+  | ({ projectId: string; cardId: string } & CardSourceChange);
+
+// Source writes are silent only when the estimate proves they are free and leave filmed segments intact.
+async function runChange<T>(change: SourceChange, stillCurrent: () => boolean, signal?: AbortSignal): Promise<SpendConfirmOutcome<T>> {
+  if (visible.value || busy.value || !stillCurrent()) return { ok: false };
+  const seq = ++runSeq;
+  const { projectId } = change;
+  const request: C2dEstimateRequest = "scriptText" in change
+    ? { projectId, kind: "saveScript", params: { scriptText: change.scriptText } }
+    : { projectId, kind: "cardOp", params: { cardId: change.cardId, op: change.op } };
+  const res = await getC2dEstimate(request, signal);
+  if (seq !== runSeq || signal?.aborted || !stillCurrent()) return { ok: false };
+  const exec = (estimateToken: string | null) => {
+    if (!stillCurrent()) throw new Error(c2dLang.value === "en" ? "Project or card changed." : "项目或卡片已变化，请重新确认。");
+    const approval = estimateToken && request.kind === "cardOp" ? { confirmSpend: true, estimateToken } : {};
+    return c2dPost<T>(request.kind, { ...change, ...approval }, signal);
+  };
+  const { costClass, dirtyVideoCalls, blockers } = res.estimate;
+  if (costClass === "free" && !dirtyVideoCalls?.length && !blockers?.length) {
+    return { ok: true, result: await exec(null) };
+  }
+  const en = c2dLang.value === "en";
+  const actionLabel = "scriptText" in change ? (en ? "save script" : "保存剧本")
+    : change.op === "revert_version" ? (en ? "switch version" : "切换版本") : (en ? "replace asset" : "替换素材");
+  return run({ title: en ? "Review changes" : "确认修改影响", actionLabel, estimate: res, exec, signal });
+}
+
+defineExpose({ run, runChange });
 </script>
 
 <style lang="scss" scoped>
@@ -296,6 +349,15 @@ defineExpose({ run });
     margin: 0;
     line-height: 1.5;
     color: var(--el-text-color-regular);
+  }
+
+  .videoImpact {
+    padding: 10px 12px;
+    border-inline-start: 3px solid var(--el-color-warning);
+    background: var(--el-color-warning-light-9);
+    color: var(--el-text-color-primary);
+    line-height: 1.65;
+    overflow-wrap: anywhere;
   }
 
   .costRow {

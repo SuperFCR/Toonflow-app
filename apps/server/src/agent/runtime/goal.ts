@@ -99,36 +99,67 @@ export function beginGoalRound(active: ActiveAgentSession, start?: GoalRef) {
   ].join("\n");
 }
 
-// One sample per completed automatic round, even when the SDK ran multiple tools in parallel.
+// Only known mutations or an explicit write receipt count as progress. Reads never mask a failed write.
+const mutationTools = new Set([
+  "write", "edit", "downloadImage", "ffmpeg", "addCanvas", "renameCanvas", "addNode", "deleteNodes",
+  "moveNodes", "renameNodes", "connectNodes", "deleteEdges", "arrangeCanvas",
+  "c2dRunStart", "c2dCardOp", "c2dRollout", "c2dSelectTake", "c2dEditTimeline",
+]);
+
+type ToolOutcome = {
+  errorCode?: string; started?: boolean; reason?: string; message?: string; ok?: boolean; success?: boolean;
+  changed?: boolean; saved?: boolean; result?: { ok?: boolean; circuitBroken?: boolean };
+};
+
 export class GoalProgress {
-  private previous = "";
-  private count = 0;
-  private outcomes = new Set<string>();
+  private recent: Set<string>[] = [];
+  private failures = new Set<string>();
+  private called = false;
+  private advanced = false;
+  private idleRounds = 0;
+  private warned = false;
   asked = false;
   warning = "";
 
   record(tool: string, text: string, isError: boolean, details?: unknown) {
-    const result = details as { errorCode?: string; started?: boolean; reason?: string } | undefined;
-    const refused = result?.started === false && (result.reason === "no_question_channel" || result.reason === "blocked");
-    const code = result?.errorCode || (refused ? result.reason : text.match(/^\[([\w.-]+)\]/)?.[1]);
-    this.outcomes.add(isError || refused ? `${tool} · ${code || text.trim()}` : "");
+    this.called = true;
+    const result = details as ToolOutcome | undefined;
+    if (isError || result?.errorCode || result?.started === false || result?.ok === false || result?.success === false ||
+        result?.result?.ok === false || result?.result?.circuitBroken) {
+      const code = result?.errorCode || result?.reason || text.match(/^\[([\w.-]+)\]/)?.[1];
+      this.failures.add(`${tool} · ${code || result?.message || text.trim() || "failed"}`.slice(0, 450));
+    } else if (result?.changed !== false && (mutationTools.has(tool) || result?.started || result?.changed || result?.saved)) {
+      this.advanced = true;
+    }
   }
 
   finishRound(interactive: boolean) {
-    const issue = this.outcomes.size === 0 ? translateMessage("没有调用任何工具")
-      : this.outcomes.size === 1 ? [...this.outcomes][0]! : "";
-    const key = this.asked || interactive ? "" : issue;
-    this.outcomes.clear();
-    this.asked = false;
-    this.count = !key ? 0 : this.previous === key ? this.count + 1 : 1;
-    this.previous = key;
+    const failures = this.failures;
+    const reset = interactive || this.asked || (this.advanced && !failures.size);
+    this.idleRounds = reset || this.called ? 0 : this.idleRounds + 1;
+    this.failures = new Set();
+    this.called = this.advanced = this.asked = false;
     this.warning = "";
-    if (this.count === 2) {
-      this.warning = key === translateMessage("没有调用任何工具")
-        ? translateMessage("连续两轮未调用工具，请核实目标并采取下一步操作。再次空转将自动停止。")
-        : translateMessage("连续两轮遇到相同的工具错误。请调整参数、改用其他方法或向用户提问。再次遇到同一错误将自动停止。");
+    if (reset) {
+      this.recent = [];
+      this.warned = false;
+      return;
     }
-    return this.count >= 3 ? t`连续三轮无法推进，${key.slice(0, 450)}` : undefined;
+
+    // Keep the last six rounds including this one. Parallel copies of an error count once.
+    if (this.recent.length === 6) this.recent.shift();
+    const repeat = [...failures].find(key => this.recent.some(round => round.has(key)));
+    this.recent.push(failures);
+    if (this.idleRounds >= 3) return translateMessage("连续三轮没有调用工具，目标已标记为受阻。");
+    if (this.idleRounds === 2) {
+      this.warning = translateMessage("连续两轮未调用工具，请核实目标并采取下一步操作。再次空转将自动停止。");
+    }
+    if (!failures.size) return;
+    if (repeat && this.warned) return t`工具错误反复出现，目标受阻。最近一次错误为 ${repeat}。`;
+    this.warned = !!repeat;
+    if (repeat) {
+      this.warning = translateMessage("近期有工具反复报错。请调整参数、改用其他方法或向用户提问。再次遇到已出现的错误将自动停止。");
+    }
   }
 }
 

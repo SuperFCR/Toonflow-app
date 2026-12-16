@@ -203,13 +203,12 @@ function openEditor() {
   dialogVisible.value = true;
 }
 
-/** Free: writes source/source.txt (and the title) only; generates nothing. */
-function saveScript(projectId: string, scriptText: string, title?: string) {
-  return c2dPost<{ ok?: boolean; message_zh?: string }>("saveScript", {
-    projectId,
-    scriptText,
-    ...(title?.trim() ? { title: title.trim() } : {}),
-  });
+async function saveScript(projectId: string, scriptText: string, title?: string, signal?: AbortSignal) {
+  const outcome = await spendConfirm.value?.runChange(
+    { projectId, scriptText, ...(title?.trim() ? { title: title.trim() } : {}) },
+    () => !readOnly.value && projectId === info.value.projectId, signal,
+  );
+  return outcome?.ok;
 }
 
 async function submitSave() {
@@ -217,7 +216,7 @@ async function submitSave() {
   if (!projectId || readOnly.value || !draftText.value.trim()) return;
   busy.value = true;
   try {
-    await saveScript(projectId, draftText.value, draftTitle.value);
+    if (!await saveScript(projectId, draftText.value, draftTitle.value)) return;
     ElMessage.success("剧本已保存。请在弹窗中选择制作方式，确认后才会开始执行。");
     dialogVisible.value = false;
     emitC2dRefresh(projectId);
@@ -233,7 +232,7 @@ nodeTools.register({
   name: "rerunFromScript",
   description:
     "保存此项目的剧本（免费），然后从剧本开始重跑：full=一键出片（一路到成片），previs=先出预演（停在白模，不拍视频）。"
-    + "开始前会在界面上弹出估价，由用户点带金额的确认按钮；用户不确认就只保存剧本、不运行。项目运行中（只读）时会拒绝。",
+    + "若影响已拍视频，保存前先请用户确认；取消则不保存。保存后另行估价并确认运行。项目运行中（只读）时会拒绝。",
   parameters: z.strictObject({
     scriptText: z.string().min(1),
     title: z.string().max(120).optional(), // same cap as the saveScript route and the sidecar (TITLE_MAX_CHARS)
@@ -244,7 +243,9 @@ nodeTools.register({
     if (!projectId) throw new Error("找不到这个作品的信息，请刷新后再试");
     if (readOnly.value) throw new Error(c2dReadOnlyTip);
     if (!spendConfirm.value) throw new Error("确认窗口没有就绪，没有保存也没有运行");
-    await saveScript(projectId, scriptText, title);
+    if (!await saveScript(projectId, scriptText, title, signal)) {
+      return { saved: false, started: false, message: "没有保存剧本，也没有开始制作。" };
+    }
     emitC2dRefresh(projectId);
     const outcome = await spendConfirm.value.run({
       title: target === "full" ? "确认一键出片（从剧本开始重新生成）" : "确认先出预演（从剧本开始重新生成）",

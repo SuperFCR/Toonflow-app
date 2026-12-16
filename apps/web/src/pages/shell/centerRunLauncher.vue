@@ -54,7 +54,12 @@ async function preparePromptIfProvided(projectId: string, prompt?: string, onAcc
   const trimmed = prompt?.trim() || "";
   if (!trimmed) return null;
   const hadRunBefore = Boolean(studioRunStore.runSummary?.runMode);
-  await c2dPost("saveScript", { projectId, scriptText: trimmed });
+  const outcome = await spendConfirm.value?.runChange(
+    { projectId, scriptText: trimmed },
+    () => props.projectOpen && projectId === activeProjectId.value && !studioRunStore.projectReadOnly &&
+      studioRunStore.runSummary?.state !== "running" && !studioRunStore.pendingApproval,
+  );
+  if (!outcome?.ok || projectId !== activeProjectId.value) return false;
   onAccepted?.();
   emitC2dRefresh();
   return hadRunBefore ? ("upstream_01" as const) : null;
@@ -128,6 +133,7 @@ watch(
     }
     try {
       const savedFromStage = await preparePromptIfProvided(projectId, req.prompt, req.onAccepted);
+      if (savedFromStage === false) return;
       const fromStage = savedFromStage ?? req.fromStage;
       if (req.runMode === "default" || (req.runMode === "auto" && req.target === "continue")) {
         openDefaultDialog({ target: req.target, fromStage });

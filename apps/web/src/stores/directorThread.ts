@@ -1,11 +1,13 @@
 import { computed, onScopeDispose, reactive, ref, shallowRef, watch } from "vue";
 import { directorDecoder, directorIdleMs, directorLimitMs, directorMime, type DirectorFrame, type FocusTarget } from "@code2verse/server/directorStream";
+import type { C2dEstimateResponse } from "@code2verse/node-shared/c2dCost";
 import { locale, translate } from "@code2verse/i18n/vue";
 import http from "@/lib/http";
 
 export type RetryImage = { id: string; title: string; model: string | null; version?: string };
+export type RetryQuote = { id: string; quote: C2dEstimateResponse };
 type Proposal =
-  | { kind: "retry"; cards: RetryImage[] }
+  | { kind: "retry"; cards: RetryImage[]; quotes?: RetryQuote[] }
   | { kind: "option"; approvalId: string; optionId: string }
   | { kind: "directive"; approvalId: string; directive: string };
 export type DirectorThread = {

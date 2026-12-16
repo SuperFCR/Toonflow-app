@@ -4,6 +4,14 @@ export const directorLimitMs = 305_000;
 export const focusKinds = ["card", "shot", "call", "scene", "beat", "node"] as const;
 export type FocusTarget = { id: string; kind?: typeof focusKinds[number]; title?: string; stage?: string };
 
+/** Only single-line display text may join the director context as a canvas label. */
+export function cleanFocusTitle(value: unknown) {
+  if (typeof value !== "string") return;
+  return value.replace(/[\p{Cc}\p{Cf}]+/gu, " ")
+    .replace(/`{3,}|<\|[^<>]*\|>|<\s*\/?\s*[a-z][^<>]*>/gi, " ")
+    .replace(/\s+/g, " ").trim().slice(0, 200).trimEnd() || undefined;
+}
+
 export type DirectorFrame<T> =
   | { type: "status"; phase: "preparing" | "thinking" | "finalizing"; text: string }
   | { type: "thinking" | "delta"; delta: string }

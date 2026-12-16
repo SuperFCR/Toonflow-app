@@ -146,6 +146,15 @@ export function callLabel(id: string | null | undefined, order?: C2dOrder, lang:
   return raw;
 }
 
+/** An unknown segment ID is never exposed in a confirmation or mistaken for film order. */
+export function dirtyVideoLabels(ids: readonly string[], lang: C2dLang = currentC2dLang()) {
+  return [...new Set(ids)].map((id, index) => {
+    const label = callLabel(id, undefined, lang);
+    if (label && label !== id.trim()) return label;
+    return lang === "en" ? `Unnumbered segment ${index + 1}` : `未编号片段 ${index + 1}`;
+  }).join(lang === "en" ? ", " : "、");
+}
+
 /**
  * Scene label: S04 / sc_04 → 「第 4 场」; with a name, 「第 4 场 · 科技公司大堂」. In Chinese the name is shown only
  * when it contains Chinese (LLM-written English scene names are dropped). Unknown id shapes give the name, else the

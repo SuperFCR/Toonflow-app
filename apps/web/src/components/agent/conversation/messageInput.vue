@@ -104,7 +104,8 @@ import mentionMenu from "../mentionMenu.vue";
 import mentionContent from "../mentionContent.vue";
 import mentionThumbnail from "../mentionThumbnail.vue";
 import { directorFocus, type DirectorCanvas } from "@/stores/directorFocus";
-import { mentionName, mentionPlainText, mentionParts, mentionThumbnailProps } from "../mentionText";
+import { cleanFocusTitle } from "@code2verse/server/directorStream";
+import { mentionName, mentionParts, mentionThumbnailProps } from "../mentionText";
 import attachmentList from "../attachmentList.vue";
 import { createPastedTextFile, readTextAttachment } from "../textAttachments";
 import type { AgentAttachment, AgentMessage } from "../types";
@@ -248,7 +249,7 @@ function submitDraft(mode: "steer" | "followUp" = "followUp") {
     }
     const refs = mentions.flatMap(m => m.source.kind === "canvas" ? [m.source] : []);
     const targets = createCanvasContext?.()?.getDirectorFocus?.(refs) ?? directorFocus("", [], () => undefined, refs);
-    const text = mentionPlainText(draft, mentions).trim();
+    const text = mentionParts(draft, mentions).map(part => part.mention ? `@${cleanFocusTitle(mentionName(part.mention)) ?? ""}` : part.text).join("").trim();
     if (progressOnly.value) {
       studioRunStore.statusFocus = targets;
       studioRunStore.statusQuestion = text || translate("查询制作进度");

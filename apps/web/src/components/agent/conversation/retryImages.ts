@@ -28,9 +28,10 @@ export async function retryImages(cards: RetryImage[], agreed: C2dEstimateRespon
   for (const [index, card] of cards.entries()) {
     const fresh = await options.prepare(card, index);
     const price = fresh.estimate.total;
-    const original = agreed[index]!.estimate.total;
-    if (!fresh.estimateToken || !((price.max_usd ?? Infinity) <= (original.max_usd ?? -1) + 1e-6 &&
-      price.unknown_parts <= original.unknown_parts)) throw new Error(options.changed);
+    const original = agreed[index]!.estimate;
+    const newImpact = fresh.estimate.dirtyVideoCalls?.some(id => !original.dirtyVideoCalls?.includes(id));
+    if (newImpact || !fresh.estimateToken || !((price.max_usd ?? Infinity) <= (original.total.max_usd ?? -1) + 1e-6 &&
+      price.unknown_parts <= original.total.unknown_parts)) throw new Error(options.changed);
     const result = await options.generate(card, fresh.estimateToken);
     if (!result.ok || result.circuitBroken || result.card?.status !== "ready") options.progress.failedCards.push(card.title);
     else options.progress.done++;

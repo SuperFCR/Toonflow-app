@@ -4290,6 +4290,9 @@
   "{0} 张图 · {1}": [
     "apps/web/src/components/agent/conversation/directorRetry.vue"
   ],
+  "以下已拍视频将标为待重拍，后续重拍可能产生费用。{0}": [
+    "apps/web/src/components/agent/conversation/directorRetry.vue"
+  ],
   "每张包含 1–2 次出图尝试，审图费用另计。只重试这些图，不启动视频制作。": [
     "apps/web/src/components/agent/conversation/directorRetry.vue"
   ],
@@ -4315,7 +4318,7 @@
   "估价失败，请稍后再试。": [
     "apps/web/src/components/agent/conversation/directorRetry.vue"
   ],
-  "项目、提案或价格发生变化，已停止后续重试。请重新确认。": [
+  "项目、提案、价格或受影响的已拍片段发生变化，已停止后续重试。请重新确认。": [
     "apps/web/src/components/agent/conversation/directorRetry.vue"
   ],
   "正在重试 {0}/{1} · {2}": [
@@ -9846,16 +9849,16 @@
   "完成并核实交付后调用 updateGoal 标记 completed；同一障碍连续三轮阻止推进时标记 blocked 并写明原因。尚有可做的工作时继续推进。": [
     "apps/server/src/agent/runtime/goal.ts"
   ],
-  "没有调用任何工具": [
+  "连续三轮没有调用工具，目标已标记为受阻。": [
     "apps/server/src/agent/runtime/goal.ts"
   ],
   "连续两轮未调用工具，请核实目标并采取下一步操作。再次空转将自动停止。": [
     "apps/server/src/agent/runtime/goal.ts"
   ],
-  "连续两轮遇到相同的工具错误。请调整参数、改用其他方法或向用户提问。再次遇到同一错误将自动停止。": [
+  "工具错误反复出现，目标受阻。最近一次错误为 {0}。": [
     "apps/server/src/agent/runtime/goal.ts"
   ],
-  "连续三轮无法推进，{0}": [
+  "近期有工具反复报错。请调整参数、改用其他方法或向用户提问。再次遇到已出现的错误将自动停止。": [
     "apps/server/src/agent/runtime/goal.ts"
   ],
   "读取目标": [

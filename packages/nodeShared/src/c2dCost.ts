@@ -62,13 +62,16 @@ export type C2dSpent = { known_usd: number; unknown_count: number; subscription_
 /** `c2d.run_estimate.v1` (C1). Read-only: estimating never calls a provider or an LLM. */
 export type C2dEstimate = {
   version?: string;
-  kind: "run" | "rollout" | "cardOp" | "sceneReview" | string;
+  kind: "run" | "rollout" | "cardOp" | "sceneReview" | "saveScript" | string;
   target?: string | null;
   currency?: string;
   costClass: C2dCostClass;
   total: C2dCostRange & { unknown_parts: number };
   stages?: C2dEstimateStage[];
   calls?: C2dEstimateCall[];
+  /** Already filmed segments that would need a reshoot. */
+  dirtyVideoCalls?: string[];
+  affectedCalls?: string[];
   spent?: C2dSpent | null;
   budget?: { limit_usd: number | null; remaining_usd: number | null; cost_unknown?: boolean } | null;
   blockers?: C2dBlocker[];
@@ -77,13 +80,17 @@ export type C2dEstimate = {
 
 export type C2dEstimateRequest = {
   projectId: string;
-  kind: "run" | "rollout" | "cardOp" | "sceneReview";
+  kind: "run" | "rollout" | "cardOp" | "sceneReview" | "saveScript";
   /** kind=run: full | previs | continue. */
   target?: string;
   fromStage?: string;
-  /** rollout: the rollout body; cardOp: {cardId, op, model?}; sceneReview: {sceneId}. */
+  /** rollout: the rollout body; cardOp: {cardId, op, model?}; sceneReview: {sceneId}; saveScript: {scriptText}. */
   params?: Record<string, unknown>;
 };
+
+export type CardSourceChange =
+  | { op: "revert_version"; versionId: string }
+  | { op: "upload_override"; uploadBase64: string; uploadFilename: string };
 
 export type C2dEstimateResponse = { estimate: C2dEstimate; estimateToken: string };
 

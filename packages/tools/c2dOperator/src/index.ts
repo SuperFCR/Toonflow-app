@@ -4,7 +4,7 @@ import type { QuestionContext, ToolPlugin } from "@code2verse/tools-scaffold/run
 
 // D7: no global offline/live switch and no "auto-approve paid operations". Anything that may cost money is estimated
 // first (POST estimate, read-only) and confirmed by the user through the question channel, with the amount in the
-// confirm option; without a question channel paid operations are refused. Free operations run directly.
+// confirm option. Changing a free asset version also needs approval if it invalidates filmed segments.
 const configSchema = z.object({
   sidecarOrigin: z.string().trim().default("http://127.0.0.1:8795"),
 });
@@ -64,6 +64,8 @@ function wrapToolOutput(details: unknown) {
 type CostRange = { min_usd: number | null; max_usd: number | null; unknown_parts?: number | null; label_zh?: string | null };
 type Estimate = {
   costClass?: "free" | "llm" | "paid";
+  dirtyVideoCalls?: string[];
+  affectedCalls?: string[];
   total: CostRange;
   blockers?: { call_id?: string; code: string; message_zh?: string }[];
   notes_zh?: string[];
@@ -140,6 +142,7 @@ async function confirmPaid<T>(options: {
   toolCallId: string;
   projectId: string;
   request: EstimateRequest;
+  initial?: EstimateResponse;
   title: string;
   action: string;
   lines: string[];
@@ -148,22 +151,25 @@ async function confirmPaid<T>(options: {
 }): Promise<PaidOutcome<T>> {
   const { origin, question, toolCallId, projectId, request, title, action, lines, exec, signal } = options;
   if (!question) {
-    return { ok: false, reason: "no_question_channel", message: `没有提问通道，不能确认付费操作「${action}」，已拒绝。请让用户在 Studio 画布上操作（会先估价再确认）。` };
+    return { ok: false, reason: "no_question_channel", message: `「${action}」需要用户确认。当前没有提问通道，已拒绝操作。请用户在 Studio 画布上查看影响并确认。` };
   }
-  let current = await callSidecar(origin, "estimate", { method: "POST", body: { projectId, ...request }, signal }) as EstimateResponse;
+  let current = options.initial ?? await callSidecar(origin, "estimate", { method: "POST", body: { projectId, ...request }, signal }) as EstimateResponse;
   for (let attempt = 0; attempt < 2; attempt++) {
     const estimate = current.estimate;
     if (estimate.blockers?.length) {
       const why = estimate.blockers.map(b => `${b.call_id ? `${segmentName(b.call_id)}：` : ""}${b.message_zh || "原因没有记录，请联系技术支持"}`).join("；");
       return { ok: false, reason: "blocked", estimate, message: `不能开始：${why}` };
     }
-    const amount = costText(estimate);
+    const reverting = request.kind === "cardOp" && request.params?.op === "revert_version";
+    const amount = reverting && estimate.costClass === "free" ? "免费（$0）" : costText(estimate);
+    const segments = [...new Set(estimate.dirtyVideoCalls)].map(segmentName);
+    const impact = segments.length ? `\n以下已拍视频将被标为待重拍，后续重拍可能产生费用。\n${segments.join("、")}` : "";
     const confirmOption = `确认${action}（${amount}）`;
     const notes = estimate.notes_zh?.length ? `\n说明：${estimate.notes_zh.join("；")}` : "";
     const changed = attempt > 0 ? "估价刚变了，下面是重新估的金额（还没有开始，也没有花钱）。\n" : "";
     const answer = await question.ask(toolCallId, {
       title,
-      question: `${changed}${lines.join("\n")}\n预计费用：${amount}${notes}`,
+      question: `${changed}${lines.join("\n")}\n预计费用：${amount}${impact}${notes}`,
       options: [confirmOption, "取消"],
     }, signal);
     if (answer.skipped || answer.answer !== confirmOption) {
@@ -405,39 +411,43 @@ const plugin: ToolPlugin = {
         label: "02A 资产单卡原子操作",
         description:
           "对 Stage 02A 视觉/音频/母带卡执行 generate_one / reroll_one（付费媒体：先估价，经提问让用户确认，没有提问通道时拒绝）"
-          + "或 revert_version / lock_card（免费，直接执行）。",
-        promptSnippet: "02A 卡片生成、重抽（付费，先确认）、切回历史版本或锁定（免费）。",
+          + "或 revert_version（切换版本前估价，涉及已拍视频或需付费时先由用户确认）和 lock_card（免费）。",
+        promptSnippet: "资产卡生成和重抽需确认。切换历史版本若影响已拍视频也需确认，锁定免费。",
         parameters: z.toJSONSchema(cardOpSchema, { io: "input", target: "draft-07" }),
         executionMode: "sequential",
         async execute(id, params, signal) {
           const req = cardOpSchema.parse(params);
           const projectId = resolvePid(req.projectId);
           const body = { ...req, projectId };
-          if (req.op === "generate_one" || req.op === "reroll_one") {
-            const action = req.op === "generate_one" ? "生成这张卡" : "重抽这张卡";
-            const outcome = await confirmPaid({
-              origin: cfg.sidecarOrigin,
-              question,
-              toolCallId: id,
-              projectId,
-              request: { kind: "cardOp", params: { cardId: req.cardId, op: req.op } },
-              title: `确认${action}`,
-              action,
-              lines: [
-                `${action}${req.promptPatch ? `，修改说明：${req.promptPatch}` : ""}。新的卡片版本会设为正在用的版本；旧版本留在「卡片版本」里，可以免费换回。`,
-                "用到这张卡的段会标为「条件已变·待人工确认」，之后一键出片会自动重拍它们（付费，另行估价确认）。",
-              ],
-              exec: estimateToken => callSidecar(cfg.sidecarOrigin, "cardOp", {
-                method: "POST",
-                body: { ...body, confirmSpend: true, estimateToken },
-                signal,
-              }),
-              signal,
-            });
-            return paidOutput(outcome, { cardId: req.cardId, op: req.op });
+          if (req.op === "lock_card") {
+            return wrapToolOutput(await callSidecar(cfg.sidecarOrigin, "cardOp", { method: "POST", body, signal }));
           }
-          const res = await callSidecar(cfg.sidecarOrigin, "cardOp", { method: "POST", body, signal });
-          return wrapToolOutput(res);
+
+          const request: EstimateRequest = { kind: "cardOp", params: { cardId: req.cardId, op: req.op } };
+          const reverting = req.op === "revert_version";
+          let initial: EstimateResponse | undefined;
+          if (reverting) {
+            initial = await callSidecar(cfg.sidecarOrigin, "estimate", { method: "POST", body: { projectId, ...request }, signal }) as EstimateResponse;
+            const { costClass, dirtyVideoCalls, blockers } = initial.estimate;
+            if (costClass === "free" && !dirtyVideoCalls?.length && !blockers?.length) {
+              return wrapToolOutput(await callSidecar(cfg.sidecarOrigin, "cardOp", { method: "POST", body, signal }));
+            }
+          }
+          const action = reverting ? "切换历史版本" : req.op === "generate_one" ? "生成这张卡" : "重抽这张卡";
+          const outcome = await confirmPaid({
+            origin: cfg.sidecarOrigin, question, toolCallId: id, projectId, request, initial,
+            title: `确认${action}`,
+            action,
+            lines: reverting ? ["切换后将使用选中的历史版本。"] : [
+              `${action}${req.promptPatch ? `，修改说明：${req.promptPatch}` : ""}。新的卡片版本会设为正在用的版本；旧版本留在「卡片版本」里，可以免费换回。`,
+              "用到这张卡的段会标为「条件已变·待人工确认」，之后一键出片会自动重拍它们（付费，另行估价确认）。",
+            ],
+            exec: estimateToken => callSidecar(cfg.sidecarOrigin, "cardOp", {
+              method: "POST", body: { ...body, confirmSpend: true, estimateToken }, signal,
+            }),
+            signal,
+          });
+          return paidOutput(outcome, { cardId: req.cardId, op: req.op });
         },
       },
       {
