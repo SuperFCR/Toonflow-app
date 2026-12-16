@@ -25,6 +25,7 @@ import { c2dErrorText, c2dPost, emitC2dRefresh } from "@code2verse/node-shared/c
 import { formatCost, getC2dEstimate, type C2dEstimateResponse } from "@code2verse/node-shared/c2dCost";
 import { useStudioRunStore } from "@/stores/studioRun";
 import { readDirectorThread, type RetryImage } from "@/stores/directorThread";
+import { previewQuotes, retryImages, type ImageResult } from "./retryImages";
 
 const props = defineProps<{ cards: RetryImage[] }>();
 const emit = defineEmits<{ resized: [] }>();
@@ -59,18 +60,19 @@ async function quote(card: RetryImage, signal?: AbortSignal) {
 }
 
 watch([quotes, error], () => emit("resized"), { flush: "post" });
-watch([() => JSON.stringify(props.cards), readOnly, revision], async (_, __, cleanup) => {
+watch([() => props.cards.map(card => [card.id, card.model, card.version].join("/")).join("|"), readOnly, revision], async (_, __, cleanup) => {
   if (director.retrying) return;
   const controller = new AbortController();
   cleanup(() => controller.abort());
   quotes.value = [];
   error.value = "";
   try {
-    const rows = [];
-    for (const card of props.cards) rows.push(await quote(card, controller.signal));
+    const rows = await previewQuotes(props.cards, quote, controller.signal);
     if (!controller.signal.aborted) quotes.value = rows;
   } catch (err) {
-    if (!controller.signal.aborted) error.value = c2dErrorText(err, translate("估价失败，请稍后再试。"));
+    if (controller.signal.aborted) return;
+    controller.abort();
+    error.value = c2dErrorText(err, translate("估价失败，请稍后再试。"));
   }
 }, { immediate: true });
 
@@ -80,34 +82,36 @@ async function confirm() {
   if (director.retrying || readOnly.value || quotes.value.length !== props.cards.length) return;
   const cards = props.cards;
   const agreed = quotes.value;
+  const approvalId = run.pendingApproval?.approval_id;
   const changed = translate("项目、提案或价格发生变化，已停止后续重试。请重新确认。");
-  let done = 0;
+  const progress = { done: 0, failedCards: [] as string[] };
+  function ensureCurrent() {
+    if (!mounted || readOnly.value || run.activeProjectId !== projectId || director.data?.turnId !== turnId ||
+      run.pendingApproval?.approval_id !== approvalId) throw new Error(changed);
+  }
   director.retryResult = "";
   try {
-    for (const card of cards) {
-      if (!mounted || readOnly.value || run.activeProjectId !== projectId) throw new Error(changed);
-      director.retrying = t`正在重试 ${done + 1}/${cards.length} · ${card.title}`;
-      const live = await readDirectorThread(projectId);
-      if (!live.enabled || live.turnId !== turnId || live.action?.kind !== "retry" ||
-        !live.action.cards.some(c => c.id === card.id)) throw new Error(changed);
-      // Each successful image changes the project fingerprint. Reprice the next one against the agreed breakdown.
-      const fresh = await quote(card);
-      const original = agreed[done]!;
-      if (!mounted || readOnly.value || run.activeProjectId !== projectId || (!done && fresh.estimateToken !== original.estimateToken)
-        || JSON.stringify(fresh.estimate.stages) !== JSON.stringify(original.estimate.stages)
-        || JSON.stringify(fresh.estimate.total) !== JSON.stringify(original.estimate.total)) throw new Error(changed);
-      const result = await c2dPost<{ ok: boolean; circuitBroken: boolean; card: { status: string } }>("cardOp", {
-        projectId, ...params(card), confirmSpend: true, estimateToken: fresh.estimateToken,
-      });
-      if (!result.ok || result.circuitBroken || result.card.status !== "ready") {
-        throw new Error(t`${card.title} 这次没有通过。已暂停，要继续尝试吗？`);
-      }
-      done++;
-    }
-    if (mounted) director.retryResult = t`已完成 ${done} 张图片，画布已更新。`;
+    await retryImages(cards, agreed, {
+      progress, changed,
+      async prepare(card, index) {
+        ensureCurrent();
+        director.retrying = t`正在重试 ${index + 1}/${cards.length} · ${card.title}`;
+        const live = await readDirectorThread(projectId);
+        if (!live.enabled || live.turnId !== turnId || live.action?.kind !== "retry" ||
+          !live.action.cards.some(c => c.id === card.id && c.model === card.model && c.version === card.version)) throw new Error(changed);
+        return quote(card);
+      },
+      async generate(card, estimateToken) {
+        ensureCurrent();
+        return c2dPost<ImageResult>("cardOp", { projectId, ...params(card), confirmSpend: true, estimateToken });
+      },
+    });
   } catch (err) {
-    if (mounted) error.value = t`已完成 ${done} 张。` + c2dErrorText(err, translate("重试中断，请核对画布后再决定是否继续。"));
+    if (mounted) error.value = c2dErrorText(err, translate("重试中断，请核对画布后再决定是否继续。"));
   } finally {
+    const { done, failedCards } = progress;
+    if (mounted) director.retryResult = t`成功 ${done} 张，未过审 ${failedCards.length} 张。` +
+      (failedCards.length ? t`未过审的图片为 ${failedCards.join("、")}。` : "");
     emitC2dRefresh(projectId);
     if (run.activeProjectId === projectId && director.data?.turnId === turnId) {
       director.retrying = "";

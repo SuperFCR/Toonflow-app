@@ -14,7 +14,12 @@ class SidecarError extends Error {
   readonly status: number;
   readonly data: unknown;
   constructor(message: string, status: number, data: unknown) {
-    super(message);
+    const code = (data as { errorCode?: string } | null)?.errorCode;
+    const hint = status === 423 || code === "project_running" ? "项目正在运行，只用 c2dGetContext 查询进度，解锁后重新估价。"
+      : code === "estimate_changed" ? "重新获取估价并请用户确认，不能复用旧签名。"
+      : code === "no_question_channel" || code === "confirm_spend_required" ? "请用户在 Studio 画布确认费用，停止自动重试。"
+      : status === 409 ? "用 c2dGetContext 刷新项目状态，再按最新提案操作。" : "";
+    super([code && `[${code}]`, message, hint].filter(Boolean).join(" "));
     this.status = status;
     this.data = data;
   }
@@ -105,6 +110,7 @@ const VIDEO_MODEL_NAMES: [RegExp, string][] = [
   [/^(?:minimax_)?h3_highspeed/, "MiniMax H3 快速版"],
   [/^(?:minimax_)?h3(?:$|_)/, "MiniMax H3"],
   [/^(?:minimax|hailuo)/, "MiniMax"],
+  [/^magi(?:_?2)?(?:$|_)/, "Sand AI MAGI-2"],
   [/^seedance/, "豆包 Seedance"],
   [/^(?:gflow_)?veo/, "Google Veo"],
   [/^(?:gflow|omni)/, "Google Flow"],
@@ -185,6 +191,50 @@ function paidOutput<T>(outcome: PaidOutcome<T>, extra: Record<string, unknown> =
   });
 }
 
+type Ledger = {
+  knownUsd?: number; cashUsd?: number; subscriptionEquivalentUsd?: number; subscriptionCount?: number; unknownCount?: number;
+  recentEntries?: {
+    stage?: string; call_id?: string; kind?: string;
+    result?: { rc?: number; ok?: boolean; outcome?: { success?: boolean; ok?: boolean; error?: string };
+      cost_invoices?: { result_status?: string }[] };
+  }[];
+};
+
+export function ledgerSummary(ledger: Ledger = {}) {
+  const { knownUsd, cashUsd, subscriptionEquivalentUsd, subscriptionCount, unknownCount, recentEntries = [] } = ledger;
+  const failures = recentEntries.flatMap(({ stage, call_id, result }) => {
+    const outcome = result?.outcome;
+    if (!result?.rc && result?.ok !== false && outcome?.ok !== false && outcome?.success !== false &&
+      !result?.cost_invoices?.some(invoice => invoice.result_status === "failed")) return [];
+    // Never forward a provider error body. Even the error field may include a whole raw reply.
+    const error = outcome?.error ?? "";
+    const reason = /\b402\b/.test(error) ? "HTTP 402" : /\b429\b/.test(error) ? "HTTP 429"
+      : /timeout|timed out|new-project button/i.test(error) ? "timeout" : "failed";
+    return [{ stage, callId: call_id, rc: result?.rc, reason }];
+  });
+  return { knownUsd, cashUsd, subscriptionEquivalentUsd, subscriptionCount, unknownCount, recentFailures: failures.slice(-5) };
+}
+
+type Summary = {
+  state?: string; stoppedReason_zh?: string;
+  pendingApproval?: { approval_id: string; kind: string; stage: string; title_zh: string;
+    director_diagnosis_zh?: string; options?: { id: string; label_zh?: string }[] };
+  unfinished?: { affecting?: { where_zh?: string; msg_zh?: string; level?: string; fixHint_zh?: string }[] };
+};
+
+function compactSummary({ state, stoppedReason_zh, pendingApproval: pending, unfinished }: Summary) {
+  return {
+    state, stoppedReason_zh: stoppedReason_zh?.slice(0, 500) ?? null,
+    pendingApproval: pending ? {
+      approval_id: pending.approval_id, kind: pending.kind, stage: pending.stage, title_zh: pending.title_zh,
+      director_diagnosis_zh: pending.director_diagnosis_zh?.slice(0, 400),
+      options: pending.options?.map(({ id, label_zh }) => ({ id, label_zh })),
+    } : null,
+    unfinished: { affecting: unfinished?.affecting?.slice(0, 5).map(({ level, where_zh, msg_zh, fixHint_zh }) =>
+      ({ level, where_zh, msg_zh: msg_zh?.slice(0, 240), fixHint_zh: fixHint_zh?.slice(0, 160) })) ?? [] },
+  };
+}
+
 // ---- schemas ----
 
 const getContextSchema = z.object({
@@ -261,23 +311,29 @@ const plugin: ToolPlugin = {
         async execute(_id, params, signal) {
           const parsed = getContextSchema.parse(params ?? {});
           const projectId = resolvePid(parsed.projectId);
-          const graph = await callSidecar(cfg.sidecarOrigin, "graph", {
-            query: { projectId: projectId || undefined },
-            signal,
-          }) as Record<string, unknown>;
-
+          const query = { projectId: projectId || undefined };
+          const timeout = AbortSignal.timeout(4000);
+          const [graph, runSummary] = await Promise.all([
+            callSidecar(cfg.sidecarOrigin, "graph", { query, signal }) as Promise<Record<string, unknown>>,
+            callSidecar(cfg.sidecarOrigin, "runSummary", { query, signal: signal ? AbortSignal.any([signal, timeout]) : timeout })
+              .then(data => compactSummary(data as Summary)).catch(() => {
+                signal?.throwIfAborted();
+                return null;
+              }),
+          ]);
           let selectedNodes: unknown = [];
           if (canvas) {
             try {
               selectedNodes = await canvas.call({ name: "findCanvasNodes", args: { selectedOnly: true } }, signal);
             } catch {
-              selectedNodes = [];
+              signal?.throwIfAborted();
             }
           }
           return wrapToolOutput({
             project: graph.project,
             stages: graph.stages,
-            ledger: graph.ledger,
+            ledger: ledgerSummary((graph.ledger ?? {}) as Ledger),
+            runSummary,
             stage02aMeta: graph.stage02aMeta,
             selectedCanvasNodes: selectedNodes,
             cards02aSummary: Array.isArray(graph.cards02a)

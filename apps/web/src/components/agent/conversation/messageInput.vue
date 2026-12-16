@@ -1,6 +1,9 @@
 <template>
   <div class="messageInput" :class="{ draggingAttachments, voiceActive }" @dragenter.capture="dragEnterAttachments" @dragover.capture="dragOverAttachments" @dragleave.capture="dragLeaveAttachments" @drop.capture="dropAttachments">
     <runRecordCard v-if="active" />
+    <div v-if="selectedFocus.length" class="focusInfo" :title="selectedFocus.map(item => item.title || item.id).join(' · ')">
+      画布关联 {{ selectedFocus.length }} 项 · {{ selectedFocus[0]?.title || selectedFocus[0]?.id }}
+    </div>
     <div v-if="draggingAttachments" class="attachmentDropHint" role="status">
       <icon-paperclip :size="20" aria-hidden="true" />
       <span>松开添加附件</span>
@@ -38,7 +41,7 @@
     </div>
     <teleport v-for="target in draftMentionTargets" :key="target.key" :to="target.element"><mentionThumbnail v-bind="mentionThumbnailProps(target.mention)" :directory="directory"><icon-photo :size="14" /></mentionThumbnail></teleport>
     <mentionContent ref="draftMentionPreview" :mentions="draftMentions" :directory="directory" removable @remove="removeDraftMention" />
-    <div v-if="!studioRunStore.pendingApproval && (!talkingToDirector || showOptions)" class="launchControlsBar" aria-label="运行方式与花钱档位">
+    <div v-if="!studioRunStore.pendingApproval && (!talkingToDirector || (showOptions && !productionRunning))" class="launchControlsBar" aria-label="运行方式与花钱档位">
       <launchOptions />
       <el-button
         size="small"
@@ -52,26 +55,30 @@
       </el-button>
     </div>
     <div class="senderActions">
-      <span v-if="talkingToDirector" class="noModelNotice">
+      <span v-if="talkingToDirector && !progressOnly" class="noModelNotice">
         总导演 · {{ studioRunStore.director.data?.model }} · 订阅额度
       </span>
-      <span v-else-if="replying" class="noModelNotice">回车提交给导演，确认估价后继续制作。</span>
       <span v-else-if="progressOnly" class="noModelNotice">制作中仅查询进度，不会提交修改或开始新任务。</span>
+      <span v-else-if="replying" class="noModelNotice">回车提交给导演，确认估价后继续制作。</span>
       <modelPopover v-else v-model="selectedModel" v-model:reasoningEffort="reasoningEffort" :class="{ compactPopover: !hasChatModel }" :active="active" :disabled="disabled || running || submitting || voiceActive" />
       <span v-if="!hasChatModel && !studioRunStore.pendingApproval && !progressOnly && !replying" class="noModelNotice" role="note">
         未配置聊天模型，仍可制作短片和回应导演提案。
       </span>
-      <el-button v-if="talkingToDirector && !studioRunStore.pendingApproval" text size="small" :aria-expanded="showOptions" @click="showOptions = !showOptions">
+      <el-button v-if="talkingToDirector && productionRunning" text size="small" :disabled="locked" @click="localProgress = !localProgress">
+        {{ localProgress ? "返回总导演" : "进度问答" }}
+      </el-button>
+      <el-button v-if="talkingToDirector && !productionRunning && !studioRunStore.pendingApproval" text size="small" :aria-expanded="showOptions" @click="showOptions = !showOptions">
         {{ showOptions ? "收起制作设置" : "制作设置" }}
       </el-button>
       <el-button v-if="commandsEnabled && planActive" class="planButton" text size="small" :disabled="locked || !!editingId" aria-label="退出计划模式" title="退出计划模式（/plan off）" @click="emit('exitPlan')">计划<icon-x :size="12" aria-hidden="true" /></el-button>
       <input ref="attachmentInput" type="file" :accept="attachmentAccept" multiple hidden :disabled="locked || running" @change="selectAttachments" />
       <el-button v-if="!replying && !progressOnly" text circle :disabled="locked || running" aria-label="添加附件" :title="running ? '生成期间仅支持发送文字' : '添加附件'" @click="attachmentInput?.click()"><icon-paperclip :size="16" /></el-button>
-      <mentionMenu ref="mentionMenuRef" :directory="directory" :active="active" :disabled="locked || running || replying || !directory" :query="mentionQuery" :editor="senderElement" :currentCanvasId="createCanvasContext?.()?.id" @open="captureMentionPosition" @select="insertMentions" @dismiss="mentionQuery = undefined" />
+      <mentionMenu ref="mentionMenuRef" :directory="directory" :active="active" :disabled="locked || running || (replying && !talkingToDirector) || !directory" :query="mentionQuery" :editor="senderElement" :currentCanvasId="createCanvasContext?.()?.id" @open="captureMentionPosition" @select="insertMentions" @dismiss="mentionQuery = undefined" />
       <skillMenu ref="skillMenuRef" :directory="directory" :active="active" :disabled="locked || replying || !directory || (running && (!commandsEnabled || !!editingId))" :commandsEnabled="commandsEnabled && !editingId" :running="running" :query="skillQuery" :editor="senderElement" @select="insertCommand" @dismiss="skillQuery = undefined" />
       <el-button class="voiceButton" :class="{ voiceActive }" text circle :disabled="!voiceSupported || (!voiceActive && locked)" :aria-label="voiceButtonLabel" :aria-pressed="voiceActive" :title="voiceButtonLabel" @click="voiceActive ? cancelVoiceInput() : startVoiceInput()"><icon-microphone :size="18" /></el-button>
       <contextUsagePopover v-model:visible="contextMenuVisible" :usage="contextUsage" :stats="stats" :contextWindow="contextWindow" :disabled="voiceActive" />
-      <el-button v-if="running" class="stopButton" text circle :disabled="stopping" aria-label="停止生成" title="停止生成" @click="emit('stop')"><icon-player-stop-filled :size="14" /></el-button>
+      <el-button v-if="studioRunStore.director.question" class="stopButton" text circle aria-label="停止导演回复" title="停止导演回复" @click="studioRunStore.director.cancel()"><icon-player-stop-filled :size="18" /></el-button>
+      <el-button v-else-if="running" class="stopButton" text circle :disabled="stopping" aria-label="停止生成" title="停止生成" @click="emit('stop')"><icon-player-stop-filled :size="14" /></el-button>
       <el-button class="sendButton" type="primary" circle :disabled="locked || pendingPastes > 0 || (running && !!editingId)" :aria-label="sendLabel" :title="sendTitle" @click="submitDraft()"><icon-arrow-up :size="16" /></el-button>
     </div>
   </div>
@@ -96,7 +103,8 @@ import runRecordCard from "@/pages/shell/runRecordCard.vue";
 import mentionMenu from "../mentionMenu.vue";
 import mentionContent from "../mentionContent.vue";
 import mentionThumbnail from "../mentionThumbnail.vue";
-import { mentionName, mentionParts, mentionThumbnailProps } from "../mentionText";
+import { directorFocus, type DirectorCanvas } from "@/stores/directorFocus";
+import { mentionName, mentionPlainText, mentionParts, mentionThumbnailProps } from "../mentionText";
 import attachmentList from "../attachmentList.vue";
 import { createPastedTextFile, readTextAttachment } from "../textAttachments";
 import type { AgentAttachment, AgentMessage } from "../types";
@@ -112,7 +120,7 @@ const reasoningEffort = defineModel<string>("reasoningEffort", { required: true 
 const editingId = defineModel<string>("editingId");
 const recording = defineModel<boolean>("voiceActive", { default: false });
 const restoringAttachment = defineModel<boolean>("restoringAttachment", { default: false });
-const createCanvasContext = inject<(() => CanvasContext | undefined) | undefined>("canvas", undefined);
+const createCanvasContext = inject<(() => (CanvasContext & DirectorCanvas) | undefined) | undefined>("canvas", undefined);
 const draftAttachments = ref<AgentAttachment[]>([]);
 const pendingPastes = ref(0);
 const attachmentInput = ref<HTMLInputElement>();
@@ -146,8 +154,13 @@ const talkingToDirector = computed(() => studioRunStore.director.active && !edit
 const awaitingChoice = computed(() => !talkingToDirector.value && studioRunStore.pendingApproval && !studioRunStore.canSendDirective && !editingId.value);
 const locked = computed(() => (talkingToDirector.value && (!!studioRunStore.director.question || !!studioRunStore.director.retrying)) || !!awaitingChoice.value || props.disabled || props.submitting || props.stopping || props.deletingId !== undefined || restoringAttachment.value || voiceActive.value);
 const replying = computed(() => talkingToDirector.value || (studioRunStore.canSendDirective && !editingId.value));
-const progressOnly = computed(() => !talkingToDirector.value && studioRunStore.runSummary?.state === "running" && !editingId.value && !running.value
-  && (studioRunStore.launchRunMode !== "default" || !hasChatModel.value));
+const productionRunning = computed(() => studioRunStore.runSummary?.state === "running");
+const localProgress = ref(false);
+watch([productionRunning, () => studioRunStore.activeProjectId], () => { localProgress.value = false; });
+const progressOnly = computed(() => productionRunning.value && !editingId.value && !running.value
+  && (talkingToDirector.value ? localProgress.value : (studioRunStore.launchRunMode !== "default" || !hasChatModel.value)));
+const selectedFocus = computed(() => props.active && (talkingToDirector.value || progressOnly.value)
+  ? createCanvasContext?.()?.getDirectorFocus?.([]) ?? [] : []);
 const sendLabel = computed(() => {
   if (progressOnly.value) return translate("查询制作进度");
   if (replying.value) return translate("提交给导演");
@@ -157,6 +170,7 @@ const sendLabel = computed(() => {
 });
 const sendTitle = computed(() => running.value && !replying.value ? "排队发送，本轮完成后处理（Enter）；Ctrl/Cmd + Enter 引导当前任务" : `${sendLabel.value}（Enter）`);
 const placeholder = computed(() => {
+  if (progressOnly.value) return translate("查询当前进度，例如「图片生成了吗？」");
   if (talkingToDirector.value) return translate("和总导演聊进度、修改建议或重试范围，付费前会请你确认…");
   if (awaitingChoice.value) return studioRunStore.approvalStale
     ? translate("画布内容已更新，请在提案卡中继续。")
@@ -164,7 +178,6 @@ const placeholder = computed(() => {
   if (replying.value) return studioRunStore.pendingApproval?.kind === "clarification"
     ? translate("补充剧情或制作要求…")
     : translate("输入导演修改指令…");
-  if (progressOnly.value) return translate("查询当前进度，例如「图片生成了吗？」");
   if (running.value) return translate("输入文字，Enter 排队，Ctrl/Cmd + Enter 引导…");
   if (studioRunStore.launchRunMode === "ask") return studioRunStore.launchAskPolicy === "every_stage"
     ? translate("输入故事或剧本，每个阶段都会请你确认…")
@@ -228,21 +241,28 @@ watch(running, value => {
 function submitDraft(mode: "steer" | "followUp" = "followUp") {
   if (locked.value || pendingPastes.value || !props.active || (running.value && editingId.value)) return;
   const draft = getDraftContent();
-  if (progressOnly.value) {
-    if (draftAttachments.value.length || sender?.getTagData().mention.length) return ElMessage.warning("进度查询只支持文字。");
-    studioRunStore.statusQuestion = draft.trim() || translate("查询制作进度");
-    void clearCommandText(draft);
+  if (talkingToDirector.value || progressOnly.value) {
+    const mentions = draftMentions.value.filter(item => draft.includes(`{{mention:${item.id}}}`));
+    if (draftAttachments.value.length || mentions.some(m => m.source.kind !== "canvas")) {
+      return ElMessage.warning("总导演和进度问答仅支持文字与画布节点引用。");
+    }
+    const refs = mentions.flatMap(m => m.source.kind === "canvas" ? [m.source] : []);
+    const targets = createCanvasContext?.()?.getDirectorFocus?.(refs) ?? directorFocus("", [], () => undefined, refs);
+    const text = mentionPlainText(draft, mentions).trim();
+    if (progressOnly.value) {
+      studioRunStore.statusFocus = targets;
+      studioRunStore.statusQuestion = text || translate("查询制作进度");
+      void clearDraft();
+    } else {
+      void studioRunStore.director.send(text, undefined, targets).then(sent => {
+        if (sent && getDraftContent() === draft) void clearDraft();
+      });
+    }
     return;
   }
   if (replying.value) {
     if (draftAttachments.value.length || sender?.getTagData().mention.length) return ElMessage.warning("导演指令仅支持文字，请先移除附件和提及。");
-    if (talkingToDirector.value) {
-      void studioRunStore.director.send(draft).then(sent => {
-        if (sent && getDraftContent() === draft) void clearDraft();
-      });
-    } else {
-      studioRunStore.respondToApproval({ directive: draft }, () => void clearCommandText(draft));
-    }
+    studioRunStore.respondToApproval({ directive: draft }, () => void clearCommandText(draft));
     return;
   }
   const automation = props.commandsEnabled && !editingId.value && draft.trim().match(/^\/(automations|timer)(?:\s+([\s\S]+))?$/);
@@ -829,6 +849,15 @@ defineExpose({ getDraft, clearDraft, clearCommandText, fillPrompt, fillQueuedMes
         .mentionThumbnail { width: 24px; height: 24px; border-radius: 3px; }
       }
       .agentMentionLabel { min-width: 0; }
+    }
+
+    .focusInfo {
+      padding: 4px 12px;
+      color: var(--el-color-primary);
+      font-size: 12px;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
     }
 
     .launchControlsBar {

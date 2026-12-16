@@ -1,9 +1,11 @@
 import { defineStore } from "pinia";
+import type { FocusTarget } from "@code2verse/server/directorStream";
 import { computed, ref, shallowRef } from "vue";
 import { toRelativeApiUrl, type C2dRunTarget } from "@code2verse/node-shared/c2dClient";
 import { callLabel } from "@code2verse/node-shared/c2dLabels";
 import { t, translate } from "@code2verse/i18n/vue";
 import http from "@/lib/http";
+import { serverStamp, summaryLoader } from "./runActivity";
 import { useDirectorThread } from "./directorThread";
 
 export type ArtifactTabId = "canvas" | "film" | "unfinished";
@@ -139,11 +141,15 @@ export type RunLedgerEntry = {
   };
 };
 
+export type AssetProgress = { totalCards: number; readyCards: number; images: number; audio: number; blocked: number; quota: boolean };
+export type RunSpend = { knownUsd: number; unknownCount: number; subscriptionCount: number; cashUsd?: number; subscriptionEquivalentUsd?: number };
+
 export type RunOperation = {
   id: string;
   stage: string;
   call: string;
   model?: string;
+  /** Millisecond offsets from the server run start, never client wall-clock timestamps. */
   start?: number;
   end?: number;
   assetId?: string;
@@ -334,15 +340,22 @@ export const useStudioRunStore = defineStore("studioRun", () => {
   const runEvents = ref<RunSummaryEvent[]>([]);
   const runCursor = ref(0);
   const runStartedAt = ref(0);
-  const assetProgress = shallowRef<{ totalCards: number; readyCards: number; images: number; audio: number; blocked: number; quota: boolean }>();
+  const assetProgress = shallowRef<AssetProgress>();
+  const statusFocus = shallowRef<FocusTarget[]>([]);
   const statusQuestion = ref("");
+  const failedCardIds = ref("");
+  const runSpend = shallowRef<RunSpend>();
+  const serverClock = ref(0);
+  function syncClock(epochMs: number) {
+    if (Number.isFinite(epochMs)) serverClock.value = Math.max(serverClock.value, epochMs - performance.now());
+  }
   const director = useDirectorThread(
     () => {
       const s = runSummary.value;
       return s?.projectId === activeProjectId.value && (s.runMode === "ask" || s.runMode === "auto") ? s.projectId : "";
     },
     () => [runSummary.value?.state, runSummary.value?.pendingApproval?.approval_id, runSummary.value?.approvalStale,
-      runSummary.value?.stopKind, assetProgress.value?.blocked, assetProgress.value?.images].join("|"),
+      runSummary.value?.stopKind, failedCardIds.value].join("|"),
   );
   const cardTitles = shallowRef<Record<string, string>>({});
   const runOperations = shallowRef<RunOperation[]>([]);
@@ -360,7 +373,7 @@ export const useStudioRunStore = defineStore("studioRun", () => {
   const launchRequest = shallowRef<CenterLaunchRequest | null>(null);
   const pendingNewProjectLaunch = shallowRef<CenterLaunchRequest | null>(null);
 
-  let summarySeq = 0;
+  const { request: loadRunSummary, cancel: cancelSummary } = summaryLoader(fetchRunSummary);
 
   function setLeftCollapsed(next: boolean) {
     leftCollapsed.value = next;
@@ -452,8 +465,8 @@ export const useStudioRunStore = defineStore("studioRun", () => {
 
   // Keep only display metadata. The graph contains the last 25 ledger rows, including large raw replies.
   function syncRunActivity(projectId: string, graph: {
-    project?: { run?: { startedAt?: string | null } | null };
-    ledger?: { recentEntries?: RunLedgerEntry[] };
+    project?: { run?: { startedAt?: string | null } | null; spend?: RunSpend | null };
+    ledger?: Partial<RunSpend> & { recentEntries?: RunLedgerEntry[] };
     stage02aMeta?: { totalCards: number; readyCards: number };
     cards02a?: {
       cardId: string; title: string; entityId?: string; nodeType: string; status: string;
@@ -461,7 +474,18 @@ export const useStudioRunStore = defineStore("studioRun", () => {
     }[];
   }) {
     if (projectId !== activeProjectId.value) return;
+    const ledger = graph.ledger;
+    const spend = graph.project?.spend;
+    const knownUsd = spend?.knownUsd ?? ledger?.knownUsd;
+    if (knownUsd != null) runSpend.value = {
+      knownUsd,
+      cashUsd: ledger?.cashUsd,
+      subscriptionEquivalentUsd: ledger?.subscriptionEquivalentUsd,
+      subscriptionCount: spend?.subscriptionCount ?? ledger?.subscriptionCount ?? 0,
+      unknownCount: spend?.unknownCount ?? ledger?.unknownCount ?? 0,
+    };
     if (graph.cards02a) {
+      const failed = new Set<string>();
       const titles: Record<string, string> = {};
       const counts = { images: 0, audio: 0, blocked: 0, quota: false };
       for (const card of graph.cards02a) {
@@ -469,22 +493,26 @@ export const useStudioRunStore = defineStore("studioRun", () => {
         if (card.entityId && card.title) titles[card.entityId] ??= card.title.split(" · ")[0]!;
         const image = card.nodeType === "c2dVisualCardNode";
         if (card.status === "ready" && card.mediaUrl) counts[image ? "images" : "audio"]++;
+        if (card.status === "needs_attention") failed.add(card.cardId);
         if (image && card.status === "needs_attention") {
           counts.blocked++;
           if (card.gateSummary?.defects?.includes("quota_exhausted")) counts.quota = true;
         }
       }
+      failedCardIds.value = [...failed].sort().join("\n");
       cardTitles.value = titles;
       if (graph.stage02aMeta) assetProgress.value = { ...graph.stage02aMeta, ...counts };
     }
     const startedAt = graph.project?.run?.startedAt;
     const entries = graph.ledger?.recentEntries;
     if (!startedAt) return;
-    const start = Date.parse(startedAt);
+    const start = serverStamp(startedAt);
     if (!Number.isFinite(start)) return;
+    syncClock(start);
     if (start !== runStartedAt.value) {
       runStartedAt.value = start;
       statusQuestion.value = "";
+      statusFocus.value = [];
       runOperations.value = [];
     }
     if (!entries?.length) return;
@@ -494,37 +522,37 @@ export const useStudioRunStore = defineStore("studioRun", () => {
       if (!id || !entry.timestamp || !entry.stage) continue;
       const time = Math.round(entry.timestamp * 1000);
       if (time < start) continue;
+      syncClock(time);
       const op = ops.get(id) ?? { id, stage: entry.stage, call: entry.call_id ?? "" };
-      if (entry.kind === "operation_reserved" && !op.start) {
-        ops.set(id, { ...op, start: time, model: entry.context?.model, assetId: entry.context?.asset_id });
+      if (entry.kind === "operation_reserved" && op.start == null) {
+        ops.set(id, { ...op, start: time - start, model: entry.context?.model, assetId: entry.context?.asset_id });
       }
-      if (!op.end && (entry.kind === "operation_result" || entry.kind === "cli_result")) {
+      if (op.end == null && (entry.kind === "operation_result" || entry.kind === "cli_result")) {
         const outcome = entry.result?.outcome;
         const invoice = entry.result?.cost_invoices?.[0];
         const failed = outcome?.ok === false || outcome?.success === false || !!entry.result?.rc || invoice?.result_status === "failed";
         const flowTimeout = outcome?.error?.includes("new-project button");
         const billingError = /\b402\b/.test(outcome?.error ?? "");
-        ops.set(id, { ...op, end: time, failed, flowTimeout, billingError, assetId: op.assetId ?? invoice?.context?.asset_id });
+        ops.set(id, { ...op, end: Math.max(op.start ?? 0, time - start), failed, flowTimeout, billingError, assetId: op.assetId ?? invoice?.context?.asset_id });
       }
     }
     runOperations.value = [...ops.values()].slice(-80);
   }
 
-  async function loadRunSummary(projectId: string, options?: { incremental?: boolean }) {
-    const pid = projectId.trim();
-    if (!pid) return null;
-    const isSameProject = runSummary.value?.projectId === pid;
-    const incremental = Boolean(options?.incremental && isSameProject);
+  async function fetchRunSummary(pid: string, incremental: boolean, signal: AbortSignal) {
+    incremental = incremental && runSummary.value?.projectId === pid;
     const after = incremental ? runCursor.value : 0;
-    const seq = ++summarySeq;
+    let serverTime = NaN;
     if (!incremental) runSummaryLoading.value = true;
     try {
       const data = await http<RunSummaryPayload>({
         method: "GET",
         url: "api/c2d/runSummary",
-        params: { projectId: pid, after },
+        params: { projectId: pid, after }, signal,
+        onServerTime: time => { serverTime = time; },
       });
-      if (seq !== summarySeq || (activeProjectId.value && activeProjectId.value !== pid)) return null;
+      if (signal.aborted || (activeProjectId.value && activeProjectId.value !== pid)) return null;
+      syncClock(serverTime);
       activeProjectId.value = pid;
       if (data.delivery?.filmUrl) {
         const relFilm = toRelativeApiUrl(data.delivery.filmUrl);
@@ -551,12 +579,16 @@ export const useStudioRunStore = defineStore("studioRun", () => {
     } catch {
       return null;
     } finally {
-      if (seq === summarySeq) runSummaryLoading.value = false;
+      if (!signal.aborted) runSummaryLoading.value = false;
     }
   }
 
   function resetProjectFilm(projectId = "") {
-    summarySeq++;
+    cancelSummary();
+    statusFocus.value = [];
+    failedCardIds.value = "";
+    runSpend.value = undefined;
+    serverClock.value = 0;
     activeProjectId.value = projectId;
     projectTitle.value = "";
     finalMp4Url.value = null;
@@ -674,8 +706,11 @@ export const useStudioRunStore = defineStore("studioRun", () => {
     runEvents,
     runOperations,
     runStartedAt,
+    runSpend,
+    serverClock,
     assetProgress,
     statusQuestion,
+    statusFocus,
     director,
     cardTitles,
     summaryUpdatedAt,

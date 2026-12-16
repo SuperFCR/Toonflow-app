@@ -4,7 +4,7 @@
       <img :src="logoUrl" width="26" height="26" alt="" />
       <strong>{{ run.director.active ? "总导演" : "导演助手" }}</strong>
       <span>制作播报</span>
-      <time v-if="running && run.runStartedAt">本轮已运行 {{ elapsed(run.runStartedAt) }}</time>
+      <time v-if="running && run.runStartedAt">本轮已运行 {{ elapsed(0) }}</time>
     </header>
     <button v-if="!compact && run.scriptSummary?.linesCount" type="button" class="scriptLink" @click="run.scriptResultsVisible = true">
       <strong>{{ run.scriptSummary.scriptTitle || run.projectTitle }}</strong>
@@ -40,7 +40,7 @@
             <i aria-hidden="true" />
             <strong>{{ operationLabel(op) }}</strong>
             <span>{{ op.model }}</span>
-            <time v-if="op.start">已等待 {{ elapsed(op.start) }}</time>
+            <time v-if="op.start != null">已等待 {{ elapsed(op.start) }}</time>
           </div>
           <div v-if="!active.length" class="current">
             <i aria-hidden="true" />
@@ -57,7 +57,9 @@
 
 <script setup lang="ts">
 import { computed, ref, useTemplateRef, watch } from "vue";
-import { t, translate } from "@code2verse/i18n/vue";
+import { markMessages, t, translate } from "@code2verse/i18n/vue";
+import { eventOffsets } from "@/stores/runActivity";
+import { progressReply as answerProgress } from "./progressReply";
 import directorConversation from "./directorConversation.vue";
 import logoUrl from "@code2verse/assets/logo.svg";
 import { sceneLabel } from "@code2verse/node-shared/c2dLabels";
@@ -68,21 +70,17 @@ const run = useStudioRunStore();
 const showLog = ref(false);
 const summary = computed(() => run.runSummary);
 const running = computed(() => summary.value?.state === "running");
-const stageName = computed(() => summary.value?.current_zh.join(" / ") || summary.value?.stage_zh || translate("正在制作"));
-const progressReply = computed(() => {
-  const stats = run.assetProgress;
-  const stage = t`当前阶段：${stageName.value}。`;
-  if (!stats) return stage;
-  const media = t`目前有 ${stats.images} 张图片和 ${stats.audio} 条音频可用。`;
-  if (stats.quota) return media + translate("图片 API 额度耗尽，已停止出图。其他任务仍可独立运行。");
-  return stage + media;
-});
-const now = ref(Date.now());
-const delayed = computed(() => now.value - run.summaryUpdatedAt > 45000);
+// Run summaries carry the server's Chinese stage names, including custom labels.
+markMessages(["收件", "剧本", "资产", "分镜", "预演", "预演 · 准备拍摄", "视频", "终剪", "交片"]);
+const stageName = computed(() => summary.value?.current_zh.map(label => translate(label)).join(" / ") || translate(summary.value?.stage_zh || "正在制作"));
+const tick = ref(performance.now());
+const lastSync = ref(tick.value);
+watch(() => run.summaryUpdatedAt, () => { lastSync.value = performance.now(); });
+const delayed = computed(() => tick.value - lastSync.value > 45000);
 watch(running, (live, _, cleanup) => {
   if (!live) return;
-  now.value = Date.now();
-  const timer = window.setInterval(() => { now.value = Date.now(); }, 1000);
+  tick.value = performance.now();
+  const timer = window.setInterval(() => { tick.value = performance.now(); }, 1000);
   cleanup(() => window.clearInterval(timer));
 }, { immediate: true });
 
@@ -92,7 +90,7 @@ function duration(ms: number) {
 }
 
 function elapsed(start: number) {
-  return duration(now.value - start);
+  return duration(run.serverClock + tick.value - run.runStartedAt - start);
 }
 
 function operationLabel(op: RunOperation) {
@@ -128,12 +126,19 @@ function operationLabel(op: RunOperation) {
 const active = computed(() => {
   const stages = summary.value?.current ?? [];
   return run.runOperations.filter(op => {
-    if (op.end) return false;
+    if (op.end != null) return false;
     if (op.stage.startsWith("assets_v2_")) return stages.includes("assets_02a");
     if (op.stage.startsWith("02B.")) return stages.includes("storyboard_02b");
     return op.stage === "director" || stages.includes(op.stage);
   });
 });
+
+const progressReply = computed(() => answerProgress(run.statusQuestion, {
+  stage: stageName.value,
+  active: active.value.map(op => ({ label: operationLabel(op), model: op.model, wait: op.start == null ? undefined : elapsed(op.start) })),
+  operations: run.runOperations, assets: run.assetProgress, script: run.scriptSummary, spend: run.runSpend,
+  unfinished: summary.value?.unfinished, focus: run.statusFocus,
+}));
 
 const updateText = computed(() => {
   const calls = active.value.map(op => op.call);
@@ -148,30 +153,24 @@ const updateText = computed(() => {
   return "";
 });
 
-type ReportLine = { id: string; time: string; text: string; order: number; failed?: boolean };
+type ReportLine = { id: string; time: string; text: string; order: number; sequence: number; failed?: boolean };
 const lines = computed(() => {
   const last = summary.value?.runs.at(-1);
   const first = last?.firstEvent ?? summary.value?.plan?.firstEvent ?? 0;
-  const events = run.runEvents.filter((event, index, all) =>
-    event.index >= first && event.text_zh && event.text_zh !== all[index - 1]?.text_zh);
-  // Stage timestamps use the server's wall clock. Ledger timestamps are Unix seconds.
-  const origin = Date.parse((last?.startedAt || events[0]?.ts || "").replace(" ", "T"));
-  const rows: ReportLine[] = events.map(event => {
-    const offset = Date.parse(event.ts?.replace(" ", "T") || "") - origin;
-    return { id: `event-${event.index}`, time: Number.isFinite(offset) ? duration(offset) : "", order: offset || 0, text: event.text_zh! };
-  });
-  for (const op of run.runOperations) {
-    if (!op.end) continue;
-    const order = op.end - run.runStartedAt;
+  const rows: ReportLine[] = eventOffsets(run.runEvents, first, last?.startedAt)
+    .map(event => ({ ...event, time: duration(event.order) }));
+  for (const [index, op] of run.runOperations.entries()) {
+    if (op.end == null) continue;
+    const order = op.end;
     const label = operationLabel(op);
-    const took = op.start && op.end - op.start >= 1000 ? duration(op.end - op.start) : "";
+    const took = op.start != null && op.end - op.start >= 1000 ? duration(op.end - op.start) : "";
     let text = took ? t`${label}，已返回（${took}）` : t`${label}，已返回`;
     if (op.failed) text = took ? t`${label}，本次调用失败（${took}）` : t`${label}，本次调用失败`;
     if (op.billingError) text = t`${label}，计费请求被拒绝（HTTP 402）`;
     if (op.flowTimeout) text = t`${label}，Flow 等待新建项目按钮超时`;
-    rows.push({ id: op.id, order, time: duration(order), text, failed: op.failed });
+    rows.push({ id: op.id, order, sequence: run.runCursor + index, time: duration(order), text, failed: op.failed });
   }
-  return rows.sort((a, b) => a.order - b.order).slice(-80);
+  return rows.sort((a, b) => a.order - b.order || a.sequence - b.sequence).slice(-80);
 });
 
 const history = useTemplateRef("history");
@@ -265,7 +264,7 @@ watch([history, showLog, () => lines.value.at(-1)?.id], () => {
     background: var(--el-fill-color-lighter);
     border-radius: 8px;
     overflow-wrap: anywhere;
-    p { margin: 4px 0 0; }
+    p { margin: 4px 0 0; white-space: pre-wrap; }
   }
   .history {
     overflow-y: auto;

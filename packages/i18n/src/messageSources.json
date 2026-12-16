@@ -567,8 +567,23 @@
     "apps/web/src/stores/settings.ts",
     "apps/web/src/components/generationCostDialog.vue"
   ],
+  "总导演没有返回可用的答复，请重新发送。": [
+    "apps/web/src/stores/directorThread.ts",
+    "apps/server/src/routes/c2d/directorThread.ts"
+  ],
+  "总导演服务连接中断，请稍后重新发送。": [
+    "apps/web/src/stores/directorThread.ts",
+    "apps/server/src/routes/c2d/directorThread.ts"
+  ],
   "请将每条导演消息控制在 4000 个字符以内。": [
     "apps/web/src/stores/directorThread.ts"
+  ],
+  "总导演正在查看项目记录…": [
+    "apps/web/src/stores/directorThread.ts"
+  ],
+  "等待总导演回复超时，请稍后重新发送。": [
+    "apps/web/src/stores/directorThread.ts",
+    "apps/server/src/routes/c2d/directorThread.ts"
   ],
   "工作目录校验失败": [
     "apps/web/src/stores/workspace.ts"
@@ -1888,6 +1903,7 @@
   "视频": [
     "apps/web/src/pages/workspace/panels/canvas/components/assetBrowser.vue",
     "apps/web/src/components/agent/mentionMenu.vue",
+    "apps/web/src/components/agent/conversation/runReport.vue",
     "apps/web/src/components/settings/panels/mediaModel/editProviderDialog.vue",
     "apps/server/src/utils/media/generation.ts",
     "packages/providerWeb/modelEditorDialog.vue"
@@ -2511,13 +2527,15 @@
     "apps/web/src/components/agent/conversation/messageInput.vue"
   ],
   "剧本": [
-    "apps/web/src/pages/workspace/components/c2dRunDialog.vue"
+    "apps/web/src/pages/workspace/components/c2dRunDialog.vue",
+    "apps/web/src/components/agent/conversation/runReport.vue"
   ],
   "资产（图片与声音）": [
     "apps/web/src/pages/workspace/components/c2dRunDialog.vue"
   ],
   "分镜": [
-    "apps/web/src/pages/workspace/components/c2dRunDialog.vue"
+    "apps/web/src/pages/workspace/components/c2dRunDialog.vue",
+    "apps/web/src/components/agent/conversation/runReport.vue"
   ],
   "预演 · 场景预演与首帧检查": [
     "apps/web/src/pages/workspace/components/c2dRunDialog.vue"
@@ -2529,7 +2547,8 @@
     "apps/web/src/pages/workspace/components/c2dRunDialog.vue"
   ],
   "终剪": [
-    "apps/web/src/pages/workspace/components/c2dRunDialog.vue"
+    "apps/web/src/pages/workspace/components/c2dRunDialog.vue",
+    "apps/web/src/components/agent/conversation/runReport.vue"
   ],
   "已开始{0}。运行期间作品只读，阶段栏可以看到进度，也可以停止。": [
     "apps/web/src/pages/workspace/components/c2dRunDialog.vue"
@@ -3128,7 +3147,8 @@
     "apps/web/src/components/settings/panels/developer/index.vue"
   ],
   "调用失败": [
-    "apps/web/src/components/agent/toolMessage.vue"
+    "apps/web/src/components/agent/toolMessage.vue",
+    "apps/web/src/components/agent/conversation/progressReply.ts"
   ],
   "已中断": [
     "apps/web/src/components/agent/toolMessage.vue",
@@ -3797,13 +3817,72 @@
     "apps/web/src/components/agent/conversation/goalBar.vue"
   ],
   "进行中": [
-    "apps/web/src/components/agent/conversation/goalBar.vue"
+    "apps/web/src/components/agent/conversation/goalBar.vue",
+    "apps/web/src/components/agent/conversation/progressReply.ts"
   ],
   "受阻": [
     "apps/web/src/components/agent/conversation/goalBar.vue"
   ],
   "等待恢复": [
     "apps/web/src/components/agent/conversation/goalBar.vue"
+  ],
+  "剧本有 {0} 场、{1} 行，其中对白 {2} 行。": [
+    "apps/web/src/components/agent/conversation/progressReply.ts"
+  ],
+  "还没有收到剧本成果。": [
+    "apps/web/src/components/agent/conversation/progressReply.ts"
+  ],
+  "累计已知费用 ${0}，订阅调用 {1} 次，另有 {2} 笔费用待定。": [
+    "apps/web/src/components/agent/conversation/progressReply.ts"
+  ],
+  "现金支出 ${0}。": [
+    "apps/web/src/components/agent/conversation/progressReply.ts"
+  ],
+  "订阅调用按标价折合 ${0}。": [
+    "apps/web/src/components/agent/conversation/progressReply.ts"
+  ],
+  "尚未收到账单，无法确定费用。": [
+    "apps/web/src/components/agent/conversation/progressReply.ts"
+  ],
+  "影响成片的待办有 {0} 项，另有 {1} 条提醒。": [
+    "apps/web/src/components/agent/conversation/progressReply.ts"
+  ],
+  "图片 API 额度耗尽，已停止出图。其他任务仍可独立运行。": [
+    "apps/web/src/components/agent/conversation/progressReply.ts"
+  ],
+  "本轮出现过 HTTP 402，请核对对应服务的账单和额度。": [
+    "apps/web/src/components/agent/conversation/progressReply.ts"
+  ],
+  "本轮有 Flow 请求等待新建项目按钮超时。": [
+    "apps/web/src/components/agent/conversation/progressReply.ts"
+  ],
+  "近期记录中有 {0} 次调用失败。": [
+    "apps/web/src/components/agent/conversation/progressReply.ts"
+  ],
+  "近期调用记录中没有发现失败。": [
+    "apps/web/src/components/agent/conversation/progressReply.ts"
+  ],
+  "资产卡已就绪 {0}/{1}，可用图片 {2} 张、音频 {3} 条，待处理图片 {4} 张。": [
+    "apps/web/src/components/agent/conversation/progressReply.ts"
+  ],
+  "还没有收到资产统计。": [
+    "apps/web/src/components/agent/conversation/progressReply.ts"
+  ],
+  "已等待 {0}": [
+    "apps/web/src/components/agent/conversation/progressReply.ts",
+    "apps/web/src/components/agent/conversation/runReport.vue"
+  ],
+  "当前没有记录到进行中的模型调用。": [
+    "apps/web/src/components/agent/conversation/progressReply.ts"
+  ],
+  "近期没有对应的调用记录": [
+    "apps/web/src/components/agent/conversation/progressReply.ts"
+  ],
+  "已返回": [
+    "apps/web/src/components/agent/conversation/progressReply.ts"
+  ],
+  "当前阶段：{0}。": [
+    "apps/web/src/components/agent/conversation/progressReply.ts"
   ],
   "计划评审": [
     "apps/web/src/components/agent/conversation/planReview.vue",
@@ -3901,9 +3980,6 @@
   "进度同步延迟，正在等待新的运行状态。": [
     "apps/web/src/components/agent/conversation/runReport.vue"
   ],
-  "已等待 {0}": [
-    "apps/web/src/components/agent/conversation/runReport.vue"
-  ],
   "等待下一条进度消息": [
     "apps/web/src/components/agent/conversation/runReport.vue"
   ],
@@ -3913,16 +3989,19 @@
   "本轮运行已结束": [
     "apps/web/src/components/agent/conversation/runReport.vue"
   ],
-  "正在制作": [
+  "收件": [
     "apps/web/src/components/agent/conversation/runReport.vue"
   ],
-  "当前阶段：{0}。": [
+  "资产": [
     "apps/web/src/components/agent/conversation/runReport.vue"
   ],
-  "目前有 {0} 张图片和 {1} 条音频可用。": [
+  "预演": [
     "apps/web/src/components/agent/conversation/runReport.vue"
   ],
-  "图片 API 额度耗尽，已停止出图。其他任务仍可独立运行。": [
+  "预演 · 准备拍摄": [
+    "apps/web/src/components/agent/conversation/runReport.vue"
+  ],
+  "交片": [
     "apps/web/src/components/agent/conversation/runReport.vue"
   ],
   "生成参考图": [
@@ -4025,6 +4104,9 @@
   "{0}，Flow 等待新建项目按钮超时": [
     "apps/web/src/components/agent/conversation/runReport.vue"
   ],
+  "画布关联 {0} 项 · {1}": [
+    "apps/web/src/components/agent/conversation/messageInput.vue"
+  ],
   "松开添加附件": [
     "apps/web/src/components/agent/conversation/messageInput.vue"
   ],
@@ -4068,10 +4150,16 @@
   "总导演 · {0} · 订阅额度": [
     "apps/web/src/components/agent/conversation/messageInput.vue"
   ],
+  "制作中仅查询进度，不会提交修改或开始新任务。": [
+    "apps/web/src/components/agent/conversation/messageInput.vue"
+  ],
   "回车提交给导演，确认估价后继续制作。": [
     "apps/web/src/components/agent/conversation/messageInput.vue"
   ],
-  "制作中仅查询进度，不会提交修改或开始新任务。": [
+  "返回总导演": [
+    "apps/web/src/components/agent/conversation/messageInput.vue"
+  ],
+  "进度问答": [
     "apps/web/src/components/agent/conversation/messageInput.vue"
   ],
   "收起制作设置": [
@@ -4093,6 +4181,9 @@
     "apps/web/src/components/agent/conversation/messageInput.vue"
   ],
   "生成期间仅支持发送文字": [
+    "apps/web/src/components/agent/conversation/messageInput.vue"
+  ],
+  "停止导演回复": [
     "apps/web/src/components/agent/conversation/messageInput.vue"
   ],
   "停止生成": [
@@ -4118,6 +4209,9 @@
   "排队发送，本轮完成后处理（Enter）；Ctrl/Cmd + Enter 引导当前任务": [
     "apps/web/src/components/agent/conversation/messageInput.vue"
   ],
+  "查询当前进度，例如「图片生成了吗？」": [
+    "apps/web/src/components/agent/conversation/messageInput.vue"
+  ],
   "和总导演聊进度、修改建议或重试范围，付费前会请你确认…": [
     "apps/web/src/components/agent/conversation/messageInput.vue"
   ],
@@ -4131,9 +4225,6 @@
     "apps/web/src/components/agent/conversation/messageInput.vue"
   ],
   "输入导演修改指令…": [
-    "apps/web/src/components/agent/conversation/messageInput.vue"
-  ],
-  "查询当前进度，例如「图片生成了吗？」": [
     "apps/web/src/components/agent/conversation/messageInput.vue"
   ],
   "输入文字，Enter 排队，Ctrl/Cmd + Enter 引导…": [
@@ -4160,7 +4251,7 @@
   "消息": [
     "apps/web/src/components/agent/conversation/messageInput.vue"
   ],
-  "进度查询只支持文字。": [
+  "总导演和进度问答仅支持文字与画布节点引用。": [
     "apps/web/src/components/agent/conversation/messageInput.vue"
   ],
   "导演指令仅支持文字，请先移除附件和提及。": [
@@ -4230,16 +4321,13 @@
   "正在重试 {0}/{1} · {2}": [
     "apps/web/src/components/agent/conversation/directorRetry.vue"
   ],
-  "{0} 这次没有通过。已暂停，要继续尝试吗？": [
-    "apps/web/src/components/agent/conversation/directorRetry.vue"
-  ],
-  "已完成 {0} 张图片，画布已更新。": [
-    "apps/web/src/components/agent/conversation/directorRetry.vue"
-  ],
-  "已完成 {0} 张。": [
-    "apps/web/src/components/agent/conversation/directorRetry.vue"
-  ],
   "重试中断，请核对画布后再决定是否继续。": [
+    "apps/web/src/components/agent/conversation/directorRetry.vue"
+  ],
+  "成功 {0} 张，未过审 {1} 张。": [
+    "apps/web/src/components/agent/conversation/directorRetry.vue"
+  ],
+  "未过审的图片为 {0}。": [
     "apps/web/src/components/agent/conversation/directorRetry.vue"
   ],
   "对话消息": [
@@ -4376,7 +4464,7 @@
   "查看 {0} 张图的估价": [
     "apps/web/src/components/agent/conversation/directorConversation.vue"
   ],
-  "总导演正在查看项目记录…": [
+  "思考摘要": [
     "apps/web/src/components/agent/conversation/directorConversation.vue"
   ],
   "查看修改指令和估价": [
@@ -7367,7 +7455,10 @@
   "本次对话图片总量不能超过 64 MiB": [
     "apps/server/src/routes/singleAgent/run.ts"
   ],
-  "总导演没有返回可用的答复，请重新发送。": [
+  "总导演正在回复上一条消息，请稍候。": [
+    "apps/server/src/routes/c2d/directorThread.ts"
+  ],
+  "导演提案或对话已更新，请查看后再发送。": [
     "apps/server/src/routes/c2d/directorThread.ts"
   ],
   "总导演的订阅登录已失效，未切换到付费 API。": [
@@ -7379,28 +7470,16 @@
   "总导演的订阅额度不足或已限流，请稍后再试。": [
     "apps/server/src/routes/c2d/directorThread.ts"
   ],
-  "等待总导演回复超时，请稍后重新发送。": [
-    "apps/server/src/routes/c2d/directorThread.ts"
-  ],
   "总导演客户端配置有误，请检查服务配置。": [
     "apps/server/src/routes/c2d/directorThread.ts"
   ],
   "总导演的订阅访问被拒绝，请检查订阅权限。": [
     "apps/server/src/routes/c2d/directorThread.ts"
   ],
-  "总导演服务连接中断，请稍后重新发送。": [
+  "暂时无法连接总导演，请稍后重试。": [
     "apps/server/src/routes/c2d/directorThread.ts"
   ],
   "此服务尚未接入总导演": [
-    "apps/server/src/routes/c2d/directorThread.ts"
-  ],
-  "总导演正在回复上一条消息，请稍候。": [
-    "apps/server/src/routes/c2d/directorThread.ts"
-  ],
-  "导演提案或对话已更新，请查看后再发送。": [
-    "apps/server/src/routes/c2d/directorThread.ts"
-  ],
-  "暂时无法连接总导演，请稍后重试。": [
     "apps/server/src/routes/c2d/directorThread.ts"
   ],
   "FFmpeg 请求已在执行": [
@@ -9765,6 +9844,18 @@
     "apps/server/src/agent/runtime/goal.ts"
   ],
   "完成并核实交付后调用 updateGoal 标记 completed；同一障碍连续三轮阻止推进时标记 blocked 并写明原因。尚有可做的工作时继续推进。": [
+    "apps/server/src/agent/runtime/goal.ts"
+  ],
+  "没有调用任何工具": [
+    "apps/server/src/agent/runtime/goal.ts"
+  ],
+  "连续两轮未调用工具，请核实目标并采取下一步操作。再次空转将自动停止。": [
+    "apps/server/src/agent/runtime/goal.ts"
+  ],
+  "连续两轮遇到相同的工具错误。请调整参数、改用其他方法或向用户提问。再次遇到同一错误将自动停止。": [
+    "apps/server/src/agent/runtime/goal.ts"
+  ],
+  "连续三轮无法推进，{0}": [
     "apps/server/src/agent/runtime/goal.ts"
   ],
   "读取目标": [

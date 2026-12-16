@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { t, translateMessage } from "@/lib/i18n";
 import type { SessionManager, ToolDefinition } from "@earendil-works/pi-coding-agent";
 import type { ActiveAgentSession } from "@/agent/runtime/sessions";
 import { GOAL_ENTRY, isGoalType } from "@/agent/runtime/entryTypes";
@@ -96,6 +97,52 @@ export function beginGoalRound(active: ActiveAgentSession, start?: GoalRef) {
     "完成并核实交付后调用 updateGoal 标记 completed；同一障碍连续三轮阻止推进时标记 blocked 并写明原因。尚有可做的工作时继续推进。",
     `本轮目标引用：${JSON.stringify({ id: next.id, revision: next.revision })}`,
   ].join("\n");
+}
+
+// One sample per completed automatic round, even when the SDK ran multiple tools in parallel.
+export class GoalProgress {
+  private previous = "";
+  private count = 0;
+  private outcomes = new Set<string>();
+  asked = false;
+  warning = "";
+
+  record(tool: string, text: string, isError: boolean, details?: unknown) {
+    const result = details as { errorCode?: string; started?: boolean; reason?: string } | undefined;
+    const refused = result?.started === false && (result.reason === "no_question_channel" || result.reason === "blocked");
+    const code = result?.errorCode || (refused ? result.reason : text.match(/^\[([\w.-]+)\]/)?.[1]);
+    this.outcomes.add(isError || refused ? `${tool} · ${code || text.trim()}` : "");
+  }
+
+  finishRound(interactive: boolean) {
+    const issue = this.outcomes.size === 0 ? translateMessage("没有调用任何工具")
+      : this.outcomes.size === 1 ? [...this.outcomes][0]! : "";
+    const key = this.asked || interactive ? "" : issue;
+    this.outcomes.clear();
+    this.asked = false;
+    this.count = !key ? 0 : this.previous === key ? this.count + 1 : 1;
+    this.previous = key;
+    this.warning = "";
+    if (this.count === 2) {
+      this.warning = key === translateMessage("没有调用任何工具")
+        ? translateMessage("连续两轮未调用工具，请核实目标并采取下一步操作。再次空转将自动停止。")
+        : translateMessage("连续两轮遇到相同的工具错误。请调整参数、改用其他方法或向用户提问。再次遇到同一错误将自动停止。");
+    }
+    return this.count >= 3 ? t`连续三轮无法推进，${key.slice(0, 450)}` : undefined;
+  }
+}
+
+export function checkGoalProgress(active: ActiveAgentSession, progress: GoalProgress) {
+  const ref = active.goalRound;
+  if (!ref) return;
+  const goal = currentGoal(active.history);
+  const edited = goal?.revision !== ref.revision || goal?.id !== ref.id;
+  const waiting = [...active.tools.values()].some(tool => tool.status === "running" && tool.question);
+  const reason = progress.finishRound(edited || !!ref.handlingFollowUp || waiting);
+  if (reason && goal?.status === "active" && goal.rounds - ref.firstRound + 1 >= 3) {
+    active.goalRound = undefined;
+    saveGoal(active.history, { ...goal, revision: goal.revision + 1, status: "blocked", reason }, active);
+  }
 }
 
 export function finishGoalRun(active: ActiveAgentSession, reason?: string) {

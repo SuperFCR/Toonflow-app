@@ -171,6 +171,7 @@ import {
   type XYPosition,
 } from "@vue-flow/core";
 import { Background } from "@vue-flow/background";
+import { directorFocus, type DirectorCanvas } from "@/stores/directorFocus";
 import { useCanvasTools } from "./useCanvasTools";
 import type { CanvasContext } from "@code2verse/tool-canvas/runtime";
 import { loadNodeComponent } from "./loadNodeComponent";
@@ -510,7 +511,12 @@ const { createCanvasContext, getNodeRevision } = useCanvasTools({
   resolveCanvasContext: async (id, signal) => props.resolveCanvasContext?.(id, signal),
 });
 function getCanvasContext() {
-  return canvasId.value || canvasMenuRef.value?.initialized ? createCanvasContext(canvasId.value, canvasController.signal, workspaceController.signal) : undefined;
+  if (!canvasId.value && !canvasMenuRef.value?.initialized) return;
+  const context = createCanvasContext(canvasId.value, canvasController.signal, workspaceController.signal);
+  const focus: DirectorCanvas = {
+    getDirectorFocus: refs => directorFocus(canvasId.value, flow.getSelectedNodes.value, findPersistentNode, refs),
+  };
+  return Object.assign(context, focus);
 }
 const canvasReady = computed(() => !!canvasId.value && !nodeListLoading.value && nodeLoads.size === 0);
 const canDeleteSelection = computed(() => props.active && !props.settingsVisible && canvasReady.value

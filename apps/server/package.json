@@ -4,6 +4,7 @@
   "type": "module",
   "exports": {
     "./app": "./src/app.ts",
+    "./directorStream": "./src/lib/directorStream.ts",
     "./pluginDevelopment": "./src/lib/pluginDevelopment.ts",
     "./platform": "./src/lib/platform.ts",
     "./documentFormats": "./src/lib/documentFormats.ts",

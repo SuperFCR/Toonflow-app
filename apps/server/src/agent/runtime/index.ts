@@ -14,7 +14,7 @@ import { createAgentTools } from "@/agent/tools";
 import { createAgentResources } from "@/agent/runtime/resources";
 import { replyLanguageInstruction } from "@/agent/runtime/prompt";
 import { createPlanTool, planInstructions, readAgentPlan } from "@/agent/runtime/plan";
-import { beginGoalRound, createGoalTools, finishGoalRun, readAgentGoal } from "@/agent/runtime/goal";
+import { beginGoalRound, checkGoalProgress, GoalProgress, createGoalTools, finishGoalRun, readAgentGoal } from "@/agent/runtime/goal";
 import { createAgentModel, getAgentModelConfiguration } from "@/agent/runtime/model";
 import { configureAgentRequests } from "@/agent/runtime/requests";
 import { configureAgentDelivery } from "@/agent/runtime/delivery";
@@ -89,6 +89,7 @@ export async function run(
   peerMessage?: AgentPeerMessage,
   onFinish?: (entries: SessionEntry[]) => void,
 ) {
+  const startedAt = performance.now();
   attachments = agentAttachmentsSchema.parse(attachments);
   mentions = agentMentionsSchema.parse(mentions);
   if (goalStart && (!sessionFile || streamingBehavior || expectedRunId || resendFrom || peerMessage)) {
@@ -195,6 +196,33 @@ export async function run(
     };
     unregister = registerAgentSession(history.getSessionFile()!, active);
     if (!runId) unregisterRun = registerAgentRun({ runId: active.runId, directory: Promise.resolve(cwd), abort: active.abort, finished: finished.promise });
+    const progress = goalStart ? new GoalProgress() : undefined;
+    const timing = { outputTokens: 0, contextBuildMs: 0, ttftMs: 0, decodeMs: 0, toolExecMs: 0, confirmWaitMs: 0 };
+    let requestAt: number | undefined;
+    let lastChange = startedAt;
+    let executing = 0;
+    let waiting = 0;
+    // Measure wall time once for overlapping tools. Waiting for the user takes precedence.
+    function changeActivity(tools: number, questions = 0) {
+      const now = performance.now();
+      if (waiting) timing.confirmWaitMs += now - lastChange;
+      else if (executing) timing.toolExecMs += now - lastChange;
+      lastChange = now;
+      executing += tools;
+      waiting += questions;
+    }
+    if (question) {
+      const channel = question;
+      question = { async ask(...args) {
+        if (progress) progress.asked = true;
+        changeActivity(0, 1);
+        try {
+          return await channel.ask(...args);
+        } finally {
+          changeActivity(0, -1);
+        }
+      } };
+    }
     const tools = operation ? [] : await createAgentTools(cwd, canvas, question);
     if (!operation) {
       if (isMemoryEnabled()) {
@@ -292,7 +320,12 @@ export async function run(
       // 每次模型请求按当前分支取模式，评审通过后同一轮的下一步即可执行。
       if (!compacting && !parentFile) {
         const planPrompt = readAgentPlan(history).active ? planInstructions : "";
-        context = { ...context, systemPrompt: [context.systemPrompt, planPrompt, replyLanguageInstruction].filter(Boolean).join("\n\n") };
+        context = { ...context, systemPrompt: [context.systemPrompt, planPrompt, replyLanguageInstruction, progress?.warning].filter(Boolean).join("\n\n") };
+      }
+      if (!compacting) {
+        const now = performance.now();
+        if (requestAt === undefined) timing.contextBuildMs = now - startedAt;
+        requestAt = now;
       }
       const stream = await streamFunction(model, context, options);
       // 摘要落盘前拒绝空正文，压缩、重试和普通回复仍由 SDK 处理。
@@ -393,6 +426,10 @@ export async function run(
     }
     session.agent.subscribe(event => {
       if (event.type === "message_end" && event.message.role === "user") sendUserMessage();
+      if (progress && event.type === "message_end" && event.message.role === "toolResult") {
+        const { toolName, content, isError, details } = event.message;
+        progress.record(toolName, isError ? getToolResultText(content) : "", isError, details);
+      }
       if (event.type === "message_end" && event.message.role === "custom" && isGoalRoundType(event.message.customType)) {
         // SDK 已把本次续轮写入历史；使用同一条记录标识流、后续插话及刷新后的回复归属。
         const entry = history.getBranch().findLast(item => item.type === "custom_message" && isGoalRoundType(item.customType));
@@ -407,7 +444,6 @@ export async function run(
     let limited = false;
     let compactionError: string | undefined;
     const toolBlocks = new Map<string, string>();
-    const timing = { outputTokens: 0, decodeMs: 0 };
     session.subscribe((event) => {
       if (event.type === "queue_update") {
         send({ type: "queue", ...getAgentQueue(active) });
@@ -426,7 +462,10 @@ export async function run(
       if (event.type === "message_update") {
         const update = event.assistantMessageEvent;
         if (update.type === "text_delta" || update.type === "thinking_delta" || update.type === "toolcall_delta") {
-          if (update.delta) firstTokenAt ??= performance.now();
+          if (update.delta && firstTokenAt === undefined) {
+            firstTokenAt = performance.now();
+            if (requestAt !== undefined) timing.ttftMs += firstTokenAt - requestAt;
+          }
         }
         if ("contentIndex" in update) {
           const blockId = `${messageIndex}:${update.contentIndex}`;
@@ -454,6 +493,7 @@ export async function run(
         }
       }
       if (event.type === "tool_execution_start" || event.type === "tool_execution_end") {
+        changeActivity(event.type === "tool_execution_start" ? 1 : -1);
         const tool = { id: event.toolCallId, name: event.toolName };
         const interrupted = event.type === "tool_execution_end" && event.isError
           && signal.reason instanceof DOMException && signal.reason.name === "AbortError"
@@ -570,6 +610,7 @@ export async function run(
           }
           signal.throwIfAborted();
           if (compactionError || modelError) break;
+          checkGoalProgress(active, progress!);
         }
       } else {
         await session.prompt(content.replace(/^(\/skill:\S+)\s+/, "$1 "));
@@ -597,8 +638,8 @@ export async function run(
             send({ type: "goal", goal: readAgentGoal(history, active) });
           }
         }
-        // 只记录有首个内容增量的生成耗时，旧历史和未计时输出不参与速度统计。
-        if (timing.decodeMs > 0) history.appendCustomEntry(TIMING_ENTRY, timing);
+        changeActivity(0);
+        if (requestAt !== undefined || timing.toolExecMs || timing.confirmWaitMs) history.appendCustomEntry(TIMING_ENTRY, timing);
         send({ type: "stats", stats: getAgentStats(history), contextUsage: getAgentContext(history, session.model?.contextWindow) });
         if (parentFile && child) {
           const entry = history.getBranch().findLast(entry => entry.type === "message" && entry.message.role === "assistant");

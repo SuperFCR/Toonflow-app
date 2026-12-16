@@ -4,6 +4,7 @@ import type { AxiosRequestConfig } from "axios";
 type HttpRequestConfig = Pick<AxiosRequestConfig, "data" | "headers" | "params" | "signal" | "timeout"> & {
   method: "GET" | "POST" | "PUT" | "DELETE";
   url: string;
+  onServerTime?: (epochMs: number) => void;
 };
 type HttpResponse<T> = { code: number; data: T; message?: string };
 
@@ -11,14 +12,16 @@ export default async function http<T>(config: HttpRequestConfig): Promise<T> {
   if (!/^\/?api\/[a-zA-Z0-9]+(?:\/[a-zA-Z0-9]+)*$/.test(config.url)) throw new Error("请求必须使用本地接口路径");
   const relativeUrl = config.url.replace(/^\//, "");
   try {
-    const { data } = await axios.request<HttpResponse<T>>({
+    const { onServerTime, ...request } = config;
+    const { data, headers } = await axios.request<HttpResponse<T>>({
       timeout: 25000,
-      ...config,
+      ...request,
       url: relativeUrl,
       headers: { ...config.headers, "x-code2verse-workspace": "1" },
     });
     if (!data || typeof data.code !== "number") throw new Error("接口响应格式不正确");
     if (data.code !== 200) throw Object.assign(new Error(data.message || "请求失败"), { status: data.code });
+    if (onServerTime && headers.date) onServerTime(Date.parse(headers.date));
     return data.data;
   } catch (error) {
     if (axios.isCancel(error) || !axios.isAxiosError<{ message?: unknown }>(error)) throw error;

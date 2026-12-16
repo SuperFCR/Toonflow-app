@@ -12,7 +12,12 @@
     </div>
     <template v-if="director.question">
       <p class="user"><strong>你</strong>{{ director.question }}</p>
-      <p class="muted">总导演正在查看项目记录…</p>
+      <p class="muted" role="status">{{ director.status }}</p>
+      <details v-if="director.thinking" class="muted" :open="!director.partial">
+        <summary>思考摘要</summary>
+        <p>{{ director.thinking }}</p>
+      </details>
+      <p v-if="director.partial" class="director">{{ director.partial }}</p>
     </template>
     <p v-else-if="director.error" role="alert">{{ director.error }}</p>
     <template v-if="!director.question && action">
@@ -54,7 +59,7 @@ function trackScroll() {
 }
 function followBottom() {
   const el = dialogue.value;
-  if (el && (following.value || director.question)) el.scrollTop = el.scrollHeight;
+  if (el && following.value) el.scrollTop = el.scrollHeight;
 }
 watch(dialogue, (el, _, cleanup) => {
   if (!el) return;
@@ -62,7 +67,9 @@ watch(dialogue, (el, _, cleanup) => {
   observer.observe(el);
   cleanup(() => observer.disconnect());
 });
-watch([dialogue, () => data.value?.revision, () => director.question, () => director.error, () => director.retrying, result],
+watch(() => director.question, value => { if (value) following.value = true; });
+watch([dialogue, () => data.value?.revision, () => director.question, () => director.error, () => director.retrying,
+  () => director.status, () => director.thinking, () => director.partial, result],
   followBottom, { flush: "post" });
 </script>
 
