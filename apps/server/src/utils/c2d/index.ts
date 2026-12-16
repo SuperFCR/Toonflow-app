@@ -42,10 +42,19 @@ export async function viewerDetails(res: Response, view: "productionModels" | "s
   const reader = process.env.C2D_VIEWER_QUERY;
   if (!reader) return forwardJson(res, `/api/c2d/${view}`, { query: { projectId } });
 
-  const { HOME, TMPDIR, PATH } = process.env;
+  const {
+    HOME, TMPDIR, PATH,
+    C2D_PROJECTS_ROOT, C2D_PROJECTS_DIR, C2D_VIEWER_POOL,
+    C2D_STUDIO_DIRECTOR_CONFIG, C2D_IMAGE_PROVIDER, C2D_IMAGE_MODEL,
+  } = process.env;
   try {
     const { stdout } = await promisify(execFile)(reader, [view, projectId ?? ""], {
-      env: { HOME, TMPDIR, PATH, LANG: "C.UTF-8", C2D_ALLOW_NETWORK: "0", OMP_NUM_THREADS: "1" },
+      env: {
+        HOME, TMPDIR, PATH,
+        C2D_PROJECTS_ROOT, C2D_PROJECTS_DIR, C2D_VIEWER_POOL,
+        C2D_STUDIO_DIRECTOR_CONFIG, C2D_IMAGE_PROVIDER, C2D_IMAGE_MODEL,
+        LANG: "C.UTF-8", C2D_ALLOW_NETWORK: "0", OMP_NUM_THREADS: "1",
+      },
       maxBuffer: 8 * 1024 * 1024,
       timeout: 15000,
     });

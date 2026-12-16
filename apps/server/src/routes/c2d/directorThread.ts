@@ -37,10 +37,19 @@ async function dialogue(req: Request, res: Response, id: string, reply?: Reply) 
   if (!bridge && !reply) return res.json(success({ enabled: false }));
   if (!bridge) return fail(4, "此服务尚未接入总导演");
 
-  const { PATH, TMPDIR, USER, LOGNAME } = process.env;
+  const {
+    PATH, TMPDIR, USER, LOGNAME,
+    C2D_PROJECTS_ROOT, C2D_PROJECTS_DIR, C2D_DIRECTOR_THREADS_ROOT,
+    C2D_STUDIO_DIRECTOR_CONFIG, C2D_STUDIO_CODEX, C2D_IMAGE_PROVIDER, C2D_IMAGE_MODEL,
+  } = process.env;
   const child = spawn(bridge, [id, reply ? "reply" : "read", ...(streaming ? ["--stream-ndjson"] : [])], {
-    env: { PATH, TMPDIR, USER, LOGNAME, LANG: "C.UTF-8", OMP_NUM_THREADS: "1", OPENBLAS_NUM_THREADS: "1",
-      C2D_ALLOW_NETWORK: reply && !reply.choice ? "1" : "0" },
+    env: {
+      PATH, TMPDIR, USER, LOGNAME,
+      C2D_PROJECTS_ROOT, C2D_PROJECTS_DIR, C2D_DIRECTOR_THREADS_ROOT,
+      C2D_STUDIO_DIRECTOR_CONFIG, C2D_STUDIO_CODEX, C2D_IMAGE_PROVIDER, C2D_IMAGE_MODEL,
+      LANG: "C.UTF-8", OMP_NUM_THREADS: "1", OPENBLAS_NUM_THREADS: "1",
+      C2D_ALLOW_NETWORK: reply && !reply.choice ? "1" : "0",
+    },
     stdio: ["pipe", "pipe", "ignore"],
   });
   let ended = false;
