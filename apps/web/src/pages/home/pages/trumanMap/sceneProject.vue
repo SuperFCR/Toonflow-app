@@ -56,11 +56,29 @@ function showError(error: unknown) {
   ElMessage.error(axios.isAxiosError<{ message?: string }>(error) ? error.response?.data?.message || error.message : error instanceof Error ? error.message : "操作失败，请重试");
 }
 
+async function retryBusy<T>(operation: () => Promise<T>) {
+  for (let attempt = 0; ; attempt++) {
+    try { return await operation(); }
+    catch (error) {
+      const busy = axios.isAxiosError<{ data?: { code?: string } }>(error)
+        && error.response?.status === 409
+        && error.response.data?.data?.code === "EBUSY";
+      if (!busy || attempt >= 30) throw error;
+      await new Promise(resolve => setTimeout(resolve, Math.min(250, 30 * (attempt + 1)) + Math.random() * 40));
+    }
+  }
+}
+
 function saveProject() {
-  const task = saving.then(() => {
+  const task = saving.then(async () => {
     if (!files || !project) throw new Error("请先选择工作目录");
     const data = flow.findNode(nodeId.value)?.data;
-    return files.writeJson(projectPath, { ...project, nodes: project.nodes.map(item => item.id === nodeId.value && data ? { ...item, data } : item) });
+    const nextProject: ProjectFile = {
+      ...project,
+      nodes: project.nodes.map(item => item.id === nodeId.value && data ? { ...item, data } : item),
+    };
+    await retryBusy(() => files!.writeJson(projectPath, nextProject));
+    project = nextProject;
   });
   saving = task.catch(() => {});
   return task;
