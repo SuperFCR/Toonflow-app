@@ -17,16 +17,17 @@
         </span>
         <i v-else />
       </label>
-      <!-- C2D: 固定机位关键点：这一刻机位在哪、看向哪（世界坐标，米），可以直接改数。 -->
-      <template v-if="pose">
+      <!-- C2D: 机位位置和看向点始终可见可改（世界坐标，米）；未固定时修改位置会自动切为固定机位关键点。 -->
+      <template v-if="displayPose">
         <div v-for="row in poseFields" :key="row.key" class="poseRow" role="group" :aria-label="row.label" :title="row.title">
           <span>{{ row.label }}</span>
-          <el-input-number v-for="axis in axes" :key="axis" :modelValue="Math.round(pose[row.key][axis] * 100) / 100" :min="-10000" :max="10000" :step="0.1" :precision="2" :controls="false" size="small" :disabled="disabled" :aria-label="`${row.label} ${axis}`" :placeholder="axis" @change="value => changePose(row.key, axis, value)" />
+          <el-input-number v-for="axis in axes" :key="axis" :modelValue="Math.round(displayPose[row.key][axis] * 100) / 100" :min="-10000" :max="10000" :step="0.1" :precision="2" :controls="false" size="small" :disabled="disabled" :aria-label="`${row.label} ${axis}`" :placeholder="axis" @change="value => changePose(row.key, axis, value)" />
           <i>m</i>
         </div>
       </template>
     </div>
     <footer class="keyFooter">
+      <small v-if="!pose && displayPose" class="poseHint">改位置或按 0 进相机视角会自动固定机位</small>
       <el-button v-if="pose" text size="small" :disabled="disabled" title="变回按轨迹移动的普通镜头段：轨迹穿过各关键点的机位位置，开头看向第一个关键点的看向点、结尾看向最后一个的；中间关键点不再记机位位置和看向点，动作可能略有变化" @click="emit('unpin')"><icon-pin-filled :size="13" />取消固定机位</el-button>
       <el-button v-else text size="small" :disabled="disabled" title="固定机位：在这段镜头的开头、每个关键点和结尾记下此刻的机位位置和看向点（不算跟踪），之后在取景窗里移动机位只改选中的关键点。这些时刻的画面不变，中间的走法可能略有变化；轨迹和跟踪会去掉。可以撤销" @click="emit('pin')"><icon-pin :size="13" />固定机位</el-button>
     </footer>
@@ -42,9 +43,10 @@ import type { ShotKeyValues } from "./cameraDocument";
 type Key = keyof ShotKeyValues;
 type Field = { key: Key; label: string; title: string; min: number; max: number; limit: [number, number]; step: number; turns?: boolean };
 type Point = { x: number; y: number; z: number };
-// C2D: pose只在固定机位的关键点上有：这一刻的机位位置和看向点（世界坐标，米）；有pose时不显示转向、俯仰（朝向由看向点决定）。
-const props = defineProps<{ name: string; color: string; time: string; values: ShotKeyValues; disabled?: boolean; pose?: { position: Point; target: Point } }>();
+// C2D: pose只在固定机位的关键点上有；sampledPose在普通关键点上给出当前取样出的位置和看向，直接改数会自动转为固定机位。
+const props = defineProps<{ name: string; color: string; time: string; values: ShotKeyValues; disabled?: boolean; pose?: { position: Point; target: Point }; sampledPose?: { position: Point; target: Point } }>();
 const emit = defineEmits<{ update: [patch: Partial<ShotKeyValues> & { position?: Point; target?: Point }, live: boolean]; remove: []; close: []; pin: []; unpin: [] }>();
+const displayPose = computed(() => props.pose ?? props.sampledPose);
 
 // ACT: 滑块管常用范围，右边的数字框能填更大的角度；翻滚、俯仰一键整圈，翻跟头、转圈不用一点点拖。
 const fields: Field[] = [
@@ -60,8 +62,9 @@ const poseFields = [
   { key: "target", label: "看向", title: "这一刻镜头看向的点（米）：x左右、y高度、z前后；镜头朝向由它决定" },
 ] as const;
 function changePose(key: "position" | "target", axis: "x" | "y" | "z", value: number | undefined | null) {
-  if (!props.pose || value === undefined || value === null || !Number.isFinite(value)) return;
-  emit("update", { [key]: { ...props.pose[key], [axis]: Math.min(10000, Math.max(-10000, value)) } }, false);
+  const current = displayPose.value;
+  if (!current || value === undefined || value === null || !Number.isFinite(value)) return;
+  emit("update", { [key]: { ...current[key], [axis]: Math.min(10000, Math.max(-10000, value)) } }, false);
 }
 function clampSlider(item: Field, value: number) { return Math.min(item.max, Math.max(item.min, value)); }
 function change(key: Key, value: number | number[] | undefined | null, live: boolean) {
@@ -94,7 +97,8 @@ function change(key: Key, value: number | number[] | undefined | null, live: boo
     > i { color: var(--el-text-color-secondary); font-style: normal; }
     .el-input-number { width: 100%; }
   }
-  .keyFooter { display: flex; justify-content: flex-end; margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--el-border-color-lighter);
+  .keyFooter { display: flex; align-items: center; justify-content: flex-end; gap: 6px; margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--el-border-color-lighter);
+    .poseHint { margin-right: auto; color: var(--el-text-color-secondary); font-size: 11px; }
     .el-button { gap: 4px; }
   }
 }

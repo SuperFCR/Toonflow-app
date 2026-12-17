@@ -6,7 +6,7 @@ import goldens from "./fixtures/pinnedGoldens.json";
 import {
   addPinnedKey, applyPinnedKeyGesture, applyTakeAngle, flyCamera, lookCamera, rollCamera, zoomCamera, applyTakeMove, applyTakeSize, cameraShotSchema, cameraTrackSchema, getCameraFov, getCameraTrackingAt,
   getPinnedPose, getShotKeyValues, getShotRoutePoints, isPinnedShot, movePinnedKey, pinShot, reframeCameraTake, removePinnedKey,
-  sampleCameraTake, samplePinnedPoses, sampleSceneCamera, setFilmFormat, setPinnedKeyPose, splitCameraShot, unpinShot, updateCameraTake,
+  sampleCameraTake, samplePinnedPoses, sampleSceneCamera, setFilmFormat, setPinnedKeyPose, splitCameraShot, stampPinnedKey, unpinShot, updateCameraTake,
   type CameraPose, type CameraShot, type FilmFormat, type SceneCamera, type ShotKey,
 } from "../src/cameraDocument";
 import { describeMovement } from "../src/shotList";
@@ -423,6 +423,64 @@ describe("viewfinder gestures on a pinned key (applyPinnedKeyGesture)", () => {
     expect(applyPinnedKeyGesture(shot, "nope", from, to)).toBe(shot);
     const plain = oldShot();
     expect(applyPinnedKeyGesture(plain, "a", from, to)).toBe(plain);
+  });
+});
+
+describe("camera-view keyframe stamping (stampPinnedKey)", () => {
+  test("static 0-key shot stamps a single pinned key without phantom start/end keys", () => {
+    const plain: CameraShot = { id: "s1", start: 0, end: 3, frame: { position: { x: 0, y: 1.6, z: 5 }, target: { x: 0, y: 1.4, z: 0 }, focalLength: 35 } };
+    const pose1 = { position: { x: 2, y: 2.0, z: 4 }, target: { x: 0, y: 1.4, z: 0 }, focalLength: 50, roll: 5 };
+    const step1 = stampPinnedKey(plain, 0, pose1, { id: "k1" })!;
+    expect(isPinnedShot(step1.take)).toBe(true);
+    expect(step1.keyId).toBe("k1");
+    expect(step1.take.keys!.length).toBe(1);
+    expect(cameraShotSchema.safeParse(step1.take).success).toBe(true);
+    expectVec(step1.take.keys![0]!.position!, pose1.position, "k1.pos", 1e-9);
+    // Stamp key #2 at t=0.5 -> only 2 keys total, no phantom end key pulling back to pose1!
+    const pose2 = { position: { x: -2, y: 1.8, z: 3 }, target: { x: 0, y: 1.4, z: 0 }, focalLength: 35, roll: 0 };
+    const step2 = stampPinnedKey(step1.take, 0.5, pose2, { id: "k2" })!;
+    expect(step2.take.keys!.length).toBe(2);
+    expect(cameraShotSchema.safeParse(step2.take).success).toBe(true);
+    // Holds pose2 after 0.5 instead of snapping back to pose1 at 1.0
+    expectVec(getPinnedPose(step2.take, 1)!.position, pose2.position, "holds pose2 at end", 1e-9);
+  });
+  test("updates existing pinned key at matching time without disturbing other keys", () => {
+    const base = pinned();
+    const updatedPose = { position: { x: 3.5, y: 2.5, z: 2.0 }, target: { x: 0, y: 1.5, z: 0 }, focalLength: 65, roll: 12 };
+    const res = stampPinnedKey(base, 0.3, updatedPose)!;
+    expect(res.keyId).toBe("k1");
+    expect(res.take.keys!.length).toBe(base.keys!.length);
+    expectVec(res.take.keys!.find(k => k.id === "k1")!.position!, updatedPose.position, "k1 updated", 1e-9);
+    expectVec(res.take.keys!.find(k => k.id === "k0")!.position!, base.keys![0]!.position!, "k0 untouched", 1e-12);
+    expectVec(res.take.keys!.find(k => k.id === "k3")!.position!, base.keys![3]!.position!, "k3 untouched", 1e-12);
+  });
+  test("static shot with plain keys preserves existing keys without adding phantom endpoints", () => {
+    const plain: CameraShot = {
+      id: "s2", start: 0, end: 4,
+      frame: { position: { x: 0, y: 1.6, z: 5 }, target: { x: 0, y: 1.4, z: 0 }, focalLength: 35 },
+      keys: [{ id: "a", at: 0.25, focal: 50, pan: 10, tilt: 0, roll: 0 }],
+    };
+    const nextPose = { position: { x: 1, y: 2.2, z: 4 }, target: { x: 0, y: 1.4, z: 0 }, focalLength: 50, roll: 0 };
+    const res = stampPinnedKey(plain, 0.25, nextPose, { keyId: "a" })!;
+    expect(isPinnedShot(res.take)).toBe(true);
+    expect(res.take.keys!.length).toBe(1);
+    expect(res.keyId).toBe("a");
+    expectVec(res.take.keys![0]!.position!, nextPose.position, "updated a", 1e-9);
+    expect(cameraShotSchema.safeParse(res.take).success).toBe(true);
+  });
+  test("plain shot with path preserves motion endpoints via pinShot and writes stamped pose", () => {
+    const moved = oldShot();
+    const stampedPose = { position: { x: 4, y: 3, z: 4 }, target: { x: 0, y: 1.2, z: 0 }, focalLength: 28, roll: -5 };
+    const res = stampPinnedKey(moved, 0.5, stampedPose, { createId: () => crypto.randomUUID() })!;
+    expect(isPinnedShot(res.take)).toBe(true);
+    expect(cameraShotSchema.safeParse(res.take).success).toBe(true);
+    expectVec(getPinnedPose(res.take, 0.5)!.position, stampedPose.position, "stamped mid", 1e-9);
+    expectVec(getPinnedPose(res.take, 0)!.position, sampleCameraTake(moved, 0).position, "start preserved", 1e-9);
+    expectVec(getPinnedPose(res.take, 1)!.position, sampleCameraTake(moved, 1).position, "end preserved", 1e-9);
+  });
+  test("rejects coincident position and target", () => {
+    const p = { x: 1, y: 2, z: 3 };
+    expect(stampPinnedKey(pinned(), 0.5, { position: p, target: p, focalLength: 35, roll: 0 })).toBeUndefined();
   });
 });
 

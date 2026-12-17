@@ -13,7 +13,7 @@
       </el-popover>
     </header>
     <div class="pictureFrame">
-      <div ref="picture" class="viewfinderPicture" :class="gestureKind" :style="{ aspectRatio: String(aspect) }" :title="monitor ? '成片按时间轴上的镜头段切换机位' : (keyActive ? '正在改选中的关键点 · ' : '') + '滚轮变焦 · 右键云台转向（按住时 WASD 移动、Q/E 翻滚）· 左键拖动平移 · K 在播放头处加关键点'" @pointerdown="beginGesture" @pointermove="moveGesture" @pointerup="endGesture" @pointercancel="loseGesture" @lostpointercapture="loseGesture" @wheel="zoom" @contextmenu.prevent>
+      <div ref="picture" class="viewfinderPicture" :class="gestureKind" :style="{ aspectRatio: String(aspect) }" :title="monitor ? '成片按时间轴上的镜头段切换机位' : (keyActive ? '正在改选中的关键点 · ' : '') + '滚轮变焦 · 右键云台转向（按住时 WASD 移动、E/Q 升降、Z/C 翻滚）· 左键拖动平移 · K 在播放头处加关键点 · 0 切换相机视角'" @pointerdown="beginGesture" @pointermove="moveGesture" @pointerup="endGesture" @pointercancel="loseGesture" @lostpointercapture="loseGesture" @wheel="zoom" @contextmenu.prevent>
         <canvas ref="canvasElement" aria-hidden="true" />
         <i class="frameMarks" aria-hidden="true" />
         <i v-if="aspect < 1" class="safeArea" aria-hidden="true" title="竖屏安全区：上方标题栏、下方文案和按钮会挡住虚线外的画面" />
@@ -46,7 +46,7 @@
           </el-popover>
           <span v-else class="focalReadout" :class="{ live: zooming }">{{ Math.round(focalLength) }}mm</span>
           <template v-if="!monitor">
-            <span v-if="keyActive" class="opticChip keyChip" :class="{ pinned }" :title="pinned ? '移动机位、滚轮变焦、右键转向、Q/E 翻滚都记到选中的固定机位关键点' : '滚轮、右键转向、Q/E 翻滚都记到选中的关键点；移动机位会先把这段镜头改成固定机位'"><i aria-hidden="true" />关键点</span>
+            <span v-if="keyActive" class="opticChip keyChip" :class="{ pinned }" :title="pinned ? '移动机位、滚轮变焦、右键转向、Z/C 翻滚都记到选中的固定机位关键点' : '滚轮、右键转向、Z/C 翻滚都记到选中的关键点；移动机位会先把这段镜头改成固定机位'"><i aria-hidden="true" />关键点</span>
             <span v-if="roll" class="opticChip rollChip" title="翻滚角">{{ Math.round(roll) }}°</span>
             <button v-if="hasPath" type="button" class="opticChip manual" :disabled="disabled" title="这段镜头有划出的机位轨迹 · 点击清除" @click="emit('clearPath')">轨迹 ×</button>
           </template>
@@ -55,7 +55,7 @@
       <div class="pictureActions">
         <template v-if="!monitor">
           <button type="button" :class="{ active: drawingPath }" :disabled="disabled || pinned" aria-label="画轨迹" :title="pinned ? '固定机位的镜头段没有轨迹：机位走法由关键点决定。要画轨迹，先在关键点卡片里取消固定机位' : '画轨迹：拖出机位走的路线，按住 Shift 升降'" @pointerdown.stop @click="emit('drawPath')"><icon-route :size="15" /></button>
-          <button type="button" :class="{ active: keyActive }" :disabled="disabled || !hasShot" aria-label="加关键点" :title="!hasShot ? '先在时间轴上框出一段镜头' : pinned ? '在播放头处加固定机位关键点（K）：记下这一刻的机位位置、朝向和焦段，之后在取景窗里的调整都记到这个点' : '在播放头处加镜头关键点（K）：之后滚轮调焦段、右键转向、Q/E 翻滚都记到这个点'" @pointerdown.stop @click="emit('addKey')"><icon-keyframe :size="15" /></button>
+          <button type="button" :class="{ active: keyActive }" :disabled="disabled || !hasShot" aria-label="加关键点" :title="!hasShot ? '先在时间轴上框出一段镜头' : pinned ? '在播放头处加固定机位关键点（K）：记下这一刻的机位位置、朝向和焦段，之后在取景窗里的调整都记到这个点' : '在播放头处加镜头关键点（K）：之后滚轮调焦段、右键转向、Z/C 翻滚都记到这个点'" @pointerdown.stop @click="emit('addKey')"><icon-keyframe :size="15" /></button>
           <el-popover trigger="click" placement="top-end" :width="260" popperClass="cameraFeelPopover" :disabled="disabled || !hasShot" @hide="pendingMove = ''">
             <template #reference><button type="button" :class="{ active: shake > 0 }" :disabled="disabled || !hasShot" aria-label="这段镜头" :title="hasShot ? '这段镜头：景别、角度、运镜、手持晃动、缓动' : '先在时间轴上框出一段镜头'" @pointerdown.stop><icon-movie :size="15" /></button></template>
             <div class="feelRows" role="group" aria-label="这段镜头" @keydown.stop>
@@ -69,6 +69,7 @@
             </div>
           </el-popover>
           <button type="button" :class="{ active: !!tracking || trackPicking }" :disabled="disabled || pinned && !tracking" :aria-label="tracking ? '停止跟踪' : '跟踪物体'" :title="tracking ? '停止跟踪' : pinned ? '固定机位的镜头段不跟踪：机位位置和朝向由关键点决定。要跟踪，先在关键点卡片里取消固定机位' : '跟踪物体：点了再去场景里点要跟的物体'" @pointerdown.stop @click="emit('track')"><icon-target :size="15" /></button>
+          <button type="button" :disabled="disabled" aria-label="相机视角" title="进入相机视角（0）：在主画面里精确取景并直接用 WASD/E/Q 移动、K 打关键点" @pointerdown.stop @click="emit('cameraView')"><icon-video :size="15" /></button>
         </template>
         <button type="button" aria-label="全屏预演" title="全屏预演" @pointerdown.stop @click="emit('expand')"><icon-maximize :size="15" /></button>
       </div>
@@ -90,7 +91,7 @@ export type ViewfinderDelta =
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch, type Component } from "vue";
-import { IconMaximize, IconX, IconRoute, IconTarget, IconAdjustmentsHorizontal, IconMovie, IconKeyframe } from "@tabler/icons-vue";
+import { IconMaximize, IconX, IconRoute, IconTarget, IconAdjustmentsHorizontal, IconMovie, IconKeyframe, IconVideo } from "@tabler/icons-vue";
 import { ElInputNumber, ElPopover, ElSlider, ElSwitch } from "element-plus";
 import { markMessages, translate } from "@toonflow/i18n/vue";
 import { getCameraFov } from "./cameraDocument";
@@ -166,13 +167,13 @@ const shotSizes = markMessages([
   { kind: "extremeWide", name: "大全", title: "大全景：人很小，交代整个环境" }, { kind: "wide", name: "全景", title: "全景：人全身入画、头脚留余" }, { kind: "medium", name: "中景", title: "中景：膝盖或腰部以上" },
   { kind: "close", name: "近景", title: "近景：胸部以上" }, { kind: "closeUp", name: "特写", title: "特写：脸部" },
 ] as const);
-const emit = defineEmits<{ format: [key: string]; cameraAngle: [kind: string]; shotSize: [kind: string]; cameraMove: [kind: string]; canvas: [canvas: HTMLCanvasElement | null]; gestureStart: []; gesture: [delta: ViewfinderDelta]; gestureEnd: []; gestureCancel: []; expand: [];
+const emit = defineEmits<{ format: [key: string]; cameraAngle: [kind: string]; shotSize: [kind: string]; cameraMove: [kind: string]; canvas: [canvas: HTMLCanvasElement | null]; gestureStart: []; gesture: [delta: ViewfinderDelta]; gestureEnd: []; gestureCancel: []; expand: []; cameraView: [];
   track: []; trackMode: [mode: "aim" | "follow"]; trackSettings: [patch: { smooth?: number; deadzone?: number; limit?: number; stabilize?: number }, live: boolean]; shotFeel: [patch: { shake?: number; shakeRate?: number; easing?: "smooth" | "linear" }, live: boolean]; drawPath: []; addKey: []; clearPath: [] }>();
 
 const storageKey = props.storageKey;
 const headerHeight = 28, inset = 4, margin = 8, wheelIdleMs = 220;
 const widthLimits = { min: 240, max: 720 } as const;
-const flyCodes = new Set(["KeyW", "KeyA", "KeyS", "KeyD", "Space", "ShiftLeft", "ShiftRight", "KeyQ", "KeyE"]);
+const flyCodes = new Set(["KeyW", "KeyA", "KeyS", "KeyD", "KeyE", "KeyQ", "KeyZ", "KeyC", "ShiftLeft", "ShiftRight"]);
 
 const root = ref<HTMLElement>();
 const picture = ref<HTMLElement>();
@@ -421,11 +422,12 @@ function tick(time: number) {
     const yaw = pendingYaw * amount, pitch = pendingPitch * amount;
     if (Math.abs(yaw) + Math.abs(pitch) > 0.00001) { pendingYaw -= yaw; pendingPitch -= pitch; push({ kind: "look", yaw, pitch }); }
     const axis = (positive: boolean, negative: boolean) => (positive ? 1 : 0) - (negative ? 1 : 0);
-    const forward = axis(heldKeys.has("KeyW"), heldKeys.has("KeyS")), right = axis(heldKeys.has("KeyD"), heldKeys.has("KeyA")), lift = axis(heldKeys.has("Space"), heldKeys.has("ShiftLeft") || heldKeys.has("ShiftRight"));
+    const forward = axis(heldKeys.has("KeyW"), heldKeys.has("KeyS")), right = axis(heldKeys.has("KeyD"), heldKeys.has("KeyA")), lift = axis(heldKeys.has("KeyE"), heldKeys.has("KeyQ"));
     const size = Math.hypot(forward, right, lift);
-    const speed = Number.isFinite(props.speed) ? Math.max(0, props.speed) : 6;
+    const boost = heldKeys.has("ShiftLeft") || heldKeys.has("ShiftRight") ? 2 : 1;
+    const speed = (Number.isFinite(props.speed) ? Math.max(0, props.speed) : 6) * boost;
     if (size && speed) { const step = speed * seconds / size; push({ kind: "fly", forward: forward * step, right: right * step, lift: lift * step }); }
-    const roll = axis(heldKeys.has("KeyE"), heldKeys.has("KeyQ"));
+    const roll = axis(heldKeys.has("KeyC"), heldKeys.has("KeyZ"));
     if (roll) push({ kind: "roll", degrees: roll * 40 * seconds });
   }
   if (releasing && Math.abs(pendingYaw) + Math.abs(pendingPitch) <= 0.0005) { settle(false); return; }

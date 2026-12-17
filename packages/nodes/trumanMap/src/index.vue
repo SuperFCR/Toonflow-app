@@ -7,7 +7,7 @@
     <p v-if="errorMessage && !editing" class="nodeError" role="alert">{{ errorMessage }}</p>
   </nodeSkeleton>
   <el-dialog v-if="editing || closing" :modelValue="editing" class="trumanMapDialog" fullscreen appendToBody :destroyOnClose="true" :showClose="false" :closeOnClickModal="false" :closeOnPressEscape="false" :beforeClose="closeEditor" @closed="closing = false">
-    <sceneStudio ref="editor" v-model="document" :loadModel="loadModel" :prepareAsset="prepareAsset" :importModel="importModel" :saving="saving" :statusMessage="statusMessage" :error="errorMessage" :aiModels="aiModels" :modelsLoading="modelsLoading" :generateAi="generateAi" :saveAi="saveAi" :generateText="generateText" :listSkills="listSkills" :conversationStore="conversationStore" :canSnapshotRuntime="canSnapshotRuntime" :exportCanvas="project ? undefined : exportCanvas" :exportAssets="project?.saveAssets" :chooseAssetFolder="project?.chooseAssetFolder" :upstreamText="upstreamText" @loadModels="loadModels" @save="saveScene" @close="project ? closeProject() : closeEditor()" />
+    <sceneStudio ref="editor" v-model="document" :loadModel="loadModel" :prepareAsset="prepareAsset" :importModel="importModel" :saving="saving" :dirty="dirty" :studioProject="!!project" :statusMessage="statusMessage" :error="errorMessage" :aiModels="aiModels" :modelsLoading="modelsLoading" :generateAi="generateAi" :saveAi="saveAi" :generateText="generateText" :listSkills="listSkills" :conversationStore="conversationStore" :canSnapshotRuntime="canSnapshotRuntime" :exportCanvas="project ? undefined : exportCanvas" :exportAssets="project?.saveAssets" :chooseAssetFolder="project?.chooseAssetFolder" :upstreamText="upstreamText" @loadModels="loadModels" @save="saveScene" @clearError="errorMessage = ''" @close="project ? closeProject() : closeEditor()" />
   </el-dialog>
 </template>
 
@@ -150,7 +150,28 @@ const document = computed({
   },
 });
 
-function reportError(error: unknown) { if (!disposed) errorMessage.value = error instanceof Error ? error.message : "操作失败，请重试"; }
+function readableErrorMessage(error: unknown, fallback = "操作失败，请重试"): string {
+  const responseMsg = (error as { response?: { data?: { message?: unknown } } } | null)?.response?.data?.message;
+  if (typeof responseMsg === "string" && responseMsg.trim()) return responseMsg.trim();
+  const issues = (error as { issues?: { message?: unknown }[] } | null)?.issues;
+  if (Array.isArray(issues) && issues.length) {
+    const first = issues.find(item => typeof item?.message === "string" && item.message.trim())?.message;
+    if (typeof first === "string") return first.trim();
+  }
+  if (error instanceof Error && error.message.trim()) {
+    // ZodError.message is sometimes a raw JSON array string.
+    if (error.message.trim().startsWith("[")) {
+      try {
+        const parsed = JSON.parse(error.message) as { message?: unknown }[];
+        const first = Array.isArray(parsed) ? parsed.find(item => typeof item?.message === "string" && item.message.trim())?.message : undefined;
+        if (typeof first === "string") return first.trim();
+      } catch { /* fall through */ }
+    }
+    return error.message.trim();
+  }
+  return fallback;
+}
+function reportError(error: unknown) { if (!disposed) errorMessage.value = readableErrorMessage(error); }
 
 // ACT: 场景存在节点自己的素材目录里（同宿主导演台的 model.json），画布 JSON 只记路径：宿主每次自动保存（平移画布、挪一下物体）
 // 都整份序列化画布，场景（尤其内联 AI 模型顶点）放在节点数据里会让一张画布到几十 MB、每次保存卡一秒多。
@@ -159,7 +180,8 @@ const sceneLoading = ref(false);
 let sceneLoaded = false;
 let sceneLoad: Promise<SceneDocument> | undefined;
 /** 已写进本节点场景文件的那一份（同一对象即无需再写）。 */
-let storedScene: SceneDocument | undefined;
+const storedScene = shallowRef<SceneDocument | undefined>(undefined);
+const dirty = computed(() => sceneLoaded && currentDocument.value !== storedScene.value);
 let sceneWriteTimer: ReturnType<typeof setTimeout> | undefined;
 let sceneWrites: Promise<void> = Promise.resolve();
 // 多次写盘共用开始时的工作区，切换项目后不会写进另一个目录。
@@ -217,18 +239,19 @@ async function writeSceneText(text: string) {
 function flushSceneWrite() {
   clearTimeout(sceneWriteTimer);
   sceneWriteTimer = undefined;
-  if (!sceneLoaded || currentDocument.value === storedScene) return sceneWrites;
+  if (!sceneLoaded || currentDocument.value === storedScene.value) return sceneWrites;
   return queueSceneWrite(async () => {
     const scene = currentDocument.value;
-    if (scene === storedScene) return;
+    if (scene === storedScene.value) return;
     await writeSceneText(JSON.stringify(scene));
-    storedScene = scene;
+    storedScene.value = scene;
+    if (!disposed && errorMessage.value.startsWith("场景保存失败")) errorMessage.value = "";
   });
 }
 function scheduleSceneWrite() {
   clearTimeout(sceneWriteTimer);
   sceneWriteTimer = setTimeout(() => {
-    flushSceneWrite().catch(error => reportError(new Error(`场景保存失败：${error instanceof Error ? error.message : "无法写入场景文件"}`)));
+    flushSceneWrite().catch(error => reportError(new Error(`场景保存失败：${readableErrorMessage(error, "无法写入场景文件")}`)));
   }, 500);
 }
 
@@ -253,7 +276,7 @@ function loadScene(): Promise<SceneDocument> {
       }
       if (!disposed && !sceneLoaded) {
         currentDocument.value = scene;
-        storedScene = snapshot || path === undefined ? undefined : scene;
+        storedScene.value = snapshot || path === undefined ? undefined : scene;
         sceneLoaded = true;
       }
       return currentDocument.value;
@@ -895,6 +918,7 @@ function saveScene(): Promise<boolean> {
   sceneSave = (async () => {
     try {
       editor.value?.flushView();
+      await nextTick();
       parseSceneDocument(document.value);
       if (!persistence) throw new Error("当前画布已关闭，请重新打开场景");
       await flushSceneWrite();
@@ -916,21 +940,17 @@ function closeEditor() {
   if (!saving.value) void saveScene();
 }
 
-// ACT: 独立项目没有画布可回：关闭后等场景保存落盘才退出；保存失败就重新打开编辑器显示原因（关闭时编辑器已停掉自身操作，不能留用），
-// 内存里的场景还在，可以重试保存或再关一次。
+// ACT: 独立项目（Studio 布局板）：先在编辑器保持打开的状态下保存落盘，成功后再退出；
+// 保存失败则留在原地显示原因，不销毁重建 3D 视口、不丢失撤销记录，可直接重试保存。
 async function closeProject() {
-  if (!editing.value || disposed) return;
-  try { editor.value?.flushView(); }
-  catch (error) { reportError(error); }
+  if (!editing.value || closing.value || disposed) return;
+  if (sceneSave) await sceneSave;
+  if (disposed || !editing.value) return;
+  if (!(await saveScene())) return;
+  if (disposed) return;
   closing.value = true;
   editing.value = false;
-  if (sceneSave) await sceneSave;
-  if (await saveScene()) { project!.close(); return; }
-  const message = errorMessage.value;
-  for (let tries = 0; closing.value && tries < 100; tries++) await wait(100);
-  if (disposed) return;
-  await openEditor();
-  if (!errorMessage.value) errorMessage.value = message;
+  project!.close();
 }
 // 独立项目一挂上就进编辑器；打不开就把原因交给宿主提示并退出。
 onMounted(async () => {

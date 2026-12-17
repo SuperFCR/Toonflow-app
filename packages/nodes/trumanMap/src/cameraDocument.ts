@@ -568,6 +568,70 @@ export function addPinnedKey<T extends CameraTake>(take: T, at: number, id: stri
   const key: PinnedKey = { id, at: time, focal: clampFocal(pose.focalLength), pan: 0, tilt: 0, roll: clampRoll(pose.roll), position: clampVector(pose.position), target: clampVector(pose.target) };
   return normalizePinnedTake({ ...take, keys: [...take.keys!, key] });
 }
+/**
+ * C2D: 在 at（0–1）处写入/更新一个固定机位关键点，画面为 pose（位置、注视点、焦段、横滚）。
+ * - 已是固定机位：若已有指定 keyId 或时间相差 ≤0.0001 的关键点则直接更新它，否则在该时刻新增一个关键点，其余关键点不动。
+ * - 普通静态镜头（无 path、无 aimEnd、无 track）：把已有关键点（若有）按当前取样转成固定机位关键点，再写入 at 处，不在首尾额外补多余关键点。
+ * - 普通有运动/跟踪镜头（有 path / aimEnd / track）：先用 pinShot 保留原首尾与已有关键点，再把 at 处改写为 pose。
+ */
+export function stampPinnedKey<T extends CameraTake>(
+  take: T,
+  at: number,
+  pose: { position: Vector; target: Vector; focalLength?: number; roll?: number },
+  options: { id?: string; keyId?: string; sample?: (at: number) => CameraPose; createId?: () => string } = {},
+): { take: T; keyId: string } | undefined {
+  const position = clampVector(pose.position), target = clampVector(pose.target);
+  if (separation(position, target) <= 0.000001) return undefined;
+  const time = clampUnit(at);
+  const focal = clampFocal(pose.focalLength ?? take.frame.focalLength);
+  const roll = clampRoll(pose.roll ?? 0);
+  const createId = options.createId ?? (() => crypto.randomUUID());
+  if (isPinnedShot(take)) {
+    const existing = (options.keyId ? take.keys!.find(item => item.id === options.keyId) : undefined)
+      ?? take.keys!.find(item => Math.abs(item.at - time) <= 0.0001);
+    if (existing) {
+      const next = setPinnedKeyPose(take, existing.id, { position, target, focalLength: focal, roll });
+      return next === take ? undefined : { take: next, keyId: existing.id };
+    }
+    if (take.keys!.length >= 64) return undefined;
+    const keyId = options.id ?? createId();
+    const key: PinnedKey = { id: keyId, at: time, focal, pan: 0, tilt: 0, roll, position, target };
+    return { take: normalizePinnedTake({ ...take, keys: [...take.keys!, key] }), keyId };
+  }
+  const sample = options.sample ?? ((t: number) => sampleCameraTake(take, t));
+  if (take.path || take.aimEnd || take.track) {
+    const pinned = pinShot(take, { createId, sample, times: [time] });
+    if (!isPinnedShot(pinned)) return undefined;
+    const matched = (options.keyId ? pinned.keys!.find(item => item.id === options.keyId) : undefined)
+      ?? pinned.keys!.find(item => Math.abs(item.at - time) <= 0.0001);
+    if (!matched) return undefined;
+    const next = setPinnedKeyPose(pinned, matched.id, { position, target, focalLength: focal, roll });
+    return { take: next, keyId: matched.id };
+  }
+  const existingKeys = [...(take.keys ?? [])].sort((a, b) => a.at - b.at);
+  const keys: PinnedKey[] = [];
+  let matchedId = "";
+  for (const existing of existingKeys) {
+    const isMatch = (!!options.keyId && existing.id === options.keyId) || (!matchedId && Math.abs(existing.at - time) <= 0.0001);
+    if (isMatch) {
+      matchedId = existing.id;
+      keys.push({ id: existing.id, at: options.keyId && existing.id === options.keyId ? existing.at : time, focal, pan: 0, tilt: 0, roll, position, target });
+      continue;
+    }
+    const sampled = sample(existing.at);
+    const sp = clampVector(sampled.position), st = clampVector(sampled.target);
+    if (separation(sp, st) <= 0.000001) continue;
+    const lensRoll = (take.frame.roll ?? 0) + (take.keys?.length ? getShotKeyValues(take, existing.at).roll : 0);
+    keys.push({ id: existing.id, at: existing.at, focal: clampFocal(sampled.focalLength), pan: 0, tilt: 0, roll: clampRoll(absoluteRoll(sampled, lensRoll)), position: sp, target: st });
+  }
+  if (!matchedId) {
+    if (keys.length >= 64) return undefined;
+    matchedId = options.id ?? createId();
+    keys.push({ id: matchedId, at: time, focal, pan: 0, tilt: 0, roll, position, target });
+  }
+  const { path: _path, aimEnd: _aimEnd, track: _track, keys: _keys, ...rest } = take as CameraTake;
+  return { take: normalizePinnedTake({ ...rest, keys } as T), keyId: matchedId };
+}
 /** 固定机位：删掉一个关键点（包括第一个，删后从新的第一个关键点的画面开始）。只剩一个关键点时不能删（固定机位至少要有一个画面），这时原样返回。 */
 export function removePinnedKey<T extends CameraTake>(take: T, keyId: string): T {
   if (!isPinnedShot(take)) return take;
