@@ -25,7 +25,7 @@ import { advanceSceneTime, getSceneTime } from "./worldTime";
 import { createWorldCelestials } from "./worldCelestials";
 import { createWorldLife } from "./worldLife";
 import { createSceneCameras, type EditedCameraPath } from "./sceneCameras";
-import { getShotRoutePoints, isPinnedShot, setPinnedKeyPose, applyHandheld, curveSteps, getCameraTrackingAt, filmAspect, filmFormats, getFilmSize, setFilmFormat, getCameraFov, getCameraShotAt, getCamerasDuration, getPathCurve, getProgramCamera, minFilmSeconds, sampleSceneCamera, smoothStroke, toPathAnchors, trackingDefaults } from "./cameraDocument";
+import { getShotRoutePoints, isPinnedShot, setPinnedKeyPose, applyHandheld, curveSteps, getCameraTrackingAt, filmAspect, filmFormats, getFilmSize, setFilmFormat, getCameraFov, getCameraShot, getCameraShotAt, getCamerasDuration, getPathCurve, getProgramCamera, minFilmSeconds, sampleSceneCamera, smoothStroke, toPathAnchors, trackingDefaults } from "./cameraDocument";
 import type { CameraFraming, CameraPose, CameraShot, CameraTracking, PathPoint, SceneCamera } from "./cameraDocument";
 import { encodeCanvas } from "./exportBundle";
 import { createPerformanceOverlay, matchWalkSegments, type PerformanceLabel, type RouteWalk } from "./performanceOverlay";
@@ -82,6 +82,7 @@ type ViewportOptions = {
   onCameraAnchorSelect?: (anchor: { id: string; shotId: string; index: number } | null) => void;
   onCameraAnchorScreen?: (screen: { x: number; y: number } | null) => void;
   onFilmPreviewChange?: (active: boolean) => void;
+  onCameraViewChange?: (active: boolean) => void;
   onWorldHourChange?: (hour: number) => void;
   onWorldTimeChange?: (time: SceneTime) => void;
   onLifeStatus?: (status: LifeStatus) => void;
@@ -312,6 +313,9 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
   let cameraEditingId: string | null = null;
   let camerasVisible = false;
   let filmPreview = false;
+  let cameraView = false;
+  let shotInsetActive = false;
+  let cameraViewInset = { top: 64, bottom: 16, side: 16 };
   let cameraSignature = "";
   let filmWasRunning = false;
   // 只有机位、没有演绎时，成片第0秒对应的世界时刻。
@@ -426,7 +430,7 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
   /** 上一次只因环境动画而画的时刻（毫秒），用来给环境动画限帧。 */
   let ambientFrameTime = 0;
   const navigationKeys = new Set<string>();
-  const navigationCodes = new Set(["KeyW", "KeyA", "KeyS", "KeyD", "ShiftLeft", "ShiftRight", "Space"]);
+  const navigationCodes = new Set(["KeyW", "KeyA", "KeyS", "KeyD", "KeyE", "KeyQ"]);
   const navigationForward = new Vector3();
   const navigationRight = new Vector3();
   const navigationDelta = new Vector3();
@@ -897,6 +901,14 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
   function getEffectivePose(value: SceneCamera, clock: FilmClock): CameraFraming {
     const override = cameraOverrides.get(value.id);
     if (override) return override;
+    // C2D: 相机视角下停在选中镜头段的首尾边界（含浮点微小偏差或正好停在结尾）时，仍按这段镜头边界取样，避免跳回机位默认画面。
+    if (cameraView && value.id === cameraEditingId && !getCameraShotAt(value, clock.time) && cameraShotSelected?.id === value.id) {
+      const selected = getCameraShot(value, cameraShotSelected.shotId);
+      if (selected && clock.time >= selected.start - 0.05 && clock.time <= selected.end + 0.05) {
+        const clamped = Math.min(selected.end - 0.0001, Math.max(selected.start, clock.time));
+        return getFilmPose(value, { ...clock, time: clamped });
+      }
+    }
     return getFilmPose(value, clock);
   }
   // 成片画面：不受编辑中的指定画面影响，总监看按它取样。
@@ -1380,24 +1392,30 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
   }
 
   function getShotRect(width: number, height: number) {
-    const filmWidth = Math.min(width, height * filmAspect), filmHeight = filmWidth / filmAspect;
-    const rectWidth = Math.max(0.001, MathUtils.lerp(width, filmWidth, shotLetterbox)), rectHeight = Math.max(0.001, MathUtils.lerp(height, filmHeight, shotLetterbox));
-    return { x: (width - rectWidth) / 2, y: (height - rectHeight) / 2, width: rectWidth, height: rectHeight };
+    const useInset = cameraView || (!filmPreview && shotInsetActive);
+    const availW = useInset ? Math.max(64, width - cameraViewInset.side * 2) : width;
+    const availH = useInset ? Math.max(64, height - cameraViewInset.top - cameraViewInset.bottom) : height;
+    const filmWidth = Math.min(availW, availH * filmAspect), filmHeight = filmWidth / filmAspect;
+    const targetX = (width - filmWidth) / 2;
+    const targetY = useInset ? cameraViewInset.bottom + (availH - filmHeight) / 2 : (height - filmHeight) / 2;
+    const rectWidth = Math.max(0.001, MathUtils.lerp(width, filmWidth, shotLetterbox));
+    const rectHeight = Math.max(0.001, MathUtils.lerp(height, filmHeight, shotLetterbox));
+    return { x: MathUtils.lerp(0, targetX, shotLetterbox), y: MathUtils.lerp(0, targetY, shotLetterbox), width: rectWidth, height: rectHeight };
   }
 
   function renderView() {
     const view = getRenderCamera();
     if (view !== shotCamera || shotLetterbox <= 0) { renderScene(view); return; }
-    // 全屏预演：先把整幅画布涂黑，再只在居中的16:9画框里绘制成片；过渡结束后带上景深。
+    // 全屏预演 / 相机视角：先把整幅画布铺暗底，再只在精确画幅框里绘制成片；确保完整取景内容不被遮挡。
     const size = renderer.getSize(shotSize);
     const rect = getShotRect(size.x, size.y);
     renderer.getClearColor(shotClearColor);
     const clearAlpha = renderer.getClearAlpha();
-    renderer.setClearColor("#000000", 1);
+    renderer.setClearColor(cameraView && !filmPreview ? "#0c0e13" : "#000000", 1);
     renderer.clear();
     renderer.setClearColor(shotClearColor, clearAlpha);
-    // 成片此刻没有镜头段：全屏预演保持黑场。
-    try { if (!filmPreview || shotPose) drawFilm(view, filmPreview && !shotTransition ? shotPose : undefined, rect.x, rect.y, rect.width, rect.height); }
+    // 成片此刻没有镜头段：保持黑场。
+    try { if (!(filmPreview || cameraView) || shotPose) drawFilm(view, (filmPreview || cameraView) && !shotTransition ? shotPose : undefined, rect.x, rect.y, rect.width, rect.height); }
     finally {
       renderer.setScissorTest(false);
       renderer.setViewport(0, 0, size.x, size.y);
@@ -1513,7 +1531,7 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
   }
 
   function handleNavigationKey(event: KeyboardEvent) {
-    if (event.isComposing || event.ctrlKey || event.metaKey || event.altKey || isEditingText(event.target) || event.code === "Space" && isActivationControl(event.target)) { stopNavigation(); return false; }
+    if (event.isComposing || event.ctrlKey || event.metaKey || event.altKey || isEditingText(event.target)) { stopNavigation(); return false; }
     if (!canNavigateCamera() || !navigationCodes.has(event.code)) return false;
     event.preventDefault();
     cancelViewTransition();
@@ -1695,7 +1713,7 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
     if (event.code === "Escape" && cameraDrag) { event.preventDefault(); event.stopImmediatePropagation(); cancelCameraDrag(); return; }
     if (event.code === "Escape" && routeStroke) { event.preventDefault(); event.stopImmediatePropagation(); cancelRouteStroke(); return; }
     if (event.code === "Escape" && pathEdit) { event.preventDefault(); event.stopImmediatePropagation(); cancelPathEdit(); return; }
-    if (event.isComposing || event.ctrlKey || event.metaKey || event.altKey || isEditingText(event.target) || event.code === "Space" && isActivationControl(event.target)) stopNavigation();
+    if (event.isComposing || event.ctrlKey || event.metaKey || event.altKey || isEditingText(event.target)) stopNavigation();
   }
   function clearNavigationOnHidden() {
     if (ownerDocument.hidden) { if (!terrainCaptureWaiters.size) cancelTerrainWarmup(); handleWindowBlur(); }
@@ -1727,7 +1745,7 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
     navigationRight.crossVectors(navigationForward, worldUp);
     navigationDelta.copy(navigationForward).multiplyScalar(Number(navigationKeys.has("KeyW")) - Number(navigationKeys.has("KeyS")));
     navigationDelta.addScaledVector(navigationRight, Number(navigationKeys.has("KeyD")) - Number(navigationKeys.has("KeyA")));
-    navigationDelta.y = Number(navigationKeys.has("Space")) - Number(navigationKeys.has("ShiftLeft") || navigationKeys.has("ShiftRight"));
+    navigationDelta.y = Number(navigationKeys.has("KeyE")) - Number(navigationKeys.has("KeyQ"));
     if (!navigationDelta.lengthSq() || !seconds) return false;
     navigationDelta.normalize().multiplyScalar(navigationSpeed * seconds);
     for (const axis of ["x", "y", "z"] as const) {
@@ -1742,10 +1760,13 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
   }
 
   function readView(): EditorView {
+    const clampCoord = (n: number) => Number.isFinite(n) ? Math.min(10000, Math.max(-10000, n)) : 0;
+    const clampVec = (v: Vector3Value): Vector3Value => ({ x: clampCoord(v.x), y: clampCoord(v.y), z: clampCoord(v.z) });
+    const fov = Number.isFinite(camera.fov) ? Math.min(120, Math.max(10, camera.fov)) : 50;
     return {
-      position: toValue(camera.position),
-      target: toValue(controls.target),
-      fov: camera.fov,
+      position: clampVec(toValue(camera.position)),
+      target: clampVec(toValue(controls.target)),
+      fov,
     };
   }
 
@@ -1801,7 +1822,7 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
     return true;
   }
 
-  function isShotView() { return filmPreview || !!shotTransition; }
+  function isShotView() { return filmPreview || cameraView || !!shotTransition; }
   function getRenderCamera() { return isShotView() ? shotCamera : camera; }
 
   function setCamerasVisible(visible: boolean) {
@@ -1892,7 +1913,7 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
     return ground ? { point: ground } : undefined;
   }
   function isFilmRunning(time: SceneTime) {
-    if (!document.cameras?.length || !viewfinder && !monitor && !filmPreview && !camerasVisible) return false;
+    if (!document.cameras?.length || !viewfinder && !monitor && !filmPreview && !cameraView && !camerasVisible) return false;
     if (worldTimePreview || performanceSeek || time.paused || !(time.speed > 0)) return false;
     const range = getFilmRange();
     const seconds = worldTimeSeconds(time);
@@ -1906,20 +1927,50 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
     const transition = { position: from.position.clone(), quaternion: from.quaternion.clone(), fov: from.fov, letterbox: isShotView() ? shotLetterbox : 0, start: performance.now() };
     cancelCameraDrag(); cancelBoxSelection(); cancelObjectDrag(); cancelTerrainStroke(); cancelPerformanceDrag();
     sceneBrush?.cancel(); endAssetPlacement(); stopNavigation(); cancelFirstPersonLook(); cancelViewTransition();
+    const wasCameraView = cameraView;
     filmPreview = next;
+    if (next) { cameraView = false; shotInsetActive = false; }
     shotTransition = reducedMotion?.matches ? undefined : transition;
-    if (!isShotView()) { shotLetterbox = 0; applyView(readView()); camera.updateMatrixWorld(true); }
+    if (!isShotView()) { shotLetterbox = 0; shotInsetActive = false; applyView(readView()); camera.updateMatrixWorld(true); }
     // 预演只更换绘制相机，不写编辑相机、OrbitControls或世界演绎时钟。
     updateShotView(performance.now());
     performanceOverlay.setEditing(performanceEditing && !isShotView(), performanceSelectedId, performanceSelectedPoint);
     syncCameraControls(); attachTransform(); updateCursor(); publishObjectAnchor(null);
+    if (wasCameraView && next) options.onCameraViewChange?.(false);
     options.onFilmPreviewChange?.(next);
     invalidate();
   }
+  function setCameraViewInset(inset: { top: number; bottom: number; side: number }) {
+    if (cameraViewInset.top === inset.top && cameraViewInset.bottom === inset.bottom && cameraViewInset.side === inset.side) return;
+    cameraViewInset = { top: Math.max(0, inset.top), bottom: Math.max(0, inset.bottom), side: Math.max(0, inset.side) };
+    if (cameraView || shotInsetActive) invalidate();
+  }
+  function setCameraView(active: boolean, inset?: { top: number; bottom: number; side: number }) {
+    if (inset) cameraViewInset = { top: Math.max(0, inset.top), bottom: Math.max(0, inset.bottom), side: Math.max(0, inset.side) };
+    const next = active && !!document.cameras?.length;
+    if (next === cameraView) return;
+    updateShotView(performance.now());
+    const from = getRenderCamera();
+    const transition = { position: from.position.clone(), quaternion: from.quaternion.clone(), fov: from.fov, letterbox: isShotView() ? shotLetterbox : 0, start: performance.now() };
+    cancelCameraDrag(); cancelBoxSelection(); cancelObjectDrag(); cancelTerrainStroke(); cancelPerformanceDrag();
+    sceneBrush?.cancel(); endAssetPlacement(); stopNavigation(); cancelFirstPersonLook(); cancelViewTransition();
+    const wasFilmPreview = filmPreview;
+    cameraView = next;
+    if (next) { filmPreview = false; shotInsetActive = true; }
+    shotTransition = reducedMotion?.matches ? undefined : transition;
+    if (!isShotView()) { shotLetterbox = 0; shotInsetActive = false; applyView(readView()); camera.updateMatrixWorld(true); }
+    updateShotView(performance.now());
+    performanceOverlay.setEditing(performanceEditing && !isShotView(), performanceSelectedId, performanceSelectedPoint);
+    syncCameraControls(); attachTransform(); updateCursor(); publishObjectAnchor(null);
+    if (wasFilmPreview && next) options.onFilmPreviewChange?.(false);
+    options.onCameraViewChange?.(next);
+    invalidate();
+  }
   function updateShotView(time: number, clock?: FilmClock) {
-    if (!isShotView()) { shotLetterbox = 0; return false; }
+    if (!isShotView()) { shotLetterbox = 0; shotInsetActive = false; return false; }
+    const active = filmPreview || cameraView;
     const film = clock ?? getFilmClock();
-    const monitored = filmPreview ? getMonitoredCamera(film.time) : undefined;
+    const monitored = active ? getMonitoredCamera(film.time) : undefined;
     const pose = monitored && (monitored.id === cameraEditingId ? getEffectivePose(monitored, film) : getFilmPose(monitored, film));
     shotPose = pose;
     shotTargetCamera.near = camera.near; shotTargetCamera.far = camera.far;
@@ -1930,7 +1981,7 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
     const transition = shotTransition;
     const progress = transition && !reducedMotion?.matches ? MathUtils.clamp((time - transition.start) / 520, 0, 1) : 1;
     const amount = 1 - (1 - progress) ** 3;
-    const letterbox = filmPreview ? 1 : 0;
+    const letterbox = active ? 1 : 0;
     shotCamera.position.copy(transition?.position ?? shotTargetCamera.position).lerp(shotTargetCamera.position, amount);
     shotCamera.quaternion.copy(transition?.quaternion ?? shotTargetCamera.quaternion).slerp(shotTargetCamera.quaternion, amount);
     shotCamera.fov = MathUtils.lerp(transition?.fov ?? shotTargetCamera.fov, shotTargetCamera.fov, amount);
@@ -1943,11 +1994,11 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
     if (transition && progress === 1) {
       shotTransition = undefined;
       // 归还编辑相机时同步controls派生的朝向、投影和世界矩阵，不能只恢复绘制引用。
-      if (!filmPreview) { shotLetterbox = 0; applyView(readView()); camera.updateMatrixWorld(true); }
+      if (!active) { shotLetterbox = 0; shotInsetActive = false; applyView(readView()); camera.updateMatrixWorld(true); }
       performanceOverlay.setEditing(performanceEditing && !isShotView(), performanceSelectedId, performanceSelectedPoint);
       syncCameraControls(); attachTransform(); updateCursor();
     }
-    return true;
+    return !!shotTransition;
   }
   /**
    * 开始划机位轨迹。机位离地不高时贴着地面画、保持原离地高度；太空或高空里改在机位所在高度的水平面上画，
@@ -3425,7 +3476,7 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
     sceneCameras.sync(value.cameras ?? []);
     cameraSignature = nextCameraSignature;
     if (editedBefore && !value.cameras?.some(item => item.id === cameraEditingId)) { setCameraEditing(null); options.onCameraSelect?.(null); }
-    if (!value.cameras?.length) { cameraOrigin = undefined; if (filmPreview) setFilmPreview(false); }
+    if (!value.cameras?.length) { cameraOrigin = undefined; if (filmPreview) setFilmPreview(false); if (cameraView) setCameraView(false); }
     if (camerasChanged) { publishLifeStatus(); invalidate(); }
     syncDisplay();
     if (contentUnchanged) {
@@ -4972,7 +5023,7 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
     if (disposed) return;
     cancelCameraDrag();
     cancelBoxSelection();
-    filmPreview = false; shotTransition = undefined; shotLetterbox = 0;
+    filmPreview = false; cameraView = false; shotInsetActive = false; shotTransition = undefined; shotLetterbox = 0;
     viewfinder = undefined; cameraOverrides.clear(); cameraEditingId = null;
     disposed = true;
     settleTerrainCaptures(new Error("场景编辑器已关闭，观察已取消"));
@@ -5055,7 +5106,7 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
     sync, setTool, setHelpersVisible, setObjectDragEnabled, setObjectDragMode, setObjectEditing, setTerrainBrush, cancelTerrainStroke, finishTerrainStroke, cancelObjectDrag, cancelFirstPersonLook, cancelBoxSelection, getObjectPlacements, getObjectHeight, getObjectHeightPerPixel, constrainTransform, setSceneAnchor, setNavigationEnabled, handleNavigationKey, select, selectObjects, selectTerrainTree, focus, focusObjects, focusTerrainTree, getBounds, whenReady, capture, captureCanvas, beginCaptureBatch, endCaptureBatch, getTerrainRenderQuality, dispose,
     getView: readView,
     getEditorView: readView,
-    setCamerasVisible, setCameraEditing, setCameraPose, getCameraPose, getProgramCameraId, setViewfinder, setMonitor, setFilmPreview, getFilmRange, getWorldSeconds, setCameraShotSelection, setCameraPathDrawing, pickTrackPoint, setCameraAnchorSelection, groundHeightAt, pickSceneObject, sightBlocked, surfaceColorAt, getSubjectPosition: resolveSubject,
+    setCamerasVisible, setCameraEditing, setCameraPose, getCameraPose, getProgramCameraId, setViewfinder, setMonitor, setFilmPreview, setCameraView, setCameraViewInset, isFirstPersonLooking: () => !!firstPersonLook, getFilmRange, getWorldSeconds, setCameraShotSelection, setCameraPathDrawing, pickTrackPoint, setCameraAnchorSelection, groundHeightAt, pickSceneObject, sightBlocked, surfaceColorAt, getSubjectPosition: resolveSubject,
     getWorldHour,
     getWorldTime,
     seekPerformance, settleClock, restartPerformance, createStageProbe,

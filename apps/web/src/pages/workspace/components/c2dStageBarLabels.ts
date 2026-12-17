@@ -196,6 +196,27 @@ const TERMS = {
     zh: "布局板改了下面这些镜头的运镜。勾选的镜头会按布局板的运镜逐个重做白模（免费，不调用大模型）；只改运镜，不改预演时长。视频提示词和已拍的片子不会跟着改。",
     en: "The board changed the camera moves of these shots. Ticked shots get their blockout redone with the board's move, one by one (free, no model calls); only the move changes, not the previs timing. Video prompts and shot takes do not change.",
   },
+  writeBackAllBlockedL12: {
+    zh: "本次改动的镜头均为文字控镜（L1/L2），不支持写回 03 白模（调整机位不会影响这些镜头的视频生成）。",
+    en: "All changed shots are prompt-controlled (L1/L2) and cannot be written back to 03 blockout (camera changes do not affect their video generation).",
+  },
+  writeBackAllBlocked: {
+    zh: "下面改动的镜头当前都无法写回 03 预演，具体原因见下方说明。",
+    en: "None of the changed shots can be written back to 03 previs right now; see each reason below.",
+  },
+  writeBackEditableHint: {
+    zh: "本场支持调机位并写回 03 预演的镜头（L3/L4）：{shots}。在布局板中直接编辑这些镜头，或把新机位放到它们的时间段上，关闭即可写回。",
+    en: "Shots in this scene that support camera write-back (L3/L4): {shots}. Edit those shots directly on the board, or place your new camera over their time range, then close to write back.",
+  },
+  writeBackNoEditableInScene: {
+    zh: "本场全部镜头均为文字控镜（L1/L2），当前不参与 03 白模写回。",
+    en: "Every shot in this scene is prompt-controlled (L1/L2), so none participate in 03 blockout write-back.",
+  },
+  writeBackLevelRef: { zh: "{level} 仅参考", en: "{level} reference only" },
+  writeBackSkippedL12: { zh: "已自动跳过 {n} 个文字控镜（不参与 03 白模写回）：{shots}", en: "Skipped {n} prompt-controlled shots (not written to 03 blockout): {shots}" },
+  writeBackReopenBoard: { zh: "返回布局板继续调", en: "Back to layout board" },
+  writeBackGotIt: { zh: "知道了", en: "Got it" },
+  trumanMapSaved: { zh: "场景布局板已保存", en: "Layout board saved" },
   writeBackStale: {
     zh: "这版布局板之后预演又更新过，有的镜头不能直接写回（下面会说明）。",
     en: "previs was updated after this board version, so some shots cannot be written back (see below).",

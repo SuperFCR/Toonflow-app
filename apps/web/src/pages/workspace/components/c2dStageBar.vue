@@ -11,26 +11,34 @@
         <el-option
           v-for="item in visibleProjects"
           :key="item.projectId"
-          :label="`${item.title} [${item.sourceBadge}]`"
-          :value="item.projectId" />
+          :label="item.title"
+          :value="item.projectId">
+          <span class="projectOption">
+            <span class="projectOptionTitle">{{ item.title }}</span>
+            <span v-if="item.sourceBadge" class="projectOptionBadge">{{ item.sourceBadge }}</span>
+          </span>
+        </el-option>
       </el-select>
       <el-button size="small" type="primary" @click="createVisible = true">{{ stageBarLabel("newScript") }}</el-button>
     </div>
 
     <div class="stagesCluster">
-      <button
-        v-for="st in stages"
-        :key="st.id"
-        type="button"
-        class="stagePill"
-        :class="[st.status, { active: activeStageId === st.id }]"
-        :title="stageBarLabel('stageTip')"
-        @click="navigateStage(st.id)">
-        <span class="dot" />
-        <span>{{ stageName(st.id) }}</span>
-      </button>
+      <div class="stagePillsGroup">
+        <button
+          v-for="st in stages"
+          :key="st.id"
+          type="button"
+          class="stagePill"
+          :class="[st.status, { active: activeStageId === st.id }]"
+          :title="stageBarLabel('stageTip')"
+          @click="navigateStage(st.id)">
+          <span class="dot" />
+          <span>{{ stageName(st.id) }}</span>
+        </button>
+      </div>
 
       <template v-if="storyline">
+        <span class="barDivider" aria-hidden="true" />
         <div class="pendingGroup" role="group" :aria-label="stageBarLabel('pendingAria')">
           <!-- Each chip opens its list: every item can be located on the canvas; a 「等你决定」 item that only needs a
                look can be accepted as it is (free), and an accepted one undone. -->
@@ -79,27 +87,30 @@
       </template>
     </div>
 
-    <!-- Canvas view tools in one group: they only change what the canvas shows, never the project. -->
-    <div class="viewCluster">
-      <el-button-group>
-        <template v-if="storyline">
-          <el-button size="small" :disabled="busy" :title="stageBarLabel('collapseAllTip')" @click="queueViewOp({ op: 'collapseAll' })">{{ stageBarLabel("collapseAll") }}</el-button>
-          <el-button
-            size="small"
-            :disabled="busy || !storyline.expandAllAllowed"
-            :title="storyline.expandAllAllowed ? stageBarLabel('expandAllTip') : stageBarLabel('expandAllTooMany')"
-            @click="queueViewOp({ op: 'expandAll' })">{{ stageBarLabel("expandAll") }}</el-button>
-        </template>
-        <el-button size="small" :title="stageBarLabel('relayoutTip')" :loading="busy" @click="resetCanvasLayout">⟳ {{ stageBarLabel("relayout") }}</el-button>
-      </el-button-group>
-      <el-button
-        v-if="beats02b.length"
-        size="small"
-        :title="stageBarLabel('animaticTip')"
-        @click="openAnimatic()">▶ {{ stageBarLabel("animatic") }}</el-button>
-    </div>
+    <!-- Right zone: canvas view tools + divider + run status, spend and actions. -->
+    <div class="actionsZone">
+      <div class="viewCluster">
+        <el-button-group>
+          <template v-if="storyline">
+            <el-button size="small" :disabled="busy" :title="stageBarLabel('collapseAllTip')" @click="queueViewOp({ op: 'collapseAll' })">{{ stageBarLabel("collapseAll") }}</el-button>
+            <el-button
+              size="small"
+              :disabled="busy || !storyline.expandAllAllowed"
+              :title="storyline.expandAllAllowed ? stageBarLabel('expandAllTip') : stageBarLabel('expandAllTooMany')"
+              @click="queueViewOp({ op: 'expandAll' })">{{ stageBarLabel("expandAll") }}</el-button>
+          </template>
+          <el-button size="small" :title="stageBarLabel('relayoutTip')" :loading="busy" @click="resetCanvasLayout">⟳ {{ stageBarLabel("relayout") }}</el-button>
+        </el-button-group>
+        <el-button
+          v-if="beats02b.length"
+          size="small"
+          :title="stageBarLabel('animaticTip')"
+          @click="openAnimatic()">▶ {{ stageBarLabel("animatic") }}</el-button>
+      </div>
 
-    <div class="rightCluster">
+      <span class="barDivider" aria-hidden="true" />
+
+      <div class="rightCluster">
       <template v-if="readOnly">
         <!-- A narrow hover card, not a screen-wide tooltip: what runs and for how long, the rule, an old failure in
              grey; the run's command only behind a copy button (never shown inline). -->
@@ -157,8 +168,8 @@
         ⏳ {{ runningJobTitle }} ({{ runningJobPct }}%)
       </el-tag>
 
-      <el-tooltip :content="spendTip" placement="bottom" :showArrow="false">
-        <span class="ledgerBadge">{{ spendLabel }}</span>
+      <el-tooltip :content="spendFullTip" placement="bottom" :showArrow="false">
+        <span class="ledgerBadge">{{ spendShortLabel }}</span>
       </el-tooltip>
 
       <el-button
@@ -175,6 +186,7 @@
         :type="agentVisible ? 'primary' : 'default'"
         plain
         @click="agentVisible = !agentVisible">{{ stageBarLabel("assistant") }}</el-button>
+      </div>
     </div>
   </header>
 
@@ -230,6 +242,7 @@
     :shotName="(id: string) => shotLabel(id, beats02b)"
     :callName="(id: string) => callLabel(id, callOrder)"
     @openDesk="routeDesk"
+    @reopenBoard="reopenFromWriteBack"
     @applied="onWriteBackApplied" />
 
   <el-dialog v-model="animaticVisible" :title="stageBarLabel('animaticTitle')" width="740px" appendToBody @closed="stopAnimaticTimer">
@@ -660,11 +673,23 @@ async function copyRunCommand() {
   if (copied) ElMessage.success(stageBarLabel("copied"));
   else ElMessage.warning(stageBarLabel("copyFailed"));
 }
-const spendLabel = computed(() => formatSpent(spend.value ?? { knownUsd: ledger.cashUsd, unknownCount: ledger.unknownCount, subscriptionCount: ledger.subscriptionCount }));
+const spendData = computed(() => spend.value ?? {
+  knownUsd: ledger.cashUsd,
+  unknownCount: ledger.unknownCount,
+  subscriptionCount: ledger.subscriptionCount,
+});
+const spendLabel = computed(() => formatSpent(spendData.value));
+const spendShortLabel = computed(() => {
+  const { knownUsd, unknownCount } = spendData.value;
+  if (knownUsd > 0 && unknownCount > 0) return `$${knownUsd.toFixed(2)} · +${unknownCount} 未知`;
+  if (knownUsd > 0) return `$${knownUsd.toFixed(2)}`;
+  return spendLabel.value;
+});
 const spendTip = computed(() => stageBarLabel("spendTip", {
-  cash: (spend.value?.knownUsd ?? ledger.cashUsd).toFixed(2),
-  subs: spend.value?.subscriptionCount ?? ledger.subscriptionCount,
+  cash: spendData.value.knownUsd.toFixed(2),
+  subs: spendData.value.subscriptionCount,
 }));
+const spendFullTip = computed(() => `${spendLabel.value}（${spendTip.value}）`);
 
 const runDialogVisible = ref(false);
 const runDialogMounted = ref(false);
@@ -1363,7 +1388,7 @@ const trumanMapScene = defineAsyncComponent(() => import("@/pages/home/pages/tru
   throw err;
 }));
 const trumanMap = shallowRef<{ projectId: string; dir: string; locationId: string; sceneId?: string; focus?: TrumanMapFocus } | null>(null);
-const writeBack = shallowRef<{ projectId: string; pull: TrumanMapPull; sceneName: string } | null>(null);
+const writeBack = shallowRef<{ projectId: string; locationId: string; sceneId?: string; pull: TrumanMapPull; sceneName: string } | null>(null);
 const writeBackVisible = ref(false);
 let trumanMapOpening = false;
 let liftAiFence: (() => void) | null = null;
@@ -1483,13 +1508,23 @@ function closeTrumanMap() {
   void offerWriteBack(host);
 }
 
-/** The write-back sheet when the board changed 03 shots; nothing is shown when it changed none. */
+/** The write-back sheet when the board changed 03 shots; otherwise confirm the board was saved. */
 async function offerWriteBack(host: { projectId: string; locationId: string; sceneId?: string }) {
   const checking = ElMessage({ message: stageBarLabel("writeBackChecking"), duration: 0 });
   try {
     const pull = await getTrumanMapPull(host.projectId, host.locationId);
-    if (host.projectId !== activeProjectId.value || !pull.rows.some(row => row.changed)) return;
-    writeBack.value = { projectId: host.projectId, pull, sceneName: sceneLabel(host.sceneId) || host.locationId };
+    if (host.projectId !== activeProjectId.value) return;
+    if (!pull.rows.some(row => row.changed)) {
+      ElMessage.success(stageBarLabel("trumanMapSaved"));
+      return;
+    }
+    writeBack.value = {
+      projectId: host.projectId,
+      locationId: host.locationId,
+      sceneId: host.sceneId,
+      pull,
+      sceneName: sceneLabel(host.sceneId) || host.locationId,
+    };
     writeBackVisible.value = true;
   } catch (err) {
     ElMessage.error(errorMessage(stageBarLabel("writeBackPullFailed"), err));
@@ -1498,9 +1533,18 @@ async function offerWriteBack(host: { projectId: string; locationId: string; sce
   }
 }
 
+function reopenFromWriteBack() {
+  const current = writeBack.value;
+  if (!current || current.projectId !== activeProjectId.value) return;
+  void openTrumanMap({ projectId: current.projectId, locationId: current.locationId, sceneId: current.sceneId });
+}
+
 function onWriteBackApplied() {
   const pid = writeBack.value?.projectId;
-  if (pid) window.dispatchEvent(new CustomEvent(TRUMANMAP_CHANGED_EVENT, { detail: { projectId: pid } }));
+  if (pid) {
+    window.dispatchEvent(new CustomEvent(TRUMANMAP_CHANGED_EVENT, { detail: { projectId: pid } }));
+    void refreshCurrentGraph(pid, true);
+  }
 }
 
 // 「在 3D 运镜台（高级）里细看」: the sheet saved the draft; reveal and focus the shot's card, which opens its desk.
@@ -1774,13 +1818,14 @@ onUnmounted(dropAiFence);
   background: color-mix(in srgb, var(--el-bg-color-overlay) 92%, transparent);
   backdrop-filter: blur(10px);
   border: 1px solid var(--el-border-color-light);
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
   pointer-events: auto;
 
-  // Groups left to right: work, stages + pending, canvas view tools; then run state, spend, 开始制作 and 助手 right
-  // after them. Spacing comes from `gap` only (no Element Plus sibling margins).
+  // Three balanced zones: project picker (left), stage pills + pending (center), view tools + actions (right).
   .leftCluster,
   .stagesCluster,
+  .stagePillsGroup,
+  .actionsZone,
   .viewCluster,
   .rightCluster {
     display: flex;
@@ -1794,23 +1839,50 @@ onUnmounted(dropAiFence);
     }
   }
 
+  .stagePillsGroup {
+    gap: 5px;
+  }
+
+  .actionsZone {
+    gap: 8px;
+  }
+
+  .barDivider {
+    width: 1px;
+    height: 16px;
+    background: var(--el-border-color);
+    opacity: 0.7;
+    flex-shrink: 0;
+    margin: 0 2px;
+  }
+
   .projectSelect {
-    width: 196px;
+    width: 186px;
   }
 
   .pendingGroup {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
+    gap: 5px;
 
     .pendingChip {
-      padding: 2px 7px;
+      display: inline-flex;
+      align-items: center;
+      height: 24px;
+      padding: 0 8px;
       border-radius: 999px;
       border: 1px solid currentColor;
       background: var(--el-fill-color-blank);
       font-size: 11px;
+      line-height: 1;
+      font-variant-numeric: tabular-nums;
       white-space: nowrap;
       cursor: pointer;
+      transition: background-color 120ms ease;
+
+      &:hover {
+        background: color-mix(in srgb, currentColor 12%, var(--el-fill-color-blank));
+      }
 
       &.blocked {
         color: #e5484d;
@@ -1842,7 +1914,7 @@ onUnmounted(dropAiFence);
   }
 
   .runLockTag {
-    max-width: 260px;
+    max-width: 240px;
     overflow: hidden;
     text-overflow: ellipsis;
   }
@@ -1850,18 +1922,27 @@ onUnmounted(dropAiFence);
   .stagePill {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
-    padding: 2px 7px;
+    gap: 5px;
+    height: 24px;
+    padding: 0 8px;
     border-radius: 999px;
     border: 1px solid var(--el-border-color);
     background: var(--el-fill-color-blank);
     color: var(--el-text-color-regular);
     font-size: 11px;
+    line-height: 1;
     white-space: nowrap;
     cursor: pointer;
+    transition: border-color 120ms ease, background-color 120ms ease, color 120ms ease;
+
+    &:hover {
+      border-color: var(--el-border-color-hover);
+      color: var(--el-text-color-primary);
+    }
 
     &.active {
       border-color: var(--el-color-primary);
+      background: color-mix(in srgb, var(--el-color-primary) 12%, var(--el-fill-color-blank));
       color: var(--el-color-primary);
       font-weight: 600;
     }
@@ -1908,12 +1989,42 @@ onUnmounted(dropAiFence);
   }
 
   .ledgerBadge {
+    display: inline-flex;
+    align-items: center;
+    height: 24px;
     font-size: 11px;
-    padding: 2px 7px;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    padding: 0 8px;
     border-radius: 6px;
+    border: 1px solid var(--el-border-color-lighter);
     background: var(--el-fill-color-light);
     color: var(--el-text-color-regular);
     white-space: nowrap;
+  }
+}
+
+.projectOption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+
+  .projectOptionTitle {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .projectOptionBadge {
+    flex-shrink: 0;
+    padding: 0 5px;
+    border-radius: 4px;
+    background: var(--el-fill-color);
+    color: var(--el-text-color-secondary);
+    font-size: 11px;
+    line-height: 18px;
   }
 }
 

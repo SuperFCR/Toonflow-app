@@ -46,6 +46,19 @@ export function getAppOrigin(req: Request) {
   return url.origin;
 }
 
+/** Same-origin check for browser media playback/download: native `<video>` Download and Save As omit Origin/Referer. */
+export function assertOptionalAppOrigin(req: Request) {
+  if (!allowedHost(req)) throw Object.assign(new Error("只允许 Code2Verse Studio 页面访问媒体资源"), { status: 403 });
+  if (req.get("sec-fetch-site") === "cross-site") throw Object.assign(new Error("禁止跨站访问媒体资源"), { status: 403 });
+  const source = req.get("origin") ?? req.get("referer");
+  if (!source) return null;
+  let url: URL;
+  try { url = new URL(source); }
+  catch { throw Object.assign(new Error("页面来源无效"), { status: 403 }); }
+  if (!["http:", "https:"].includes(url.protocol) || url.host !== req.get("host")) throw Object.assign(new Error("页面来源与服务地址不一致"), { status: 403 });
+  return url.origin;
+}
+
 export function authorizeMcp(req: Request) {
   const { enabled, token } = getMcpSettings();
   if (!enabled || token.length < 32 || !allowedHost(req)) return false;

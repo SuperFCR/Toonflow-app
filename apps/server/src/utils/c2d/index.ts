@@ -1,8 +1,18 @@
 import { request as httpRequest } from "node:http";
 import { execFile } from "node:child_process";
+import { basename } from "node:path";
 import { promisify } from "node:util";
 import type { Request, Response } from "express";
 import { error, success } from "@/lib/responseFormat";
+
+export function buildMediaContentDisposition(rawPath?: string, forceAttachment = false): string {
+  const leaf = basename((rawPath || "").replace(/\\/g, "/")).replace(/[\r\n\0"]/g, "").trim();
+  const safeName = leaf && leaf !== "." && leaf !== ".." ? leaf : "media";
+  const asciiFallback = safeName.replace(/[^\x20-\x7e]/g, "_").replace(/[\\;]/g, "_") || "media";
+  const encoded = encodeURIComponent(safeName).replace(/['()*]/g, c => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
+  const kind = forceAttachment ? "attachment" : "inline";
+  return `${kind}; filename="${asciiFallback}"; filename*=UTF-8''${encoded}`;
+}
 
 function getSidecarOrigin() {
   return (process.env.C2D_SIDECAR_ORIGIN || "http://127.0.0.1:8795").replace(/\/+$/, "");
@@ -66,11 +76,12 @@ export async function viewerDetails(res: Response, view: "productionModels" | "s
   }
 }
 
-export function forwardMediaStream(req: Request, res: Response, query: { projectId?: string; path?: string; v?: string }) {
+export function forwardMediaStream(req: Request, res: Response, query: { projectId?: string; path?: string; v?: string; download?: string }) {
   const url = new URL(`${getSidecarOrigin()}/api/c2d/media`);
   if (query.projectId) url.searchParams.set("projectId", query.projectId);
   if (query.path) url.searchParams.set("path", query.path);
   if (query.v) url.searchParams.set("v", query.v);
+  const forceAttachment = query.download === "1" || query.download === "true";
 
   const headers: Record<string, string> = {};
   const range = req.get("range");
@@ -79,9 +90,12 @@ export function forwardMediaStream(req: Request, res: Response, query: { project
   const upstream = httpRequest(url, { method: "GET", headers }, (upRes) => {
     const status = upRes.statusCode ?? 502;
     res.status(status);
-    for (const name of ["content-type", "content-length", "content-range", "accept-ranges", "cache-control"]) {
+    for (const name of ["content-type", "content-length", "content-range", "accept-ranges", "cache-control", "content-disposition"]) {
       const val = upRes.headers[name];
       if (typeof val === "string") res.setHeader(name, val);
+    }
+    if (status >= 200 && status < 300 && (forceAttachment || !upRes.headers["content-disposition"])) {
+      res.setHeader("content-disposition", buildMediaContentDisposition(query.path, forceAttachment));
     }
     upRes.pipe(res);
   });

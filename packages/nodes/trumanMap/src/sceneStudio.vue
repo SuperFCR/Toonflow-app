@@ -1,11 +1,11 @@
 <template>
-  <div ref="studioRoot" class="sceneStudio" :class="{ splitLayout: timelineVisible, filmPreview, inspectorBeside: !!editorPanel && editorPanel !== 'life' }" :style="{ '--performanceBottom': timelineVisible ? (timelineCollapsed ? '68px' : `${timelineHeight + 24}px`) : '0px', '--chatHeight': `${chatHeight}px` }" tabindex="-1" @keydown.stop="handleKeyDown">
+  <div ref="studioRoot" class="sceneStudio" :class="{ splitLayout: timelineVisible, filmPreview, cameraView: cameraViewActive, inspectorBeside: !!editorPanel && editorPanel !== 'life' }" :style="{ '--performanceBottom': timelineVisible ? (timelineCollapsed ? '68px' : `${timelineHeight + 24}px`) : '0px', '--chatHeight': `${chatHeight}px` }" tabindex="-1" @keydown.stop="handleKeyDown">
     <main class="worldCanvas" :class="{ dragOver, trackPicking }" @dragover.prevent.stop @drop.prevent.stop @pointerdown.capture="cancelTrackPick">
-      <canvas ref="canvas" tabindex="0" aria-label="3D 场景，左键拖动框选，中键平移，按住右键环视，WASD 移动，Shift 下降，空格上升，滚轮放大缩小；触屏单指框选，双指拖动环视、捏合推拉" @contextmenu.prevent />
+      <canvas ref="canvas" tabindex="0" aria-label="3D 场景，左键拖动框选，中键平移，按住右键环视，WASD 移动，Q 下降，E 上升，滚轮放大缩小；触屏单指框选，双指拖动环视、捏合推拉" @contextmenu.prevent />
       <div v-if="filmPreview && filmAspectValue < 1" class="filmSafeFrame" aria-hidden="true"><i /></div>
     </main>
 
-    <div v-if="performanceLabels.length" class="performanceLabels" aria-label="演绎动线与关键事件">
+    <div v-if="performanceLabels.length && !filmPreview && !cameraViewActive" class="performanceLabels" aria-label="演绎动线与关键事件">
       <button v-for="label in performanceLabels" :key="label.key" type="button" :class="{ eventLabel: label.event, warningLabel: label.warning, selected: selectedTrackId === label.trackId }" :style="{ left: `${label.x}px`, top: `${label.y}px`, '--trackColor': label.color }" :disabled="locked" @click="selectPerformance(label.trackId, label.pointIndex)"><span class="trackDot" />{{ label.text }}</button>
     </div>
 
@@ -14,7 +14,12 @@
         <span>世界时间 {{ worldTimeLabel }}</span>
       </div>
       <div class="worldActions">
-        <span class="saveStatus" role="status">{{ busy || (aiController ? 'AI 正在创作' : statusMessage) }}</span>
+        <span v-if="busy || aiController" class="saveStatus" role="status">{{ busy || 'AI 正在创作' }}</span>
+        <button type="button" class="saveAction" :class="{ dirty: !!dirty && !saving, saved: !dirty && !saving }" :disabled="locked || !!performanceDraft" aria-label="保存场景" title="保存场景（Ctrl+S）" @click="requestSave">
+          <icon-device-floppy v-if="dirty || saving" :size="15" />
+          <icon-check v-else :size="15" />
+          <span>{{ saving ? '保存中…' : dirty ? '保存' : (statusMessage || '已保存') }}</span>
+        </button>
         <button type="button" :disabled="locked || (performanceDraft ? performanceDraft.points.length < 2 : !history.length)" aria-label="撤销" title="撤销 Ctrl+Z" @click="undo"><icon-arrow-back-up :size="18" /></button>
         <button type="button" class="redoAction" :disabled="locked || !!performanceDraft || !redoHistory.length" aria-label="重做" title="重做 Ctrl+Shift+Z" @click="redo"><icon-arrow-forward-up :size="18" /></button>
         <el-popover v-model:visible="exportMenuOpen" trigger="click" placement="bottom-end" :width="288" popperClass="exportMenuPopover" :disabled="locked || !studioCameras.length">
@@ -33,7 +38,8 @@
             </footer>
           </div>
         </el-popover>
-        <button type="button" class="closeStudio" aria-label="关闭场景" title="保存并关闭场景" @click="requestClose"><icon-x :size="19" /></button>
+        <button v-if="studioProject" type="button" class="closeStudio studioDone" :disabled="saving" aria-label="保存并返回 Studio" title="保存场景并返回 Studio（有运镜改动会自动弹出写回确认）" @click="requestClose"><span>{{ saving ? '保存中…' : '完成返回' }}</span><icon-x :size="15" /></button>
+        <button v-else type="button" class="closeStudio" :disabled="saving" aria-label="关闭场景" title="保存并关闭场景" @click="requestClose"><icon-x :size="19" /></button>
       </div>
     </header>
 
@@ -41,9 +47,37 @@
     <transition v-bind="panelTransition">
       <div v-if="filmPreview" class="filmPreviewBar floatingPanel" aria-label="全屏预演"><i class="cameraDot" :style="{ backgroundColor: monitorCamera ? cameraColor(monitorCamera.id) : undefined }" /><span>{{ monitorCamera && monitorCamera.id === programCamera?.id ? programLabel : monitorCamera?.name }}</span><button type="button" title="退出预演（Esc）" @click="setFilmPreview(false)"><icon-minimize :size="15" /><kbd>Esc</kbd></button></div>
     </transition>
+    <cameraViewOverlay
+      v-if="cameraViewActive && monitorCamera"
+      ref="cameraViewOverlayRef"
+      :name="monitorCamera.name"
+      :color="cameraColor(monitorCamera.id)"
+      :aspect="filmAspectValue"
+      :focalLength="viewfinderFocalLength"
+      :roll="monitorFraming?.roll ?? 0"
+      :topInset="cameraViewInset.top"
+      :bottomInset="cameraViewInset.bottom"
+      :sideInset="cameraViewInset.side"
+      :hasShot="!!cameraViewShotAtPlayhead"
+      :hasAnyShot="!!monitorCamera.shots?.length"
+      :keyActive="!!activeShotKeyAtPlayhead"
+      :keyTimeLabel="activeShotKeyAtPlayhead?.timeLabel ?? ''"
+      :dirtyDraft="!!cameraViewDraft && cameraViewDraft.id === monitorCamera.id"
+      :disabled="cameraLocked"
+      @gestureStart="beginCameraGesture"
+      @gesture="moveCameraGesture"
+      @gestureEnd="finishCameraGesture"
+      @gestureCancel="cancelCameraGesture"
+      @stampKey="stampCameraViewKey"
+      @revertDraft="revertCameraViewDraft"
+      @openKeyEditor="toggleCameraViewKeyEditor"
+      @jumpToShot="jumpCameraViewToShot"
+      @stepTime="stepCameraViewTime"
+      @exit="setCameraView(false)"
+    />
 
     <transition v-bind="panelTransition">
-      <div v-if="error || notice" class="studioNotice" role="alert"><span>{{ error || notice }}</span><button type="button" aria-label="关闭提示" @click="notice = ''"><icon-x :size="14" /></button></div>
+      <div v-if="error || notice" class="studioNotice" :class="{ isError: !!error }" role="alert"><span>{{ error || notice }}</span><button type="button" aria-label="关闭提示" @click="notice = ''; emit('clearError')"><icon-x :size="14" /></button></div>
     </transition>
     <transition v-bind="panelTransition">
       <div v-if="exportProgress" class="exportProgress">
@@ -65,7 +99,7 @@
     <transition v-bind="panelTransition">
       <cameraViewfinder v-if="viewfinderVisible && monitorCamera" class="cameraViewfinder" :aspect="filmAspectValue" :name="monitorCamera.name" :color="cameraColor(monitorCamera.id)" :focalLength="viewfinderFocalLength" :rangeLabel="monitorRangeLabel" :recording="timelineRunning" :disabled="cameraLocked"
         @cameraMove="applyCameraMove" @shotSize="applyShotSize" @cameraAngle="applyCameraAngle" :hasPath="!!editTake?.path" :roll="monitorFraming?.roll ?? 0" :tracking="activeTrack?.mode ?? ''" :trackName="trackName" :trackPicking="trackPicking" :drawingPath="cameraPathDrawing" :trackSmooth="activeTrack?.smooth ?? trackingDefaults.smooth" :trackDeadzone="activeTrack?.deadzone ?? trackingDefaults.deadzone" :trackLimit="activeTrack?.limit ?? trackingDefaults.limit" :trackStabilize="activeTrack?.stabilize ?? trackingDefaults.stabilize" @trackSettings="setTrackingSettings" :shake="editTake?.shake ?? 0" :shakeRate="editTake?.shakeRate ?? 1" :hasShot="!!editTake" :keyActive="!!selectedShotKey && selectedShotKey.cameraId === monitorCamera.id" :easeInOut="editTake?.easing !== 'linear'" :pinned="editPinned" @shotFeel="setShotFeel"
-        @canvas="setViewfinderCanvas" @gestureStart="beginCameraGesture" @gesture="moveCameraGesture" @gestureEnd="finishCameraGesture" @gestureCancel="cancelCameraGesture" @expand="setFilmPreview(true)"
+        @canvas="setViewfinderCanvas" @gestureStart="beginCameraGesture" @gesture="moveCameraGesture" @gestureEnd="finishCameraGesture" @gestureCancel="cancelCameraGesture" @expand="setFilmPreview(true)" @cameraView="setCameraView(true)"
         @track="toggleCameraTracking" @trackMode="setTrackingMode" @drawPath="toggleCameraPathDrawing" @addKey="addShotKeyAtPlayhead" @clearPath="clearCameraPath" />
     </transition>
     <transition v-bind="panelTransition">
@@ -77,7 +111,7 @@
     </transition>
     <transition v-bind="panelTransition">
       <cameraKeyEditor v-if="keyEditor" :key="keyEditor.key" :style="keyEditorStyle" :name="keyEditor.name" :color="keyEditor.color" :time="keyEditor.time" :values="keyEditor.values" :disabled="cameraLocked"
-        :pose="keyEditor.pose" @pin="pinKeyShot" @unpin="unpinKeyShot"
+        :pose="keyEditor.pose" :sampledPose="keyEditor.sampledPose" @pin="pinKeyShot" @unpin="unpinKeyShot"
         @update="updateShotKey" @remove="removeShotKey" @close="closeShotKey" />
     </transition>
     <transition v-bind="panelTransition">
@@ -270,7 +304,7 @@
     </transition>
 
     <transition v-bind="panelTransition">
-      <form v-show="!filmPreview" ref="chatBox" class="quickCreation" :class="{ draggingFiles }" @submit.prevent="submitPrompt()" @paste="pastePromptFiles" @dragenter="dragPromptFiles" @dragover="dragPromptFiles" @dragleave="leavePromptFiles" @drop="dropPromptFiles">
+      <form v-show="!filmPreview && !cameraViewActive" ref="chatBox" class="quickCreation" :class="{ draggingFiles }" @submit.prevent="submitPrompt()" @paste="pastePromptFiles" @dragenter="dragPromptFiles" @dragover="dragPromptFiles" @dragleave="leavePromptFiles" @drop="dropPromptFiles">
         <div v-if="draggingFiles" class="fileDropHint" role="status"><icon-paperclip :size="18" /><span>松开添加附件</span><small>图片或文本文档</small></div>
         <transition v-bind="panelTransition">
           <section v-if="chatOpen && (messages.length || aiController || historySessions.length)" class="assistantConversation" aria-label="Agent 对话">
@@ -322,7 +356,7 @@
     </transition>
 
     <transition v-bind="panelTransition">
-      <performanceTimeline v-if="timelineVisible" :folders="modelValue.timeline?.folders ?? []" :snapping="timelineSnapping" @update:folders="updateTimelineFolders" @update:snapping="setTimelineSnapping" :cameras="studioCameras" :selectedCameraId="selectedCameraId" :selectedShotId="selectedShotId" :clock="timelineClock" @addCamera="addCamera" @autoCoverage="(script, pace) => coverScript(script, pace)" @fixLineTiming="fixLineTiming" :canExportFrames="!!exportCanvas" :exportHint="exportHint" :upstreamScript="upstreamText ?? ''" @selectCamera="selectCamera" @createShot="createCameraShot" @changeShot="changeCameraShot" @removeShot="removeCameraShot" @removeCamera="removeCamera" @pickProgram="pickProgramCamera" @splitShot="splitCameraShotAt" @splitClip="splitPerformanceClipAt" @moveItems="moveTimelineItems" :selectedShotKey="selectedShotKey?.keyId ?? ''" @addShotKey="addShotKey" @selectShotKey="selectShotKey" @moveShotKey="moveShotKey" @removeShotKey="removeShotKey" @removeItems="removeTimelineItems" @renameCamera="renameCamera" @toggleCamera="toggleCameraEnabled" @duplicateItems="duplicateTimelineItems" :height="timelineHeight" @update:height="setTimelineHeight" v-model:collapsed="timelineCollapsed" class="timelinePanel floatingPanel" :tracks="timelineTracks" :objects="aiPreviewDocument?.objects ?? modelValue.objects" :groups="aiPreviewDocument?.objectGroups ?? modelValue.objectGroups" :worldSeconds="timelineWorldSeconds" :starts="timelineStarts" :range="lifeStatus.playbackRange" :selectedTrackId="selectedTrackId" :selectedPoint="selectedPerformancePoint" :selectedClipId="selectedPerformanceClipId" :disabled="locked || !!performanceDraft" :running="timelineRunning" :completed="timelineCompleted" @change="changeTimelineTrack" @selectClip="selectPerformanceClip" @removeClip="removePerformanceClip" @remove="removePerformanceTrack" @select="selectPerformance" @togglePlayback="toggleTimelinePlayback" @seek="seekTimeline" />
+      <performanceTimeline v-if="timelineVisible" :folders="modelValue.timeline?.folders ?? []" :snapping="timelineSnapping" :cameraView="cameraViewActive" @update:folders="updateTimelineFolders" @update:snapping="setTimelineSnapping" :cameras="studioCameras" :selectedCameraId="selectedCameraId" :selectedShotId="selectedShotId" :clock="timelineClock" @addCamera="addCamera" @toggleCameraView="toggleCameraView" @autoCoverage="(script, pace) => coverScript(script, pace)" @fixLineTiming="fixLineTiming" :canExportFrames="!!exportCanvas" :exportHint="exportHint" :upstreamScript="upstreamText ?? ''" @selectCamera="selectCamera" @createShot="createCameraShot" @changeShot="changeCameraShot" @removeShot="removeCameraShot" @removeCamera="removeCamera" @pickProgram="pickProgramCamera" @splitShot="splitCameraShotAt" @splitClip="splitPerformanceClipAt" @moveItems="moveTimelineItems" :selectedShotKey="selectedShotKey?.keyId ?? ''" @addShotKey="addShotKey" @selectShotKey="selectShotKey" @moveShotKey="moveShotKey" @removeShotKey="removeShotKey" @removeItems="removeTimelineItems" @renameCamera="renameCamera" @toggleCamera="toggleCameraEnabled" @duplicateItems="duplicateTimelineItems" :height="timelineHeight" @update:height="setTimelineHeight" v-model:collapsed="timelineCollapsed" class="timelinePanel floatingPanel" :tracks="timelineTracks" :objects="aiPreviewDocument?.objects ?? modelValue.objects" :groups="aiPreviewDocument?.objectGroups ?? modelValue.objectGroups" :worldSeconds="timelineWorldSeconds" :starts="timelineStarts" :range="lifeStatus.playbackRange" :selectedTrackId="selectedTrackId" :selectedPoint="selectedPerformancePoint" :selectedClipId="selectedPerformanceClipId" :disabled="locked || !!performanceDraft" :running="timelineRunning" :completed="timelineCompleted" @change="changeTimelineTrack" @selectClip="selectPerformanceClip" @removeClip="removePerformanceClip" @remove="removePerformanceTrack" @select="selectPerformance" @togglePlayback="toggleTimelinePlayback" @seek="seekTimeline" />
     </transition>
     <transition v-bind="panelTransition">
       <div v-if="stageError" class="stageProblem floatingPanel" role="alert">{{ stageError }}</div>
@@ -337,7 +371,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
 import { ElButton, ElCheckbox, ElIcon, ElPopover, ElProgress, ElSlider, ElSwitch } from "element-plus";
 import { markMessages, t, translate } from "@code2verse/i18n/vue";
-import { IconTableExport, IconCut, IconX, IconSparkles, IconPackage, IconArrowUp, IconArrowBackUp, IconArrowForwardUp, IconPlayerPause, IconCopy, IconTrash, IconLoader2, IconFocusCentered, IconChevronUp, IconChevronDown, IconChevronLeft, IconChevronRight, IconRotate, IconTiltShift, IconArrowsDiagonal, IconArrowBarDown, IconFeather, IconEye, IconEyeOff } from "@tabler/icons-vue";
+import { IconTableExport, IconCut, IconX, IconSparkles, IconPackage, IconArrowUp, IconArrowBackUp, IconArrowForwardUp, IconPlayerPause, IconCopy, IconTrash, IconLoader2, IconFocusCentered, IconChevronUp, IconChevronDown, IconChevronLeft, IconChevronRight, IconRotate, IconTiltShift, IconArrowsDiagonal, IconArrowBarDown, IconFeather, IconEye, IconEyeOff, IconDeviceFloppy } from "@tabler/icons-vue";
 import { IconMountain, IconRipple, IconSun, IconDiamond, IconSnowflake, IconBrush, IconCloud, IconCloudRain, IconMist, IconWind, IconWorld, IconClock, IconBolt, IconRainbow, IconMeteor } from "@tabler/icons-vue";
 import { IconPaperclip, IconPencil, IconCornerDownRight, IconListDetails, IconPlayerStopFilled } from "@tabler/icons-vue";
 import { IconMicrophone, IconPlayerStop, IconCheck, IconHeartbeat, IconRoute, IconMinimize, IconTarget, IconBuildingPavilion, IconBuildingSkyscraper, IconBuildingArch, IconWand, IconUserStar, IconReplace, IconMovie } from "@tabler/icons-vue";
@@ -369,9 +403,10 @@ import sceneBrushPanel from "./sceneBrushPanel.vue";
 import sceneAssetsPanel from "./sceneAssetsPanel.vue";
 import performancePointEditor from "./performancePointEditor.vue";
 import cameraViewfinder, { type ViewfinderDelta } from "./cameraViewfinder.vue";
+import cameraViewOverlay from "./cameraViewOverlay.vue";
 import cameraAnchorEditor from "./cameraAnchorEditor.vue";
 import cameraKeyEditor from "./cameraKeyEditor.vue";
-import { addPinnedKey, applyPinnedKeyGesture, getCameraTake, isPinnedShot, movePinnedKey, normalizePinnedTake, pinShot, removePinnedKey, setPinnedKeyPose, unpinShot, cameraTrackSchema, getShotRoutePoints, splitCameraShot, type CameraShot, getShotKeyValues, toFraming, type ShotKeyValues, type CameraTake, type CameraTracking, getTopShotFront, toPathAnchors, trackingDefaults, type PathPoint, createSceneCamera, flyCamera, getCameraBasis, getCameraFocalLength, getCameraFov, getCameraGap, getCameraShot, getCameraShotAt, getPathLength, getProgramCamera, getProgramSegments, numberProgramSegments, filmAspect, getFilmFrameHeight, getFilmSize, setFilmFormat, filmFormats, filmFormatNames, type FilmFormat, insertCameraShot, applyTakeMove, applyTakeSize, applyTakeAngle, cameraAngleKinds, describeCameraAngle, cameraMoveKinds, shotSizeKinds, lookCamera, minFilmSeconds, minShotSeconds, moveCamera, reframeCameraTake, removeCameraShot as withoutCameraShot, rollCamera, sampleSceneCamera, setCameraTakePath, updateCameraTake, zoomCamera, type CameraFraming, type SceneCamera } from "./cameraDocument";
+import { addPinnedKey, applyPinnedKeyGesture, getCameraTake, isPinnedShot, movePinnedKey, normalizePinnedTake, pinShot, removePinnedKey, setPinnedKeyPose, stampPinnedKey, unpinShot, cameraTrackSchema, getShotRoutePoints, splitCameraShot, type CameraShot, getShotKeyValues, toFraming, type ShotKeyValues, type CameraTake, type CameraTracking, getTopShotFront, toPathAnchors, trackingDefaults, type PathPoint, createSceneCamera, flyCamera, getCameraBasis, getCameraFocalLength, getCameraFov, getCameraGap, getCameraShot, getCameraShotAt, getPathLength, getProgramCamera, getProgramSegments, numberProgramSegments, filmAspect, getFilmFrameHeight, getFilmSize, setFilmFormat, filmFormats, filmFormatNames, type FilmFormat, insertCameraShot, applyTakeMove, applyTakeSize, applyTakeAngle, cameraAngleKinds, describeCameraAngle, cameraMoveKinds, shotSizeKinds, lookCamera, minFilmSeconds, minShotSeconds, moveCamera, reframeCameraTake, removeCameraShot as withoutCameraShot, rollCamera, sampleSceneCamera, setCameraTakePath, updateCameraTake, zoomCamera, type CameraFraming, type SceneCamera } from "./cameraDocument";
 import type { TimelineFolder } from "./sceneDocument";
 import { agentTouchedObjectIds, mergeSceneEdits } from "./sceneMerge";
 import performanceTimeline, { type TimelineItem } from "./performanceTimeline.vue";
@@ -403,7 +438,7 @@ const props = defineProps<{
   loadModel: (asset: SceneAsset) => Promise<ArrayBuffer>;
   prepareAsset: (asset: SceneAsset, signal: AbortSignal) => Promise<SceneAsset>;
   importModel: (file: File, signal: AbortSignal) => Promise<SceneAsset>;
-  saving?: boolean; statusMessage?: string; error?: string;
+  saving?: boolean; dirty?: boolean; studioProject?: boolean; statusMessage?: string; error?: string;
   aiModels?: AiModel[]; modelsLoading?: boolean;
   canSnapshotRuntime?: () => boolean;
   /**
@@ -426,7 +461,7 @@ const props = defineProps<{
   /** 对话存取（画布里存在节点素材目录）；load 在还没有存过时返回 null。 */
   conversationStore?: { load: (signal: AbortSignal) => Promise<unknown>; save: (value: StoredAgentSessions) => Promise<void> };
 }>();
-const emit = defineEmits<{ "update:modelValue": [value: SceneDocument]; save: []; close: []; loadModels: []; }>();
+const emit = defineEmits<{ "update:modelValue": [value: SceneDocument]; save: []; close: []; clearError: []; loadModels: []; }>();
 const canvas = ref<HTMLCanvasElement>();
 const panelTransition = { enterActiveClass: "panelEnterActive", enterFromClass: "panelEnterFrom", enterToClass: "panelEnterTo", leaveActiveClass: "panelLeaveActive", leaveFromClass: "panelLeaveFrom", leaveToClass: "panelLeaveTo" };
 const studioRoot = ref<HTMLElement>();
@@ -505,6 +540,10 @@ const selectedTrackId = ref("");
 const selectedCameraId = ref("");
 const selectedShotId = ref("");
 const filmPreview = ref(false);
+const cameraViewActive = ref(false);
+const cameraViewOverlayRef = ref<{ resetSilent: () => void }>();
+// C2D: 相机视角模式里在两个关键点之间调动机位时，先用草稿画面定在当前时刻（不破坏前后已有关键点），按 K 即写入该时刻的关键点。
+const cameraViewDraft = shallowRef<{ id: string; shotId: string; framing: CameraFraming }>();
 // 取景窗手势：start是开始时的画面，framing是手上调到的画面；committed表示已提交、等新文档同步回来再清掉，避免闪回旧画面。
 const cameraGesture = shallowRef<{ id: string; shotId: string; start: CameraFraming; framing: CameraFraming; committed?: boolean }>();
 let viewfinderCanvas: HTMLCanvasElement | null = null;
@@ -554,6 +593,7 @@ const monitorFraming = computed(() => {
   const camera = monitorCamera.value;
   if (!camera) return undefined;
   if (cameraGesture.value?.id === camera.id) return cameraGesture.value.framing;
+  if (cameraViewDraft.value?.id === camera.id) return cameraViewDraft.value.framing;
   return sampleSceneCamera(camera, filmTime.value);
 });
 // 成片这一刻镜头段的备注（台词、画面说明），监看和全屏预演显示成字幕。
@@ -582,7 +622,7 @@ function startExport(destination: ExportDestination) { exportMenuOpen.value = fa
 const programFraming = computed(() => programCamera.value && sampleSceneCamera(programCamera.value, filmTime.value));
 const viewfinderFocalLength = computed(() => monitorFraming.value?.focalLength ?? 35);
 const monitorRangeLabel = computed(() => { const shot = editTake.value; return shot ? `${shot.start.toFixed(1)}–${shot.end.toFixed(1)}s` : ""; });
-const viewfinderVisible = computed(() => editorPanel.value === "life" && studioCameras.value.length > 0 && !filmPreview.value);
+const viewfinderVisible = computed(() => editorPanel.value === "life" && studioCameras.value.length > 0 && !filmPreview.value && !cameraViewActive.value);
 // 取景窗显示、修改的跟踪：正在编辑的镜头段自己的，没有就是机位的（同一台机位不同镜头段可以盯不同东西）。
 // C2D: 固定机位的镜头段不跟踪（机位上的跟踪在这段里也不生效），这里不显示跟踪。
 const activeTrack = computed(() => isPinnedShot(editTake.value) ? undefined : editTake.value?.track ?? monitorCamera.value?.track);
@@ -619,6 +659,39 @@ function setTimelineHeight(value: number) {
 const timelineSeeking = ref(false);
 const timelineTracks = computed(() => getPerformanceTracks(aiPreviewDocument.value?.life ?? props.modelValue.life, aiPreviewDocument.value?.objects ?? props.modelValue.objects, aiPreviewDocument.value?.objectGroups ?? props.modelValue.objectGroups));
 const timelineVisible = computed(() => editorPanel.value === "life");
+const cameraViewInset = computed(() => ({
+  top: 64,
+  bottom: timelineVisible.value ? (timelineCollapsed.value ? 100 : timelineHeight.value + 56) : 44,
+  side: 16,
+}));
+/** C2D: 按成片时刻查机位的镜头段，首尾两端各宽容 tolerance 秒（解决起止点与浮点精度导致打不了关键点的问题）。 */
+function findShotAtTime(camera: SceneCamera, time: number, preferredShotId?: string, tolerance = 0.05): CameraShot | undefined {
+  const exact = getCameraShotAt(camera, time);
+  if (exact) return exact;
+  if (preferredShotId) {
+    const preferred = getCameraShot(camera, preferredShotId);
+    if (preferred && time >= preferred.start - tolerance && time <= preferred.end + tolerance) return preferred;
+  }
+  return camera.shots?.find(shot => time >= shot.start - tolerance && time <= shot.end + tolerance);
+}
+const cameraViewShotAtPlayhead = computed(() => {
+  void worldTime.value;
+  void lifeStatus.value;
+  const camera = monitorCamera.value;
+  return camera ? findShotAtTime(camera, currentFilmTime(), selectedShotId.value) : undefined;
+});
+const activeShotKeyAtPlayhead = computed(() => {
+  void worldTime.value;
+  void lifeStatus.value;
+  const camera = monitorCamera.value;
+  const shot = cameraViewShotAtPlayhead.value;
+  if (!camera || !shot?.keys?.length) return undefined;
+  const duration = shot.end - shot.start;
+  if (duration <= 0) return undefined;
+  const now = currentFilmTime();
+  const key = shot.keys.find(item => Math.abs(shot.start + item.at * duration - now) < 0.05);
+  return key ? { camera, shot, key, timeLabel: (shot.start + key.at * duration).toFixed(1) + "s" } : undefined;
+});
 const timelineWorldSeconds = computed(() => Date.parse(displayTime.value.date + "T00:00:00Z") / 1000 + displayTime.value.hour * 3600);
 const timelineStarts = computed(() => Object.fromEntries((lifeStatus.value.groups ?? []).flatMap(group => group.startTime === undefined ? [] : [[group.id, group.startTime]])));
 const timelineCompleted = computed(() => {
@@ -1306,18 +1379,20 @@ function changeCamera(next: SceneCamera, remember = true) {
   } catch (error) { fail(error); return false; }
 }
 // 取景窗与场景标记平时直接显示镜头段插值的结果；只有手上正在调时才用手上的画面临时盖住。
-function applyCameraPose() {
+function applyCameraPose(force = false) {
   if (!viewport) return;
   const id = editorPanel.value === "life" && !locked.value ? monitorCamera.value?.id ?? "" : "";
-  const live = cameraGesture.value?.id === id ? cameraGesture.value.framing : null;
+  const live = cameraGesture.value?.id === id ? cameraGesture.value.framing
+    : cameraViewDraft.value?.id === id ? cameraViewDraft.value.framing : null;
   if (cameraPoseId && cameraPoseId !== id && appliedCameraPose) viewport.setCameraPose(cameraPoseId, null);
   if (cameraPoseId !== id) appliedCameraPose = null;
   cameraPoseId = id;
-  if (!id || live === appliedCameraPose) return;
+  if (!id || (!force && live === appliedCameraPose)) return;
   appliedCameraPose = live;
   viewport.setCameraPose(id, live);
 }
 function displayedFraming(camera: SceneCamera): CameraFraming {
+  if (cameraViewDraft.value?.id === camera.id) return cameraViewDraft.value.framing;
   return viewport?.getCameraPose(camera.id) ?? sampleSceneCamera(camera, currentFilmTime(), id => viewport?.getSubjectPosition(id));
 }
 function cancelTrackPick(event: PointerEvent) {
@@ -2306,11 +2381,28 @@ function reframeCamera(camera: SceneCamera, shotId: string, from: CameraFraming,
   if (!shotId) return changeCamera({ ...camera, frame: reframeCameraTake({ frame: camera.frame }, from, to).frame });
   return changeCamera(updateCameraTake(camera, shotId, take => reframeCameraTake(take, from, to)));
 }
-// 场景里拖机位标记：机位挪到哪，这段镜头整体跟着挪（轨迹一起平移），注视点不动。
+// 场景里拖机位标记：选中关键点时只改该关键点的机位位置（未固定时自动固定机位）；否则整段镜头跟着挪，注视点不动。
 function transformCamera(id: string, pose: { position: Vector3Value; target: Vector3Value }) {
   const camera = getStoredCamera(id);
   if (!camera) { applyCameraPose(); return; }
   const from = sampleSceneCamera(camera, currentFilmTime());
+  const target = keyTarget();
+  if (target && target.camera.id === id && target.shot.id === editShotId.value) {
+    const wasPinned = isPinnedShot(target.shot);
+    const tracked = !!(target.shot.track ?? target.camera.track);
+    const ok = writePinnedShot(id, target.shot.id, take => {
+      const stamped = stampPinnedKey(take, target.key.at, { position: pose.position, target: from.target, focalLength: from.focalLength, roll: from.roll ?? 0 }, { keyId: target.key.id });
+      return stamped ? stamped.take : take;
+    }, translate("机位位置和看向点不能是同一个点"));
+    if (ok) {
+      if (!wasPinned) notice.value = tracked
+        ? translate("已把这段镜头改成固定机位：每个关键点都会记住机位位置和朝向，这段镜头不再跟踪。可以撤销，也可以在关键点卡片里取消固定。")
+        : translate("已把这段镜头改成固定机位：每个关键点都会记住机位位置和朝向。可以撤销，也可以在关键点卡片里取消固定。");
+      return;
+    }
+    applyCameraPose();
+    return;
+  }
   if (!reframeCamera(camera, editShotId.value, from, { ...from, position: { ...pose.position }, target: { ...from.target } })) applyCameraPose();
 }
 // 划线：落在已选或播放头所在的镜头段上；还没有镜头段时从播放头起自动开一段，长度按轨迹长度约每秒2米估算，并夹进后面的空档。
@@ -2411,14 +2503,19 @@ function ensureCameraSelection() {
   return camera;
 }
 function pausePlayback() {
-  if (timelineRunning.value) commitPlayback({ ...(viewport?.getWorldTime() ?? worldTime.value), paused: true }, false);
+  if (!timelineRunning.value) return;
+  const paused = { ...(viewport?.getWorldTime() ?? worldTime.value), paused: true };
+  worldTime.value = paused;
+  commitPlayback(paused, false);
 }
 function beginCameraGesture() {
   const camera = ensureCameraSelection();
   if (!camera) return;
   pausePlayback();
   const start = displayedFraming(camera);
-  cameraGesture.value = { id: camera.id, shotId: editShotId.value, start, framing: start };
+  // C2D: 相机视角下只把改动写进“此刻播放头所在的镜头段”；若播放头在镜头段外，写进机位自身画面，避免松手后弹回原位造成画面抖动。
+  const liveShotId = cameraViewActive.value ? (findShotAtTime(camera, currentFilmTime(), editShotId.value)?.id ?? "") : editShotId.value;
+  cameraGesture.value = { id: camera.id, shotId: liveShotId, start, framing: start };
   applyCameraPose();
 }
 function moveCameraGesture(delta: ViewfinderDelta) {
@@ -2444,16 +2541,20 @@ function moveCameraGesture(delta: ViewfinderDelta) {
  * 先把这段镜头改成固定机位（pinShot，在开头、每个关键点、结尾取现在的画面），再把这次调整记到选中的关键点上，一次撤销。
  * 返回true表示已写进关键点；"skip"表示是关键点的调整但没写成（不再整体改这段镜头）；false表示不归关键点管。
  */
-function applyGestureToKey(gesture: NonNullable<typeof cameraGesture.value>): boolean | "skip" {
-  const target = keyTarget();
-  if (!target || target.camera.id !== gesture.id || target.shot.id !== gesture.shotId) return false;
-  const { start, framing } = gesture;
+function applyKeyDelta(camera: SceneCamera, shot: CameraShot, keyId: string, start: CameraFraming, framing: CameraFraming): boolean | "skip" {
+  const key = shot.keys?.find(item => item.id === keyId);
+  if (!key) return false;
   const moved = Math.hypot(start.position.x - framing.position.x, start.position.y - framing.position.y, start.position.z - framing.position.z) > 0.0001;
-  if (isPinnedShot(target.shot)) return writePinnedShot(target.camera.id, target.shot.id, take => applyPinnedKeyGesture(take, target.key.id, start, framing), "") || "skip";
+  if (isPinnedShot(shot)) return writePinnedShot(camera.id, shot.id, take => applyPinnedKeyGesture(take, key.id, start, framing), "") || "skip";
   if (moved) {
-    const tracked = !!(target.shot.track ?? target.camera.track);
-    const keyId = target.key.id;
-    if (!writePinnedShot(target.camera.id, target.shot.id, take => applyPinnedKeyGesture(pinShot(take), keyId, start, framing), "")) return "skip";
+    const tracked = !!(shot.track ?? camera.track);
+    const hasMotion = !!(shot.path || shot.aimEnd || shot.track);
+    const ok = writePinnedShot(camera.id, shot.id, take => {
+      if (hasMotion) return applyPinnedKeyGesture(pinShot(take), key.id, start, framing);
+      const stamped = stampPinnedKey(take, key.at, { position: framing.position, target: framing.target, focalLength: framing.focalLength, roll: framing.roll ?? 0 }, { keyId: key.id });
+      return stamped ? stamped.take : take;
+    }, "");
+    if (!ok) return "skip";
     notice.value = tracked ? translate("已把这段镜头改成固定机位：每个关键点都会记住机位位置和朝向，这段镜头不再跟踪。可以撤销，也可以在关键点卡片里取消固定。")
       : translate("已把这段镜头改成固定机位：每个关键点都会记住机位位置和朝向。可以撤销，也可以在关键点卡片里取消固定。");
     return true;
@@ -2461,23 +2562,50 @@ function applyGestureToKey(gesture: NonNullable<typeof cameraGesture.value>): bo
   const angles = (value: CameraFraming) => { const basis = getCameraBasis(value); return { yaw: Math.atan2(basis.forward.x, -basis.forward.z) * 180 / Math.PI, pitch: Math.asin(Math.min(1, Math.max(-1, basis.forward.y))) * 180 / Math.PI }; };
   const before = angles(start), after = angles(framing);
   const wrap = (value: number) => ((value + 180) % 360 + 360) % 360 - 180;
-  const key = target.key;
-  return writeShotKeys(target.camera.id, target.shot.id, keys => keys.map(item => item.id !== key.id ? item : { ...item, ...roundKey({
+  return writeShotKeys(camera.id, shot.id, keys => keys.map(item => item.id !== key.id ? item : { ...item, ...roundKey({
     focal: Math.min(200, Math.max(12, key.focal * framing.focalLength / start.focalLength)),
     pan: key.pan + wrap(after.yaw - before.yaw),
     tilt: key.tilt + (after.pitch - before.pitch),
     roll: key.roll + wrap((framing.roll ?? 0) - (start.roll ?? 0)),
   }) }));
 }
+function applyGestureToKey(gesture: NonNullable<typeof cameraGesture.value>): boolean | "skip" {
+  const target = keyTarget();
+  if (!target || target.camera.id !== gesture.id || target.shot.id !== gesture.shotId) return false;
+  return applyKeyDelta(target.camera, target.shot, target.key.id, gesture.start, gesture.framing);
+}
 function finishCameraGesture() {
   const gesture = cameraGesture.value;
   if (!gesture || gesture.committed) return;
-  const keyed = !sameFraming(gesture.start, gesture.framing) && applyGestureToKey(gesture);
-  if (keyed === true) { cameraGesture.value = { ...gesture, committed: true }; return; }
-  const camera = getStoredCamera(gesture.id);
-  if (camera && !keyed && !sameFraming(gesture.start, gesture.framing)) {
-    cameraGesture.value = { ...gesture, committed: true };
-    if (reframeCamera(camera, gesture.shotId, gesture.start, gesture.framing)) return;
+  const changed = !sameFraming(gesture.start, gesture.framing);
+  if (changed) {
+    const keyed = applyGestureToKey(gesture);
+    if (keyed === true) { cameraGesture.value = { ...gesture, committed: true }; cameraViewDraft.value = undefined; return; }
+    if (keyed === "skip") { cameraGesture.value = undefined; applyCameraPose(); return; }
+    const camera = getStoredCamera(gesture.id);
+    const shot = camera && gesture.shotId ? getCameraShot(camera, gesture.shotId) : undefined;
+    if (camera && shot && cameraViewActive.value) {
+      const duration = shot.end - shot.start;
+      const now = currentFilmTime();
+      const atKey = duration > 0 && now >= shot.start - 0.05 && now <= shot.end + 0.05
+        ? shot.keys?.find(item => Math.abs(shot.start + item.at * duration - now) < 0.05) : undefined;
+      if (atKey) {
+        const updated = applyKeyDelta(camera, shot, atKey.id, gesture.start, gesture.framing);
+        if (updated === true) { cameraGesture.value = { ...gesture, committed: true }; cameraViewDraft.value = undefined; return; }
+        if (updated === "skip") { cameraGesture.value = undefined; applyCameraPose(); return; }
+      } else if (shot.keys?.length) {
+        // 已有关键点且播放头在关键点之间：保留当前画面作草稿，等按 K 写入关键点，不破坏前后已有关键点。
+        cameraViewDraft.value = { id: camera.id, shotId: shot.id, framing: gesture.framing };
+        cameraGesture.value = undefined;
+        applyCameraPose();
+        return;
+      }
+    }
+    if (camera) {
+      cameraGesture.value = { ...gesture, committed: true };
+      cameraViewDraft.value = undefined;
+      if (reframeCamera(camera, gesture.shotId, gesture.start, gesture.framing)) return;
+    }
   }
   cameraGesture.value = undefined;
   applyCameraPose();
@@ -2659,9 +2787,12 @@ const keyEditor = computed(() => {
   const target = keyTarget();
   if (!target || editorPanel.value !== "life" || filmPreview.value) return undefined;
   const { camera, shot, key } = target;
+  const pinned = isPinnedShot(shot) && !!key.position && !!key.target;
+  const sampled = !pinned ? sampleSceneCamera(camera, shot.start + key.at * (shot.end - shot.start)) : undefined;
   return { key: camera.id + ":" + shot.id + ":" + key.id, name: camera.name, color: cameraColor(camera.id), time: (shot.start + key.at * (shot.end - shot.start)).toFixed(1) + "s", values: { focal: key.focal, pan: key.pan, tilt: key.tilt, roll: key.roll },
-    // C2D: 固定机位关键点另外显示、修改机位位置和看向点。
-    ...(isPinnedShot(shot) && key.position && key.target ? { pose: { position: key.position, target: key.target } } : {}) };
+    // C2D: 固定机位关键点直接修改机位位置和看向点；普通关键点也展示当前取样坐标，修改即自动固定机位。
+    pose: pinned ? { position: key.position!, target: key.target! } : undefined,
+    sampledPose: !pinned && sampled ? { position: sampled.position, target: sampled.target } : undefined };
 });
 const keyEditorStyle = computed(() => {
   const x = selectedShotKey.value?.x ?? 0;
@@ -2712,13 +2843,15 @@ function addShotKey(cameraId: string, shotId: string, at: number, x?: number) {
   if (writeShotKeys(cameraId, shotId, keys => [...keys, { id, at: time, ...roundKey(getShotKeyValues(shot, time)) }])) openShotKey(cameraId, shot, id, time, x);
 }
 function addShotKeyAtPlayhead() {
+  if (cameraViewActive.value) { stampCameraViewKey(); return; }
   const camera = monitorCamera.value && getStoredCamera(monitorCamera.value.id);
-  const shot = camera && getCameraShotAt(camera, filmTime.value);
+  const now = currentFilmTime();
+  const shot = camera && findShotAtTime(camera, now, selectedShotId.value);
   if (!camera || !shot) { notice.value = translate("播放头要在一段镜头里才能加关键点"); return; }
   // 关键点卡片出现在时间轴播放头上方。
   const needle = studioRoot.value?.querySelector<HTMLElement>(".timelinePanel .worldNeedle")?.getBoundingClientRect();
   const host = studioRoot.value?.getBoundingClientRect();
-  addShotKey(camera.id, shot.id, (filmTime.value - shot.start) / (shot.end - shot.start), needle?.width ? needle.left : host ? host.left + host.width * 0.35 : undefined);
+  addShotKey(camera.id, shot.id, (now - shot.start) / (shot.end - shot.start), needle?.width ? needle.left : host ? host.left + host.width * 0.35 : undefined);
 }
 function selectShotKey(cameraId: string, shotId: string, keyId: string, x?: number) {
   const camera = getStoredCamera(cameraId);
@@ -2736,12 +2869,31 @@ function openShotKey(cameraId: string, shot: CameraShot, keyId: string, at: numb
 function updateShotKey(patch: Partial<ShotKeyValues> & { position?: Vector3Value; target?: Vector3Value }, live: boolean) {
   const target = keyTarget();
   if (!target) return;
+  const round = (value: number | undefined) => value === undefined ? undefined : Math.round(value * 10) / 10;
   // C2D: 固定机位关键点：卡片里改机位位置、看向、焦段、横滚，都写成这一刻的绝对画面。
   if (isPinnedShot(target.shot)) {
     const { key } = target;
-    const round = (value: number | undefined) => value === undefined ? undefined : Math.round(value * 10) / 10;
     writePinnedShot(target.camera.id, target.shot.id, take => setPinnedKeyPose(take, key.id, { position: patch.position ?? key.position!, target: patch.target ?? key.target!, focalLength: round(patch.focal), roll: round(patch.roll) }),
       translate("机位位置和看向点不能是同一个点"), live);
+    return;
+  }
+  // C2D: 普通关键点卡片里直接改机位位置或看向时，自动把这段镜头转为固定机位并写入新坐标。
+  if (patch.position !== undefined || patch.target !== undefined) {
+    const sampled = sampleSceneCamera(target.camera, target.shot.start + target.key.at * (target.shot.end - target.shot.start));
+    const tracked = !!(target.shot.track ?? target.camera.track);
+    const ok = writePinnedShot(target.camera.id, target.shot.id, take => {
+      const stamped = stampPinnedKey(take, target.key.at, {
+        position: patch.position ?? sampled.position,
+        target: patch.target ?? sampled.target,
+        focalLength: round(patch.focal) ?? sampled.focalLength,
+        roll: round(patch.roll) ?? sampled.roll ?? 0,
+      }, { keyId: target.key.id });
+      return stamped ? stamped.take : take;
+    }, translate("机位位置和看向点不能是同一个点"), live);
+    if (ok) {
+      notice.value = tracked ? translate("已把这段镜头改成固定机位：每个关键点都会记住机位位置和朝向，这段镜头不再跟踪。可以撤销，也可以在关键点卡片里取消固定。")
+        : translate("已把这段镜头改成固定机位：每个关键点都会记住机位位置和朝向。可以撤销，也可以在关键点卡片里取消固定。");
+    }
     return;
   }
   writeShotKeys(target.camera.id, target.shot.id, keys => keys.map(key => key.id === target.key.id ? { ...key, ...roundKey({ ...key, ...patch }) } : key), live);
@@ -2814,13 +2966,100 @@ function setTrackingMode(mode: "aim" | "follow") {
 function setFilmPreview(active: boolean) {
   if (active && (!studioCameras.value.length || locked.value || performanceDraft.value)) return;
   cancelCameraGesture();
+  cameraViewDraft.value = undefined;
   if (active) {
+    if (cameraViewActive.value) cameraViewActive.value = false;
     // 全屏预演看的是成片：退出机位编辑，从当前位置播放，播完则从头。
     clearCameraSelection();
     if (!timelineRunning.value) toggleTimelinePlayback();
   }
   filmPreview.value = active;
   viewport?.setFilmPreview(active);
+}
+/** C2D: Blender 风格相机视角（快捷键 0）：主画面切到当前机位精确画幅，直接 WASD+E/Q 移动、右键环视、K 打关键点。 */
+function setCameraView(active: boolean) {
+  if (active && (!studioCameras.value.length || locked.value || performanceDraft.value)) return;
+  cancelCameraGesture();
+  cameraViewDraft.value = undefined;
+  if (active) {
+    pausePlayback();
+    if (filmPreview.value) setFilmPreview(false);
+    if (editorPanel.value !== "life") openInspector("life");
+    const camera = ensureCameraSelection() ?? studioCameras.value[0];
+    if (camera) {
+      const now = currentFilmTime();
+      const shot = findShotAtTime(camera, now, selectedShotId.value) ?? (selectedShotId.value ? getCameraShot(camera, selectedShotId.value) : undefined) ?? camera.shots?.[0];
+      if (selectedCameraId.value !== camera.id || (shot && selectedShotId.value !== shot.id)) {
+        focusCamera(camera.id, shot?.id ?? "");
+      }
+      if (shot && (now < shot.start + 0.001 || now > shot.end - 0.001)) {
+        seekFilm(shot.start + Math.min(0.01, (shot.end - shot.start) * 0.01));
+      }
+    }
+    closeShotKey();
+  }
+  cameraViewActive.value = active;
+  viewport?.setCameraView(active, cameraViewInset.value);
+  if (active) syncEditing();
+  void nextTick(() => studioRoot.value?.focus({ preventScroll: true }));
+}
+function toggleCameraView() { setCameraView(!cameraViewActive.value); }
+function jumpCameraViewToShot() {
+  const camera = monitorCamera.value && getStoredCamera(monitorCamera.value.id);
+  const shot = camera && ((selectedShotId.value ? getCameraShot(camera, selectedShotId.value) : undefined) ?? camera.shots?.[0]);
+  if (!camera || !shot) return;
+  focusCamera(camera.id, shot.id);
+  seekFilm(shot.start + Math.min(0.01, (shot.end - shot.start) * 0.01));
+  void nextTick(() => studioRoot.value?.focus({ preventScroll: true }));
+}
+function revertCameraViewDraft() {
+  cancelCameraGesture();
+  cameraViewDraft.value = undefined;
+  applyCameraPose(true);
+}
+/** C2D: 相机视角里按 K 或点「打关键点」：把此刻画面（含刚飞到的草稿位置）直接写成固定机位关键点。 */
+function stampCameraViewKey() {
+  if (cameraLocked.value) return;
+  const livePose = monitorFraming.value;
+  cameraViewOverlayRef.value?.resetSilent();
+  const camera = monitorCamera.value && getStoredCamera(monitorCamera.value.id);
+  const now = currentFilmTime();
+  const shot = camera && findShotAtTime(camera, now, selectedShotId.value);
+  if (!camera || !shot) { notice.value = translate("播放头要在一段镜头里才能打关键点"); return; }
+  const duration = shot.end - shot.start;
+  if (duration <= 0) return;
+  const at = Math.min(1, Math.max(0, Math.round(((now - shot.start) / duration) * 10000) / 10000));
+  const pose = livePose ?? displayedFraming(camera);
+  const existing = shot.keys?.find(item => Math.abs(item.at - at) * duration < 0.05);
+  const id = existing?.id ?? crypto.randomUUID();
+  const ok = writePinnedShot(camera.id, shot.id, take => {
+    const stamped = stampPinnedKey(take, existing ? existing.at : at, {
+      position: pose.position,
+      target: pose.target,
+      focalLength: pose.focalLength,
+      roll: pose.roll ?? 0,
+    }, { id, keyId: existing?.id });
+    return stamped ? stamped.take : take;
+  }, translate("这一刻加不了关键点：机位和看向点重合，或已达到64个关键点上限"));
+  if (!ok) return;
+  cameraGesture.value = undefined;
+  cameraViewDraft.value = undefined;
+  if (selectedCameraId.value !== camera.id || selectedShotId.value !== shot.id) focusCamera(camera.id, shot.id);
+  notice.value = existing ? translate("已更新当前时刻的关键点") : translate("已记录当前时刻的固定机位关键点");
+  void nextTick(() => studioRoot.value?.focus({ preventScroll: true }));
+}
+function toggleCameraViewKeyEditor() {
+  const active = activeShotKeyAtPlayhead.value;
+  if (!active) return;
+  if (selectedShotKey.value?.keyId === active.key.id) { closeShotKey(); return; }
+  const host = studioRoot.value?.getBoundingClientRect();
+  selectShotKey(active.camera.id, active.shot.id, active.key.id, host ? host.left + host.width * 0.5 : undefined);
+}
+function stepCameraViewTime(delta: number) {
+  const range = filmRange.value;
+  if (!range || cameraLocked.value) return;
+  const next = Math.max(0, Math.min(filmDuration.value, Math.round((currentFilmTime() + delta) * 1000) / 1000));
+  seekTimeline(range.start + next, "end");
 }
 // 一键布景后“演绎”图标轻轻呼吸，提示下一步（播放、分镜、导出都在里面）；打开演绎或场景清空就停。
 const performanceHint = ref(false);
@@ -3049,6 +3288,8 @@ function removePerformanceClip(id: string, clipId: string) {
 }
 function toggleTimelinePlayback() {
   if (locked.value || performanceDraft.value) return;
+  cancelCameraGesture();
+  cameraViewDraft.value = undefined;
   if (timelineCompleted.value) { resetLife(); return; }
   commitPlayback({ ...(viewport?.getWorldTime() ?? worldTime.value), paused: timelineRunning.value }, true);
 }
@@ -3062,10 +3303,20 @@ function seekTimeline(seconds: number, phase: "start" | "move" | "end" | "cancel
   if (!viewport) return;
   if (phase === "cancel") { viewport.seekPerformance(seconds, phase); timelineSeeking.value = false; return; }
   if (locked.value || performanceDraft.value) return;
+  cancelCameraGesture();
+  cameraViewDraft.value = undefined;
+  const range = filmRange.value;
+  const kt = keyTarget();
+  if (kt && range) {
+    const newFilm = Math.max(0, seconds - range.start);
+    const keyFilm = kt.shot.start + kt.key.at * (kt.shot.end - kt.shot.start);
+    if (Math.abs(newFilm - keyFilm) > 0.05) closeShotKey();
+  }
   try {
     cancelTimeDraft();
     timelineSeeking.value = phase !== "end";
     const time = viewport.seekPerformance(seconds, phase);
+    worldTime.value = time;
     if (phase === "end") commitPlayback({ ...time, paused: !play }, false);
   } catch (error) { viewport.seekPerformance(seconds, "cancel"); timelineSeeking.value = false; fail(error); }
 }
@@ -4452,7 +4703,7 @@ function syncEditing() {
   viewport.sync(viewportDocument(), true);
   viewport.setCamerasVisible(editorPanel.value === "life" && !locked.value);
   viewport.setCameraEditing(editorPanel.value === "life" && !locked.value ? selectedCameraId.value || null : null);
-  applyCameraPose();
+  applyCameraPose(true);
   viewport.setCameraShotSelection(editorPanel.value === "life" ? monitorCamera.value?.id ?? null : null, editShotId.value);
   if (editorPanel.value !== "life" || cameraLocked.value || !monitorCamera.value) cameraPathDrawing.value = false;
   viewport.setCameraPathDrawing(cameraPathDrawing.value ? monitorCamera.value?.id ?? null : null);
@@ -4461,6 +4712,7 @@ function openInspector(panel: "scene" | "object" | "terrain" | "brush" | "view" 
   if (locked.value || !viewport) return;
   cancelCameraGesture();
   if (panel !== "life" && filmPreview.value) setFilmPreview(false);
+  if (panel !== "life" && cameraViewActive.value) setCameraView(false);
   cancelAtmosphereDraft();
   cancelTimeDraft();
   cancelWeatherDraft();
@@ -4493,6 +4745,7 @@ function closeInspector() {
   cancelCameraGesture();
   clearCameraSelection();
   if (filmPreview.value) setFilmPreview(false);
+  if (cameraViewActive.value) setCameraView(false);
   cancelTerrainColor();
   cancelAtmosphereDraft();
   cancelPerformanceRoute();
@@ -5029,14 +5282,20 @@ function flushView() {
 }
 async function requestSave() {
   finishCameraGesture();
+  if (cameraViewDraft.value) stampCameraViewKey();
   if (performanceDraft.value) { notice.value = translate("请先完成或取消正在绘制的路线，再保存场景。"); return; }
   if (terrainColorDraft.value && !applyTerrainColor(terrainColorDraft.value)) return;
   if (viewport?.finishTerrainStroke() === false) return;
   await nextTick();
   flushView(); await nextTick(); emit("save");
 }
-function requestClose() {
-  cancelCameraGesture();
+async function requestClose() {
+  if (props.saving) return;
+  // 先提交未落盘的相机视角手势与草稿，再保存并退出，避免关掉窗口丢改动。
+  finishCameraGesture();
+  if (cameraViewDraft.value) stampCameraViewKey();
+  if (terrainColorDraft.value) applyTerrainColor(terrainColorDraft.value);
+  viewport?.finishTerrainStroke();
   cancelTerrainColor();
   cancelAtmosphereDraft();
   if (timelineSeeking.value) seekTimeline(0, "cancel");
@@ -5049,9 +5308,12 @@ function requestClose() {
   cancelTimeDraft();
   cancelWeatherDraft();
   cancelObjectDraft();
-  viewport?.setNavigationEnabled(false);
   aiController.value?.abort();
-  operationController.abort();
+  if (!props.studioProject) {
+    viewport?.setNavigationEnabled(false);
+    operationController.abort();
+  }
+  await nextTick();
   emit("close");
 }
 async function handleKeyDown(event: KeyboardEvent) {
@@ -5066,6 +5328,13 @@ async function handleKeyDown(event: KeyboardEvent) {
   if (event.key === "Escape" && !locked.value && (viewport?.cancelPerformanceDrag())) { event.preventDefault(); notice.value = ""; return; }
   if (event.key === "Escape" && selectedPerformancePoint.value !== undefined) { event.preventDefault(); closePointEditor(); return; }
   if (event.key === "Escape" && filmPreview.value) { event.preventDefault(); setFilmPreview(false); return; }
+  if (event.key === "Escape" && cameraViewActive.value) {
+    event.preventDefault();
+    if (cancelCameraGesture()) return;
+    if (selectedShotKey.value) { closeShotKey(); return; }
+    setCameraView(false);
+    return;
+  }
   if (event.key === "Escape" && trackPicking.value) { event.preventDefault(); trackPicking.value = false; return; }
   if (event.key === "Escape" && cameraPathDrawing.value) { event.preventDefault(); cameraPathDrawing.value = false; return; }
   if (event.key === "Escape" && cameraAnchor.value) { event.preventDefault(); closeCameraAnchor(); return; }
@@ -5073,12 +5342,32 @@ async function handleKeyDown(event: KeyboardEvent) {
   if (event.key === "Escape" && draggedAsset.value) { event.preventDefault(); cancelAssetPlacement(); return; }
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") { event.preventDefault(); (event.target as HTMLElement).blur(); await nextTick(); await requestSave(); return; }
   if (event.key === "Escape" && !locked.value) { event.preventDefault(); if (abortObjectHandleDrag() || viewport?.cancelFirstPersonLook() || viewport?.cancelObjectDrag() || viewport?.cancelSceneBrush() || viewport?.cancelTerrainStroke() || cancelCameraGesture() || cancelTerrainColor() || cancelAtmosphereDraft() || cancelTimeDraft() || cancelWeatherDraft() || cancelObjectDraft()) return; (event.target as HTMLElement).blur(); if (!assetsOpen.value && !editorPanel.value) chatOpen.value = false; assetsOpen.value = false; closeInspector(); return; }
-  // 有单个物体选中时 E 进入演绎动线，优先于相机按键；输入框内和画线过程中不抢键。
+  // C2D: 全局播放空格、相机视角 0、打关键点 K，彻底与 3D 世界漫游（WASD + E/Q）解耦。
   {
     const target = event.target as HTMLElement;
     const typing = target.isContentEditable || !!target.closest("input,textarea,select,[role='textbox']");
+    const formToggle = !!target.closest("[role='switch'],[role='checkbox'],[role='radio'],[role='menuitem'],[role='menuitemradio'],a[href],summary");
+    if ((event.code === "Space" || event.key === " ") && !typing && !formToggle && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey && !locked.value && !performanceDraft.value && (timelineVisible.value || filmPreview.value || cameraViewActive.value)) {
+      event.preventDefault();
+      event.stopPropagation();
+      if (!event.repeat) toggleTimelinePlayback();
+      return;
+    }
+    if ((event.code === "Digit0" || event.code === "Numpad0") && !typing && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey && !event.repeat && !locked.value && !performanceDraft.value && (cameraViewActive.value || studioCameras.value.length > 0)) {
+      event.preventDefault();
+      event.stopPropagation();
+      toggleCameraView();
+      return;
+    }
+    if (event.code === "KeyK" && !typing && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey && !event.repeat && !cameraLocked.value && (cameraViewActive.value || (editorPanel.value === "life" && !!monitorCamera.value && !!editTake.value))) {
+      event.preventDefault();
+      event.stopPropagation();
+      addShotKeyAtPlayhead();
+      return;
+    }
+    // 有单个物体选中时 E 进入演绎动线，优先于相机按键；输入框内、右键环视中和画线过程中不抢键。
     if (!typing && !locked.value && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey && !event.repeat
-      && !performanceDraft.value && selectedObject.value && selectedObjectIds.value.length < 2
+      && !performanceDraft.value && !viewport?.isFirstPersonLooking() && selectedObject.value && selectedObjectIds.value.length < 2
       && editorPanel.value !== "life" && event.key.toLowerCase() === "e") {
       event.preventDefault();
       editObjectPerformance();
@@ -5121,6 +5410,7 @@ function mountViewport() {
       onLifeStatus: status => { if (!disposed) lifeStatus.value = status; },
       onCameraSelect: pickCamera, onCameraTransform: transformCamera, onCameraPathDraw: drawCameraPath, onCameraPathEdit: editCameraPath, onCameraKeyMove: moveCameraKeyPosition, onCameraKeyPick: (id, shotId, keyId) => selectShotKey(id, shotId, keyId), onCameraAnchorSelect: anchor => { cameraAnchor.value = anchor ?? undefined; }, onCameraAnchorScreen: screen => { cameraAnchorScreen.value = screen; },
       onFilmPreviewChange: active => { if (!disposed) filmPreview.value = active; },
+      onCameraViewChange: active => { if (!disposed) cameraViewActive.value = active; },
       onPerformanceSelect: selectPerformance,
       onPerformanceMove: movePerformancePoint,
       onPerformanceInsert: insertPerformanceRoutePoint,
@@ -5159,6 +5449,8 @@ watch(() => props.modelValue, (value, previous) => {
     if (!camera) clearCameraSelection();
     else if (selectedShotId.value && !getCameraShot(camera, selectedShotId.value)) selectedShotId.value = "";
     if (filmPreview.value && !value.cameras?.length) setFilmPreview(false);
+    if (cameraViewActive.value && !value.cameras?.length) setCameraView(false);
+    if (cameraViewDraft.value && !value.cameras?.some(item => item.id === cameraViewDraft.value?.id)) cameraViewDraft.value = undefined;
   }
   if (value.terrain !== previous.terrain) cancelTerrainColor();
   const contentUnchanged = sharesSceneContent(value, previous);
@@ -5198,8 +5490,10 @@ watch([() => monitorCamera.value?.id, editShotId, editorPanel], () => {
   if (anchor && (anchor.id !== monitorCamera.value?.id || anchor.shotId !== editShotId.value || editorPanel.value !== "life")) closeCameraAnchor();
   const key = selectedShotKey.value;
   if (key && (key.cameraId !== monitorCamera.value?.id || key.shotId !== editShotId.value || editorPanel.value !== "life")) closeShotKey();
+  if (cameraViewDraft.value && (cameraViewDraft.value.id !== monitorCamera.value?.id || cameraViewDraft.value.shotId !== editShotId.value || editorPanel.value !== "life")) cameraViewDraft.value = undefined;
 });
-watch([cameraGesture, monitorCamera], () => applyCameraPose());
+watch([cameraGesture, cameraViewDraft, monitorCamera], () => applyCameraPose());
+watch([cameraViewActive, cameraViewInset], ([active, inset]) => { if (active) viewport?.setCameraViewInset(inset); });
 watch([editorPanel, subjectId, selectedTerrainTree, locked, objectDragMode, () => props.modelValue.gridVisible, () => props.modelValue.display?.axesVisible], syncEditing);
 watch(subjectId, id => { if (!id || !selectedObjectIds.value.includes(id)) selectedObjectIds.value = id ? [id] : []; });
 watch([timelineTracks, selectedTrackId], () => {
@@ -5992,10 +6286,10 @@ defineExpose({ flushView, stageProbe: () => viewport?.createStageProbe(), hostRe
     // 分好镜还没导出时，右上角导出按钮呼吸提示。
     .exportHint { animation: exportHint 1.6s ease-in-out infinite; }
     @media (prefers-reduced-motion: reduce) { .exportHint { animation: none; color: var(--el-color-primary); } }
-    .worldActions { gap: 3px; > button { width: 32px; height: 32px; padding: 6px; border-radius: 8px; } .saveStatus { max-width: 180px; padding-inline: 6px 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--el-text-color-regular); font-size: 11px; }   .closeStudio { margin-left: 3px; } }
+    .worldActions { gap: 4px; > button { width: 32px; height: 32px; padding: 6px; border-radius: 8px; } .saveStatus { max-width: 180px; padding-inline: 6px 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--el-text-color-regular); font-size: 11px; } .saveAction { width: auto; padding: 0 10px; gap: 5px; font-size: 12px; font-weight: 500; white-space: nowrap; &.dirty { background: color-mix(in srgb, #f59e0b 18%, transparent); color: #f59e0b; } &.saved { color: var(--el-text-color-secondary); } } .closeStudio { margin-left: 3px; &.studioDone { width: auto; padding: 0 10px; gap: 5px; font-size: 12px; font-weight: 500; white-space: nowrap; background: color-mix(in srgb, var(--el-color-primary) 18%, transparent); color: var(--el-color-primary); &:hover:not(:disabled) { background: color-mix(in srgb, var(--el-color-primary) 26%, transparent); } } } }
   }
 
-  .studioNotice { position: absolute; z-index: 10; top: 68px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; max-width: min(540px, calc(100% - 140px)); padding: 9px 12px; border-radius: var(--el-border-radius-base); background: color-mix(in srgb, var(--el-color-warning) 10%, var(--studioGlassBackground)); color: var(--el-text-color-regular); box-shadow: var(--studioShadow); }
+  .studioNotice { position: absolute; z-index: 10; top: 68px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; max-width: min(540px, calc(100% - 140px)); padding: 9px 12px; border-radius: var(--el-border-radius-base); background: color-mix(in srgb, var(--el-color-warning) 10%, var(--studioGlassBackground)); color: var(--el-text-color-regular); box-shadow: var(--studioShadow); &.isError { background: color-mix(in srgb, var(--el-color-danger) 16%, var(--studioGlassBackground)); color: var(--el-color-danger-light-3, #fca5a5); border: 1px solid color-mix(in srgb, var(--el-color-danger) 35%, transparent); } }
   // 导出进度卡：盖住整个编辑器（导出期间本来就锁着），中间一张卡：正在导出的画面、百分比、这一步、剩余时间、进度条、停止。
   .exportProgress { position: absolute; z-index: 30; inset: 0; display: grid; place-items: center; background: color-mix(in srgb, #000 40%, transparent); backdrop-filter: blur(6px);
     .exportProgressCard { display: flex; flex-direction: column; gap: 10px; width: min(320px, calc(100% - 32px)); padding: 16px; }
@@ -6214,6 +6508,7 @@ defineExpose({ flushView, stageProbe: () => viewport?.createStageProbe(), hostRe
 // 演绎时间轴打开时与对话框左右并排（7:3），时间轴收到对话框左侧、底边对齐；窄屏时间轴占满宽，对话框叠在它上方。
 @media (min-width: 901px) { .sceneStudio.splitLayout {
   .timelinePanel { right: calc(var(--chatWidth) + 24px); }
+  &.cameraView .timelinePanel { right: 16px; }
   .quickCreation { --performanceBottom: 0px; }
 } }
 @keyframes worldContentEnter { from { opacity: 0; translate: 0 4px; } to { opacity: 1; translate: 0 0; } }

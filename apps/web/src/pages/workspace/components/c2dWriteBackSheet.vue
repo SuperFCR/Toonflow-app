@@ -7,17 +7,26 @@
     :closeOnClickModal="false"
     :beforeClose="beforeClose">
     <div class="writeBackSheet">
-      <p class="introText">{{ stageBarLabel("writeBackIntro") }}</p>
+      <p class="introText">{{ introText }}</p>
       <p v-if="pull.stale" class="warnText">{{ stageBarLabel("writeBackStale") }}</p>
 
-      <section v-for="row in rows" :key="row.shotId" class="shotRow" :class="{ blocked: !row.writable }">
+      <section v-for="row in displayRows" :key="row.shotId" class="shotRow" :class="{ blocked: !row.writable }">
         <div class="rowHead">
           <el-checkbox
+            v-if="!allBlocked"
             :modelValue="picked[row.shotId] ?? false"
             :disabled="!row.writable || running || finished"
             @update:modelValue="(value: string | number | boolean) => (picked[row.shotId] = Boolean(value))">
             <b>{{ shotName(row.shotId) }}</b>
           </el-checkbox>
+          <b v-else class="shotTitle">{{ shotName(row.shotId) }}</b>
+          <el-tag
+            v-if="row.level"
+            size="small"
+            :type="isPromptLevel(row.level) ? 'info' : 'primary'"
+            effect="plain">
+            {{ isPromptLevel(row.level) ? stageBarLabel("writeBackLevelRef", { level: row.level }) : row.level }}
+          </el-tag>
           <el-tag v-if="row.mode" size="small" :type="row.mode === 'exact' ? 'success' : 'warning'" effect="plain">
             {{ stageBarLabel(row.mode === "exact" ? "writeBackExact" : "writeBackApprox") }}
           </el-tag>
@@ -40,19 +49,34 @@
         </p>
       </section>
 
+      <p v-if="skippedPromptSummary" class="skippedHint">{{ skippedPromptSummary }}</p>
+      <p v-else-if="hasBlockedPromptRow" class="editableHint">
+        {{ editableSceneShots.length
+          ? stageBarLabel("writeBackEditableHint", { shots: editableSceneShots.join(stageBarLabel("listSep")) })
+          : stageBarLabel("writeBackNoEditableInScene") }}
+      </p>
+
       <p v-if="failure" class="dangerText">{{ failure }}</p>
       <p v-else-if="finished" class="doneText">{{ stageBarLabel("writeBackAllDone") }}</p>
     </div>
     <template #footer>
-      <template v-if="finished || failure">
-        <el-button type="primary" @click="close">{{ stageBarLabel("writeBackClose") }}</el-button>
-      </template>
-      <template v-else>
-        <el-button :disabled="running" @click="close">{{ stageBarLabel("writeBackSkip") }}</el-button>
-        <el-button type="primary" :loading="running" :disabled="!pickedRows.length" @click="writeBack">
-          {{ stageBarLabel("writeBackApply") }}
-        </el-button>
-      </template>
+      <div class="sheetFooter">
+        <el-button v-if="!finished" text :disabled="running" @click="reopenBoard">{{ stageBarLabel("writeBackReopenBoard") }}</el-button>
+        <div class="sheetFooterRight">
+          <template v-if="finished || failure">
+            <el-button type="primary" @click="close">{{ stageBarLabel("writeBackClose") }}</el-button>
+          </template>
+          <template v-else-if="allBlocked">
+            <el-button type="primary" @click="close">{{ stageBarLabel("writeBackGotIt") }}</el-button>
+          </template>
+          <template v-else>
+            <el-button :disabled="running" @click="close">{{ stageBarLabel("writeBackSkip") }}</el-button>
+            <el-button type="primary" :loading="running" :disabled="!pickedRows.length" @click="writeBack">
+              {{ stageBarLabel("writeBackApply") }}
+            </el-button>
+          </template>
+        </div>
+      </div>
     </template>
   </el-dialog>
 </template>
@@ -88,6 +112,8 @@ const emit = defineEmits<{
   "update:modelValue": [value: boolean];
   /** The draft is saved; the host routes the canvas to the shot and opens its desk. */
   openDesk: [shotId: string];
+  /** User wants to jump straight back into the layout board to keep adjusting. */
+  reopenBoard: [];
   /** At least one shot was written back (the host refreshes). */
   applied: [shotIds: string[]];
 }>();
@@ -95,6 +121,31 @@ const emit = defineEmits<{
 type RowState = { kind: "waiting" | "running" | "done" | "failed"; text: string };
 
 const rows = computed(() => props.pull.rows.filter(row => row.changed));
+const isPromptLevel = (level?: string | null) => level === "L1" || level === "L2";
+const actionRows = computed(() => rows.value.filter(row => !isPromptLevel(row.level)));
+const promptOnlyRows = computed(() => rows.value.filter(row => isPromptLevel(row.level)));
+// When L3/L4 shots changed too, keep the list focused on them and collapse touched L1/L2 shots into one quiet footnote.
+const displayRows = computed(() => (actionRows.value.length ? actionRows.value : rows.value));
+const skippedPromptSummary = computed(() => {
+  if (!actionRows.value.length || !promptOnlyRows.value.length) return "";
+  return stageBarLabel("writeBackSkippedL12", {
+    n: promptOnlyRows.value.length,
+    shots: promptOnlyRows.value.map(row => props.shotName(row.shotId)).join(stageBarLabel("listSep")),
+  });
+});
+const writableRows = computed(() => rows.value.filter(row => row.writable));
+const allBlocked = computed(() => rows.value.length > 0 && writableRows.value.length === 0);
+const hasBlockedPromptRow = computed(() => !actionRows.value.length && rows.value.some(row => !row.writable && isPromptLevel(row.level)));
+const editableSceneShots = computed(() =>
+  props.pull.rows
+    .filter(row => row.level === "L3" || row.level === "L4")
+    .map(row => props.shotName(row.shotId)),
+);
+const introText = computed(() => {
+  if (!allBlocked.value) return stageBarLabel("writeBackIntro");
+  if (!actionRows.value.length && rows.value.every(row => isPromptLevel(row.level))) return stageBarLabel("writeBackAllBlockedL12");
+  return stageBarLabel("writeBackAllBlocked");
+});
 const picked = reactive<Record<string, boolean>>({});
 const state = reactive<Record<string, RowState>>({});
 const running = ref(false);
@@ -218,6 +269,12 @@ function openDesk(row: TrumanMapPullRow) {
   emit("openDesk", row.shotId);
 }
 
+function reopenBoard() {
+  if (running.value) return;
+  emit("update:modelValue", false);
+  emit("reopenBoard");
+}
+
 function close() {
   if (running.value) return;
   emit("update:modelValue", false);
@@ -288,6 +345,28 @@ function beforeClose(done: () => void) {
     }
   }
 
+  .shotTitle {
+    color: var(--el-text-color-primary);
+    font-size: 14px;
+  }
+
+  .editableHint {
+    padding: 8px 12px;
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--el-color-primary) 10%, var(--el-fill-color-lighter));
+    border: 1px solid color-mix(in srgb, var(--el-color-primary) 26%, var(--el-border-color));
+    color: var(--el-text-color-regular);
+    font-size: 12.5px;
+  }
+
+  .skippedHint {
+    padding: 7px 10px;
+    border-radius: 6px;
+    background: var(--el-fill-color-lighter);
+    color: var(--el-text-color-secondary);
+    font-size: 12px;
+  }
+
   .measuredText {
     word-break: break-word;
   }
@@ -306,6 +385,21 @@ function beforeClose(done: () => void) {
 
   .doneText {
     color: var(--el-color-success);
+  }
+}
+
+.sheetFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+
+  .sheetFooterRight {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-left: auto;
   }
 }
 </style>

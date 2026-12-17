@@ -72,3 +72,12 @@
   - `src/sceneStudio.vue`：`hostSelect` 收到 `camera` + `shotId` 时选中这台机位上的这段镜头（`selectCamera`，会打开演绎面板：时间轴和取景窗），播放头放到这段开头（不管成片上是不是这段在放）；返回值多一个 `shotSelected`（找不到这段时为 false，只选中机位）。没有新增界面文案（`collectMessages` 改前改后逐文件比对无差别）。
   - 宿主一侧（不在本目录）：`apps/web/src/pages/home/pages/trumanMap/sceneProject.vue` 新增可选属性 `focus`（`cameraId`、`shotId`、`start`），编辑器打开后经节点函数调 `editorSelect`，选不中时退回 `editorPanel life` + `editorPlayback seek`。
   - 测试 `tests/editorEvents.c2dSelect.test.ts`：参数表收 `camera` + `shotId`。
+- 2026-12-09：Blender 风格相机视角（快捷键 `0`）、空格播放与 3D 世界升降（`E / Q`）解耦、关键点位置直接可控。
+  - `src/cameraDocument.ts`：新增 `stampPinnedKey`，在 `at` 处写入/更新固定机位关键点（静态镜头不凭空补首尾多余关键点，有轨迹/跟踪镜头先 `pinShot` 保原运动再写该点）。
+  - `src/sceneViewport.ts`：3D 世界漫游键从 `Space / Shift` 改为 `E / Q`（彻底释放 `Space` 给时间轴播放）；新增 `cameraView` 主视口相机视角渲染模式（`setCameraView` / `setCameraViewInset` / `onCameraViewChange`），按精确成片画幅在时间轴上方无遮挡区绘制，并提供 `isFirstPersonLooking`。
+  - `src/cameraViewOverlay.vue`（新增）：相机视角交互层与顶部控制栏，像素对齐 `getShotRect` 画幅框（含 9:16 安全区与地平线）；支持免按右键直接 `WASD + E/Q` 飞行（`Shift` 加速）、右键环视、左/中键平移、滚轮变焦（`Alt+滚轮` 前后推拉）、`Z/C` 翻滚、`←/→` 步进播放头、`K` 打关键点、`0/Esc` 退出。
+  - `src/cameraViewfinder.vue`：取景窗内按键同步为 `E/Q` 升降、`Z/C` 翻滚、`Shift` 加速（不再占 `Space`）；操作栏新增「进入相机视角（0）」按钮。
+  - `src/cameraKeyEditor.vue`：普通关键点也直接显示当前取样的「机位位置 / 看向」坐标，直接改数自动转为固定机位。
+  - `src/performanceTimeline.vue`：编辑栏新增「相机视角」切换按钮。
+  - `src/sceneStudio.vue`：全局 `Space` 统一控制播放/暂停（不再和 3D 世界抢键），`0` 切换相机视角，`K` 打关键点；在关键点之间调机位时以 `cameraViewDraft` 暂存草稿防误改前后关键点；拖播放头离开选中关键点时自动收起选中；3D 场景拖机位图标时若选中了关键点仅改该关键点位置。
+  - 测试 `tests/cameraDocument.pinned.test.ts`：新增 `stampPinnedKey` 5 组单测。
