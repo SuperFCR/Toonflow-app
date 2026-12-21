@@ -1,19 +1,7 @@
 <template>
-  <el-dialog
-    :modelValue="modelValue"
-    class="c2dCameraDeskDialog"
-    :title="`${wbTerm('cameraDeskTitle')} · ${shotLabel(shotId)}${mode === 'fix' ? '（返修）' : ''}`"
-    fullscreen
-    appendToBody
-    destroyOnClose
-    :closeOnPressEscape="false"
-    :closeOnClickModal="false"
-    :beforeClose="beforeClose"
-    @update:modelValue="(value: boolean) => emit('update:modelValue', value)"
-    @opened="onOpened"
-    @closed="onClosed"
-  >
-    <div class="deskRoot">
+  <!-- A full-screen dialog (beat card, fix dialog), or a plain section inside the host page (Studio's 「3D 预演」 tab). -->
+  <component :is="embedded ? 'section' : ElDialog" v-bind="embedded ? { class: 'c2dCameraDesk' } : dialogProps">
+    <div ref="deskRoot" class="deskRoot" @pointerenter="pointerInside = true" @pointerleave="pointerInside = false">
       <div v-if="loadError" class="deskMessage error">{{ loadError }}</div>
       <div v-else-if="!desk" class="deskMessage">正在读取本镜白模…</div>
       <template v-else>
@@ -139,7 +127,7 @@
 
         <div class="footerRow">
           <span class="busyText">{{ busyText || (readOnly ? c2dReadOnlyTip : "") }}</span>
-          <el-button @click="requestClose">{{ mode === "fix" ? "取消" : "关闭" }}</el-button>
+          <el-button v-if="!embedded" @click="requestClose">{{ mode === "fix" ? "取消" : "关闭" }}</el-button>
           <template v-if="mode === 'fix'">
             <el-button type="primary" :disabled="!canUsePath" @click="handBack">下一步：确认影响</el-button>
           </template>
@@ -153,11 +141,11 @@
         </div>
       </template>
     </div>
-  </el-dialog>
+  </component>
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from "vue";
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { TransformControls } from "three/addons/controls/TransformControls.js";
@@ -219,7 +207,14 @@ const props = withDefaults(defineProps<{
   shotId: string;
   /** interactive = edit and redo the previs here (free); fix = hand the path back to the fix dialog. */
   mode?: "interactive" | "fix";
-}>(), { mode: "interactive" });
+  /**
+   * Inside the host page (Studio's 「3D 预演」 tab) instead of a full-screen dialog: 3D starts on mount and stops on
+   * unmount (remount it per shot), there is no close button (the host asks `confirmLeave` before it switches away), and
+   * the keys only work while the pointer or the focus is in the desk. `update:modelValue` false then means the desk sent
+   * the user elsewhere (the run dialog, a video card).
+   */
+  embedded?: boolean;
+}>(), { mode: "interactive", embedded: false });
 
 const emit = defineEmits<{
   "update:modelValue": [value: boolean];
@@ -250,7 +245,23 @@ const gizmoMode = ref<"camera" | "target">("camera");
 const viewfinderSize = ref({ width: 0, height: 0 });
 const dragKind = ref<"look" | "truck" | null>(null);
 const dialogOpened = ref(false);
+const pointerInside = ref(false);
+const dialogProps = computed(() => ({
+  modelValue: props.modelValue,
+  class: "c2dCameraDeskDialog",
+  title: `${wbTerm("cameraDeskTitle")} · ${shotLabel(props.shotId)}${props.mode === "fix" ? "（返修）" : ""}`,
+  fullscreen: true,
+  appendToBody: true,
+  destroyOnClose: true,
+  closeOnPressEscape: false,
+  closeOnClickModal: false,
+  beforeClose,
+  "onUpdate:modelValue": (value: boolean) => emit("update:modelValue", value),
+  onOpened,
+  onClosed,
+}));
 
+const deskRootEl = useTemplateRef<HTMLDivElement>("deskRoot");
 const stageEl = useTemplateRef<HTMLDivElement>("stage");
 const canvasEl = useTemplateRef<HTMLCanvasElement>("canvas");
 const overviewEl = useTemplateRef<HTMLDivElement>("overviewPane");
@@ -660,8 +671,13 @@ function isTyping(target: EventTarget | null) {
   return Boolean(element && (element.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(element.tagName) || element.closest?.(".el-message-box")));
 }
 
+// Embedded, the canvas tab and the director chat share the page: only keys meant for the desk.
+function deskHasKeys() {
+  return !props.embedded || pointerInside.value || Boolean(deskRootEl.value?.contains(document.activeElement));
+}
+
 function onKeyDown(event: KeyboardEvent) {
-  if (!dialogOpened.value || !desk.value || busy.value) return;
+  if (!dialogOpened.value || !desk.value || busy.value || !deskHasKeys()) return;
   if (isTyping(event.target) || event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
   const consume = () => {
     event.preventDefault();
@@ -1106,6 +1122,10 @@ function onClosed() {
   playing.value = false;
 }
 
+onMounted(() => {
+  if (props.embedded) onOpened();
+});
+
 onBeforeUnmount(() => {
   onClosed();
   markerGeometry.dispose();
@@ -1134,6 +1154,15 @@ async function beforeClose(done: () => void) {
 function requestClose() {
   void beforeClose(() => emit("update:modelValue", false));
 }
+
+/** Embedded: the host switches to another shot or to the board only when this says yes (same check as closing). */
+async function confirmLeave() {
+  let leave = false;
+  await beforeClose(() => { leave = true; });
+  return leave;
+}
+
+defineExpose({ confirmLeave });
 
 // 开始出片 goes on with the applied cameras only: a draft that was never applied stays in this browser.
 async function startFilm() {
@@ -1228,6 +1257,23 @@ async function runApply(action: "save" | "clear") {
 </script>
 
 <style lang="scss" scoped>
+.c2dCameraDesk {
+  height: 100%;
+  min-height: 0;
+  padding: 8px 10px;
+  box-sizing: border-box;
+  container-type: inline-size;
+
+  // A narrow right pane: the overview above the viewfinder instead of beside it.
+  @container (max-width: 640px) {
+    .deskRoot .deskStage {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+      min-height: 420px;
+    }
+  }
+}
+
 .deskRoot {
   display: flex;
   flex-direction: column;

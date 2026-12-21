@@ -144,6 +144,25 @@ const TERMS = {
   nextShot: { zh: "下一镜", en: "Next shot" },
   play: { zh: "连播", en: "Play" },
   pause: { zh: "暂停", en: "Pause" },
+  // Story canvas lines (the view cluster): smart = structure lines plus faint references a clicked card lights up.
+  edgeModeTip: {
+    zh: "画布连线：智能聚焦只常显结构线，点卡片照亮它的上下游；全部连线全部显示；隐藏连线都不显示",
+    en: "Canvas lines: Smart shows structure lines and lights a clicked card's upstream and downstream; All shows every line; Hide shows none",
+  },
+  edgeSmart: { zh: "智能聚焦", en: "Smart" },
+  edgeAll: { zh: "全部连线", en: "All lines" },
+  edgeNone: { zh: "隐藏连线", en: "Hide lines" },
+  // The right pane's 「3D 预演」 tab: a 03 location's layout board or one shot's camera desk.
+  previsAria: { zh: "3D 预演", en: "3D previs" },
+  previsModeBoard: { zh: "场级摆位（TrumanMap）", en: "Scene layout (TrumanMap)" },
+  previsModeDesk: { zh: "单镜轨迹精修（运镜台）", en: "Shot camera path (desk)" },
+  previsPickLocation: { zh: "选择场景", en: "Pick a scene" },
+  previsPickShot: { zh: "选择镜头", en: "Pick a shot" },
+  previsPrepare: { zh: "准备调机位（免费）", en: "Prepare camera editing (free)" },
+  previsEdited: { zh: "布局板改了 {n} 个镜头的运镜，还没写回预演", en: "The board changed {n} shots' camera moves; not written back yet" },
+  previsWriteBack: { zh: "查看并写回", en: "Review and write back" },
+  previsDeskLoadFailed: { zh: "3D 运镜台加载失败，请刷新重试", en: "3D camera desk failed to load; refresh and try again" },
+  previsWriteBackRunning: { zh: "正在把运镜写回预演，写完再切换", en: "Writing camera moves back to previs; switch when it finishes" },
   // 场景布局板 (TrumanMap) board of a 03 location, opened from a story frame.
   trumanMapNoticeTitle: { zh: "场景布局板", en: "Layout board" },
   trumanMapNoticeFree: {
@@ -259,7 +278,6 @@ const TERMS = {
     zh: "选中的镜头都已写回。视频提示词和已拍的片子还是旧机位；要用新机位，到对应的视频卡上「按新机位重新编译并重拍」（会先估价）。",
     en: "All selected shots are written back. Prompts and takes still use the old camera; to use the new one, recompile and re-shoot on the video card (priced first).",
   },
-  writeBackBusyClose: { zh: "正在写回，等这一镜做完再关", en: "Writing back; close after this shot is done" },
   writeBackMarkedTitle: { zh: "这些段会标为『条件已变·待人工确认』", en: "These segments will be marked \"conditions changed\"" },
   writeBackMarkedOk: { zh: "继续写回", en: "Continue" },
 } satisfies Record<string, C2dTerm>;

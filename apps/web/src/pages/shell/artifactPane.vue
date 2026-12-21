@@ -2,11 +2,12 @@
   <aside
     v-if="projectOpen"
     class="artifactPane"
-    :class="{ collapsed: studioRunStore.rightCollapsed, resizing: !!dragState }"
-    :style="paneStyle"
-    aria-label="项目产物窗格">
+    :class="{ collapsed: studioRunStore.rightCollapsed, resizing: !!dragState, maximized }"
+    :style="maximized ? undefined : paneStyle"
+    aria-label="项目产物窗格"
+    @keydown.esc="restoreOnEscape">
     <div
-      v-if="!studioRunStore.rightCollapsed"
+      v-if="!studioRunStore.rightCollapsed && !maximized"
       class="resizeHandle"
       role="separator"
       aria-orientation="vertical"
@@ -36,7 +37,7 @@
         :key="tab.id"
         type="button"
         class="railTab"
-        :class="{ active: studioRunStore.activeTab === tab.id }"
+        :class="{ active: shownTab === tab.id }"
         :title="`展开并查看${tab.label}`"
         @click="studioRunStore.setActiveTab(tab.id)">
         <component :is="tab.icon" :size="16" aria-hidden="true" />
@@ -53,36 +54,61 @@
             type="button"
             role="tab"
             class="tabButton"
-            :class="{ active: studioRunStore.activeTab === tab.id }"
-            :aria-selected="studioRunStore.activeTab === tab.id"
+            :class="{ active: shownTab === tab.id }"
+            :aria-selected="shownTab === tab.id"
             @click="studioRunStore.setActiveTab(tab.id)">
             <component :is="tab.icon" :size="15" aria-hidden="true" />
             <span>{{ tab.label }}</span>
             <span v-if="tab.id === 'film' && studioRunStore.hasFinalMp4" class="readyDot" title="已有成片" />
-            <span v-if="tab.id === 'unfinished' && unfinishedCount > 0" class="countBadge" :title="`共有 ${unfinishedCount} 条未修好清单`">
+            <span v-if="tab.id === 'unfinished' && unfinishedCount > 0" class="countBadge" :title="`共有 ${unfinishedCount} 条待办`">
               {{ unfinishedCount }}
             </span>
           </button>
         </div>
-        <button
-          type="button"
-          class="collapseButton"
-          aria-label="收起右栏"
-          title="收起右栏"
-          @click="studioRunStore.setRightCollapsed(true)">
-          <icon-layout-sidebar-right-collapse :size="17" aria-hidden="true" />
-          <span>收起</span>
-        </button>
+        <div class="paneActions">
+          <button
+            v-if="maximized"
+            type="button"
+            class="paneAction"
+            aria-label="还原右栏（Esc）"
+            title="还原右栏（Esc）"
+            @click="studioRunStore.setRightMaximized(false)">
+            <icon-arrows-minimize :size="16" aria-hidden="true" />
+            <span>还原</span>
+          </button>
+          <button
+            v-else
+            type="button"
+            class="paneAction"
+            aria-label="铺满全屏"
+            title="铺满全屏"
+            @click="studioRunStore.setRightMaximized(true)">
+            <icon-arrows-maximize :size="16" aria-hidden="true" />
+            <span>铺满</span>
+          </button>
+          <button
+            type="button"
+            class="paneAction"
+            aria-label="收起右栏"
+            title="收起右栏"
+            @click="collapse">
+            <icon-layout-sidebar-right-collapse :size="17" aria-hidden="true" />
+            <span>收起</span>
+          </button>
+        </div>
       </header>
 
       <div class="paneContent">
-        <div class="tabLayer" :class="{ inactiveTab: studioRunStore.activeTab !== 'canvas' }">
+        <div class="tabLayer" :class="{ inactiveTab: shownTab !== 'canvas' }">
           <slot name="canvas" />
         </div>
-        <div class="tabLayer" :class="{ inactiveTab: studioRunStore.activeTab !== 'film' }">
+        <div class="tabLayer" :class="{ inactiveTab: shownTab !== 'previs' }">
+          <previsTab />
+        </div>
+        <div class="tabLayer" :class="{ inactiveTab: shownTab !== 'film' }">
           <finalFilmTab />
         </div>
-        <div class="tabLayer" :class="{ inactiveTab: studioRunStore.activeTab !== 'unfinished' }">
+        <div class="tabLayer" :class="{ inactiveTab: shownTab !== 'unfinished' }">
           <unfinishedTab />
         </div>
       </div>
@@ -93,6 +119,9 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, reactive, shallowRef } from "vue";
 import {
+  IconArrowsMaximize,
+  IconArrowsMinimize,
+  IconCube3dSphere,
   IconLayoutSidebarRightCollapse,
   IconLayoutSidebarRightExpand,
   IconListCheck,
@@ -101,6 +130,7 @@ import {
 } from "@tabler/icons-vue";
 import { useStudioRunStore, type ArtifactTabId } from "@/stores/studioRun";
 import finalFilmTab from "./finalFilmTab.vue";
+import previsTab from "./previsTab.vue";
 import unfinishedTab from "./unfinishedTab.vue";
 
 defineProps<{ projectOpen: boolean }>();
@@ -112,11 +142,30 @@ const viewport = reactive({
   width: typeof window !== "undefined" ? window.innerWidth : 1600,
 });
 
-const tabs: { id: ArtifactTabId; label: string; icon: typeof IconVector }[] = [
-  { id: "canvas", label: "画布", icon: IconVector },
-  { id: "film", label: "成片", icon: IconMovie },
-  { id: "unfinished", label: "清单", icon: IconListCheck },
-];
+// The 3D tab (and the 故事板 name) only for a C2D project folder; an ordinary workspace keeps 画布 and, when the tab
+// saved last was 3D, shows the canvas.
+const tabs = computed<{ id: ArtifactTabId; label: string; icon: typeof IconVector }[]>(() => [
+  { id: "canvas", label: studioRunStore.c2dFolder ? "故事板" : "画布", icon: IconVector },
+  ...(studioRunStore.c2dFolder ? [{ id: "previs" as const, label: "3D 预演", icon: IconCube3dSphere }] : []),
+  { id: "film", label: "成片与剪辑", icon: IconMovie },
+  { id: "unfinished", label: "待办", icon: IconListCheck },
+]);
+const shownTab = computed<ArtifactTabId>(() => (studioRunStore.activeTab === "previs" && !studioRunStore.c2dFolder ? "canvas" : studioRunStore.activeTab));
+
+// Maximized: the pane covers the whole shell (fixed overlay, no resize handle) until 还原 or Esc; never saved.
+const maximized = computed(() => studioRunStore.rightMaximized && !studioRunStore.rightCollapsed);
+
+function collapse() {
+  studioRunStore.setRightMaximized(false);
+  studioRunStore.setRightCollapsed(true);
+}
+
+// Esc from inside the pane (the board and the desk keep their own keys; a field or an open picker keeps its Esc).
+function restoreOnEscape(event: KeyboardEvent) {
+  const target = event.target as HTMLElement | null;
+  if (!maximized.value || event.defaultPrevented || target?.closest("input,textarea,select,[contenteditable]")) return;
+  studioRunStore.setRightMaximized(false);
+}
 
 const maxPaneWidth = computed(() => {
   const leftReserve = studioRunStore.leftCollapsed ? 68 : 248;
@@ -198,6 +247,13 @@ onBeforeUnmount(() => {
 
   &.resizing {
     user-select: none;
+  }
+
+  &.maximized {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    border-inline-start: 0;
   }
 
   .resizeHandle {
@@ -302,6 +358,24 @@ onBeforeUnmount(() => {
     border-bottom: 1px solid var(--el-border-color-lighter);
     background: color-mix(in srgb, var(--el-bg-color-overlay) 92%, var(--el-fill-color-lighter));
     flex-shrink: 0;
+    container-type: inline-size;
+
+    // Four tabs and two actions in a narrow pane: the action words go first, then the tab icons.
+    @container (max-width: 600px) {
+      .paneActions .paneAction span {
+        display: none;
+      }
+    }
+
+    @container (max-width: 500px) {
+      .tabBar .tabButton {
+        padding: 0 8px;
+
+        > svg {
+          display: none;
+        }
+      }
+    }
 
     .tabBar {
       display: flex;
@@ -356,24 +430,31 @@ onBeforeUnmount(() => {
       }
     }
 
-    .collapseButton {
-      display: inline-flex;
+    .paneActions {
+      display: flex;
       align-items: center;
-      gap: 4px;
-      height: 28px;
-      padding: 0 8px;
-      border: 0;
-      border-radius: 6px;
-      background: transparent;
-      color: var(--el-text-color-secondary);
-      font: inherit;
-      font-size: 12px;
-      cursor: pointer;
-      white-space: nowrap;
+      gap: 2px;
+      flex-shrink: 0;
 
-      &:hover {
-        background: var(--el-fill-color);
-        color: var(--el-text-color-primary);
+      .paneAction {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        height: 28px;
+        padding: 0 8px;
+        border: 0;
+        border-radius: 6px;
+        background: transparent;
+        color: var(--el-text-color-secondary);
+        font: inherit;
+        font-size: 12px;
+        cursor: pointer;
+        white-space: nowrap;
+
+        &:hover {
+          background: var(--el-fill-color);
+          color: var(--el-text-color-primary);
+        }
       }
     }
   }

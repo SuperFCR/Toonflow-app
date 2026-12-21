@@ -1,12 +1,7 @@
 <template>
-  <el-dialog
-    :modelValue="modelValue"
-    :title="stageBarLabel('writeBackTitle', { scene: sceneName })"
-    width="720px"
-    appendToBody
-    :closeOnClickModal="false"
-    :beforeClose="beforeClose">
-    <div class="writeBackSheet">
+  <section class="writeBackSheet" :aria-label="stageBarLabel('writeBackTitle', { scene: sceneName })">
+    <h3 class="sheetTitle">{{ stageBarLabel("writeBackTitle", { scene: sceneName }) }}</h3>
+    <div class="sheetBody">
       <p class="introText">{{ introText }}</p>
       <p v-if="pull.stale" class="warnText">{{ stageBarLabel("writeBackStale") }}</p>
 
@@ -59,30 +54,28 @@
       <p v-if="failure" class="dangerText">{{ failure }}</p>
       <p v-else-if="finished" class="doneText">{{ stageBarLabel("writeBackAllDone") }}</p>
     </div>
-    <template #footer>
-      <div class="sheetFooter">
-        <el-button v-if="!finished" text :disabled="running" @click="reopenBoard">{{ stageBarLabel("writeBackReopenBoard") }}</el-button>
-        <div class="sheetFooterRight">
-          <template v-if="finished || failure">
-            <el-button type="primary" @click="close">{{ stageBarLabel("writeBackClose") }}</el-button>
-          </template>
-          <template v-else-if="allBlocked">
-            <el-button type="primary" @click="close">{{ stageBarLabel("writeBackGotIt") }}</el-button>
-          </template>
-          <template v-else>
-            <el-button :disabled="running" @click="close">{{ stageBarLabel("writeBackSkip") }}</el-button>
-            <el-button type="primary" :loading="running" :disabled="!pickedRows.length" @click="writeBack">
-              {{ stageBarLabel("writeBackApply") }}
-            </el-button>
-          </template>
-        </div>
+    <footer class="sheetFooter">
+      <el-button v-if="!finished" size="small" text :disabled="running" @click="emit('reopenBoard')">{{ stageBarLabel("writeBackReopenBoard") }}</el-button>
+      <div class="sheetFooterRight">
+        <template v-if="finished || failure">
+          <el-button size="small" type="primary" @click="emit('close')">{{ stageBarLabel("writeBackClose") }}</el-button>
+        </template>
+        <template v-else-if="allBlocked">
+          <el-button size="small" type="primary" @click="emit('close')">{{ stageBarLabel("writeBackGotIt") }}</el-button>
+        </template>
+        <template v-else>
+          <el-button size="small" :disabled="running" @click="emit('close')">{{ stageBarLabel("writeBackSkip") }}</el-button>
+          <el-button size="small" type="primary" :loading="running" :disabled="!pickedRows.length" @click="writeBack">
+            {{ stageBarLabel("writeBackApply") }}
+          </el-button>
+        </template>
       </div>
-    </template>
-  </el-dialog>
+    </footer>
+  </section>
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, ref, watch } from "vue";
+import { computed, onUnmounted, reactive, ref, watch } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import {
   applyDeskPath,
@@ -95,12 +88,13 @@ import type { TrumanMapPull, TrumanMapPullRow } from "@code2verse/node-shared/c2
 import { issueLabel, wbTerm } from "@code2verse/node-shared/c2dWhitebox";
 import { readableError, stageBarLabel } from "./c2dStageBarLabels";
 
-// The write-back sheet (TrumanMap board -> 03): shown when a closed board changed 03 shots (GET trumanMapPull). Ticked
-// shots go one by one through the desk's own apply (applyDeskPath: fixImpact -> previsApply -> job), stopping at the
-// first failure; 「在 3D 运镜台（高级）里细看」 saves the board's path as a desk draft instead and asks the host to open the desk.
+// The write-back sheet (TrumanMap board -> 03), at the bottom of the 「3D 预演」 tab: shown when a closed board changed
+// 03 shots (GET trumanMapPull). Ticked shots go one by one through the desk's own apply (applyDeskPath: fixImpact ->
+// previsApply -> job), stopping at the first failure; 「在 3D 运镜台（高级）里细看」 saves the board's path as a desk draft
+// instead and asks the host to open the desk. While a shot is being written back its buttons are off, and the host is
+// told (`running`) so it keeps the tab as it is. The host mounts a fresh sheet per pull.
 
 const props = defineProps<{
-  modelValue: boolean;
   projectId: string;
   pull: TrumanMapPull;
   sceneName: string;
@@ -109,13 +103,16 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{
-  "update:modelValue": [value: boolean];
-  /** The draft is saved; the host routes the canvas to the shot and opens its desk. */
+  /** The draft is saved; the host opens the shot's desk. */
   openDesk: [shotId: string];
   /** User wants to jump straight back into the layout board to keep adjusting. */
   reopenBoard: [];
   /** At least one shot was written back (the host refreshes). */
   applied: [shotIds: string[]];
+  /** Done, skipped or understood: the host removes the sheet. */
+  close: [];
+  /** Writing back started (true) or ended (false). */
+  running: [running: boolean];
 }>();
 
 type RowState = { kind: "waiting" | "running" | "done" | "failed"; text: string };
@@ -146,21 +143,18 @@ const introText = computed(() => {
   if (!actionRows.value.length && rows.value.every(row => isPromptLevel(row.level))) return stageBarLabel("writeBackAllBlockedL12");
   return stageBarLabel("writeBackAllBlocked");
 });
-const picked = reactive<Record<string, boolean>>({});
+// Exact and approximate rows start ticked; a row that cannot be written back cannot be ticked.
+const picked = reactive<Record<string, boolean>>(Object.fromEntries(rows.value.map(row => [row.shotId, row.writable])));
 const state = reactive<Record<string, RowState>>({});
 const running = ref(false);
+watch(running, value => emit("running", value));
 const finished = ref(false);
 const failure = ref("");
-
-watch(() => props.pull, () => {
-  for (const key of Object.keys(picked)) delete picked[key];
-  for (const key of Object.keys(state)) delete state[key];
-  // Exact and approximate rows start ticked; a row that cannot be written back cannot be ticked.
-  for (const row of rows.value) picked[row.shotId] = row.writable;
-  running.value = false;
-  finished.value = false;
-  failure.value = "";
-}, { immediate: true });
+// Removed mid-run (another project): the shot being written finishes, no further shot starts and nothing is asked.
+let disposed = false;
+onUnmounted(() => {
+  disposed = true;
+});
 
 const pickedRows = computed(() => rows.value.filter(row => row.writable && row.record && picked[row.shotId]));
 
@@ -193,6 +187,7 @@ function stateText(row: TrumanMapPullRow) {
 }
 
 function confirmMarked(callIds: string[]) {
+  if (disposed) return Promise.resolve(false);
   return ElMessageBox.confirm(wbTerm("markedCallsHint").replace("{calls}", callIds.map(id => props.callName(id)).join(stageBarLabel("listSep"))),
     stageBarLabel("writeBackMarkedTitle"), {
       confirmButtonText: stageBarLabel("writeBackMarkedOk"),
@@ -212,6 +207,7 @@ async function writeBack() {
   const applied: string[] = [];
   try {
     for (const row of queue) {
+      if (disposed) break;
       const sid = row.shotId;
       state[sid] = { kind: "running", text: "" };
       try {
@@ -265,28 +261,7 @@ function openDesk(row: TrumanMapPullRow) {
   if (!row.record || running.value) return;
   saveDeskDraft(props.projectId, row.shotId, { keyframes: row.record.keyframes, interpolation: row.record.interpolation, basePatchSha: row.basePatchSha });
   ElMessage.info(stageBarLabel("writeBackDeskOpened", { shot: props.shotName(row.shotId) }));
-  emit("update:modelValue", false);
   emit("openDesk", row.shotId);
-}
-
-function reopenBoard() {
-  if (running.value) return;
-  emit("update:modelValue", false);
-  emit("reopenBoard");
-}
-
-function close() {
-  if (running.value) return;
-  emit("update:modelValue", false);
-}
-
-function beforeClose(done: () => void) {
-  if (running.value) {
-    ElMessage.warning(stageBarLabel("writeBackBusyClose"));
-    return;
-  }
-  done();
-  emit("update:modelValue", false);
 }
 </script>
 
@@ -294,7 +269,11 @@ function beforeClose(done: () => void) {
 .writeBackSheet {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
+  min-height: 0;
+  padding: 10px 12px;
+  border-top: 1px solid var(--el-border-color-lighter);
+  background: var(--el-bg-color);
   font-size: 13px;
 
   p {
@@ -302,104 +281,123 @@ function beforeClose(done: () => void) {
     line-height: 1.5;
   }
 
-  .introText {
-    color: var(--el-text-color-regular);
+  .sheetTitle {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--el-text-color-primary);
   }
 
-  .shotRow {
+  .sheetBody {
     display: flex;
     flex-direction: column;
-    gap: 4px;
-    padding: 10px 12px;
-    border: 1px solid var(--el-border-color);
-    border-radius: 8px;
+    gap: 10px;
+    min-height: 0;
+    overflow-y: auto;
 
-    &.blocked {
-      background: var(--el-fill-color-lighter);
+    .introText {
+      color: var(--el-text-color-regular);
     }
-  }
 
-  .rowHead {
-    display: flex;
-    align-items: center;
-    gap: 8px;
+    .shotRow {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding: 10px 12px;
+      border: 1px solid var(--el-border-color);
+      border-radius: 8px;
 
-    .rowState {
-      flex: 1;
-      min-width: 0;
+      &.blocked {
+        background: var(--el-fill-color-lighter);
+      }
+
+      .rowHead {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+
+        .shotTitle {
+          color: var(--el-text-color-primary);
+          font-size: 14px;
+        }
+
+        .rowState {
+          flex: 1;
+          min-width: 0;
+          color: var(--el-text-color-secondary);
+          font-size: 12px;
+          text-align: right;
+
+          &.done {
+            color: var(--el-color-success);
+          }
+
+          &.failed {
+            color: var(--el-color-danger);
+          }
+
+          &.running {
+            color: var(--el-color-primary);
+          }
+        }
+      }
+
+      .measuredText {
+        word-break: break-word;
+      }
+    }
+
+    .editableHint {
+      padding: 8px 12px;
+      border-radius: 8px;
+      background: color-mix(in srgb, var(--el-color-primary) 10%, var(--el-fill-color-lighter));
+      border: 1px solid color-mix(in srgb, var(--el-color-primary) 26%, var(--el-border-color));
+      color: var(--el-text-color-regular);
+      font-size: 12.5px;
+    }
+
+    .skippedHint {
+      padding: 7px 10px;
+      border-radius: 6px;
+      background: var(--el-fill-color-lighter);
       color: var(--el-text-color-secondary);
       font-size: 12px;
-      text-align: right;
+    }
 
-      &.done {
-        color: var(--el-color-success);
-      }
+    // Text tones, in the rows and below them.
+    .mutedText {
+      color: var(--el-text-color-secondary);
+    }
 
-      &.failed {
-        color: var(--el-color-danger);
-      }
+    .warnText {
+      color: var(--el-color-warning);
+    }
 
-      &.running {
-        color: var(--el-color-primary);
-      }
+    .dangerText {
+      color: var(--el-color-danger);
+    }
+
+    .doneText {
+      color: var(--el-color-success);
     }
   }
 
-  .shotTitle {
-    color: var(--el-text-color-primary);
-    font-size: 14px;
-  }
-
-  .editableHint {
-    padding: 8px 12px;
-    border-radius: 8px;
-    background: color-mix(in srgb, var(--el-color-primary) 10%, var(--el-fill-color-lighter));
-    border: 1px solid color-mix(in srgb, var(--el-color-primary) 26%, var(--el-border-color));
-    color: var(--el-text-color-regular);
-    font-size: 12.5px;
-  }
-
-  .skippedHint {
-    padding: 7px 10px;
-    border-radius: 6px;
-    background: var(--el-fill-color-lighter);
-    color: var(--el-text-color-secondary);
-    font-size: 12px;
-  }
-
-  .measuredText {
-    word-break: break-word;
-  }
-
-  .mutedText {
-    color: var(--el-text-color-secondary);
-  }
-
-  .warnText {
-    color: var(--el-color-warning);
-  }
-
-  .dangerText {
-    color: var(--el-color-danger);
-  }
-
-  .doneText {
-    color: var(--el-color-success);
-  }
-}
-
-.sheetFooter {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  width: 100%;
-
-  .sheetFooterRight {
+  .sheetFooter {
     display: flex;
     align-items: center;
+    justify-content: space-between;
     gap: 8px;
-    margin-left: auto;
+
+    .sheetFooterRight {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-left: auto;
+
+      .el-button + .el-button {
+        margin-left: 0;
+      }
+    }
   }
 }
 </style>

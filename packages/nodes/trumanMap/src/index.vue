@@ -6,8 +6,12 @@
     </button>
     <p v-if="errorMessage && !editing" class="nodeError" role="alert">{{ errorMessage }}</p>
   </nodeSkeleton>
-  <el-dialog v-if="editing || closing" :modelValue="editing" class="trumanMapDialog" fullscreen appendToBody :destroyOnClose="true" :showClose="false" :closeOnClickModal="false" :closeOnPressEscape="false" :beforeClose="closeEditor" @closed="closing = false">
-    <sceneStudio ref="editor" v-model="document" :loadModel="loadModel" :prepareAsset="prepareAsset" :importModel="importModel" :saving="saving" :dirty="dirty" :studioProject="!!project" :statusMessage="statusMessage" :error="errorMessage" :aiModels="aiModels" :modelsLoading="modelsLoading" :generateAi="generateAi" :saveAi="saveAi" :generateText="generateText" :listSkills="listSkills" :conversationStore="conversationStore" :canSnapshotRuntime="canSnapshotRuntime" :exportCanvas="project ? undefined : exportCanvas" :exportAssets="project?.saveAssets" :chooseAssetFolder="project?.chooseAssetFolder" :upstreamText="upstreamText" @loadModels="loadModels" @save="saveScene" @clearError="errorMessage = ''" @close="project ? closeProject() : closeEditor()" />
+  <!-- C2D：宿主给了页内容器（Studio 右栏「3D 预演」）就渲染进容器，不全屏弹出；画布和首页照旧全屏对话框。 -->
+  <teleport v-if="project?.container && editing" :to="project.container">
+    <sceneStudio ref="editor" v-model="document" v-bind="studioProps" @loadModels="loadModels" @save="saveScene" @clearError="errorMessage = ''" @close="closeProject" />
+  </teleport>
+  <el-dialog v-else-if="!project?.container && (editing || closing)" :modelValue="editing" class="trumanMapDialog" fullscreen appendToBody :destroyOnClose="true" :showClose="false" :closeOnClickModal="false" :closeOnPressEscape="false" :beforeClose="closeEditor" @closed="closing = false">
+    <sceneStudio ref="editor" v-model="document" v-bind="studioProps" @loadModels="loadModels" @save="saveScene" @clearError="errorMessage = ''" @close="project ? closeProject() : closeEditor()" />
   </el-dialog>
 </template>
 
@@ -948,7 +952,8 @@ async function closeProject() {
   if (disposed || !editing.value) return;
   if (!(await saveScene())) return;
   if (disposed) return;
-  closing.value = true;
+  // 页内容器没有关闭动画（对话框的 @closed 不会来），直接算关完。
+  closing.value = !project!.container;
   editing.value = false;
   project!.close();
 }
@@ -976,6 +981,12 @@ const upstreamText = ref("");
 nodeEvent.on("input:in", (values: { dataType: string | string[]; value: unknown }[]) => {
   upstreamText.value = values.filter(item => item.dataType === "STRING" && typeof item.value === "string" && item.value.trim()).map(item => (item.value as string).trim()).join("\n\n").slice(0, 8000);
 });
+// 场景编辑器的属性：全屏对话框和宿主页内容器两处共用。
+const studioProps = computed(() => ({
+  loadModel, prepareAsset, importModel, saving: saving.value, dirty: dirty.value, studioProject: !!project, statusMessage: statusMessage.value,
+  error: errorMessage.value, aiModels: aiModels.value, modelsLoading: modelsLoading.value, generateAi, saveAi, generateText, listSkills, conversationStore,
+  canSnapshotRuntime, exportCanvas: project ? undefined : exportCanvas, exportAssets: project?.saveAssets, chooseAssetFolder: project?.chooseAssetFolder, upstreamText: upstreamText.value,
+}));
 nodeEvent.on("delete", () => { if (saving.value || agentRunning || publicBusy) throw new Error("场景正在保存或执行Agent任务，请稍后删除节点"); });
 onBeforeUnmount(() => {
   disposed = true;

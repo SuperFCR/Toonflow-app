@@ -68,6 +68,7 @@ import { assetStates, type AssetCategory, type AssetTheme, type AssetState, type
 import { getAssetItemType } from "./assetMetadata";
 import { setTemplates } from "./setTemplates";
 import { sameJson } from "./sameJson";
+import { studioHidden } from "./studioKeys";
 import { countAssetDerivatives, getAssetDerivatives, getAssetSearchText, hasAssetDerivatives, isCatalogDerivative, matchesAssetFilters, matchesSearchToken } from "./assetCatalog";
 
 const props = defineProps<{
@@ -247,7 +248,7 @@ function lostAssetCapture(event: PointerEvent) {
   if (cardPointer?.id === event.pointerId && !cardPointer.card.hasPointerCapture(event.pointerId)) cancelAssetDrag();
 }
 function escapeAssetDrag(event: KeyboardEvent) {
-  if (event.key !== "Escape") return;
+  if (event.key !== "Escape" || studioHidden(cardPointer?.card)) return;
   event.preventDefault();
   event.stopPropagation();
   cancelAssetDrag();

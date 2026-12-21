@@ -14,7 +14,7 @@ export function useNodePersistence() {
 }
 
 /**
- * 节点作为独立项目全屏打开（如白模预演），不在画布里；画布中为 undefined。
+ * 节点作为独立项目打开（如白模预演；全屏，或渲染进宿主给的 container），不在画布里；画布中为 undefined。
  * 支持此模式的节点须在 defineOptions 中声明 `nodeProject: true`，挂载后自行打开编辑界面，结束或失败时调用 close。
  */
 export type NodeProjectContext = {
@@ -24,6 +24,8 @@ export type NodeProjectContext = {
   chooseAssetFolder?(defaultName: string): Promise<string | undefined>;
   /** 存进全局素材库的新文件夹（folder 可带上级目录，重名自动编号，不覆盖），files 的 path 相对该文件夹；返回实际文件夹路径。无素材库权限时为 undefined。 */
   saveAssets?(folder: string, files: { path: string; file: Blob }[], signal?: AbortSignal): Promise<string>;
+  /** 宿主页面里的容器：编辑界面渲染进这里、随容器大小布局，不再全屏弹出；不给时照旧全屏。 */
+  container?: HTMLElement;
 };
 
 export function useNodeProject() {

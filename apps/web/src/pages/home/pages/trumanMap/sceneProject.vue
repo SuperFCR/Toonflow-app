@@ -1,5 +1,5 @@
 <template>
-  <!-- TrumanMap 是画布节点插件：这里只给它搭一个看不见的单节点画布和宿主能力，编辑器自己全屏弹出；退出后整块卸载。 -->
+  <!-- TrumanMap 是画布节点插件：这里只给它搭一个看不见的单节点画布和宿主能力，编辑器自己全屏弹出（给了 container 就渲染进它）；退出后整块卸载。 -->
   <div class="sceneProject" inert aria-hidden="true">
     <vue-flow v-if="nodes" :id="flowId" :nodes="nodes" :nodeTypes="nodeTypes" :nodesDraggable="false" :nodesConnectable="false" :elementsSelectable="false" :deleteKeyCode="null" />
   </div>
@@ -28,7 +28,8 @@ export type SceneFocus = { cameraId: string; shotId?: string; start?: number };
 
 // request：首页“生成预演”新建的场景，打开后设好画幅，把描述作为第一条消息发给内置 Agent。
 // focus（C2D Studio 分镜卡「调机位」）：打开后选中这段镜头、打开演绎面板（时间轴和取景窗），播放头放在这段开头。
-const props = defineProps<{ directory: string; request?: SceneRequest; focus?: SceneFocus }>();
+// container（C2D Studio 右栏「3D 预演」）：编辑器渲染进这个元素，不全屏弹出；挂载时就要给（插件只在打开时读一次）。
+const props = defineProps<{ directory: string; request?: SceneRequest; focus?: SceneFocus; container?: HTMLElement }>();
 const emit = defineEmits<{ close: [] }>();
 // 项目文件沿用画布格式，场景数据由插件写在同一目录的 assets/节点ID/ 下；同一文件夹也能作为普通项目打开。
 const projectPath = "白模预演.json";
@@ -107,6 +108,7 @@ provide("nodeProject", {
   },
   chooseAssetFolder: async (name: string) => assetLibraryRef.value?.chooseFolder(name),
   saveAssets,
+  container: props.container,
 } satisfies NodeProjectContext);
 
 // 素材库建目录不递归：先建不重名的导出文件夹，再逐级建子文件夹；文件只新建不覆盖。
@@ -193,6 +195,22 @@ async function focusShot(focus: SceneFocus) {
   await call("editorPanel", { panel: "life" });
   if (focus.start !== undefined) await call("editorPlayback", { action: "seek", seconds: Math.max(0, focus.start) });
 }
+
+// C2D：宿主要换板、换到运镜台时先经节点函数保存场景，存好了才退出；存不上就提示原因、留在原地（返回 false）。
+async function requestClose() {
+  if (nodeId.value) {
+    try {
+      await getNodeTools().call({ nodeId: nodeId.value, name: "node:editorSave", args: {} }, lifetime.signal);
+    } catch (error) {
+      showError(error);
+      return false;
+    }
+  }
+  emit("close");
+  return true;
+}
+
+defineExpose({ requestClose, focus: (focus: SceneFocus) => focusShot(focus).catch(() => undefined) });
 
 // 通过插件注册的节点函数操作编辑器（自动打开编辑器、等视口就绪），和画布总 Agent 调用的是同一入口。
 async function sendRequest(request: SceneRequest, target: ReturnType<typeof useWorkspaceFiles>) {

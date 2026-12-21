@@ -101,6 +101,13 @@
           </template>
           <el-button size="small" :title="stageBarLabel('relayoutTip')" :loading="busy" @click="resetCanvasLayout">⟳ {{ stageBarLabel("relayout") }}</el-button>
         </el-button-group>
+        <el-segmented
+          :modelValue="studioRunStore.c2dEdgeMode"
+          size="small"
+          :options="edgeModeOptions"
+          :title="stageBarLabel('edgeModeTip')"
+          :aria-label="stageBarLabel('edgeModeTip')"
+          @change="(mode: C2dEdgeMode) => studioRunStore.setC2dEdgeMode(mode)" />
         <el-button
           v-if="beats02b.length"
           size="small"
@@ -230,21 +237,6 @@
     :callOrder="callOrder"
     @started="onRunStarted" />
 
-  <!-- 白模预演: upstream's TrumanMap project page on a board folder the sidecar seeded; never given a `request`. -->
-  <trumanMapScene v-if="trumanMap" :directory="trumanMap.dir" :focus="trumanMap.focus" @close="closeTrumanMap" />
-  <!-- After a board closed with changed 03 shots: pick which camera moves go back to 03 (free, one by one). -->
-  <c2dWriteBackSheet
-    v-if="writeBack"
-    v-model="writeBackVisible"
-    :projectId="writeBack.projectId"
-    :pull="writeBack.pull"
-    :sceneName="writeBack.sceneName"
-    :shotName="(id: string) => shotLabel(id, beats02b)"
-    :callName="(id: string) => callLabel(id, callOrder)"
-    @openDesk="routeDesk"
-    @reopenBoard="reopenFromWriteBack"
-    @applied="onWriteBackApplied" />
-
   <el-dialog v-model="animaticVisible" :title="stageBarLabel('animaticTitle')" width="740px" appendToBody @closed="stopAnimaticTimer">
     <div v-if="currentAnimaticBeat" class="animaticBody">
       <div class="animaticStage">
@@ -310,13 +302,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed, defineAsyncComponent, h, nextTick, onMounted, onScopeDispose, onUnmounted, reactive, ref, shallowRef, useTemplateRef, watch } from "vue";
+import { computed, nextTick, onMounted, onScopeDispose, reactive, ref, useTemplateRef, watch } from "vue";
 import http from "@/lib/http";
 import {
   C2dApiError,
   c2dGet,
   c2dPost,
-  emitC2dOpenCameraDesk,
   emitC2dOpenRevise,
   emitC2dRunState,
   isC2dReadOnly,
@@ -353,11 +344,9 @@ import {
   stageName,
 } from "./c2dStageBarLabels";
 import c2dRunDialog from "./c2dRunDialog.vue";
-import c2dWriteBackSheet from "./c2dWriteBackSheet.vue";
-import { CAMERA_PREPARE_EVENT, getTrumanMapPull, type TrumanMapPull } from "@code2verse/node-shared/c2dTrumanMap";
+import { CAMERA_PREPARE_EVENT, emitC2dTrumanMapChanged } from "@code2verse/node-shared/c2dTrumanMap";
 import { preparePrevisSnapshot } from "@code2verse/node-shared/c2dCameraEdit";
-import { installAiFence } from "./c2dAiFence";
-import { useStudioRunStore, type RunLedgerEntry } from "@/stores/studioRun";
+import { useStudioRunStore, type C2dEdgeMode, type RunLedgerEntry } from "@/stores/studioRun";
 import { useWorkspaceStore } from "@/stores/workspace";
 import { writeClipboardText } from "@/lib/clipboard";
 import {
@@ -368,6 +357,7 @@ import {
   ElMessageBox,
   ElOption,
   ElPopover,
+  ElSegmented,
   ElSelect,
   ElTag,
   ElTooltip,
@@ -496,7 +486,8 @@ const props = defineProps<{
   /** The canvas file open right now (the workspace's canvas host); "" while none is. */
   activeCanvasId?: () => string;
   applyExternalCanvas?: (payload?: { nodes?: unknown[]; edges?: unknown[]; resetPositions?: boolean }) => void;
-  focusStage?: (stageId: string) => void;
+  /** True when the canvas moved to the cards (an `ids:` jump found one). */
+  focusStage?: (stageId: string) => boolean | void;
   hideAssistantToggle?: boolean;
   embedded?: boolean;
 }>();
@@ -531,6 +522,11 @@ const pendingChips = computed(() => (["blocked", "decide", "stale", "accepted"] 
   .map(level => ({ level, label: stageBarLabel(level), count: storyline.value?.pending.counts[level] ?? 0 }))
   .filter(chip => chip.count > 0));
 const decidingKey = ref("");
+const edgeModeOptions = computed(() => [
+  { label: stageBarLabel("edgeSmart"), value: "smart" },
+  { label: stageBarLabel("edgeAll"), value: "all" },
+  { label: stageBarLabel("edgeNone"), value: "none" },
+]);
 const beats02b = ref<BeatSummary[]>([]);
 const busy = ref(false);
 const createVisible = ref(false);
@@ -905,6 +901,8 @@ function queueSync(task: () => Promise<void>, plain = false): Promise<void> {
 // The C2D canvas file (each sync answers its name). A refresh never switches away from, or puts C2D cards into,
 // another canvas file the user opened.
 let c2dCanvasFile = "c2dCanvas.json";
+// The 02A groups drawn collapsed (header only) in the canvas last applied, with the cards they hold (newer sidecars).
+let collapsedAssetGroups: { frameId: string; cardIds: string[] }[] = [];
 const canvasKey = (id: string) => id.replaceAll("\\", "/").toLowerCase();
 function onOtherCanvas() {
   const id = props.activeCanvasId?.() ?? "";
@@ -938,11 +936,10 @@ async function syncAndApply(
     if (!opened) return synced;
   }
   if (onOtherCanvas()) return synced;
-  props.applyExternalCanvas?.({
-    // 兼容旧版 sidecar 返回的 toonflowCanvas 字段
-    ...(synced.graph.code2verseCanvas ?? synced.graph.toonflowCanvas ?? {}),
-    resetPositions: true,
-  });
+  // 兼容旧版 sidecar 返回的 toonflowCanvas 字段
+  const canvas = synced.graph.code2verseCanvas ?? synced.graph.toonflowCanvas ?? {};
+  collapsedAssetGroups = collapsedAssetGroupsOf(canvas.nodes);
+  props.applyExternalCanvas?.({ ...canvas, resetPositions: true });
   if (synced.revision) lastAppliedRevision = { projectId: pid, revision: synced.revision };
   lastAppliedContent = synced.graph.contentRevision ? { projectId: pid, revision: synced.graph.contentRevision } : null;
   return synced;
@@ -1052,16 +1049,36 @@ function waitForCanvas() {
   return nextTick().then(() => new Promise<void>(resolve => setTimeout(resolve, 160)));
 }
 
+function collapsedAssetGroupsOf(nodes: unknown[] = []) {
+  return nodes.flatMap((node) => {
+    const { id, data } = (node ?? {}) as { id?: string; data?: { c2d?: { frameId?: string; cardIds?: string[]; expanded?: boolean } } };
+    const info = data?.c2d;
+    return id?.startsWith("c2d_frame_02a_") && info?.frameId && info.expanded === false
+      ? [{ frameId: info.frameId, cardIds: info.cardIds ?? [] }]
+      : [];
+  });
+}
+
+/** A 02A card (c2d_02a_<cardId>) in a collapsed group is not on the canvas: its group is opened first. */
+async function openAssetGroupOf(nodeIds: string[]) {
+  const cardIds = new Set(nodeIds.filter(id => id.startsWith("c2d_02a_")).map(id => id.slice("c2d_02a_".length)));
+  const group = collapsedAssetGroups.find(g => g.cardIds.some(id => cardIds.has(id)));
+  if (!group) return;
+  await queueViewOp({ op: "toggleFrame", frameId: group.frameId, expanded: true });
+  await waitForCanvas();
+}
+
 function pendingItemsOf(level: PendingLevel) {
   return (storyline.value?.pending.items ?? []).filter(it => it.level === level);
 }
 
-// A collapsed section is opened first, then the canvas moves to the item's cards.
+// A collapsed section or 02A group is opened first, then the canvas moves to the item's cards.
 async function locatePending(item: PendingItem) {
   if (!item.visible && item.sectionId) {
     await queueViewOp({ op: "reveal", sectionId: item.sectionId });
     await waitForCanvas();
   }
+  await openAssetGroupOf(item.nodeIds);
   if (item.nodeIds.length) props.focusStage?.(`ids:${item.nodeIds.join(",")}`);
   else props.focusStage?.(item.stage);
 }
@@ -1146,6 +1163,7 @@ async function handleLocateTarget(ev: Event) {
     nodeIds.push(`c2d_02a_${assetId}`, `c2d_02a_CHAR_${assetId}_front`, `c2d_02a_PROP_${assetId}`, `c2d_02a_SCENE_${assetId}_master`);
   }
 
+  await openAssetGroupOf(nodeIds);
   if (nodeIds.length && props.focusStage?.(`ids:${nodeIds.join(",")}`)) return;
   const layer = detail.fixLayer || detail.source || "";
   if (layer.includes("final_cut") || layer.includes("deliver")) props.focusStage?.("05");
@@ -1358,216 +1376,6 @@ function handleOpenReviseEvent(ev: Event) {
   void routeRevise(detail);
 }
 
-// ---- 白模预演: the free TrumanMap board of one 03 location (a story frame's button sends c2dOpenTrumanMap; a
-// storyboard card's 「调机位」 sends it with shotId and the board opens on that shot) ----
-// The sidecar seeds each version once from 03 (trumanMapPrepare); upstream's sceneProject.vue edits it on its own
-// private canvas. While it is open the AI fence answers the editor's model calls in the page. When it closes,
-// trumanMapPull lists the 03 shots whose camera move the board changed and the write-back sheet lets the user write
-// them back (the desk's own free apply, shot by shot); nothing flows back unasked.
-// Local copies of node-shared's C2dOpenTrumanMapDetail and TrumanMapPrepared (the fields used here): the web app's
-// typecheck resolves @code2verse/node-shared from the runtime checkout.
-type TrumanMapOpenDetail = { projectId?: string; locationId?: string; sceneId?: string; boardIssue?: string | null; shotId?: string };
-type TrumanMapBoardCamera = { shotId: string; cameraId: string; boardShotIds?: string[]; window?: [number, number] | null };
-type TrumanMapBoard = {
-  dir: string;
-  generation: number;
-  created: boolean;
-  stale: boolean;
-  approximate: string[];
-  cameras: TrumanMapBoardCamera[];
-  dropped: { shotId: string; reason: string | null }[];
-};
-// sceneProject.vue's `focus`: the shot's camera, its first seeded camera shot, and the 03 window start on the board.
-type TrumanMapFocus = { cameraId: string; shotId?: string; start?: number };
-// Same name as TRUMANMAP_CHANGED_EVENT in @code2verse/node-shared/c2dTrumanMap: the story frames reload the board status.
-const TRUMANMAP_CHANGED_EVENT = "c2dTrumanMapChanged";
-const TRUMANMAP_NOTICE_KEY = "c2d.trumanMapNotice.v1";
-const trumanMapScene = defineAsyncComponent(() => import("@/pages/home/pages/trumanMap/sceneProject.vue").catch((err: unknown) => {
-  ElMessage.error(errorMessage(stageBarLabel("trumanMapLoadFailed"), err));
-  closeTrumanMap();
-  throw err;
-}));
-const trumanMap = shallowRef<{ projectId: string; dir: string; locationId: string; sceneId?: string; focus?: TrumanMapFocus } | null>(null);
-const writeBack = shallowRef<{ projectId: string; locationId: string; sceneId?: string; pull: TrumanMapPull; sceneName: string } | null>(null);
-const writeBackVisible = ref(false);
-let trumanMapOpening = false;
-let liftAiFence: (() => void) | null = null;
-
-function dropAiFence() {
-  liftAiFence?.();
-  liftAiFence = null;
-}
-
-/** The one-time notice of what the board is (free, AI off, nothing flows back yet); false when the user cancels. */
-async function trumanMapNoticeAccepted() {
-  try {
-    if (localStorage.getItem(TRUMANMAP_NOTICE_KEY)) return true;
-  } catch {
-    // no storage: the notice shows every time
-  }
-  const keys = ["trumanMapNoticeFree", "trumanMapNoticeAi", "trumanMapNoticeKept", "trumanMapNoticeVersions"] as const;
-  const ok = await ElMessageBox.confirm(h("div", keys.map(key => h("p", stageBarLabel(key)))), stageBarLabel("trumanMapNoticeTitle"), {
-    confirmButtonText: stageBarLabel("trumanMapNoticeOk"),
-    cancelButtonText: stageBarLabel("cancel"),
-    distinguishCancelAndClose: true,
-  }).then(() => true, () => false);
-  if (ok) {
-    try {
-      localStorage.setItem(TRUMANMAP_NOTICE_KEY, "1");
-    } catch {
-      // shown again next time
-    }
-  }
-  return ok;
-}
-
-/**
- * A new version with cameras only placed approximately or shots left out says so before the editor opens (a toast
- * would sit under the fullscreen editor).
- */
-async function noteTrumanMapSeed(board: TrumanMapBoard) {
-  if (!board.approximate.length && !board.dropped.length) return;
-  const shot = (id: string) => shotLabel(id, beats02b.value);
-  const lines = [stageBarLabel("trumanMapCreated", { n: board.generation })];
-  if (board.approximate.length) lines.push(stageBarLabel("trumanMapApprox", { list: board.approximate.map(shot).join(stageBarLabel("listSep")) }));
-  for (const row of board.dropped) {
-    lines.push(hasChinese(row.reason) ? stageBarLabel("trumanMapDropped", { shot: shot(row.shotId), reason: row.reason! }) : stageBarLabel("trumanMapDroppedBare", { shot: shot(row.shotId) }));
-  }
-  await ElMessageBox.alert(h("div", lines.map(line => h("p", line))), stageBarLabel("trumanMapNoticeTitle"), {
-    confirmButtonText: stageBarLabel("trumanMapOpen"),
-  }).catch(() => undefined);
-}
-
-/** Open the latest version; when 03 changed since (or it cannot be read) the user picks the old one or a new one. */
-async function openTrumanMap(detail: TrumanMapOpenDetail) {
-  const pid = activeProjectId.value;
-  const locationId = detail.locationId;
-  if (!pid || !locationId || (detail.projectId && detail.projectId !== pid) || trumanMap.value || trumanMapOpening) return;
-  trumanMapOpening = true;
-  try {
-    if (!(await trumanMapNoticeAccepted())) return;
-    const prepare = (newGeneration: boolean) => c2dPost<TrumanMapBoard>("trumanMapPrepare", newGeneration
-      ? { projectId: pid, locationId, newGeneration: true }
-      : { projectId: pid, locationId });
-    let board = await prepare(false);
-    const issue = board.created ? "" : detail.boardIssue || "";
-    if (!board.created && (board.stale || issue)) {
-      const scene = sceneLabel(detail.sceneId) || locationId;
-      const choice = await ElMessageBox.confirm(
-        issue || stageBarLabel("trumanMapStale", { n: board.generation }),
-        stageBarLabel(issue ? "trumanMapBrokenTitle" : "trumanMapStaleTitle", { scene }),
-        {
-          confirmButtonText: stageBarLabel("trumanMapNew", { n: board.generation + 1 }),
-          cancelButtonText: stageBarLabel(issue ? "cancel" : "trumanMapOpenOld"),
-          distinguishCancelAndClose: true,
-          type: "warning",
-        },
-      ).then(() => "new" as const, (action: unknown) => (action === "cancel" && !issue ? "old" as const : null));
-      if (!choice) return;
-      if (choice === "new") board = await prepare(true);
-    }
-    if (board.created) {
-      window.dispatchEvent(new CustomEvent(TRUMANMAP_CHANGED_EVENT, { detail: { projectId: pid } }));
-      await noteTrumanMapSeed(board);
-    }
-    const focus = detail.shotId ? await trumanMapFocus(board, detail.shotId) : undefined;
-    if (pid !== activeProjectId.value) return;
-    // The fence goes on before the editor mounts and comes off after it unmounted (watch below, onUnmounted).
-    liftAiFence ??= installAiFence(window);
-    trumanMap.value = { projectId: pid, dir: board.dir, locationId, sceneId: detail.sceneId, focus };
-  } catch (err) {
-    ElMessage.error(errorMessage(stageBarLabel("trumanMapOpenFailed"), err));
-  } finally {
-    trumanMapOpening = false;
-  }
-}
-
-/**
- * Where the board opens for a storyboard card: the shot's seeded camera (prepare's manifest rows, not the camera
- * name), its first camera shot and the 03 window start. A shot this version left out says so first and the whole
- * board opens.
- */
-async function trumanMapFocus(board: TrumanMapBoard, shotId: string): Promise<TrumanMapFocus | undefined> {
-  const row = board.cameras.find(item => item.shotId === shotId);
-  if (row) return { cameraId: row.cameraId, shotId: row.boardShotIds?.[0], start: row.window?.[0] };
-  const dropped = board.dropped.find(item => item.shotId === shotId);
-  const shot = shotLabel(shotId, beats02b.value);
-  const text = dropped && hasChinese(dropped.reason)
-    ? stageBarLabel("trumanMapNoShotWhy", { shot, n: board.generation, reason: dropped.reason! })
-    : stageBarLabel("trumanMapNoShot", { shot, n: board.generation });
-  await ElMessageBox.alert(text, stageBarLabel("trumanMapNoticeTitle"), { confirmButtonText: stageBarLabel("trumanMapOpen") }).catch(() => undefined);
-  return undefined;
-}
-
-/** The editor's close (it saved the board first), or a failed load. */
-function closeTrumanMap() {
-  const host = trumanMap.value;
-  trumanMap.value = null;
-  if (!host) return;
-  window.dispatchEvent(new CustomEvent(TRUMANMAP_CHANGED_EVENT, { detail: { projectId: host.projectId } }));
-  void offerWriteBack(host);
-}
-
-/** The write-back sheet when the board changed 03 shots; otherwise confirm the board was saved. */
-async function offerWriteBack(host: { projectId: string; locationId: string; sceneId?: string }) {
-  const checking = ElMessage({ message: stageBarLabel("writeBackChecking"), duration: 0 });
-  try {
-    const pull = await getTrumanMapPull(host.projectId, host.locationId);
-    if (host.projectId !== activeProjectId.value) return;
-    if (!pull.rows.some(row => row.changed)) {
-      ElMessage.success(stageBarLabel("trumanMapSaved"));
-      return;
-    }
-    writeBack.value = {
-      projectId: host.projectId,
-      locationId: host.locationId,
-      sceneId: host.sceneId,
-      pull,
-      sceneName: sceneLabel(host.sceneId) || host.locationId,
-    };
-    writeBackVisible.value = true;
-  } catch (err) {
-    ElMessage.error(errorMessage(stageBarLabel("writeBackPullFailed"), err));
-  } finally {
-    checking.close();
-  }
-}
-
-function reopenFromWriteBack() {
-  const current = writeBack.value;
-  if (!current || current.projectId !== activeProjectId.value) return;
-  void openTrumanMap({ projectId: current.projectId, locationId: current.locationId, sceneId: current.sceneId });
-}
-
-function onWriteBackApplied() {
-  const pid = writeBack.value?.projectId;
-  if (pid) {
-    window.dispatchEvent(new CustomEvent(TRUMANMAP_CHANGED_EVENT, { detail: { projectId: pid } }));
-    void refreshCurrentGraph(pid, true);
-  }
-}
-
-// 「在 3D 运镜台（高级）里细看」: the sheet saved the draft; reveal and focus the shot's card, which opens its desk.
-async function routeDesk(shotId: string) {
-  const pid = writeBack.value?.projectId;
-  if (!pid || pid !== activeProjectId.value) return;
-  const section = (storyline.value?.frames ?? []).flatMap(f => f.sections).find(sec => sec.shotIds?.includes(shotId));
-  if (section && !section.expanded) {
-    await queueViewOp({ op: "reveal", sectionId: section.sectionId });
-    await waitForCanvas();
-  }
-  props.focusStage?.(`ids:c2d_beat_${shotId}`);
-  emitC2dOpenCameraDesk({ projectId: pid, shotId });
-}
-
-watch(trumanMap, (host) => {
-  if (!host) dropAiFence();
-}, { flush: "post" });
-
-function handleOpenTrumanMapEvent(ev: Event) {
-  void openTrumanMap((ev as CustomEvent<TrumanMapOpenDetail>).detail ?? {});
-}
-
 // 「准备调机位」 (free, no AI) from a story frame (CAMERA_PREPARE_EVENT): a Stage 03 V4 previs is snapshotted once
 // (sidecar job stage03_v4_snapshot, no AI, no render) before its layout boards open and its cameras can be edited.
 // A second click while it runs follows the same job (preparePrevisSnapshot looks for a running one first).
@@ -1584,7 +1392,7 @@ async function prepareCameraEdit(projectId: string) {
   } finally {
     running.close();
     cameraPreparingIds.delete(projectId);
-    window.dispatchEvent(new CustomEvent(TRUMANMAP_CHANGED_EVENT, { detail: { projectId } }));
+    emitC2dTrumanMapChanged(projectId);
     void refreshCurrentGraph(projectId, true);
   }
 }
@@ -1736,8 +1544,9 @@ function handleOpenAnimaticEvent(ev: Event) {
   openAnimatic(shotId);
 }
 
-watch([activeProjectId, readOnly, callOrder] as const, ([pid, ro, co]) => {
-  if (pid) studioRunStore.setProjectRuntimeMeta(pid, { readOnly: ro, callOrder: co });
+// The film-order shots go along (shotRefs): the 3D tab names shots as the storyboard cards do (「第 4 场第 3 镜」).
+watch([activeProjectId, readOnly, callOrder, beats02b] as const, ([pid, ro, co, beats]) => {
+  if (pid) studioRunStore.setProjectRuntimeMeta(pid, { readOnly: ro, callOrder: co, shotRefs: beats.map(b => ({ shotId: b.shotId, sceneId: b.sceneId })) });
 }, { immediate: true });
 
 watch(activeProjectId, (pid) => {
@@ -1756,7 +1565,6 @@ onMounted(() => {
   window.addEventListener("c2dLocateTarget", handleLocateTarget);
   if (!props.embedded) window.addEventListener("c2dOpenRunDialog", handleOpenRunDialogEvent);
   window.addEventListener("c2dOpenRevise", handleOpenReviseEvent);
-  window.addEventListener("c2dOpenTrumanMap", handleOpenTrumanMapEvent);
   window.addEventListener(CAMERA_PREPARE_EVENT, handlePrepareCameraEditEvent);
   // A failed load used to leave the picker silently empty; say that the work could not be read.
   void loadProjectList().catch(err => ElMessage.error(errorMessage(stageBarLabel("projectListFailed"), err)));
@@ -1774,7 +1582,6 @@ onScopeDispose(() => {
   window.removeEventListener("c2dLocateTarget", handleLocateTarget);
   window.removeEventListener("c2dOpenRunDialog", handleOpenRunDialogEvent);
   window.removeEventListener("c2dOpenRevise", handleOpenReviseEvent);
-  window.removeEventListener("c2dOpenTrumanMap", handleOpenTrumanMapEvent);
   window.removeEventListener(CAMERA_PREPARE_EVENT, handlePrepareCameraEditEvent);
   for (const type of USER_INPUT_EVENTS) window.removeEventListener(type, noteUserInput, { capture: true });
   clearExternalRefresh();
@@ -1791,9 +1598,6 @@ onScopeDispose(() => {
     runLockTimer = null;
   }
 });
-
-// After the editor itself (children unmount first): the fence never outlives the stage bar.
-onUnmounted(dropAiFence);
 </script>
 
 <style lang="scss" scoped>

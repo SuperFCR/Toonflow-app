@@ -98,6 +98,7 @@ import { nextTick } from "vue";
 import { markMessages, translate } from "@code2verse/i18n/vue";
 import { extractSpeakers, findAxisCrossings, splitScenes } from "./shotCoverage";
 import { lineOverrun } from "./shotList";
+import { studioHidden } from "./studioKeys";
 // 对白框里识别到的角色（按出场先后），让人点之前就知道谁会被站位、拍到。
 const scriptSpeakers = computed(() => dialogueScript.value.trim() ? extractSpeakers(dialogueScript.value) : []);
 // 上游剧本有好几场时按场带入（只列有对白的场，最多8场）。
@@ -327,7 +328,7 @@ const programMenu = shallowRef<Cut>();
 const programMenuEl = ref<HTMLElement | null>(null);
 function closeProgramMenu() { programMenu.value = undefined; window.removeEventListener("pointerdown", onProgramMenuPointer, true); window.removeEventListener("keydown", onProgramMenuKey, true); }
 function onProgramMenuPointer(event: PointerEvent) { if (!programMenuEl.value?.contains(event.target as Node)) closeProgramMenu(); }
-function onProgramMenuKey(event: KeyboardEvent) { if (event.key === "Escape") { event.stopPropagation(); closeProgramMenu(); } }
+function onProgramMenuKey(event: KeyboardEvent) { if (event.key === "Escape" && !studioHidden(root.value)) { event.stopPropagation(); closeProgramMenu(); } }
 function clickCut(segment: Cut) {
   if (segment.choices.length < 2) { closeProgramMenu(); emit("selectCamera", segment.cameraId); return; }
   if (programMenu.value?.start === segment.start) { closeProgramMenu(); return; }
@@ -966,7 +967,7 @@ function splitAtPlayhead() {
 }
 function editKey(event: KeyboardEvent) {
   const target = event.target instanceof Element ? event.target : null;
-  if (props.disabled || props.collapsed || target?.closest("input,textarea,[contenteditable]")) return;
+  if (props.disabled || props.collapsed || studioHidden(root.value) || target?.closest("input,textarea,[contenteditable]")) return;
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "b") { event.preventDefault(); event.stopPropagation(); splitAtPlayhead(); return; }
   if (event.key === "Escape" && (tool.value === "razor" || picked.value.size)) { tool.value = "select"; razorX.value = null; clearPicks(); return; }
   if ((event.key === "Delete" || event.key === "Backspace") && picked.value.size > 1) { event.preventDefault(); event.stopPropagation(); deleteSelection(); return; }
@@ -1135,7 +1136,7 @@ function finish(event: PointerEvent) {
   else if (!props.disabled) { if (current.block) emit("selectClip", current.row.id, current.block.clip.id); else selectRow(current.row, current.index); }
 }
 function cancelInteractionKey(event: KeyboardEvent) {
-  if (!interacting.value) return;
+  if (!interacting.value || studioHidden(root.value)) return;
   const undo = (event.ctrlKey || event.metaKey) && ["z", "y"].includes(event.key.toLowerCase());
   if (event.key !== "Escape" && event.code !== "Escape" && !undo) return;
   event.preventDefault();

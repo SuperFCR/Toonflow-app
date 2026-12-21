@@ -103,7 +103,7 @@
         @track="toggleCameraTracking" @trackMode="setTrackingMode" @drawPath="toggleCameraPathDrawing" @addKey="addShotKeyAtPlayhead" @clearPath="clearCameraPath" />
     </transition>
     <transition v-bind="panelTransition">
-      <cameraViewfinder v-if="viewfinderVisible" monitor storageKey="trumanMap.monitor" :defaultRight="16" :defaultTop="236" :name="programLabel" :aspect="filmAspectValue" :format="filmFormat" :formats="filmFormatItems" @format="setFilmFormatChoice" :color="programCamera ? cameraColor(programCamera.id) : '#8d9399'" :focalLength="programFraming?.focalLength ?? 35" :rangeLabel="filmClockLabel" :recording="timelineRunning" :caption="programCaption" @canvas="setMonitorCanvas" @expand="setFilmPreview(true)" />
+      <cameraViewfinder v-if="viewfinderVisible" monitor storageKey="trumanMap.monitor.v2" :defaultRight="monitorDefault.right" :defaultTop="monitorDefault.top" :name="programLabel" :aspect="filmAspectValue" :format="filmFormat" :formats="filmFormatItems" @format="setFilmFormatChoice" :color="programCamera ? cameraColor(programCamera.id) : '#8d9399'" :focalLength="programFraming?.focalLength ?? 35" :rangeLabel="filmClockLabel" :recording="timelineRunning" :caption="programCaption" @canvas="setMonitorCanvas" @expand="setFilmPreview(true)" />
     </transition>
     <transition v-bind="panelTransition">
       <cameraAnchorEditor v-if="anchorEditor" :key="anchorEditor.key" :style="anchorEditorStyle" :name="anchorEditor.name" :color="anchorEditor.color" :index="anchorEditor.index" :total="anchorEditor.total" :height="anchorEditor.height" :disabled="cameraLocked"
@@ -623,6 +623,26 @@ const programFraming = computed(() => programCamera.value && sampleSceneCamera(p
 const viewfinderFocalLength = computed(() => monitorFraming.value?.focalLength ?? 35);
 const monitorRangeLabel = computed(() => { const shot = editTake.value; return shot ? `${shot.start.toFixed(1)}–${shot.end.toFixed(1)}s` : ""; });
 const viewfinderVisible = computed(() => editorPanel.value === "life" && studioCameras.value.length > 0 && !filmPreview.value && !cameraViewActive.value);
+// C2D: 总监看默认摆在取景窗下方（竖屏画幅摆在它左边），不压住取景窗底部的按钮。取景窗的位置和画面长边按它本机记的算
+// （trumanMap.viewfinder；没记过、或它贴左边放时按默认的 right 16、top 68、长边 336），窗高 = 标题栏 28 + 画面 + 底边 4，
+// 窗宽 = 画面 + 左右各 4；两窗间距 8。总监看挂载时读一次默认位置，所以每次打开演绎重算。
+// ACT: 编辑器太矮或太窄时取景窗会被挤小、挪位，这里不跟着算（总监看可能仍压住一点，拖开一次就记住）。
+function mainViewfinderBox() {
+  const box = { right: 16, top: 68, edge: 336 };
+  try {
+    const saved = JSON.parse(localStorage.getItem("trumanMap.viewfinder") ?? "null") as Record<string, unknown> | null;
+    if (saved?.side === "left") return box;
+    if (typeof saved?.x === "number" && Number.isFinite(saved.x) && typeof saved.y === "number" && Number.isFinite(saved.y)) { box.right = Math.max(0, saved.x); box.top = Math.max(0, saved.y); }
+    if (typeof saved?.width === "number" && Number.isFinite(saved.width)) box.edge = Math.round(Math.min(720, Math.max(240, saved.width)));
+  } catch { /* 读不到存档就按默认位置算 */ }
+  return box;
+}
+const monitorDefault = computed(() => {
+  if (!viewfinderVisible.value) return { right: 16, top: 68 };
+  const aspect = filmAspectValue.value;
+  const { right, top, edge } = mainViewfinderBox();
+  return aspect < 1 ? { right: right + Math.round(edge * aspect) + 8 + 8, top } : { right, top: top + 28 + Math.round(edge / aspect) + 4 + 8 };
+});
 // 取景窗显示、修改的跟踪：正在编辑的镜头段自己的，没有就是机位的（同一台机位不同镜头段可以盯不同东西）。
 // C2D: 固定机位的镜头段不跟踪（机位上的跟踪在这段里也不生效），这里不显示跟踪。
 const activeTrack = computed(() => isPinnedShot(editTake.value) ? undefined : editTake.value?.track ?? monitorCamera.value?.track);

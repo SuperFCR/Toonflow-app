@@ -64,6 +64,7 @@
         "@code2verse/ext-scaffold": "workspace:*",
         "@code2verse/i18n": "workspace:*",
         "@code2verse/model-icons": "workspace:*",
+        "@code2verse/node-c2d-beat": "workspace:*",
         "@code2verse/node-image": "workspace:*",
         "@code2verse/node-shared": "workspace:*",
         "@code2verse/node-text": "workspace:*",

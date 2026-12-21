@@ -146,8 +146,9 @@ function activeC2dCanvasId() {
 function applyC2dExternalCanvas(payload?: { nodes?: unknown[]; edges?: unknown[]; resetPositions?: boolean }) {
   canvasPanelRef.value?.applyExternalCanvas(payload);
 }
+// True when the canvas moved to the cards: the stage bar's locate then skips its stage-level fallback.
 function focusC2dStage(stageId: string) {
-  canvasPanelRef.value?.focusStageNodes(stageId);
+  return canvasPanelRef.value?.focusStageNodes(stageId) ?? false;
 }
 watch(() => canvasPanelRef.value?.canvasListReady, ready => {
   workspaceStore.projectLoading = !ready;

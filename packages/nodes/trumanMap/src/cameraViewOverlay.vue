@@ -61,6 +61,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { IconAdjustmentsHorizontal, IconArrowBackUp, IconKeyframe, IconMinimize } from "@tabler/icons-vue";
 import { getCameraFov } from "./cameraDocument";
+import { studioHidden } from "./studioKeys";
 import type { ViewfinderDelta } from "./cameraViewfinder.vue";
 
 const props = withDefaults(defineProps<{
@@ -301,7 +302,7 @@ function onWheel(event: WheelEvent) {
 }
 
 function onWindowKeyDown(event: KeyboardEvent) {
-  if (props.disabled || event.isComposing || isEditingText(event.target)) return;
+  if (props.disabled || event.isComposing || isEditingText(event.target) || studioHidden(surface.value)) return;
   if (modifierBoostCodes.has(event.code)) { heldKeys.add(event.code); return; }
   if (event.ctrlKey || event.metaKey || event.altKey) return;
   if (flyCodes.has(event.code)) {

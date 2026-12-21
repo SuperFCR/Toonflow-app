@@ -1,18 +1,18 @@
 <template>
-  <section class="unfinishedTab" aria-label="没修好的清单">
+  <section class="unfinishedTab" aria-label="待办">
     <header class="tabHeader">
       <div class="headerText">
-        <h3 class="headerTitle">没修好的清单（{{ affectingRows.length }} 条）</h3>
-        <p class="headerDesc">全自动运行中未能完全修好、改用保底做法顶上的镜头或环节。点击任意一条即可切回画布并定位对应卡片。</p>
+        <h3 class="headerTitle">待办（{{ affectingRows.length }} 条）</h3>
+        <p class="headerDesc">影响成片、还需要处理或拍板的镜头与环节（含全自动运行中改用保底做法顶上的）。点击任意一条即可切回故事板并定位对应卡片。</p>
       </div>
     </header>
 
     <div v-if="!affectingRows.length && !reminderRows.length" class="emptyBox">
       <icon-circle-check v-if="isAutoProject" class="emptyIcon okIcon" :size="28" aria-hidden="true" />
       <icon-list-check v-else class="emptyIcon" :size="28" aria-hidden="true" />
-      <strong class="emptyTitle">{{ isAutoProject ? "当前没有遗留的清单项" : "该项目还没有全自动清单记录" }}</strong>
+      <strong class="emptyTitle">{{ isAutoProject ? "当前没有待办" : "该项目还没有待办记录" }}</strong>
       <p class="emptyDesc">
-        {{ isAutoProject ? "本次全自动运行的各个环节均已通过，无需保底顶替。" : "使用「全自动」方式运行项目后，任何改用保底顶替的镜头都会列在这里。" }}
+        {{ isAutoProject ? "本次全自动运行的各个环节均已通过，无需保底顶替。" : "使用「全自动」方式运行项目后，需要处理或拍板的镜头都会列在这里。" }}
       </p>
     </div>
 
@@ -29,7 +29,7 @@
             <span class="whereBadge">{{ rowWhere(row) }}</span>
             <span class="fallbackBadge">保底：{{ row.fallback_zh || "保留当前可用结果" }}</span>
             <span class="rowActions">
-              <span class="locateLink">在画布定位 →</span>
+              <span class="locateLink">在故事板定位 →</span>
             </span>
           </div>
           <p class="reasonLine">{{ row.msg_zh || "这一处需要人工复核" }}</p>
@@ -48,7 +48,7 @@
             <span class="whereBadge subtleBadge">{{ rowWhere(row) }}</span>
             <span v-if="row.fallback_zh" class="fallbackBadge">处理：{{ row.fallback_zh }}</span>
             <span class="rowActions">
-              <span class="locateLink">在画布查看 →</span>
+              <span class="locateLink">在故事板查看 →</span>
             </span>
           </div>
           <p class="reasonLine">{{ row.msg_zh || "已自动处理" }}</p>

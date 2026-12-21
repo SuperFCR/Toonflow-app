@@ -95,6 +95,7 @@ import { IconMaximize, IconX, IconRoute, IconTarget, IconAdjustmentsHorizontal, 
 import { ElInputNumber, ElPopover, ElSlider, ElSwitch } from "element-plus";
 import { markMessages, translate } from "@code2verse/i18n/vue";
 import { getCameraFov } from "./cameraDocument";
+import { studioHidden } from "./studioKeys";
 
 const props = withDefaults(defineProps<{
   name: string; color: string; focalLength: number; rangeLabel: string; recording?: boolean;
@@ -447,6 +448,7 @@ function stopLoop() {
 
 // 按键在window捕获阶段截下：宿主自己的按键处理会拿WASD去飞主视角、拿Esc去关面板。
 function onWindowKeyDown(event: KeyboardEvent) {
+  if (studioHidden(root.value)) return;
   if (event.key === "Escape") {
     if (started) { event.preventDefault(); event.stopPropagation(); }
     settle(true);

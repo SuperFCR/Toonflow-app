@@ -42,6 +42,7 @@ import { createModelGroup, modelPartBatches, type ModelDefinition } from "./mode
 import { resolveAssetModel } from "./assetModelResolver";
 import { createRiggedPerson } from "./riggedPerson";
 import { createSceneBrushStroke } from "./sceneBrushStroke";
+import { studioHidden } from "./studioKeys";
 import type { SceneBrushSettings, SceneBrushStatus } from "./sceneBrushAssets";
 import { defaultAtmosphere, getObjectGravityEnabled, sharesSceneContent } from "./sceneDocument";
 import type {
@@ -1709,6 +1710,7 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
     if (!navigationRoot.contains(event.target as Node) || isEditingText(event.target) || isActivationControl(event.target)) { stopNavigation(); cancelFirstPersonLook(); }
   }
   function clearNavigationOnModifier(event: KeyboardEvent) {
+    if (studioHidden(navigationRoot)) return;
     if (event.code === "Escape" && filmPreview) { event.preventDefault(); event.stopImmediatePropagation(); setFilmPreview(false); return; }
     if (event.code === "Escape" && cameraDrag) { event.preventDefault(); event.stopImmediatePropagation(); cancelCameraDrag(); return; }
     if (event.code === "Escape" && routeStroke) { event.preventDefault(); event.stopImmediatePropagation(); cancelRouteStroke(); return; }
@@ -4331,7 +4333,7 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
   }
   function objectDragKey(event: KeyboardEvent) {
     const drag = objectDrag;
-    if (!drag) return;
+    if (!drag || (event.type === "keydown" && studioHidden(navigationRoot))) return;
     if (event.type === "keydown" && event.code === "KeyR" && !event.ctrlKey && !event.metaKey) {
       event.preventDefault(); event.stopImmediatePropagation();
       rotateObjectDrag(event.shiftKey ? -45 : 45);
