@@ -1,4 +1,4 @@
-import { computed, onScopeDispose, shallowRef, toValue, type MaybeRefOrGetter } from "vue";
+import { computed, inject, onScopeDispose, shallowRef, toValue, type MaybeRefOrGetter } from "vue";
 
 export type C2dEnvelope<T> = {
   code: number;
@@ -275,27 +275,34 @@ export function takeC2dPendingRevise(projectId: string | undefined, shotId: stri
 }
 
 /**
- * 「在 3D 运镜台（高级）里细看」 in the stage bar's write-back sheet (TrumanMap board -> 03): the sheet saved the board's path
- * as a desk draft; the stage bar moves the canvas to the shot and the shot's card opens its desk, which restores the
- * draft. The request also waits on window for a few seconds (the card may mount after its section was revealed).
+ * 「3D 运镜台」 for one 03 shot (a storyboard card, or the write-back sheet after the board saved its path as a desk
+ * draft): the right pane's 「3D 预演」 tab switches to the shot's desk, which restores the draft.
  */
 export type C2dOpenCameraDeskDetail = { projectId: string; shotId: string };
-const pendingDeskKey = Symbol.for("c2d.pendingCameraDesk");
-type PendingDesk = C2dOpenCameraDeskDetail & { at: number };
 
 export function emitC2dOpenCameraDesk(detail: C2dOpenCameraDeskDetail) {
-  (window as unknown as Record<symbol, PendingDesk | undefined>)[pendingDeskKey] = { ...detail, at: Date.now() };
   window.dispatchEvent(new CustomEvent("c2dOpenCameraDesk", { detail }));
 }
 
-/** Whether a pending desk request is for this shot; taken once, so only one card opens the desk. */
-export function takeC2dPendingCameraDesk(projectId: string | undefined, shotId: string | undefined, maxAgeMs = 15000): boolean {
-  const host = window as unknown as Record<symbol, PendingDesk | undefined>;
-  const pending = host[pendingDeskKey];
-  if (!pending || !projectId || !shotId) return false;
-  if (pending.projectId !== projectId || pending.shotId !== shotId || Date.now() - pending.at > maxAgeMs) return false;
-  host[pendingDeskKey] = undefined;
-  return true;
+/** 「▶ 本场粗剪」 on a story frame: the 「成片与剪辑」 tab plays the film over this scene's seconds and stops at the end. */
+export type C2dPlayFilmRangeDetail = { projectId: string; startSec: number; endSec: number; label?: string };
+
+export function emitC2dPlayFilmRange(detail: C2dPlayFilmRangeDetail) {
+  window.dispatchEvent(new CustomEvent("c2dPlayFilmRange", { detail }));
+}
+
+/**
+ * The story canvas (c2dCanvas.json) provides this under the string key "c2dCanvasNav" (a Symbol would differ per
+ * plugin bundle). `jumpTo` pans to a card at a readable zoom and offers 「↩ 返回刚才位置」; with `spotlight` it also
+ * lights the card's upstream (blue) and downstream (amber) lines. False when the card is not on the canvas (e.g. in a
+ * collapsed group or section: dispatch `c2dLocateTarget` so the stage bar opens it first). Null on any other canvas.
+ */
+export type C2dCanvasNav = {
+  jumpTo: (nodeId: string, options?: { spotlight?: boolean }) => boolean;
+};
+
+export function useC2dCanvasNav(): C2dCanvasNav | null {
+  return inject<C2dCanvasNav | null>("c2dCanvasNav", null);
 }
 
 /** Ask the owner of the cut panel / the rollout card (another plugin) to open it for this segment. */

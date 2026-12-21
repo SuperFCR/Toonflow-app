@@ -8,9 +8,9 @@
           size="small"
           :loading="busy"
           :disabled="readOnly"
-          :title="readOnly ? c2dReadOnlyTip : '计费生成：点击后先估价再确认'"
+          :title="readOnly ? c2dReadOnlyTip : generateTip"
           @click.stop="handleDirectReroll">
-          {{ card.mediaUrl ? "重新生成 $" : "生成 $" }}
+          {{ generateLabel }}
         </el-button>
         <el-button size="small" :disabled="readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click.stop="openTweakDialog">改提示词</el-button>
         <el-button size="small" :loading="busy" :disabled="readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click.stop="fileInputRef?.click()">上传替换</el-button>
@@ -26,6 +26,13 @@
         <span class="subLabel">{{ card.subtitle || (card.category ? enumLabel("cardCategory", card.category) : "") }}</span>
         <span v-if="card.sourceType === 'user_ref'" class="miniPill userRef">手动上传</span>
         <span v-if="card.beforeLine" class="miniPill beforeLine">出场前造型</span>
+      </div>
+      <div v-if="clusterBadge || card.adjacentScenes?.length || card.imageJob" class="tagRow">
+        <span v-if="clusterBadge" class="miniPill cluster" :title="card.visualClusterId || ''">{{ clusterBadge }}</span>
+        <span v-for="adj in card.adjacentScenes" :key="adj.sceneId" class="miniPill adjacent" :title="adj.desc || adj.sceneId">
+          相邻 · {{ sceneLabel(adj.sceneId) }}{{ adj.continuous ? " · 可连续穿行" : "" }}
+        </span>
+        <span v-if="card.imageJob" class="miniPill imageJob" :title="imageJobTip">生图在途</span>
       </div>
 
       <div v-if="generating" class="noticeBar progressBar" role="status">⏳ {{ GENERATING_TEXT }}</div>
@@ -78,10 +85,10 @@
           class="quickGenBtn nodrag nopan"
           :loading="busy"
           :disabled="readOnly"
-          :title="readOnly ? c2dReadOnlyTip : '计费生成：点击后先估价再确认'"
+          :title="readOnly ? c2dReadOnlyTip : generateTip"
           @pointerdown.stop
           @click.stop="runCardOp('generate_one')">
-          生成 $
+          {{ generateLabel }}
         </el-button>
       </div>
 
@@ -166,7 +173,7 @@ import {
 import type { CardSourceChange } from "@code2verse/node-shared/c2dCost";
 import c2dSpendConfirm from "@code2verse/node-shared/c2dSpendConfirm";
 import c2dProvenance, { type C2dProvenance } from "@code2verse/node-shared/c2dProvenance";
-import { cardVersionLabel, enumLabel, hasChinese, hasEnumLabel, shotLabel } from "@code2verse/node-shared/c2dLabels";
+import { cardVersionLabel, enumLabel, hasChinese, hasEnumLabel, sceneLabel, shotLabel } from "@code2verse/node-shared/c2dLabels";
 
 type VisualCardData = {
   projectId?: string;
@@ -199,6 +206,14 @@ type VisualCardData = {
   producer?: string;
   provenance?: C2dProvenance | null;
   writeback?: { producerCall?: string; shotId?: string; model?: string; provider?: string; mediaUrl?: string | null } | null;
+  // 01 space sub-zones: a master scene and the sub-zones derived from it share one visual cluster.
+  visualClusterId?: string | null;
+  isClusterMaster?: boolean;
+  // On the master only: how many space sub-zones (scene_child cards) its cluster has; lighting variants are not counted.
+  clusterZoneCount?: number;
+  adjacentScenes?: { sceneId: string; desc?: string; continuous?: boolean }[];
+  // An image generation the provider still holds; resumable: the generate op fetches it without paying again.
+  imageJob?: { status?: string; provider?: string; attempt?: number; resumable?: boolean } | null;
 };
 
 type HistoryItem = {
@@ -258,6 +273,23 @@ const REVIEW_STATUS: Record<string, string> = {
   planned: "待审",
 };
 const reviewStatusText = (status?: string) => (status && REVIEW_STATUS[status]) || "结果未记录";
+const clusterBadge = computed(() => {
+  const c = card.value;
+  if (!c.visualClusterId) return "";
+  if (c.isClusterMaster) return c.clusterZoneCount ? `母场景 · 含 ${c.clusterZoneCount} 个子区` : "";
+  return c.category === "scene_child" ? "空间子区" : "";
+});
+// ACT: 「继续取回」 still goes through the paid estimate + confirm (the sidecar asks an estimate token for every generate
+// op, and the estimate prices a new image, so a short budget can block it); the engine then polls the held task.
+const resumeTip = "「继续取回」会先估价确认（估价按一次新生成计算，预算不够时会被拦下），确认后先尝试取回上次那张图";
+const imageJobTip = computed(() => {
+  const job = card.value.imageJob;
+  if (!job) return "";
+  const head = [job.provider ? enumLabel("mediaModel", job.provider) : "", job.attempt ? `第 ${job.attempt} 次` : ""].filter(Boolean).join(" · ");
+  return `${head ? `${head}：` : ""}${job.resumable ? `生成服务那边还留着上次提交的生图任务；${resumeTip}` : "上次提交的生图还没有结果"}`;
+});
+const generateLabel = computed(() => (card.value.imageJob?.resumable ? "继续取回" : card.value.mediaUrl ? "重新生成 $" : "生成 $"));
+const generateTip = computed(() => (card.value.imageJob?.resumable ? resumeTip : "计费生成：点击后先估价再确认"));
 /** The override as written, without the pipeline's mode tag (EDIT_SELF: / REPLACE_T2I: / REPLACE:). */
 const stripPromptTag = (text?: string) => String(text || "").replace(/^\s*(?:EDIT_SELF|REPLACE_T2I|REPLACE)\s*:\s*/i, "");
 
@@ -575,22 +607,51 @@ nodeTools.register({
       font-size: 11px;
       color: var(--el-text-color-secondary);
     }
+  }
+
+  .tagRow {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    min-width: 0;
 
     .miniPill {
-      flex-shrink: 0;
-      font-size: 10px;
-      padding: 1px 5px;
-      border-radius: 4px;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
 
-      &.userRef {
-        background: rgba(59, 130, 246, 0.16);
-        color: #60a5fa;
-      }
+  .miniPill {
+    flex-shrink: 0;
+    font-size: 10px;
+    padding: 1px 5px;
+    border-radius: 4px;
 
-      &.beforeLine {
-        background: rgba(245, 158, 11, 0.16);
-        color: #fbbf24;
-      }
+    &.userRef {
+      background: rgba(59, 130, 246, 0.16);
+      color: #60a5fa;
+    }
+
+    &.beforeLine {
+      background: rgba(245, 158, 11, 0.16);
+      color: #fbbf24;
+    }
+
+    &.cluster {
+      background: rgba(139, 92, 246, 0.16);
+      color: #a78bfa;
+    }
+
+    &.adjacent {
+      background: rgba(20, 184, 166, 0.14);
+      color: #2dd4bf;
+    }
+
+    &.imageJob {
+      background: rgba(59, 130, 246, 0.16);
+      color: #60a5fa;
     }
   }
 

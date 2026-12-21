@@ -1,12 +1,14 @@
 // Turns the cut desk data into timeline tracks (seconds here; the chart gets milliseconds).
 // Display only: nothing here changes what an export uses.
-import { clipName, fmtSec, isMasterLocked, type FinalCutData, type TimelineClip } from "./cutModel";
+import { clipFilmMarks } from "@code2verse/node-shared/c2dCutMarks";
+import { clipName, fmtSec, isMasterLocked, regenText, type FinalCutData, type TimelineClip } from "./cutModel";
 
 export type TrackKey = "req" | "v1" | "a1" | "a3";
 
 export type DeskItem = {
   id: string;
-  type: "range";
+  // range: a clip (the only kind that selects); background / point: marks on it (speech, frozen tail, jump cut).
+  type: "range" | "background" | "point";
   group: TrackKey;
   start: number; // ms
   end: number; // ms
@@ -112,7 +114,7 @@ export function buildDeskTracks(cut: FinalCutData, opened: TimelineClip[], edite
       title: `${name(cl)} · ${state}`
         + (f.exportChangesTake ? " · 下次导出换成另一条" : "")
         + (f.filmTakeUnresolved ? " · 成片用的那一条在这台电脑上找不到" : "")
-        + (f.flaggedForRegen ? " · 建议重拍" : ""),
+        + (f.flaggedForRegen ? ` · ${regenText(f)}` : ""),
       badge: f.appliedTransition?.mode === "dissolve" ? "叠化" : undefined,
     });
   }
@@ -166,6 +168,21 @@ export function buildDeskTracks(cut: FinalCutData, opened: TimelineClip[], edite
       headSec: a.head || undefined, tailSec: a.tail || undefined,
       headBadge: a.headBadge || undefined, tailBadge: a.tailBadge || undefined,
     });
+  }
+
+  // Marks of the export take where the desk shows the clip: speech bands under the sound, jump cuts between source
+  // pieces and the frozen tail on the picture. A film position shows them only while the film still uses that take.
+  for (const cl of edited) {
+    const p = places.get(cl.callId)!;
+    const f = fact(cl);
+    if (!p.planned && !f.filmTakeKept) continue;
+    const at = p.planned ? { inSec: cl.inSec, outSec: cl.outSec, appliedInSec: null, appliedOutSec: null } : {};
+    const marks = clipFilmMarks({ ...f, ...at, filmStartSec: p.start, filmEndSec: p.end });
+    const mark = (id: string, type: "background" | "point", group: TrackKey, className: string, start: number, end: number, title = "") =>
+      items.push({ id, type, group, start: ms(start), end: ms(end), className, title, callId: cl.callId, label: "" });
+    marks.speech.forEach(([a, b], i) => mark(`sp:${cl.callId}:${i}`, "background", "a1", "speech", a, b));
+    marks.joins.forEach((t, i) => mark(`jump:${cl.callId}:${i}`, "point", "v1", "jump", t, t, `${name(cl)}：跳帧，这里剪掉了中间一段原片`));
+    if (marks.freeze) mark(`freeze:${cl.callId}`, "background", "v1", "freeze", ...marks.freeze);
   }
 
   // A3 song master: the clips stage 05 locked to it.

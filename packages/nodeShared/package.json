@@ -33,6 +33,7 @@
     "./groupNodeModels": "./src/groupNodeModels.ts",
     "./c2dClient": "./src/c2dClient.ts",
     "./c2dProvenance": "./src/components/c2dProvenance.vue",
+    "./c2dAssetChips": "./src/components/c2dAssetChips.vue",
     "./c2dWhitebox": "./src/c2dWhitebox.ts",
     "./c2dLang": "./src/c2dLang.ts",
     "./c2dLabels": "./src/c2dLabels.ts",
@@ -40,6 +41,7 @@
     "./c2dTrumanMap": "./src/c2dTrumanMap.ts",
     "./useVideoSegment": "./src/useVideoSegment.ts",
     "./c2dCost": "./src/c2dCost.ts",
+    "./c2dCutMarks": "./src/c2dCutMarks.ts",
     "./c2dSpendConfirm": "./src/components/c2dSpendConfirm.vue"
   },
   "scripts": {

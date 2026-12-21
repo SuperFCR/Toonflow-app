@@ -184,6 +184,14 @@ export function cardVersionLabel(id: string | null | undefined, lang: C2dLang = 
   return m ? fill(ID_TERMS.cardVersion, lang, { n: Number(m[1]) }) : raw;
 }
 
+/**
+ * A take 04 handed to 05 for review (review_handoff "stage05", engine generation.review: stage05): it passed the free
+ * technical pre-check and is waiting for the 05 scene editor, which is normal flow, not 未审查 or 待确认. Else "".
+ */
+export function reviewHandoffLabel(handoff: string | null | undefined, lang: C2dLang = currentC2dLang()): string {
+  return handoff === "stage05" ? (lang === "en" ? "Pre-check passed · to 05 scene edit" : "技术预检通过 · 交 05 场剪") : "";
+}
+
 // ---- Enum values ----
 
 export type C2dEnumKind =
@@ -491,4 +499,56 @@ export function enumLabel(kind: C2dEnumKind, value: unknown, lang: C2dLang = cur
   if (!raw) return ID_TERMS.notRecorded[lang];
   if (hasChinese(raw)) return raw;
   return (enumTerm(kind, raw) ?? FALLBACK[kind] ?? DEFAULT_FALLBACK)[lang];
+}
+
+// ---- 02A asset cards and 05 scene-editor notes ----
+
+// 02A card ids (sidecar card_ops.py): CHAR_<id>_front / _sheet, SCENE_<sceneId>_master, PROP_<id>_master, VOICE_<id>,
+// AUDIO_room_tone_<cluster>, MASTER_TRACK_<id>, GLOBAL_STYLE_REF / STYLE_global_anchor.
+const assetCardKinds: [RegExp, Term][] = [
+  [/^CHAR_/i, { zh: "角色", en: "Character" }],
+  [/^SCENE_/i, { zh: "场景", en: "Scene" }],
+  [/^PROP_/i, { zh: "道具", en: "Prop" }],
+  [/^(?:GLOBAL_STYLE_REF$|STYLE_)/i, { zh: "画风", en: "Style" }],
+  [/^VOICE_/i, { zh: "声线", en: "Voice" }],
+  [/^AUDIO_room_tone/i, { zh: "环境底噪", en: "Room tone" }],
+  [/^MASTER_TRACK_/i, { zh: "歌曲母带", en: "Song master" }],
+];
+
+/**
+ * Short label of a 02A card from its id alone, for when the card itself is not on the canvas (e.g. in a collapsed
+ * group): CHAR_mia_front → 「角色」, SCENE_S01_master → 「场景 · 第 1 场」, unknown → 「素材」. Keep the id in a title.
+ */
+export function assetCardLabel(cardId: string | null | undefined, lang: C2dLang = currentC2dLang()): string {
+  const raw = str(cardId);
+  const kind = assetCardKinds.find(([re]) => re.test(raw))?.[1] ?? { zh: "素材", en: "Asset" };
+  const scene = /^SCENE_(.+)_master$/i.exec(raw)?.[1];
+  return scene && SCENE_RE.test(scene) ? `${kind[lang]} · ${sceneLabel(scene, null, lang)}` : kind[lang];
+}
+
+// 05 scene editor note layers (engine lib/c2d/editing/scene_cut/notes.py ROOT_CAUSE_LAYERS): where a flaw comes from.
+const sceneEditLayers = table([
+  [["none"], { zh: "不用返工", en: "No rework" }],
+  [["stage05_editing"], { zh: "剪辑可处理", en: "Fixable in the edit" }],
+  [["opening_or_ref_image"], { zh: "开端图或参考图", en: "Opening frame or reference image" }],
+  [["prompt"], { zh: "视频提示词", en: "Video prompt" }],
+  [["stage03_previs"], { zh: "白模预演", en: "Blockout previs" }],
+]);
+
+/**
+ * Root-cause layer of a 05 scene-editor note, also read from a regen reason `scene_editor_note:<layer>`:
+ * prompt → 「视频提示词」. Unknown → 「其他原因」 (the raw value belongs in a title).
+ */
+export function sceneEditLayerLabel(layer: string | null | undefined, lang: C2dLang = currentC2dLang()): string {
+  const key = str(layer).replace(/^scene_editor_note:/, "");
+  return (sceneEditLayers[key] ?? { zh: "其他原因", en: "Other cause" })[lang];
+}
+
+/**
+ * The cause of a 05 re-shoot flag (a decision's regen_reason): the layer label for the scene editor's
+ * `scene_editor_note:<layer>`, an editor's Chinese words as they are, else "" (program reasons are in English).
+ */
+export function regenCauseLabel(reason: string | null | undefined, lang: C2dLang = currentC2dLang()): string {
+  const raw = str(reason);
+  return raw.startsWith("scene_editor_note:") ? sceneEditLayerLabel(raw, lang) : hasChinese(raw) ? raw : "";
 }

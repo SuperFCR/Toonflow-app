@@ -57,8 +57,8 @@
         preload="metadata"
         class="finalVideo nodrag nopan"
         @pointerdown.stop />
-      <div v-else class="emptyFinal">
-        已选片段 {{ cut.readyClipsCount ?? 0 }} / {{ cut.totalClipsCount ?? 0 }}（{{ selectedOfflineCount ? `其中旧版示意内容 ${selectedOfflineCount} 段，` : "" }}未过审 {{ selectedUnreviewedCount }} 段）· 打开剪辑台可微调切点，再导出成片
+      <div v-else class="emptyFinal" :title="selectedHandoffCount ? reviewHandoffLabel('stage05', 'zh') : undefined">
+        已选片段 {{ cut.readyClipsCount ?? 0 }} / {{ cut.totalClipsCount ?? 0 }}（{{ selectedOfflineCount ? `其中旧版示意内容 ${selectedOfflineCount} 段，` : "" }}未过审 {{ selectedUnreviewedCount }} 段{{ selectedHandoffCount ? `，交 05 场剪 ${selectedHandoffCount} 段` : "" }}）· 打开剪辑台可微调切点，再导出成片
       </div>
 
       <div class="multiTrackMini" aria-label="成片时间轴缩略">
@@ -73,7 +73,7 @@
               tabindex="0"
               @click.stop="highlightClip(cl)"
               @keydown.enter="highlightClip(cl)"
-              :class="{ ready: Boolean(cl.videoRel || cl.exportOffListFile), lcut: tickMode(cl) === 'l_cut', jcut: tickMode(cl) === 'j_cut' }"
+              :class="{ ready: Boolean(cl.videoRel || cl.exportOffListFile), lcut: tickMode(cl) === 'l_cut', jcut: tickMode(cl) === 'j_cut', regen: cl.flaggedForRegen }"
               :style="{ flexGrow: Math.max(1, tickLength(cl)) }"
               :title="tickTitle(cl)" />
           </div>
@@ -122,7 +122,7 @@
       <div class="audioTracksGrid">
         <div class="audioBusCard">
           <strong>声音和字幕按剪辑决策表</strong>
-          <small>导出时声音（跟歌曲节拍对齐、声音延后切或提前进）和字幕都按剪辑决策表处理，这里不调音量、不静音，只改切点（在上方调整）。导出后需要重新终审。</small>
+          <small>导出时声音（跟歌曲节拍对齐、声音延后切或提前进{{ hasAudioWindows ? "、片段里的静音和降音量" : "" }}）和字幕都按剪辑决策表处理；这里只改切点（在上方调整）{{ hasAudioWindows ? "，静音和降音量的位置在片段原片条上标出，只能看" : "，不调音量" }}。导出后需要重新终审。</small>
           <audio v-if="cut.tracks?.roomToneUrl" :src="toRelativeApiUrl(cut.tracks.roomToneUrl) ?? cut.tracks.roomToneUrl" controls preload="none" class="busAudio" />
           <div v-for="track in cut.tracks?.masterTracks || []" :key="track.trackId"><span>{{ track.title }}</span><audio v-if="track.mediaUrl" :src="toRelativeApiUrl(track.mediaUrl) ?? track.mediaUrl" controls preload="none" class="busAudio" /></div>
         </div>
@@ -138,16 +138,17 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch, watchEffect } from "vue";
-import { useVueFlow } from "@vue-flow/core";
 import { IconScissors } from "@tabler/icons-vue";
 import { ElButton, ElDialog, ElMessage, ElMessageBox, ElTag } from "element-plus";
 import { nodeSkeleton, nodeTools, useNode, z, type NodeHandle } from "@code2verse/nodes-scaffold/runtime";
-import { c2dPost, c2dReadOnlyTip, emitC2dOpenRevise, emitC2dRefresh, isProjectRunningError, toRelativeApiUrl, useC2dRunState } from "@code2verse/node-shared/c2dClient";
-import { takeLabel } from "@code2verse/node-shared/c2dLabels";
+import {
+  c2dPost, c2dReadOnlyTip, emitC2dOpenRevise, emitC2dRefresh, isProjectRunningError, toRelativeApiUrl, useC2dCanvasNav, useC2dRunState,
+} from "@code2verse/node-shared/c2dClient";
+import { reviewHandoffLabel, takeLabel } from "@code2verse/node-shared/c2dLabels";
 import CutDesk from "./CutDesk.vue";
 import {
   checkLabel, checkStatusText, checkTitle, clipName, fmtSec, issueClip as issueClipIn, issueRaw, issueText as issueTextIn,
-  postAudioCueText, postAudioCueTitle, qcPendingText, reworkText, reworkTitle, transitionText, versionLabel,
+  postAudioCueText, postAudioCueTitle, qcPendingText, regenText, reworkText, reworkTitle, transitionText, versionLabel,
   type FinalCutData, type FinalVersion, type QcIssue, type TimelineClip,
 } from "./cutModel";
 
@@ -166,7 +167,7 @@ const selectedVerUrl = ref<string | null>(null);
 const previewClean = ref(false);
 // Final-review text can be a long paragraph; show 3 lines until clicked.
 const qcExpanded = ref(false);
-const flow = useVueFlow();
+const nav = useC2dCanvasNav();
 // Card rows: a QC issue that names a call gets a "定位 <call>" button.
 const issueClip = (issue: QcIssue) => issueClipIn(issue, cut.value.clips ?? []);
 const issueText = (issue: QcIssue) => issueTextIn(issue, cut.value.clips ?? []);
@@ -207,22 +208,14 @@ function tickTitle(cl: TimelineClip) {
   if (cl.inFilm) {
     const pos = cl.filmStartSec != null ? ` · 成片 ${fmtSec(cl.filmStartSec)}–${fmtSec(cl.filmEndSec)} 秒` : "";
     const join = cl.appliedTransition?.mode === "opening" ? "片头" : `接上一段：${transitionText(cl) || "?"}`;
-    return `${clipNameOf(cl.callId)}${pos} · ${join}`;
+    return `${clipNameOf(cl.callId)}${pos} · ${join}${cl.flaggedForRegen ? ` · ${regenText(cl)}` : ""}`;
   }
   const prev = neighbour(cl, -1);
-  return `${clipNameOf(cl.callId)}（${cl.durationSec ?? 4} 秒${prev?.audioHandleSec ? ` · 计划从${clipNameOf(prev.callId)}接进来，声音延后 ${prev.audioHandleSec} 秒切` : ""}）`;
+  return `${clipNameOf(cl.callId)}（${cl.durationSec ?? 4} 秒${prev?.audioHandleSec ? ` · 计划从${clipNameOf(prev.callId)}接进来，声音延后 ${prev.audioHandleSec} 秒切` : ""}）${cl.flaggedForRegen ? ` · ${regenText(cl)}` : ""}`;
 }
+// The story canvas pans to the segment's video card and lights its upstream and downstream lines.
 function highlightClip(clip: TimelineClip) {
-  const wanted = new Set(["c2d_script_01", `c2d_${clip.upstreamRolloutNodeId || `rollout_${clip.callId}`}`,
-    ...(clip.upstreamBeatNodeIds || []).map(id => `c2d_${id}`), ...(clip.upstreamCardIds || []).map(id => `c2d_02a_${id}`)]);
-  const matched: string[] = [];
-  for (const n of flow.nodes.value) {
-    n.selected = wanted.has(n.id);
-    if (n.selected) matched.push(n.id);
-  }
-  if (matched.length) void flow.fitView({ nodes: matched, padding: 0.18, maxZoom: 0.92, duration: 260 });
-  const missing = [...wanted].filter(id => !matched.includes(id)).length;
-  ElMessage.info(`已在画布上标出${clipNameOf(clip.callId)}相关的 ${matched.length} 张卡${missing ? `；还有 ${missing} 张在别的页或场景，请切换顶栏分页查看` : ""}`);
+  if (!nav?.jumpTo(`c2d_rollout_${clip.callId}`, { spotlight: true })) ElMessage.info(`画布上找不到${clipNameOf(clip.callId)}的视频卡`);
 }
 watch(() => cut.value.finalMp4Url, () => {
   selectedVerUrl.value = null;
@@ -248,8 +241,12 @@ watchEffect(() => {
 
 // "Selected" is not "ready": say how many selected clips are offline placeholders or not passed review.
 const selectedOfflineCount = computed(() => (cut.value.clips ?? []).filter(c => c.videoRel && c.selectedExecutionMode === "dry_preview").length);
+// A take 04 handed to 05's scene editor is in its normal flow, not unreviewed.
+const selectedHandoffCount = computed(() => (cut.value.clips ?? []).filter(c => c.videoRel && c.selectedExecutionMode !== "dry_preview"
+  && c.selectedReviewHandoff === "stage05").length);
 const selectedUnreviewedCount = computed(() => (cut.value.clips ?? []).filter(c => c.videoRel && c.selectedExecutionMode !== "dry_preview"
-  && String(c.selectedReviewStatus || "").toLowerCase() !== "passed").length);
+  && c.selectedReviewHandoff !== "stage05" && String(c.selectedReviewStatus || "").toLowerCase() !== "passed").length);
+const hasAudioWindows = computed(() => (cut.value.clips ?? []).some(c => c.clipEdits?.audioWindows.length));
 
 // The subtitle track only reports what the film actually has; there is no switch (none was ever wired,
 // and burning subtitles is decided by the final-cut settings, not by Studio).
@@ -377,12 +374,12 @@ watch(() => cut.value.clips, (clips) => {
   }
 });
 
-// The revise dialog (「哪里不满意」 → trim) asks this card to open the desk on one segment.
+// Another card asks for the desk: on one segment (the revise dialog's trim, a scene note), or the whole desk.
 function onOpenCutPanel(ev: Event) {
   const detail = (ev as CustomEvent<{ projectId?: string; callId?: string }>).detail;
-  if (!detail?.callId || detail.projectId !== cut.value.projectId) return;
-  if (drawerVisible.value) deskFocus.value = { callId: detail.callId };
-  else openTimelineDrawer(detail.callId);
+  if (!detail || detail.projectId !== cut.value.projectId) return;
+  if (!drawerVisible.value) openTimelineDrawer(detail.callId);
+  else if (detail.callId) deskFocus.value = { callId: detail.callId };
 }
 onMounted(() => window.addEventListener("c2dOpenCutPanel", onOpenCutPanel));
 onBeforeUnmount(() => window.removeEventListener("c2dOpenCutPanel", onOpenCutPanel));
@@ -756,6 +753,9 @@ nodeTools.register({
             border-bottom-color: #a855f7;
           }
 
+          &.regen {
+            border-top: 2px solid #ef4444;
+          }
         }
       }
 
@@ -828,12 +828,6 @@ nodeTools.register({
       flex-direction: column;
       gap: 6px;
       font-size: 12px;
-
-      .busHead {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-      }
 
       .busAudio {
         width: 100%;

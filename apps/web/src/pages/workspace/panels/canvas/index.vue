@@ -2,8 +2,12 @@
   <div
     ref="canvasElement"
     class="canvas"
-    :class="{ canvasUnselected: !canvasId, edgesHidden: !showEdges, handMode, movingSelectionViewport, selectionLinkVisible, multiSelectionMode: flow.multiSelectionActive.value, compositingEnabled: generalSettings.canvasCompositingEnabled }"
+    :class="{ canvasUnselected: !canvasId, edgesHidden: isC2dCanvas ? studioRunStore.c2dEdgeMode === 'none' : !showEdges, c2dCanvas: isC2dCanvas,
+      faintReferences: isC2dCanvas && studioRunStore.c2dEdgeMode === 'smart', handMode, movingSelectionViewport, selectionLinkVisible,
+      referencesResting: studioRunStore.activeTab !== 'canvas' || studioRunStore.rightCollapsed,
+      multiSelectionMode: flow.multiSelectionActive.value, compositingEnabled: generalSettings.canvasCompositingEnabled }"
     :style="{ '--canvasEdgeColor': generalSettings.canvasEdgeColorMode === 'custom' ? generalSettings.canvasEdgeColor : 'var(--el-color-primary)' }"
+    :data-canvas-key="canvasKey"
     @dblclick="openNodeMenu"
     @wheel.capture="zoomCanvas"
     @gesturestart.capture="zoomCanvas"
@@ -17,6 +21,7 @@
     @pointerleave="pointerPosition = undefined"
     @dragover="dragFilesOver"
     @drop="dropFiles">
+    <component :is="'style'" v-if="spotlightCss">{{ spotlightCss }}</component>
     <vue-flow
       :id="runtimeKey"
       :class="{ connectingFromSource: flow.connectionStartHandle.value?.type === 'source' }"
@@ -27,7 +32,7 @@
       :snap-grid="[16, 16]"
       :min-zoom="0.2"
       :max-zoom="8"
-      :nodes-connectable="true"
+      :nodesConnectable="!isC2dCanvas"
       :connection-mode="ConnectionMode.Strict"
       :nodes-focusable="false"
       :edges-focusable="false"
@@ -50,9 +55,9 @@
       :zoomActivationKeyCode="zoomKeyPressed ? true : null"
       :pan-activation-key-code="null"
       v-model="flowData"
-      @connect="addEdges"
-      @edgeClick="showEdgeDisconnect"
-      @paneClick="edgeDisconnect = undefined"
+      @connect="isC2dCanvas || addEdges($event)"
+      @edgeClick="isC2dCanvas ? jumpAlongEdge($event) : showEdgeDisconnect($event)"
+      @paneClick="edgeDisconnect = undefined; spotlit = null"
       @moveStart="edgeDisconnect = undefined"
       :default-edge-options="defaultEdgeOptions">
       <template v-for="type in remoteNodeTypes" :key="type" #[`node-${type}`]="nodeProps">
@@ -72,6 +77,7 @@
         :hiddenTypes="hiddenNodeTypes"
         @create="createEmptyNode" />
       <canvasViewportHint v-if="active && !settingsVisible && project?.directory && canvasReady" :key="canvasId" />
+      <el-button v-if="returnPoint" class="c2dBack" size="small" :style="{ top: `${returnPoint.top}px` }" @click="jumpBack">↩ 返回刚才位置</el-button>
       <canvasMenu ref="canvasMenuRef" v-model:canvasId="canvasId" :directory="project?.directory" :initialCanvasId="initialCanvasId" :activateCanvas="activateCanvas" :flushSave="flushCanvases ?? flushCanvasSave" :getSnapshot="mediaResults.getSnapshot">
         <assetLibrary ref="assetLibraryRef" v-model="assetsVisible" :directory="project?.directory" />
       </canvasMenu>
@@ -82,6 +88,7 @@
         v-model:selectedTool="selectedTool"
         v-model:snapEnabled="snapEnabled"
         v-model:showEdges="showEdges"
+        :edgeToggle="!isC2dCanvas"
         :active="active"
         :ready="canvasReady && !settingsVisible && active"
         :canvasId="canvasId"
@@ -168,6 +175,7 @@ import {
   type GraphNode,
   type EdgeMouseEvent,
   type NodeTypesObject,
+  type ViewportTransform,
   type XYPosition,
 } from "@vue-flow/core";
 import { Background } from "@vue-flow/background";
@@ -199,7 +207,9 @@ import type { PickNodeAssets } from "@code2verse/nodes-scaffold/runtime";
 import { useNodeEvent } from "@code2verse/nodes-scaffold/nodeEvent";
 import type { NodeDocumentContext, NodeDocumentState } from "@code2verse/nodes-scaffold/nodeDocument";
 import { useNodeToolsContext } from "@code2verse/nodes-scaffold/nodeTools";
+import type { C2dCanvasNav } from "@code2verse/node-shared/c2dClient";
 import { useWorkspaceStore } from "@/stores/workspace";
+import { useStudioRunStore } from "@/stores/studioRun";
 import { generalSettings, settingsStorage } from "@/stores/settings";
 import { getShortcutBindings, shortcutLabel, shortcutMatches, shortcutPressed } from "@/lib/canvasShortcuts";
 import useWorkspaceFiles from "@/lib/workspaceFiles";
@@ -237,9 +247,15 @@ const nodeErrors = ref<Record<string, string>>({});
 const availableNodes = computed(() => nodeOptions.value.filter(node => nodeTypes.value[node.type] && !nodeErrors.value[node.type]));
 // Code2Verse Studio: the sidecar writes the story canvas c2dCanvas.json into every Studio workspace (canvasMenu calls it
 // 故事主线画布). There TrumanMap opens only from the 03 scene board, so the empty-canvas quick-add and the add-node
-// menu leave it out; other workspaces keep both.
+// menu leave it out; other workspaces keep both. The story canvas itself is compiled by the engine, which never reads
+// the generic media nodes, so it also hides those (and has no hand-drawn links, see below).
 const canvasList = inject<ShallowRef<{ id: string }[]>>("canvasList", shallowRef<{ id: string }[]>([]));
-const hiddenNodeTypes = computed(() => canvasList.value.some(canvas => canvas.id.toLowerCase() === "c2dcanvas.json") ? ["remote-trumanMap"] : []);
+const isC2dCanvas = computed(() => canvasId.value.split(/[\\/]/).pop()?.toLowerCase() === "c2dcanvas.json");
+const genericNodeTypes = ["remote-imageNode", "remote-videoNode", "remote-textNode", "remote-audioNode", "remote-frameAnalysisNode"];
+const hiddenNodeTypes = computed(() => [
+  ...(canvasList.value.some(canvas => canvas.id.toLowerCase() === "c2dcanvas.json") ? ["remote-trumanMap"] : []),
+  ...(isC2dCanvas.value ? genericNodeTypes : []),
+]);
 const menuNodes = computed(() => availableNodes.value.filter(node => !hiddenNodeTypes.value.includes(node.type)));
 const nodeListLoading = ref(true);
 const remoteNodeTypes = computed(() => [
@@ -570,17 +586,22 @@ function applyExternalCanvas(payload?: { nodes?: Node[]; edges?: Edge[]; resetPo
     }
   }
   if (addedNodes.length) addNodes(addedNodes);
-  // Compiled C2D edges (`edge_c2d_*`) are replaced wholesale; edges the user drew are kept while both
-  // ends still exist, so a stage refresh no longer wipes hand-made links.
-  const incomingEdges = payload.edges.map(({ interactionWidth: _iw, ...edge }) => edge);
+  // Compiled C2D edges (`edge_c2d_*`) are replaced wholesale and cannot be deleted. Edges the user drew are kept
+  // while both ends still exist, so a stage refresh does not wipe hand-made links, except links between two C2D
+  // cards: the engine never reads them, so they only pretended to connect (and a removed one popped back).
+  const incomingEdges = payload.edges.map(({ interactionWidth: _iw, ...edge }) => ({ ...edge, deletable: false }));
   const incomingEdgeIds = new Set(incomingEdges.map(e => e.id));
   const staleSet = new Set(staleIds);
   const nodeIds = new Set([...existingById.keys()].filter(id => !staleSet.has(id)).concat(addedNodes.map(n => n.id)));
   const keptUserEdges = flow.getEdges.value
-    .filter(e => !e.id.startsWith("edge_c2d_") && !incomingEdgeIds.has(e.id) && nodeIds.has(e.source) && nodeIds.has(e.target))
+    .filter(e => !e.id.startsWith("edge_c2d_") && !incomingEdgeIds.has(e.id) && nodeIds.has(e.source) && nodeIds.has(e.target)
+      && !(e.source.startsWith("c2d_") && e.target.startsWith("c2d_")))
     .map(({ interactionWidth: _iw, ...edge }) => edge);
   flow.setEdges([...incomingEdges, ...keptUserEdges]);
-  void nextTick(() => flow.updateNodeInternals(payload.nodes!.map(n => n.id)));
+  void nextTick(() => {
+    flow.updateNodeInternals(payload.nodes!.map(n => n.id));
+    if (spotlit.value) spotlightNode(spotlit.value.id);
+  });
   // Reset positions bring back the layout's overlaps; separate again (sizes usually do not change).
   if (payload.resetPositions) scheduleC2dSeparation();
 }
@@ -620,23 +641,177 @@ flow.onNodesChange((changes) => {
 });
 onScopeDispose(() => scheduleC2dSeparation.cancel());
 
-// `ids:a,b` focuses those nodes (story-line pending jumps); with every scene frame collapsed, 02B/03/04 fall
-// back to the frames.
+// `ids:a,b` (story-line pending jumps, locate requests) jumps to the first of those cards that exists and lights its
+// lines, instead of fitting far-apart cards down to 20 %. A stage fits its cards but never below 50 %; with every
+// scene frame collapsed, 02B/03/04 fall back to the scene frames, and 02A with every group collapsed to the group
+// frames. "ALL" (after a relayout) is the whole overview.
 function focusStageNodes(stageId: string) {
+  if (stageId.startsWith("ids:")) {
+    const id = stageId.slice(4).split(",").find(candidate => findNode(candidate));
+    return !!id && jumpTo(id, { spotlight: true });
+  }
   const all = flow.getNodes.value;
-  const ids = new Set(stageId.startsWith("ids:") ? stageId.slice(4).split(",") : []);
   let targets = all;
-  if (ids.size) targets = all.filter(n => ids.has(n.id));
-  else if (stageId === "01") targets = all.filter(n => n.id === "c2d_script_01");
+  if (stageId === "01") targets = all.filter(n => n.id === "c2d_script_01");
   else if (stageId === "02A") targets = all.filter(n => n.id.startsWith("c2d_02a_"));
   else if (stageId === "02B" || stageId === "03") targets = all.filter(n => n.id.startsWith("c2d_beat_"));
   else if (stageId === "04") targets = all.filter(n => n.id.startsWith("c2d_rollout_"));
   else if (stageId === "05") targets = all.filter(n => n.id === "c2d_cut_05");
-  if (!targets.length && ["02B", "03", "04"].includes(stageId)) targets = all.filter(n => n.id.startsWith("c2d_frame_"));
+  if (!targets.length && ["02B", "03", "04"].includes(stageId)) {
+    targets = all.filter(n => n.id.startsWith("c2d_frame_") && !n.id.startsWith("c2d_frame_02a_"));
+  }
+  if (!targets.length && stageId === "02A") targets = all.filter(n => n.id.startsWith("c2d_frame_02a_"));
   if (!targets.length) return false;
-  void flow.fitView({ nodes: targets.map(n => n.id), padding: 0.16, maxZoom: 0.92, duration: 260 });
+  void flow.fitView({ nodes: targets.map(n => n.id), padding: 0.16, minZoom: stageId === "ALL" ? undefined : 0.5, maxZoom: 0.92, duration: 260 });
   return true;
 }
+
+// Story canvas spotlight: a clicked card lights its upstream lines blue and its downstream lines amber, dims the
+// unrelated cards and lines (scene and asset-group frames stay), and rings downstream 04 cards that already have
+// takes. It never moves the view and never selects other nodes. Node dimming is a generated <style> scoped to this
+// instance, so no class ends up in the saved canvas.
+type Spotlight = { id: string; upNodes: Set<string>; downNodes: Set<string>; upEdges: Set<string>; downEdges: Set<string> };
+const spotlit = shallowRef<Spotlight | null>(null);
+const canvasKey = props.runtimeKey || crypto.randomUUID();
+const studioRunStore = useStudioRunStore();
+
+// 02B / 04 cards have no line of their own to 05: they sit in their scene's story frame, whose frame→05 line stands
+// for theirs. A beat belongs to the frame of its scene, a 04 card to the frame of its shots' beats.
+// Story cards are placed inside their frame's box by the sidecar, so a card belongs to the frame that contains it
+// (a card's sceneId can differ from its frame's, e.g. the 场景缺失 frame or a cross-cut unit).
+function storyFrameOfCards() {
+  const nodes = flow.getNodes.value;
+  const frames = nodes.filter(n => n.id.startsWith("c2d_frame_") && !n.id.startsWith("c2d_frame_02a_"));
+  const frameOf = new Map<string, string>();
+  for (const n of nodes) {
+    if (!n.id.startsWith("c2d_beat_") && !n.id.startsWith("c2d_rollout_")) continue;
+    const { x, y } = n.computedPosition;
+    const frame = frames.find(f => x >= f.computedPosition.x && x < f.computedPosition.x + f.dimensions.width
+      && y >= f.computedPosition.y && y < f.computedPosition.y + f.dimensions.height);
+    if (frame) frameOf.set(n.id, frame.id);
+  }
+  return frameOf;
+}
+
+function lineage(id: string): Spotlight {
+  const frameOf = storyFrameOfCards();
+  const walk = (upstream: boolean) => {
+    const nodes = new Set<string>();
+    const edges = new Set<string>();
+    const queue = [id];
+    const reach = (far: string) => {
+      if (far === id || nodes.has(far)) return;
+      nodes.add(far);
+      queue.push(far);
+    };
+    // ACT: scans every edge per reached card (cards × edges, a few hundred each on a story canvas); build an
+    // adjacency map first if story canvases grow to thousands of cards.
+    for (let index = 0; index < queue.length; index++) {
+      const at = queue[index];
+      // Downstream a card passes through its frame to 05. Upstream into a frame (from 05) its cards stay lit but are
+      // not walked further, so 05 does not light every 02A card as well.
+      if (!upstream) {
+        const frame = frameOf.get(at);
+        if (frame) reach(frame);
+      } else {
+        for (const [card, frame] of frameOf) {
+          if (frame === at && card !== id) nodes.add(card);
+        }
+      }
+      for (const edge of flow.edges.value) {
+        const [near, far] = upstream ? [edge.target, edge.source] : [edge.source, edge.target];
+        if (near !== at || edges.has(edge.id)) continue;
+        edges.add(edge.id);
+        reach(far);
+      }
+    }
+    return { nodes, edges };
+  };
+  const up = walk(true);
+  const down = walk(false);
+  return { id, upNodes: up.nodes, upEdges: up.edges, downNodes: down.nodes, downEdges: down.edges };
+}
+
+function spotlightNode(id: string | null) {
+  spotlit.value = id && isC2dCanvas.value && findNode(id) ? lineage(id) : null;
+}
+
+// Cards call the nav from a click inside them, and that click then bubbles up as the card's own nodeClick; a
+// spotlight asked through the nav is applied once the click has been dispatched, so it is not overwritten.
+function spotlightLater(id: string | null) {
+  setTimeout(() => spotlightNode(id));
+}
+
+flow.onNodeClick(({ node }) => {
+  if (isC2dCanvas.value && node.id.startsWith("c2d_") && !node.id.startsWith("c2d_frame_")) spotlightNode(node.id);
+});
+
+const spotlightCss = computed(() => {
+  const spot = spotlit.value;
+  if (!spot) return "";
+  const scope = `[data-canvas-key="${canvasKey}"] .vue-flow__node`;
+  const node = (id: string) => `${scope}[data-id="${CSS.escape(id)}"]`;
+  const shot = [...spot.downNodes].filter(id => {
+    const card = findNode(id);
+    return card?.type === "remote-c2dRolloutNode" && Number(card.data?.c2d?.takesCount) > 0;
+  }).map(node);
+  return [
+    `${scope}:not(.vue-flow__node-remote-c2dStorylineNode){opacity:.25}`,
+    `${[spot.id, ...spot.upNodes, ...spot.downNodes].map(node).join(",")}{opacity:1}`,
+    shot.length ? `${shot.join(",")}{outline:3px solid #f59e0b;outline-offset:4px;border-radius:12px}` : "",
+    shot.length ? `${shot.map(selector => `${selector}::after`).join(",")}{content:${JSON.stringify(translate("已拍视频受波及"))};`
+      + "position:absolute;right:0;bottom:100%;margin-bottom:8px;padding:1px 8px;border-radius:6px;background:#f59e0b;"
+      + "color:#fff;font-size:12px;line-height:18px;white-space:nowrap;pointer-events:none}" : "",
+  ].join("\n");
+});
+
+// Jumping along a line or a chip pans to the card at a readable zoom and offers 「↩ 返回刚才位置」.
+const returnPoint = shallowRef<{ viewport: ViewportTransform; top: number }>();
+
+// ACT: the floating stage bar (c2dStageBar, a sibling in the workspace page) covers the top of the story canvas and
+// wraps on narrow panes; its bottom is read when jumping. Falls back to the canvas top when it is not there.
+function stageBarBottom() {
+  const root = canvasElement.value;
+  const bar = root?.closest(".workspacePage")?.querySelector(".c2dStageBar");
+  return root && bar ? Math.max(0, bar.getBoundingClientRect().bottom - root.getBoundingClientRect().top) : 0;
+}
+
+function jumpTo(id: string, options: { spotlight?: boolean } = {}) {
+  const node = findNode(id);
+  if (!node || !isC2dCanvas.value) return false;
+  const top = stageBarBottom() + 8;
+  // Screen pixels kept clear above the card: the stage bar and the back button under it.
+  const reserve = top + 36;
+  const current = viewport.value;
+  const zoom = Math.min(1, Math.max(0.6, current.zoom));
+  const { width, height } = node.dimensions;
+  returnPoint.value = { viewport: { x: current.x, y: current.y, zoom: current.zoom }, top };
+  // Short cards are centred in the space below the reserve; a tall card shows its top part.
+  void flow.setCenter(
+    node.computedPosition.x + width / 2,
+    node.computedPosition.y + Math.min(height / 2 - reserve / 2 / zoom, (flow.dimensions.value.height / 2 - reserve) / zoom),
+    { zoom, duration: 400 },
+  );
+  if (options.spotlight) spotlightLater(id);
+  return true;
+}
+
+function jumpBack() {
+  if (returnPoint.value) void flow.setViewport(returnPoint.value.viewport, { duration: 300 });
+  returnPoint.value = undefined;
+}
+
+// A click on a line travels to the end farther from the click.
+function jumpAlongEdge({ event, edge }: EdgeMouseEvent) {
+  if (!(event instanceof MouseEvent)) return;
+  event.stopPropagation();
+  const point = screenToFlowCoordinate({ x: event.clientX, y: event.clientY });
+  const fromSource = Math.hypot(point.x - edge.sourceX, point.y - edge.sourceY);
+  const fromTarget = Math.hypot(point.x - edge.targetX, point.y - edge.targetY);
+  jumpTo(fromSource > fromTarget ? edge.source : edge.target);
+}
+
+provide("c2dCanvasNav", { jumpTo } satisfies C2dCanvasNav);
 
 defineExpose({ canvasId, canvasReady, assetsVisible, getCanvasContext, addNodeAtPointer, readDocumentNode, saveDocumentNode, mountDocumentNode, observeDocumentNode, prepareCanvasDelete, flushSave: flushCanvasSave, cancelSave: cancelCanvasSave, applyExternalCanvas, focusStageNodes,
   openNodeSearch: () => nodeSearchRef.value?.open(),
@@ -1045,7 +1220,8 @@ const movingSelectionViewport = ref(false);
 const resumeEdgeAnimations = debounce(() => { movingSelectionViewport.value = false; }, 150);
 watch(() => [viewport.value.x, viewport.value.y, viewport.value.zoom], () => {
   scheduleCanvasSave();
-  if (flow.getSelectedNodes.value.length > 1) {
+  // The story canvas also pauses its breathing reference lines while the view moves.
+  if (isC2dCanvas.value || flow.getSelectedNodes.value.length > 1) {
     movingSelectionViewport.value = true;
     resumeEdgeAnimations();
   }
@@ -1060,6 +1236,8 @@ watch(
       workspaceController = new AbortController();
     }
     edgeDisconnect.value = undefined;
+    spotlit.value = null;
+    returnPoint.value = undefined;
     dragCopy = undefined;
     pointerPosition = undefined;
     resetCanvasKeys();
@@ -1383,6 +1561,7 @@ function updateCanvasKeys(event: KeyboardEvent) {
   zoomKeyPressed.value = !event.isComposing && shortcutPressed(event, wheelZoomShortcut.value, pressedCodes);
   selectionKeyPressed.value = !event.isComposing && shortcutPressed(event, shortcuts.selection, pressedCodes);
   if (!selectionKeyPressed.value && !flow.userSelectionActive.value) flow.userSelectionRect.value = null;
+  if (event.type === "keydown" && event.key === "Escape" && inCanvas) spotlit.value = null;
   const editing =
     !(target instanceof Element) ||
     !!target.closest("input, textarea, select, button, [contenteditable]:not([contenteditable='false']), [role='textbox'], [role='slider']");
@@ -1607,7 +1786,14 @@ async function loadRemoteNodes(reloadName?: string, requireReload = false) {
 const defaultEdgeOptions = markRaw({
   type: "simplebezier",
   animated: false,
-  class: ({ sourceNode, targetNode }: GraphEdge) => {
+  // The story canvas layers its compiled lines by data.edgeKind (the sidecar sends no class): references are faint
+  // in the smart mode; a spotlight lights the clicked card's lineage and dims the rest.
+  class: ({ id, data, sourceNode, targetNode }: GraphEdge) => {
+    if (isC2dCanvas.value) {
+      const spot = spotlit.value;
+      return [data?.edgeKind === "reference" && "edgeReference",
+        spot && (spot.upEdges.has(id) ? "edgeUp" : spot.downEdges.has(id) ? "edgeDown" : "edgeDim")].filter(Boolean).join(" ");
+    }
     if (!sourceNode.selected && !sourceNode.dragging && !targetNode.selected && !targetNode.dragging) return "";
     return ["edgeNodeActive", generalSettings.value.canvasEdgeColorMode !== "none" && "edgeActive", generalSettings.value.canvasEdgeAnimationEnabled && "animated"].filter(Boolean).join(" ");
   },
@@ -1679,7 +1865,7 @@ const defaultEdgeOptions = markRaw({
     cursor: grab;
   }
 
-  &.edgesHidden :deep(.vue-flow__edges:not(:has(.edgeNodeActive))) {
+  &.edgesHidden :deep(.vue-flow__edges:not(:has(.edgeNodeActive, .edgeUp, .edgeDown))) {
     display: none;
   }
   &.edgesHidden :deep(.vue-flow__handle:not(.connectedNodeActive)) {
@@ -1689,6 +1875,59 @@ const defaultEdgeOptions = markRaw({
 
   :deep(.vue-flow__edge.edgeActive .vue-flow__edge-path) {
     stroke: var(--canvasEdgeColor);
+  }
+
+  &.c2dCanvas {
+    // Links are compiled by the engine: handles stay measured (no display:none) but cannot be seen or grabbed;
+    // nodeSkeleton binds connectable per handle, so turning off nodesConnectable alone does not stop a drag.
+    :deep(.vue-flow__handle) {
+      visibility: hidden !important;
+      pointer-events: none !important;
+    }
+
+    :deep(.vue-flow__node) {
+      transition: opacity 0.15s;
+    }
+
+    :deep(.vue-flow__edge.edgeUp .vue-flow__edge-path) {
+      stroke: var(--el-color-primary);
+      stroke-width: 2.5px;
+    }
+
+    :deep(.vue-flow__edge.edgeDown .vue-flow__edge-path) {
+      stroke: #f59e0b;
+      stroke-width: 2.5px;
+    }
+
+    :deep(.vue-flow__edge.edgeDim) {
+      opacity: 0.08;
+      pointer-events: none;
+    }
+
+    // Faint references breathe (opacity only, paused while the view moves) and still take a click to jump along,
+    // through a narrow hit stroke so they do not steal clicks meant for the cards.
+    &.faintReferences :deep(.vue-flow__edge.edgeReference:not(.edgeUp, .edgeDown, .edgeDim)) {
+      opacity: 0.18;
+      animation: referenceBreath 3s ease-in-out infinite alternate;
+
+      .vue-flow__edge-interaction {
+        stroke-width: 12px;
+      }
+    }
+
+    // Also rest while the story canvas is not on screen (another right-pane tab, or the pane collapsed).
+    &.movingSelectionViewport,
+    &.referencesResting {
+      :deep(.vue-flow__edge.edgeReference) {
+        animation-play-state: paused;
+      }
+    }
+
+    .c2dBack {
+      position: absolute;
+      left: 15px;
+      z-index: 6;
+    }
   }
 
   &.movingSelectionViewport :deep(.vue-flow__edge.animated .vue-flow__edge-path) {
@@ -1718,6 +1957,16 @@ const defaultEdgeOptions = markRaw({
     pointer-events: none;
   }
 }
+@keyframes referenceBreath {
+  from {
+    opacity: 0.12;
+  }
+
+  to {
+    opacity: 0.32;
+  }
+}
+
 .edgeDisconnect {
   position: fixed;
   z-index: 1000;

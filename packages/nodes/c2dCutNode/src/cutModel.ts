@@ -1,5 +1,6 @@
 // Cut desk data shapes (from the sidecar's finalCut05) and the wording shared by the card and the cut desk.
-import { callLabel, enumLabel, hasChinese, hasEnumLabel, takeLabel } from "@code2verse/node-shared/c2dLabels";
+import { callLabel, enumLabel, hasChinese, hasEnumLabel, regenCauseLabel, takeLabel } from "@code2verse/node-shared/c2dLabels";
+import type { ClipEdits, ClipSpeech } from "@code2verse/node-shared/c2dCutMarks";
 
 export type ClipTake = {
   takeId: string;
@@ -35,15 +36,14 @@ export type QcCheck = {
 };
 
 export type TimelineClip = {
-  upstreamRolloutNodeId?: string;
-  upstreamBeatNodeIds?: string[];
-  upstreamCardIds?: string[];
   edlTrimInSec?: number;
   edlTrimOutSec?: number;
   transitionIn?: { type?: string };
   audioPolicy?: string;
   rationale?: string;
   flaggedForRegen?: boolean;
+  // Why 05 asks for a re-shoot: "scene_editor_note:<layer>" from the scene editor, else the editor's own words.
+  regenReason?: string | null;
   callId: string;
   selectedTakeId?: string | null;
   takes?: ClipTake[];
@@ -91,6 +91,11 @@ export type TimelineClip = {
   exportOffListFile?: string | null;
   selectedExecutionMode?: string | null;
   selectedReviewStatus?: string | null;
+  // "stage05": 04 handed the export take to 05's scene editor for its content review (not unreviewed).
+  selectedReviewHandoff?: "stage05" | null;
+  // Take seconds of the export take: the heard dialogue, and the $0 source edits (read-only here; the save takes in/out).
+  speech?: ClipSpeech | null;
+  clipEdits?: ClipEdits | null;
 };
 
 export type FinalVersion = {
@@ -164,6 +169,12 @@ const DIMENSION_LABELS: Record<string, string> = {
   edit_rhythm_audio_continuity: "剪辑节奏与声音连贯",
 };
 const VERDICT_LABELS: Record<string, string> = { warn: "提醒", warning: "提醒", fail: "未通过", failed: "未通过" };
+
+/** 「建议重拍」, with the cause when 05 gives one: the scene editor's root-cause layer, else the editor's Chinese words. */
+export function regenText(cl: TimelineClip) {
+  const cause = regenCauseLabel(cl.regenReason, "zh");
+  return cause ? `建议重拍（重拍归因：${cause}）` : "建议重拍";
+}
 
 export function issueClip(issue: QcIssue, clips: TimelineClip[]) {
   if (typeof issue === "string" || !issue.call_id) return null;

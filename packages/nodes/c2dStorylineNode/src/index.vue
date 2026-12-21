@@ -1,16 +1,26 @@
 <template>
-  <div class="c2dStoryFrame" :class="{ collapsed: !info.expanded, crosscut: info.isCrosscut, missing: info.sceneMissing }">
+  <div class="c2dStoryFrame" :class="{ collapsed: !info.expanded, crosscut: info.isCrosscut, missing: info.sceneMissing, assetGroup: isAssetGroup }">
     <Handle id="frameIn" type="target" :position="Position.Left" :connectable="false" class="frameHandle" :style="handleStyle" />
     <Handle id="frameOut" type="source" :position="Position.Right" :connectable="false" class="frameHandle" :style="handleStyle" />
     <header class="frameHeader" :style="{ height: `${headerH}px` }">
-      <span class="badge">{{ info.badge }}</span>
+      <span v-if="!isAssetGroup" class="badge">{{ info.badge }}</span>
       <div class="titles">
         <strong class="title" :title="titleTip">{{ titleText }}</strong>
         <span class="subtitle">{{ subtitleText }}</span>
       </div>
-      <div class="chips">
+      <div v-if="!isAssetGroup" class="chips">
         <span v-for="chip in pendingChips(info.pending)" :key="chip.level" class="chip" :class="chip.level">{{ chip.text }}</span>
         <span v-if="!pendingChips(info.pending).length" class="chip none">{{ L.noPending }}</span>
+        <!-- 05 scene editor's notes and 04 scene director's notes: a popover over the cards (the frame lies under them). -->
+        <button
+          v-if="notesChip"
+          ref="notesBtn"
+          type="button"
+          class="chip notesChip nodrag nopan"
+          :class="{ flagged: flaggedNotes }"
+          :aria-expanded="notesOpen"
+          @pointerdown.stop
+          @click.stop="toggleNotes">{{ notesChip }}</button>
       </div>
       <!-- 白模预演: one free TrumanMap board per scene (per 03 location); the stage bar opens it. -->
       <div v-if="boards.length" class="boards">
@@ -35,6 +45,14 @@
             @click.stop="openBoard(b)">{{ b.label }}</button>
         </div>
       </div>
+      <button
+        v-if="info.sceneCut"
+        type="button"
+        class="toggle nodrag nopan"
+        :disabled="!playRange"
+        :title="playRange ? c2dFormat(L.playSceneTip, { range: `${clock(playRange.startSec)}–${clock(playRange.endSec)}` }) : L.playSceneOff"
+        @pointerdown.stop
+        @click.stop="playScene">{{ L.playScene }}</button>
       <button
         type="button"
         class="toggle nodrag nopan"
@@ -61,15 +79,35 @@
           @click.stop="toggleSection(sec)">{{ sec.expanded ? L.collapseSection : L.expandSection }}</button>
       </div>
     </template>
+    <teleport to="body">
+      <div v-if="notesOpen" ref="notesPop" class="sceneNotesPop" :style="notesPos" role="dialog" :aria-label="titleText">
+        <section v-if="cutNotes.length">
+          <h4>{{ L.editorHead }}</h4>
+          <div v-for="(note, i) in cutNotes" :key="i" class="noteRow" :class="{ flagged: note.flaggedForRegen }">
+            <p :title="note.callId"><strong v-if="note.flaggedForRegen" class="regen">{{ L.regen }}</strong>{{ noteText(note) }}</p>
+            <div class="noteActions">
+              <button type="button" class="toggle" @click="openPeer('cutPanel', note.callId)">{{ L.openCutDesk }}</button>
+              <button type="button" class="toggle" @click="openPeer('rollout', note.callId)">{{ L.openVideoCard }}</button>
+            </div>
+          </div>
+        </section>
+        <section v-if="directorLines.length">
+          <h4>{{ L.directorHead }}</h4>
+          <p v-for="(line, i) in directorLines" :key="i" :title="line.callId || undefined">{{ line.text }}</p>
+        </section>
+      </div>
+    </teleport>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { Handle, Position, useNode } from "@vue-flow/core";
 import { c2dFormat, c2dLang, type C2dLang, type C2dTerm } from "@code2verse/node-shared/c2dLang";
-import { sceneLabel } from "@code2verse/node-shared/c2dLabels";
-import { c2dReadOnlyTip, emitC2dOpenTrumanMap, useC2dRunState } from "@code2verse/node-shared/c2dClient";
+import { callLabel, sceneEditLayerLabel, sceneLabel } from "@code2verse/node-shared/c2dLabels";
+import {
+  c2dReadOnlyTip, emitC2dOpenPeerCard, emitC2dOpenTrumanMap, emitC2dPlayFilmRange, useC2dRunState,
+} from "@code2verse/node-shared/c2dClient";
 import {
   emitC2dPrepareCameraEdit,
   trumanMapEntries,
@@ -93,7 +131,18 @@ type Section = {
   span?: string;
   shotCount?: number;
 };
+/** A 05 scene-editor note on one of the frame's segments (sidecar scene_work.scene_cut; windows in take seconds). */
+type SceneCutNote = {
+  callId: string;
+  layer?: string | null;
+  notes: string;
+  sourceWindowS: [number, number] | null;
+  flaggedForRegen: boolean;
+};
 type FrameInfo = {
+  // "frame": a story frame (scene); "assetGroup": a 02A group (画风 / 角色 / 场景簇 / 道具 / 声音与配乐).
+  kind?: "frame" | "assetGroup";
+  count?: number;
   projectId?: string;
   frameId?: string;
   badge?: string;
@@ -111,6 +160,19 @@ type FrameInfo = {
   titleKind?: "scene" | "crosscut" | "missing" | "orphans";
   sceneIds?: string[];
   counts?: { shots: number; calls: number; sections: number };
+  // 05 scene editor on the frame's segments; the button plays the film over the frame's seconds.
+  sceneCut?: {
+    notes: SceneCutNote[];
+    previewUrl: string | null;
+    startSec: number | null;
+    endSec: number | null;
+  } | null;
+  // 04 scene director: shared scene notes, its replies to the review and its notes for the editor, per segment.
+  sceneDirector?: {
+    sceneNotes: string[];
+    replies: { callId: string; text: string }[];
+    editorNotes: { callId: string; text: string }[];
+  } | null;
 };
 
 defineOptions({ inheritAttrs: false });
@@ -168,6 +230,26 @@ const TERMS = {
     zh: "这个项目使用 V4 预演，打开场景布局板、调机位前要先准备一次（免费，不调用 AI）",
     en: "This project uses V4 previs: prepare it once before opening the layout board or editing cameras (free, no AI)",
   },
+  cards: { zh: "{n} 张", en: "{n} cards" },
+  // The per-scene preview the 05 editor watched is not kept: the button plays the final film over this scene.
+  playScene: { zh: "▶ 本场粗剪", en: "▶ Scene cut" },
+  playSceneTip: { zh: "播放成片里本场这一段（{range}）", en: "Play this scene's part of the final film ({range})" },
+  playSceneOff: {
+    zh: "还没有成片，或成片里没有本场的位置；导出成片后可以看本场粗剪",
+    en: "No final film yet, or the film has no times for this scene; export the film to watch the scene cut",
+  },
+  editorChip: { zh: "剪辑师 {n} 条", en: "Editor: {n} notes" },
+  directorChip: { zh: "导演说明", en: "Director notes" },
+  editorHead: { zh: "05 场剪辑师", en: "05 scene editor" },
+  directorHead: { zh: "04 场景导演", en: "04 scene director" },
+  segment: { zh: "某一段", en: "A segment" },
+  sourceWindow: { zh: "源片 {a}–{b} 秒", en: "source {a}–{b} s" },
+  regen: { zh: "建议重拍", en: "Re-shoot" },
+  openCutDesk: { zh: "打开剪辑台", en: "Open cut desk" },
+  openVideoCard: { zh: "打开视频卡", en: "Open video card" },
+  reply: { zh: "回复审稿", en: "Reply to review" },
+  forEditor: { zh: "给剪辑师", en: "For the editor" },
+  colon: { zh: "：", en: ": " },
 } satisfies Record<string, C2dTerm>;
 type TermKey = keyof typeof TERMS;
 
@@ -175,6 +257,7 @@ const LEVELS = ["blocked", "decide", "stale", "running"] as const;
 
 const { node } = useNode();
 const info = computed<FrameInfo>(() => ((node.data as { c2d?: FrameInfo }).c2d ?? {}));
+const isAssetGroup = computed(() => info.value.kind === "assetGroup");
 const L = computed(() => labels(c2dLang.value));
 // Labels are built from the structured fields (newer sidecars), so no scene id or shot id is printed; without them
 // the sidecar's ready-made Chinese text shows.
@@ -193,6 +276,8 @@ const titleTip = computed(() => {
 });
 const subtitleText = computed(() => {
   const i = info.value;
+  // ACT: a 02A group's title and subtitle come only as the sidecar's Chinese text; send a group kind to translate them.
+  if (isAssetGroup.value) return [c2dFormat(L.value.cards, { n: i.count ?? 0 }), i.subtitle ?? ""].filter(Boolean).join(" · ");
   if (!composed.value || !i.counts) return i.subtitle ?? "";
   const { shots, calls, sections } = i.counts;
   return [shots ? c2dFormat(L.value.shots, { n: shots }) : "", calls ? c2dFormat(L.value.segments, { n: calls }) : "",
@@ -305,6 +390,92 @@ function toggleSection(sec: Section) {
   if (sec.pinned) return;
   emitView({ op: "toggleSection", sectionId: sec.sectionId, expanded: !sec.expanded });
 }
+
+// ---- 05 scene cut and the scene notes ----
+const playRange = computed(() => {
+  const c = info.value.sceneCut;
+  return c?.previewUrl && c.startSec != null && c.endSec != null ? { startSec: c.startSec, endSec: c.endSec } : null;
+});
+
+function playScene() {
+  const projectId = info.value.projectId;
+  if (projectId && playRange.value) emitC2dPlayFilmRange({ projectId, ...playRange.value, label: titleText.value });
+}
+
+const cutNotes = computed(() => info.value.sceneCut?.notes ?? []);
+const flaggedNotes = computed(() => cutNotes.value.some(n => n.flaggedForRegen));
+
+/** 「第 3 段」 or the segment's shots; an id of another shape is never shown raw (it stays in the row's tooltip). */
+function callName(callId: string) {
+  const label = callLabel(callId, undefined, c2dLang.value);
+  return label && label !== callId ? label : L.value.segment;
+}
+
+/** 「<segment> · 源片 a–b 秒 · <layer> · notes」. */
+function noteText(note: SceneCutNote) {
+  const win = note.sourceWindowS?.map(v => Math.round(v * 100) / 100);
+  return [callName(note.callId), win ? c2dFormat(L.value.sourceWindow, { a: win[0], b: win[1] }) : "",
+    note.layer ? sceneEditLayerLabel(note.layer, c2dLang.value) : "", note.notes].filter(Boolean).join(" · ");
+}
+
+const directorLines = computed(() => {
+  const d = info.value.sceneDirector;
+  if (!d) return [];
+  const line = (r: { callId: string; text: string }, kind: string) => ({ callId: r.callId, text: `${callName(r.callId)} · ${kind}${L.value.colon}${r.text}` });
+  return [...d.sceneNotes.map(text => ({ callId: "", text })), ...d.replies.map(r => line(r, L.value.reply)),
+    ...d.editorNotes.map(r => line(r, L.value.forEditor))];
+});
+
+const notesChip = computed(() => [cutNotes.value.length ? c2dFormat(L.value.editorChip, { n: cutNotes.value.length }) : "",
+  directorLines.value.length ? L.value.directorChip : ""].filter(Boolean).join(" · "));
+
+const notesOpen = ref(false);
+const notesPos = ref<Record<string, string>>({});
+const notesBtn = ref<HTMLElement | null>(null);
+const notesPop = ref<HTMLElement | null>(null);
+
+// Fixed under (or above, near the bottom of the window) the chip; the canvas moving closes it.
+function toggleNotes() {
+  const box = notesBtn.value?.getBoundingClientRect();
+  if (notesOpen.value || !box) {
+    notesOpen.value = false;
+    return;
+  }
+  const left = `${Math.max(8, Math.min(box.left, window.innerWidth - 448))}px`;
+  notesPos.value = box.bottom > window.innerHeight * 0.55
+    ? { left, bottom: `${window.innerHeight - box.top + 6}px` }
+    : { left, top: `${box.bottom + 6}px` };
+  notesOpen.value = true;
+}
+
+function closeNotesOutside(ev: Event) {
+  const target = ev.target as Node;
+  if (!notesPop.value?.contains(target) && !notesBtn.value?.contains(target)) notesOpen.value = false;
+}
+
+function closeNotesOnEscape(ev: Event) {
+  if ((ev as KeyboardEvent).key === "Escape") notesOpen.value = false;
+}
+
+function listenNotes(on: boolean) {
+  const method = on ? "addEventListener" : "removeEventListener";
+  window[method]("pointerdown", closeNotesOutside, true);
+  window[method]("wheel", closeNotesOutside, true);
+  window[method]("keydown", closeNotesOnEscape);
+}
+
+watch(notesOpen, listenNotes);
+onBeforeUnmount(() => listenNotes(false));
+
+// 「打开剪辑台」 opens the cut desk on this segment; 「打开视频卡」 only goes to the card: the stage bar reveals the
+// collapsed section holding it first, then focuses it (c2dLocateTarget), with no re-shoot.
+function openPeer(kind: "cutPanel" | "rollout", callId: string) {
+  const projectId = info.value.projectId;
+  if (!projectId) return;
+  notesOpen.value = false;
+  if (kind === "rollout") window.dispatchEvent(new CustomEvent("c2dLocateTarget", { detail: { projectId, callId } }));
+  else emitC2dOpenPeerCard(kind, { projectId, callId });
+}
 </script>
 
 <style scoped>
@@ -325,6 +496,15 @@ function toggleSection(sec: Section) {
 
 .c2dStoryFrame.missing {
   border-color: color-mix(in srgb, var(--el-color-warning) 60%, transparent);
+}
+
+.c2dStoryFrame.assetGroup {
+  border-color: var(--el-border-color);
+  background: color-mix(in srgb, var(--el-text-color-primary) 3%, transparent);
+}
+
+.assetGroup .frameHeader {
+  background: color-mix(in srgb, var(--el-text-color-primary) 6%, transparent);
 }
 
 .frameHeader {
@@ -405,6 +585,17 @@ function toggleSection(sec: Section) {
   border-color: transparent;
 }
 
+.notesChip {
+  pointer-events: auto;
+  cursor: pointer;
+  background: var(--el-bg-color-overlay);
+  color: var(--el-color-primary);
+}
+
+.notesChip.flagged {
+  color: #e5484d;
+}
+
 .boards {
   flex: none;
   display: flex;
@@ -474,5 +665,60 @@ function toggleSection(sec: Section) {
 
 .frameHandle {
   opacity: 0;
+}
+
+.sceneNotesPop {
+  position: fixed;
+  z-index: 3000;
+  width: 440px;
+  max-height: 60vh;
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--el-border-color-light);
+  background: var(--el-bg-color-overlay);
+  color: var(--el-text-color-regular);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.sceneNotesPop h4 {
+  margin: 0 0 6px;
+  font-size: 13px;
+  color: var(--el-text-color-primary);
+}
+
+.sceneNotesPop section + section {
+  margin-top: 10px;
+}
+
+.sceneNotesPop p {
+  margin: 0 0 4px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.noteRow {
+  padding: 5px 7px;
+  margin-bottom: 5px;
+  border-radius: 6px;
+  border: 1px solid var(--el-border-color-lighter);
+}
+
+.noteRow.flagged {
+  border-color: color-mix(in srgb, #e5484d 55%, transparent);
+  background: color-mix(in srgb, #e5484d 8%, transparent);
+}
+
+.noteRow .regen {
+  margin-right: 6px;
+  color: #e5484d;
+}
+
+.noteActions {
+  display: flex;
+  gap: 6px;
 }
 </style>

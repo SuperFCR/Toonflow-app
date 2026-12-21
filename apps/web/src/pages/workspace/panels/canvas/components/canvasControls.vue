@@ -52,7 +52,8 @@
                 <icon-magnet :size="18" />
               </el-button>
             </el-tooltip>
-            <el-tooltip :showArrow="false" :content="showEdges ? '隐藏连线' : '显示连线'" placement="top" :hideAfter="0" :enterable="false" :triggerKeys="[]">
+            <!-- The story canvas switches its lines from the stage bar (smart / all / none) instead. -->
+            <el-tooltip v-if="edgeToggle" :showArrow="false" :content="showEdges ? '隐藏连线' : '显示连线'" placement="top" :hideAfter="0" :enterable="false" :triggerKeys="[]">
               <el-button
                 class="toolButton"
                 text
@@ -138,6 +139,7 @@ const props = defineProps<{
   ready: boolean;
   canvasId: string;
   directory: string | undefined;
+  edgeToggle: boolean;
   batchHistory: (action: () => Promise<void>) => Promise<void>;
 }>();
 const emit = defineEmits<{ search: [] }>();

@@ -126,7 +126,7 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import { ElDialog, ElMessage } from "element-plus";
-import { useVueFlow } from "@vue-flow/core";
+import { useC2dCanvasNav } from "../c2dClient";
 import { enumLabel, hasChinese, hasEnumLabel, sceneLabel, shotLabel } from "../c2dLabels";
 
 type Chip = { text: string; tone?: string };
@@ -151,7 +151,7 @@ export type C2dProvenance = {
 
 const props = defineProps<{ provenance?: C2dProvenance | null; basePrompt?: string; title?: string }>();
 const visible = ref(false);
-const flow = useVueFlow();
+const nav = useC2dCanvasNav();
 
 const chips = computed(() => props.provenance?.chip ?? []);
 const chipText = computed(() => chips.value.map(c => c.text).join(" → "));
@@ -220,14 +220,11 @@ const fmtSec = (v: unknown) => (typeof v === "number" ? `${v.toFixed(1)}s` : "?"
 
 function focusUpstream(u: Upstream) {
   const target = u.cardId ? `c2d_02a_${u.cardId}` : u.stage === "01" ? "c2d_script_01" : "";
-  const hit = target ? flow.nodes.value.find(n => n.id === target) : undefined;
-  if (!hit) {
+  if (!target || !nav?.jumpTo(target, { spotlight: true })) {
     ElMessage.info("这张来源卡不在当前画布页");
     return;
   }
-  for (const n of flow.nodes.value) n.selected = n.id === target;
   visible.value = false;
-  void flow.fitView({ nodes: [target], padding: 0.3, maxZoom: 0.95, duration: 260 });
 }
 </script>
 

@@ -6,11 +6,10 @@
         <el-button size="small" :disabled="(callData.takes?.length ?? 0) < 1" @click.stop="compareVisible = true">
           并排对比
         </el-button>
-        <el-button size="small" @click.stop="highlightLineage">追踪上游</el-button>
       </div>
     </template>
 
-    <div class="c2dRolloutCard">
+    <div class="c2dRolloutCard" :class="{ flagged: sceneEditShown }">
       <div class="topTags">
         <el-tag size="small" type="danger" effect="dark" :title="callData.callId">{{ segmentName }}</el-tag>
         <el-tag size="small" type="info" :title="`${enumLabel('controlLevel', callData.controlLevel || 'L2')}（${callData.controlLevel || 'L2'}）`">{{ callData.durationSec }} 秒</el-tag>
@@ -18,6 +17,7 @@
         <el-tag size="small" :type="(callData.takesCount ?? 0) > 0 ? 'success' : 'warning'">
           已拍 {{ callData.takesCount ?? 0 }} 条
         </el-tag>
+        <el-tag v-if="handoffLabel" size="small" type="success" effect="plain" :title="callData.reviewLabel || ''">{{ handoffLabel }}</el-tag>
       </div>
 
       <div class="topTags">
@@ -25,14 +25,57 @@
         <el-tag v-if="callData.openingMode" size="small" type="info" :title="callData.openingMode">{{ enumLabel("openingMode", callData.openingMode) }}</el-tag>
         <el-tag v-if="callData.promptStatus === 'uncompiled_preview'" size="small" type="warning">提示词还没写（目前只有分镜意图）</el-tag>
       </div>
-      <details v-if="callData.referenceDetails?.length" class="nodrag nopan">
-        <summary>参考图 {{ callData.referenceDetails.length }} 张</summary>
-        <div v-for="(reference, idx) in callData.referenceDetails" :key="idx" :title="[reference.subject, reference.path].filter(Boolean).join(' · ')">{{ referenceText(reference, idx) }}</div>
-      </details>
+      <c2dAssetChips :cardIds="callData.upstreamCardIds" :projectId="callData.projectId" />
+      <div v-if="refChips.length || voiceChips.length" class="refStrip nodrag nopan" @pointerdown.stop>
+        <figure v-for="(chip, idx) in refChips" :key="`ref-${idx}`" class="refChip" :title="chip.title">
+          <video v-if="chip.url && chip.isVideo" :src="chip.url" preload="metadata" muted class="refThumb" />
+          <el-image v-else-if="chip.url" :src="chip.url" :previewSrcList="[chip.url]" previewTeleported fit="cover" class="refThumb" />
+          <div v-else class="refThumb refMissing">无预览</div>
+          <figcaption>{{ chip.text }}</figcaption>
+        </figure>
+        <div v-for="(voice, idx) in voiceChips" :key="`voice-${idx}`" class="voiceChip" :title="voice.title">
+          <span>{{ voice.text }}</span>
+          <audio v-if="voice.url" :src="voice.url" controls preload="none" />
+        </div>
+      </div>
       <details v-if="promptCheck" class="nodrag nopan">
         <summary>{{ promptCheck.summary }}{{ gatesPromptNote ? " · 不是当前这一版" : "" }}</summary>
         <div v-if="gatesPromptNote" class="takeNote">{{ gatesPromptNote }}</div>
         <div v-for="(line, idx) in promptCheck.lines" :key="`pc-${idx}`" :title="line.title">{{ line.text }}</div>
+      </details>
+      <details v-if="director" class="directorBox nodrag nopan" :title="director.groupId || ''">
+        <summary>{{ directorSummary }}</summary>
+        <p v-if="director.status === 'fallback'" class="takeNote">场导演这次没给出能用的稿，本段的提示词按单段流程写</p>
+        <section v-if="director.sceneNotes">
+          <label>全场调度</label>
+          <p>{{ director.sceneNotes }}</p>
+        </section>
+        <section v-if="director.editorNote">
+          <label>给剪辑的说明</label>
+          <p>{{ director.editorNote }}</p>
+        </section>
+        <section v-if="director.reviewReply">
+          <label>审稿答复</label>
+          <p>{{ director.reviewReply }}</p>
+        </section>
+        <div v-if="director.images?.length" class="refStrip">
+          <figure v-for="(img, idx) in director.images" :key="`dir-${idx}`" class="refChip" :title="img.name || ''">
+            <el-image v-if="img.url" :src="toRelativeApiUrl(img.url) ?? img.url" :previewSrcList="[toRelativeApiUrl(img.url) ?? img.url]" previewTeleported fit="cover" class="refThumb" />
+            <div v-else class="refThumb refMissing">{{ img.ok ? "无预览" : "没画成" }}</div>
+            <figcaption>场导演补图 {{ idx + 1 }}</figcaption>
+            <div v-if="img.draftUrls?.length" class="draftThumbs">
+              <el-image
+                v-for="(url, k) in img.draftUrls"
+                :key="k"
+                :src="toRelativeApiUrl(url) ?? url"
+                :previewSrcList="img.draftUrls.map(u => toRelativeApiUrl(u) ?? u)"
+                :initialIndex="k"
+                previewTeleported
+                fit="cover"
+                title="用到的白模帧" />
+            </div>
+          </figure>
+        </div>
       </details>
       <div v-if="callData.dirtyReason" class="dirtyBanner">
         {{ callData.dirtyReason }}
@@ -40,6 +83,19 @@
       <div v-if="callData.cameraStale" class="dirtyBanner nodrag nopan" @pointerdown.stop>
         机位已更新：本段提示词{{ callData.takes?.length ? "与视频" : "" }}仍为旧机位。
         <el-button size="small" type="warning" link :loading="busy" :disabled="readOnly" :title="readOnly ? c2dReadOnlyTip : '更新提示词（调用大模型）并生成新版本（计费，提交前先估价）'" @click.stop="recompileAndShoot">应用新机位{{ shootVerb === '重拍' ? '重拍' : '生成' }}</el-button>
+      </div>
+      <div v-if="sceneEditShown && sceneEdit" class="sceneEditBox nodrag nopan" :title="[sceneEdit.groupId, sceneEdit.status, sceneEdit.regenReason].filter(Boolean).join(' · ')" @pointerdown.stop>
+        <div class="sceneEditHead">
+          <strong>{{ sceneEdit.flaggedForRegen ? `05 场剪建议重拍${regenCause ? ` · ${regenCause}` : ""}` : "05 场剪反馈" }}</strong>
+          <el-button
+            size="small"
+            type="warning"
+            link
+            :disabled="readOnly"
+            :title="readOnly ? c2dReadOnlyTip : '打开这一段的返修：选重拍或别的修法（花钱的修法会先估价确认）'"
+            @click.stop="openFix">局部重拍</el-button>
+        </div>
+        <div v-for="(note, idx) in sceneEdit.notes" :key="idx" :title="note.suggestedRepair || ''">{{ sceneNoteText(note) }}</div>
       </div>
 
       <video
@@ -70,7 +126,6 @@
       <div class="opsRow nodrag nopan" @pointerdown.stop>
         <el-button size="small" type="primary" plain :loading="busy" :disabled="readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click.stop="openRolloutDialog">{{ shootActionLabel }}</el-button>
         <el-button v-if="previewTakeId && previewTakeId !== committedTakeId" size="small" type="primary" :loading="busy" :disabled="readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click.stop="chooseTake(previewTakeId)">选为正片</el-button>
-        <el-button size="small" text @click.stop="highlightLineage">追踪上游</el-button>
       </div>
     </div>
   </nodeSkeleton>
@@ -89,7 +144,7 @@
       <p v-if="switchesWholeFilm" role="alert">注意：视频服务和模型是全片设置，不是这一段的设置。在这里换视频服务或模型会让全片改用新的服务和模型：其它段已有的生成版本会失效、需要重新付费生成，全片的视频提示词也会重写（换视频服务时由大模型重写）。只想重拍这一段，请保持原来的视频服务和模型。</p>
       <div class="formRow">
         <span :title="callData.videoModel || callData.model || ''">当前模型：{{ currentModelLabel }}</span>
-        <div class="rowRight">
+        <div v-if="slotsAvailable" class="rowRight">
           <el-button size="small" :type="promptMode === 'slots' ? 'primary' : 'default'" @click="promptMode = 'slots'">
             分项编辑
           </el-button>
@@ -109,7 +164,7 @@
       </div>
 
       <div v-else class="slotEditor">
-        <label>完整提示词</label>
+        <label>整段自然提示词</label>
         <el-input v-model="rolloutPrompt" type="textarea" :rows="9" />
       </div>
     </div>
@@ -148,14 +203,31 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref, useTemplateRef, watch, watchEffect } from "vue";
-import { useVueFlow } from "@vue-flow/core";
 import { IconMovie } from "@tabler/icons-vue";
-import { ElButton, ElDialog, ElInput, ElMessage, ElMessageBox, ElOption, ElSelect, ElTag } from "element-plus";
+import { ElButton, ElDialog, ElImage, ElInput, ElMessage, ElMessageBox, ElOption, ElSelect, ElTag } from "element-plus";
 import { nodeSkeleton, nodeTools, useNode, z, type NodeHandle } from "@code2verse/nodes-scaffold/runtime";
-import { c2dPost, c2dReadOnlyTip, emitC2dRefresh, isProjectRunningError, toRelativeApiUrl, useC2dRunState } from "@code2verse/node-shared/c2dClient";
+import {
+  c2dPost,
+  c2dReadOnlyTip,
+  emitC2dOpenRevise,
+  emitC2dRefresh,
+  isProjectRunningError,
+  toRelativeApiUrl,
+  useC2dRunState,
+} from "@code2verse/node-shared/c2dClient";
 import { getC2dEstimate, type C2dEstimateResponse } from "@code2verse/node-shared/c2dCost";
 import c2dSpendConfirm from "@code2verse/node-shared/c2dSpendConfirm";
-import { callLabel, enumLabel, hasChinese, sceneLabel, shotLabel, takeLabel as c2dTakeLabel } from "@code2verse/node-shared/c2dLabels";
+import c2dAssetChips from "@code2verse/node-shared/c2dAssetChips";
+import {
+  callLabel,
+  enumLabel,
+  hasChinese,
+  regenCauseLabel,
+  reviewHandoffLabel,
+  sceneEditLayerLabel,
+  shotLabel,
+  takeLabel as c2dTakeLabel,
+} from "@code2verse/node-shared/c2dLabels";
 
 type TakeItem = {
   takeId: string;
@@ -167,6 +239,9 @@ type TakeItem = {
   selected?: boolean;
   accepted?: boolean;
   reviewStatus?: string;
+  // "stage05": passed 04's free pre-check and handed to the 05 scene editor for review (not 未审查).
+  reviewHandoff?: string | null;
+  reviewLabel?: string | null;
   elapsedSec?: number | null;
   error?: string | null;
   selectedSource?: string | null;
@@ -183,13 +258,50 @@ type TakeItem = {
 
 type PromptSlotKey = "style" | "sceneLight" | "castProps" | "blocking" | "shotAction" | "audioAvoid";
 
+type SecWindow = [number, number];
+// The 05 scene editor's note on this segment's take (source seconds of the take).
+type SceneEditNote = {
+  layer?: string;
+  verdict?: string;
+  notes?: string;
+  sourceWindowS?: SecWindow | null;
+  usableSourceWindowsS?: SecWindow[];
+  suggestedRepair?: string | null;
+};
+
 type RolloutData = {
   videoProvider?: string;
   videoModel?: string;
   openingMode?: string;
   generationMode?: string;
   promptStatus?: string;
-  referenceDetails?: { label?: string; role?: string; subject?: string; path?: string }[];
+  // In the order the video provider gets them.
+  referenceDetails?: { label?: string; role?: string; subject?: string; path?: string; url?: string | null }[];
+  // native: a line cut from an accepted take of another segment (原声复用), with where it came from.
+  voiceRefs?: {
+    speaker?: string;
+    name?: string;
+    provider?: string;
+    durationSec?: number | null;
+    url?: string | null;
+    native?: boolean;
+    origin?: { callId?: string; inS?: number; outS?: number } | null;
+  }[];
+  // 04 scene director of this segment's group, with the group G12 review.
+  sceneDirector?: {
+    groupId?: string;
+    status?: string;
+    sceneNotes?: string;
+    editorNote?: string;
+    reviewReply?: string;
+    images?: { name?: string; ok?: boolean; url?: string | null; draftUrls?: string[] }[];
+    reviewRounds?: number;
+    changed?: boolean;
+    kept?: boolean;
+  } | null;
+  sceneEdit?: { groupId?: string; status?: string; notes?: SceneEditNote[]; flaggedForRegen?: boolean; regenReason?: string | null } | null;
+  reviewHandoff?: string | null;
+  reviewLabel?: string | null;
   promptV2Gates?: Record<string, unknown>;
   projectId?: string;
   callId?: string;
@@ -198,7 +310,8 @@ type RolloutData = {
   controlLevel?: string;
   model?: string;
   promptText?: string;
-  promptSlots?: Partial<Record<PromptSlotKey, string>>;
+  // Only for a prompt that really has the old six-slot headers; null for natural prompts.
+  promptSlots?: Partial<Record<PromptSlotKey, string>> | null;
   takes?: TakeItem[];
   takesCount?: number;
   selectedTakeId?: string | null;
@@ -218,7 +331,6 @@ type RolloutData = {
   // Highest whitebox level of this call's shots (sidecar graph calls04); differs from controlLevel when the levels
   // moved after the call was compiled.
   whiteboxControlLevel?: string | null;
-  upstreamBeatNodeIds?: string[];
   upstreamCardIds?: string[];
 };
 
@@ -236,12 +348,12 @@ defineOptions({
   icon: IconMovie,
   handles: [
     { id: "beatIn", type: "target", dataType: "*", label: "来自分镜卡" },
+    { id: "assetIn", type: "target", dataType: "*", label: "用到的素材" },
     { id: "takeOut", type: "source", dataType: "*", label: "交给剪辑卡" },
   ] satisfies NodeHandle[],
 });
 
-const { id: currentNodeId, node, nodeProps, outputs } = useNode({ label: "视频卡" });
-const flow = useVueFlow();
+const { node, nodeProps, outputs } = useNode({ label: "视频卡" });
 // Clicking a take on the card only previews it; the take used for export changes only through
 // "设为导出用版本" (it never touches the current film until the user exports again).
 const localSelectedTake = ref<string | null>(null);
@@ -288,24 +400,70 @@ const currentModelLabel = computed(() => enumLabel("videoProvider", callData.val
 
 const REF_ROLE_LABELS: Record<string, string> = {
   character: "角色",
+  character_ref: "角色",
+  character_state_variant: "角色状态变化",
   scene: "场景",
+  location_ref: "场景",
+  location_state_variant: "场景状态变化",
   scene_angle: "场景另一角度",
   prop: "道具",
+  prop_ref: "道具",
   style: "画风参考",
   shot_anchor: "镜头参考帧",
+  opening: "开端图",
   start_frame_anchor: "开端图",
+  first_frame: "首帧",
+  last_frame: "尾帧",
   continuity_frame: "上一段最后一帧",
   draft_video: "白模视频",
 };
-// 「参考图 1 · 场景 · 第 1 场」: no file path and no English role (both stay in the tooltip).
-function referenceText(reference: { label?: string; role?: string; subject?: string }, idx: number) {
+const sec = (v?: number | null) => (typeof v === "number" && Number.isFinite(v) ? v.toFixed(1) : "?");
+const secSpan = ([a, b]: SecWindow) => `${sec(a)}–${sec(b)}s`;
+// What goes to the provider, in send order: the reference images (「图 2 · 场景」), then the voices. File paths and
+// English roles stay in the tooltip.
+const refChips = computed(() => (callData.value.referenceDetails ?? []).map((reference, idx) => {
   const m = /^reference\s+(image|video)\s+(\d+)$/i.exec(reference.label?.trim() ?? "");
-  const head = m
-    ? `${m[1].toLowerCase() === "video" ? "参考视频" : "参考图"} ${m[2]}`
-    : hasChinese(reference.label) ? String(reference.label) : `参考图 ${idx + 1}`;
-  const role = REF_ROLE_LABELS[reference.role ?? ""] ?? "参考素材";
-  const scene = reference.role?.startsWith("scene") ? sceneLabel(reference.subject) : "";
-  return [head, role, scene && scene !== reference.subject ? scene : ""].filter(Boolean).join(" · ");
+  const isVideo = m ? m[1].toLowerCase() === "video" : reference.role === "draft_video";
+  return {
+    url: toRelativeApiUrl(reference.url),
+    isVideo,
+    text: `${isVideo ? "视频" : "图"} ${m?.[2] ?? idx + 1} · ${REF_ROLE_LABELS[reference.role ?? ""] ?? "参考素材"}`,
+    title: [reference.label, reference.role, reference.subject, reference.path].filter(Boolean).join(" · "),
+  };
+}));
+const voiceChips = computed(() => (callData.value.voiceRefs ?? []).map((voice) => {
+  const who = voice.name || voice.speaker || "";
+  const origin = voice.origin?.callId ? `来自${callLabel(voice.origin.callId)} ${sec(voice.origin.inS)}–${sec(voice.origin.outS)}s` : who;
+  return {
+    url: toRelativeApiUrl(voice.url),
+    text: [voice.native ? "原声复用" : "声线", voice.native ? origin : who].filter(Boolean).join(" · "),
+    title: [who, voice.provider, voice.durationSec != null ? `${sec(voice.durationSec)} 秒` : ""].filter(Boolean).join(" · "),
+  };
+}));
+
+const director = computed(() => callData.value.sceneDirector ?? null);
+const directorSummary = computed(() => {
+  const d = director.value;
+  if (!d) return "";
+  const rounds = d.reviewRounds ? ` · 联审 ${d.reviewRounds} 轮` : "";
+  const outcome = d.changed ? " · 按审稿改了本段" : d.kept ? " · 本段保留原稿" : "";
+  return `本场导演统筹${rounds}${outcome}`;
+});
+
+// 05 scene editor: what editing could not fix in this segment's take, and whether it asks for a re-shoot.
+const sceneEdit = computed(() => callData.value.sceneEdit ?? null);
+const sceneEditShown = computed(() => Boolean(sceneEdit.value && (sceneEdit.value.flaggedForRegen || sceneEdit.value.notes?.length)));
+// The same cause the cut desk names (regenText): the scene editor's layer, the editor's Chinese words, else none.
+const regenCause = computed(() => regenCauseLabel(sceneEdit.value?.regenReason));
+function sceneNoteText(note: SceneEditNote) {
+  const usable = note.usableSourceWindowsS?.length ? `（可用 ${note.usableSourceWindowsS.map(secSpan).join("、")}）` : "";
+  const head = [note.sourceWindowS ? `源片 ${secSpan(note.sourceWindowS)}` : "", note.layer ? sceneEditLayerLabel(note.layer) : "", note.notes].filter(Boolean).join(" · ");
+  return head + usable;
+}
+// 「局部重拍」: the stage bar routes it to the segment's first shot card, which opens its revise dialog.
+function openFix() {
+  const { projectId, callId } = callData.value;
+  if (projectId && callId && !readOnly.value) emitC2dOpenRevise({ projectId, callId, source: "fix_segment" });
 }
 
 type PromptGateFinding = { gate?: string; result?: string; detail?: string };
@@ -404,6 +562,8 @@ function previewTake(takeId: string) {
 // Status comes from where the take came from and what review said, never from a single "accepted" flag.
 function takeStatusLabel(tk: TakeItem): string {
   if (tk.executionMode === "dry_preview") return "旧版示意内容·未审查";
+  const handoff = reviewHandoffLabel(tk.reviewHandoff);
+  if (handoff) return handoff;
   const st = String(tk.reviewStatus || "").toLowerCase();
   if (st === "passed") return "已过审";
   if (st === "rejected" || st === "failed") return tk.takeId === committedTakeId.value ? "未通过·当前正片" : "未通过";
@@ -416,6 +576,7 @@ function takePillText(tk: TakeItem): string {
   const exportMark = tk.takeId === committedTakeId.value && !status.includes("当前正片") ? " · 当前正片" : "";
   return `${takeName(tk)} · ${status}${exportMark}`;
 }
+const handoffLabel = computed(() => reviewHandoffLabel(callData.value.reviewHandoff));
 const activeVideoUrl = computed(() => {
   const hit = callData.value.takes?.find(t => t.takeId === activeTakeId.value);
   if (hit?.videoUrl) return toRelativeApiUrl(hit.videoUrl);
@@ -458,7 +619,7 @@ const switchesWholeFilm = computed(() => providerDraft.value !== originalProvide
 function onProviderChange() {
   modelDraft.value = providerDraft.value === "seedance" ? "doubao-seedance-2-0-260128" : "MiniMax-H3";
 }
-const promptMode = ref<"slots" | "raw">("slots");
+const promptMode = ref<"slots" | "raw">("raw");
 const rolloutPrompt = ref("");
 const slotDraft = reactive<Record<PromptSlotKey, string>>({
   style: "",
@@ -469,6 +630,11 @@ const slotDraft = reactive<Record<PromptSlotKey, string>>({
   audioAvoid: "",
 });
 
+// The six-slot editor only for a prompt that really has the old slot headers (the sidecar sends null otherwise).
+const slotsAvailable = computed(() => Object.values(callData.value.promptSlots ?? {}).some(v => String(v || "").trim()));
+const slotsEdited = () => slotDefs.some(def => slotDraft[def.key] !== (callData.value.promptSlots?.[def.key] || ""));
+
+// Always opens on the whole natural prompt.
 function openRolloutDialog() {
   if (readOnly.value) {
     ElMessage.warning(c2dReadOnlyTip);
@@ -480,18 +646,17 @@ function openRolloutDialog() {
   for (const def of slotDefs) {
     slotDraft[def.key] = String(slots[def.key] || "");
   }
-  const hasSlots = slotDefs.some(def => slotDraft[def.key].trim().length > 0);
   rolloutPrompt.value = callData.value.promptText || "";
-  promptMode.value = (hasSlots || !rolloutPrompt.value.trim()) ? "slots" : "raw";
+  promptMode.value = "raw";
   rolloutVisible.value = true;
 }
 
+// Only edited slots replace the prompt: joining them reorders the text, so looking at the slots changes nothing.
 function switchToRaw() {
-  if (promptMode.value === "slots") {
-    const joined = slotDefs.map(d => slotDraft[d.key].trim()).filter(Boolean).join("\n\n");
-    if (joined) rolloutPrompt.value = joined;
-    promptMode.value = "raw";
-  }
+  if (promptMode.value !== "slots") return;
+  const joined = slotsEdited() ? slotDefs.map(d => slotDraft[d.key].trim()).filter(Boolean).join("\n\n") : "";
+  if (joined) rolloutPrompt.value = joined;
+  promptMode.value = "raw";
 }
 
 // Ask before a re-shoot switches the whole film's provider/model; closing or Esc counts as cancel.
@@ -560,7 +725,7 @@ function rolloutRequest(): RolloutRequest {
   const d = callData.value;
   const req: RolloutRequest = {};
   if (promptMode.value === "slots") {
-    if (slotDefs.some(def => slotDraft[def.key] !== (d.promptSlots?.[def.key] || ""))) req.promptSlots = { ...slotDraft };
+    if (slotsEdited()) req.promptSlots = { ...slotDraft };
   } else if (rolloutPrompt.value !== (d.promptText || "")) {
     req.promptOverride = rolloutPrompt.value;
   }
@@ -631,26 +796,6 @@ async function recompileAndShoot() {
 onMounted(() => window.addEventListener("c2dOpenRollout", onOpenRollout));
 onBeforeUnmount(() => window.removeEventListener("c2dOpenRollout", onOpenRollout));
 
-function highlightLineage() {
-  const targetIds = new Set<string>([
-    currentNodeId,
-    "c2d_script_01",
-    ...(callData.value.upstreamBeatNodeIds ?? []).map(b => `c2d_${b}`),
-    ...(callData.value.upstreamCardIds ?? []).map(c => `c2d_02a_${c}`),
-  ]);
-  const matchedIds: string[] = [];
-  for (const n of flow.nodes.value) {
-    const hit = targetIds.has(n.id);
-    n.selected = hit;
-    if (hit) matchedIds.push(n.id);
-  }
-  if (matchedIds.length) {
-    void flow.fitView({ nodes: matchedIds, padding: 0.18, maxZoom: 0.92, duration: 260 });
-  }
-  const missing = [...targetIds].filter(id => !matchedIds.includes(id)).length;
-  ElMessage.info(`已在画布上标出${segmentName.value}相关的 ${matchedIds.length} 张卡${missing ? `；还有 ${missing} 张在别的页或场景，请切换顶栏分页查看` : ""}`);
-}
-
 nodeTools.register({
   name: "rolloutOrSelectTake",
   description: "为此镜头节点重拍 1 条（付费：先估价，用户在弹窗里确认金额后才开始）或切换导出用 Take",
@@ -709,10 +854,120 @@ nodeTools.register({
   flex-direction: column;
   gap: 7px;
 
+  // 05 scene editor flagged this segment.
+  &.flagged {
+    padding: 4px;
+    border-radius: 6px;
+    box-shadow: inset 0 0 0 2px var(--el-color-warning);
+  }
+
   .topTags {
     display: flex;
     flex-wrap: wrap;
     gap: 4px;
+  }
+
+  .refStrip {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+
+    .refChip {
+      width: 72px;
+      margin: 0;
+      font-size: 10px;
+      line-height: 1.3;
+      color: var(--el-text-color-secondary);
+
+      .refThumb {
+        display: block;
+        width: 72px;
+        height: 48px;
+        border-radius: 4px;
+        background: #0f172a;
+        object-fit: cover;
+      }
+
+      .refMissing {
+        display: grid;
+        place-items: center;
+        color: #94a3b8;
+      }
+
+      figcaption {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .draftThumbs {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 2px;
+        margin-top: 2px;
+
+        .el-image {
+          width: 22px;
+          height: 22px;
+          border-radius: 2px;
+        }
+      }
+    }
+
+    .voiceChip {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      max-width: 100%;
+      font-size: 10px;
+      color: var(--el-text-color-secondary);
+
+      audio {
+        width: 150px;
+        height: 24px;
+      }
+    }
+  }
+
+  .directorBox {
+    font-size: 11px;
+    line-height: 1.45;
+
+    section {
+      margin-top: 4px;
+
+      label {
+        color: var(--el-text-color-secondary);
+      }
+
+      p {
+        margin: 0;
+        white-space: pre-wrap;
+      }
+    }
+
+    .refStrip {
+      margin-top: 4px;
+    }
+  }
+
+  .sceneEditBox {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 4px 7px;
+    border-radius: 5px;
+    font-size: 11px;
+    line-height: 1.45;
+    background: var(--el-color-warning-light-9);
+    color: var(--el-color-warning-dark-2);
+
+    .sceneEditHead {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
   }
 
   .dirtyBanner {

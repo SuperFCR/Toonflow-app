@@ -32,7 +32,7 @@
             </span>
           </div>
           <div class="insTags">
-            <el-tag v-if="openedSel.flaggedForRegen" size="small" type="danger">建议重拍</el-tag>
+            <el-tag v-if="openedSel.flaggedForRegen" size="small" type="danger" :title="openedSel.regenReason || undefined">{{ regenText(openedSel) }}</el-tag>
             <el-tag v-if="desk.hasFilm && !openedSel.inFilm" size="small" type="info">不在当前成片里</el-tag>
             <el-tag v-if="!openedSel.videoRel && !openedSel.exportOffListFile" size="small" type="warning">还没有可用的生成版本</el-tag>
           </div>
@@ -45,9 +45,15 @@
               <div v-if="openedSel.filmTakeKept && openedSel.appliedInSec != null && openedSel.appliedOutSec != null" class="win applied"
                 :style="winStyle(openedSel.appliedInSec, openedSel.appliedOutSec)">成片实际</div>
               <div class="win requested" :class="{ differs: requestDiffers }" :style="winStyle(selected.inSec, selected.outSec)">要求</div>
+              <div v-for="(iv, i) in srcEdits?.sourceIntervals ?? []" :key="`kept${i}`" class="win kept" :style="winStyle(iv.inS, iv.outS)"
+                :title="`成片保留原片 ${fmtSec(iv.inS)}–${fmtSec(iv.outS)} 秒${iv.hflip ? '（左右翻转）' : ''}`" />
+              <div v-for="(sp, i) in srcSpeech" :key="`speech${i}`" class="win speech" :style="winStyle(sp.t0, sp.t1)" :title="sp.title" />
+              <div v-for="(w, i) in srcEdits?.audioWindows ?? []" :key="`audio${i}`" class="win muted" :style="winStyle(w.inS, w.outS)"
+                :title="`${w.mute ? '静音' : `音量 ${w.gainDb ?? 0} dB`} ${fmtSec(w.inS)}–${fmtSec(w.outS)} 秒`" />
+              <span v-if="srcEdits?.tailFreezeSec" class="freezeTag" :title="`成片在这一段末尾把最后一帧定格 ${fmtSec(srcEdits.tailFreezeSec)} 秒`">定格 +{{ fmtSec(srcEdits.tailFreezeSec) }}s</span>
               <div v-if="sourceTime != null" class="srcHead" :style="{ left: `${pct(sourceTime)}%` }" />
             </div>
-            <div class="sourceScale"><span>原片 0 秒</span><span>{{ fmtSec(sourceMax) }} 秒</span></div>
+            <div class="sourceScale"><span>原片 0 秒</span><span v-if="srcLegend">{{ srcLegend }}</span><span>{{ fmtSec(sourceMax) }} 秒</span></div>
           </div>
 
           <div v-if="selected.takes?.length" class="takePickRow">
@@ -64,15 +70,17 @@
           </div>
           <div class="trimRow">
             <span>入点（秒）</span>
-            <el-input-number v-model="selected.inSec" size="small" :min="0" :max="outMax" :step="0.2" :disabled="readOnly || !!selected.masterLocked" />
+            <el-input-number v-model="selected.inSec" size="small" :min="0" :max="outMax" :step="0.2" :disabled="readOnly || !!selected.masterLocked || multiPiece" />
             <span>出点（秒）</span>
-            <el-input-number v-model="selected.outSec" size="small" :min="0.4" :max="outMax" :step="0.2" :disabled="readOnly || !!selected.outLocked || !!selected.masterLocked" />
+            <el-input-number v-model="selected.outSec" size="small" :min="0.4" :max="outMax" :step="0.2" :disabled="readOnly || !!selected.outLocked || !!selected.masterLocked || multiPiece" />
           </div>
           <small v-if="selected.masterLocked" class="filmNote">{{ MASTER_LOCKED_TEXT }}</small>
+          <small v-else-if="multiPiece" class="filmNote">{{ multiPieceNote }}</small>
           <small v-else-if="selected.outLocked" class="filmNote">{{ OUT_LOCKED_TEXT }}</small>
+          <small v-if="speechWarning" class="speechWarn" role="alert">{{ speechWarning }}</small>
           <div v-if="monitorMode === 'source' && monitorSrc" class="trimRow">
-            <el-button size="small" :disabled="readOnly || !!selected.masterLocked" @click="markIn">用当前画面做入点</el-button>
-            <el-button size="small" :disabled="readOnly || !!selected.outLocked || !!selected.masterLocked" @click="markOut">用当前画面做出点</el-button>
+            <el-button size="small" :disabled="readOnly || !!selected.masterLocked || multiPiece" @click="markIn">用当前画面做入点</el-button>
+            <el-button size="small" :disabled="readOnly || !!selected.outLocked || !!selected.masterLocked || multiPiece" @click="markOut">用当前画面做出点</el-button>
           </div>
           <small v-if="selected.edlWindowReset" class="filmNote">剪辑决策表是为另一条生成版本剪的：先按 {{ selected.edlTrimInSec }}–{{ selected.edlTrimOutSec }} 秒显示，导出时会按这一条重新定切点</small>
           <small v-else-if="selected.rationale" class="filmNote" :title="[selected.transitionIn?.type, selected.audioPolicy, selected.rationale].filter(Boolean).join(' · ')">
@@ -164,6 +172,9 @@
       <span v-if="desk.hasFilm"><i class="sw req differs" />要求和成片实际不同</span>
       <span><i class="sw planned" />{{ desk.hasFilm ? "不在当前成片里（按计划排在片尾）" : `计划位置（${noPlacesText}）` }}</span>
       <span><i class="sw newTake" />下次导出换成另一条</span>
+      <span v-if="markKinds.has('speech')"><i class="sw speech" />有人说话（切点别落在这里）</span>
+      <span v-if="markKinds.has('jump')"><i class="sw jump" />跳帧（剪掉了中间一段原片）</span>
+      <span v-if="markKinds.has('freeze')"><i class="sw freeze" />末尾定格</span>
     </div>
   </div>
 </template>
@@ -175,9 +186,10 @@ import { Timeline, type TimelineGroup, type TimelineMarker } from "./vendor/vue-
 import "./vendor/vue-timeline-chart/style.css";
 import {
   clipName, edlNoteFor, filmLines, fmtSec, issueRaw, issueText, overlapNote, planHandleTitle, transitionTagText, transitionTitle, trimSourceText,
-  type FinalCutData, type QcIssue, type TimelineClip,
+  regenText, type FinalCutData, type QcIssue, type TimelineClip,
 } from "./cutModel";
 import { enumLabel, hasChinese, takeLabel } from "@code2verse/node-shared/c2dLabels";
+import { cutsSpeech, sourceJumps } from "@code2verse/node-shared/c2dCutMarks";
 import { buildDeskTracks, type DeskItem, type TrackKey } from "./deskTracks";
 
 // `focus`: select this clip (a new object each time another card asks); `readOnly`: the project is running.
@@ -191,13 +203,15 @@ const totalMs = computed(() => Math.round(desk.value.totalSec * 1000));
 // first 75s so clip names stay readable; "全片" shows everything.
 const initialEnd = Math.round(Math.min(desk.value.totalSec, 75) * 1000) + 400;
 const requestedTotal = computed(() => props.clips.reduce((s, c) => s + Math.max(0.2, c.outSec - c.inSec), 0));
+// Mark kinds drawn on the timeline (speech / jump / freeze), for the legend.
+const markKinds = computed(() => new Set(desk.value.items.filter(i => i.type !== "range").map(i => i.className)));
 const edlNote = computed(() => edlNoteFor(props.cut));
 
 // ---- selection ----
 const selectedId = ref<string | null>(null);
 const selected = computed(() => props.clips.find(c => c.callId === selectedId.value) ?? null);
 const selectedIndex = computed(() => props.clips.findIndex(c => c.callId === selectedId.value));
-// Film facts and the take list as compiled (the edited copy only changes in/out and mute).
+// Film facts, the take list and the $0 edits as compiled (the edited copy only changes in/out).
 const openedSel = computed(() => (selectedId.value ? openedClips.value.find(c => c.callId === selectedId.value) ?? selected.value : null));
 const selectedPlace = computed(() => (selectedId.value ? desk.value.places.get(selectedId.value) ?? null : null));
 const selectedSourceUrl = computed(() => openedSel.value?.videoUrl || null);
@@ -414,6 +428,40 @@ const pct = (v: number) => Math.min(100, Math.max(0, (v / sourceMax.value) * 100
 function winStyle(a: number, b: number) {
   return { left: `${pct(a)}%`, width: `${Math.max(0.5, pct(b) - pct(a))}%` };
 }
+// Marks on the source bar, in take seconds of the export take. The $0 edits are read-only: the save takes in/out only.
+const srcEdits = computed(() => openedSel.value?.clipEdits ?? null);
+const srcSpeech = computed(() => {
+  const sp = openedSel.value?.speech;
+  if (!sp) return [];
+  if (sp.voiceSpans.length) return sp.voiceSpans.map(s => ({ ...s, title: `有人说话 ${fmtSec(s.t0)}–${fmtSec(s.t1)} 秒` }));
+  return sp.windows.map(w => ({ ...w, title: `${w.text ? `「${w.text}」` : "台词"} ${fmtSec(w.t0)}–${fmtSec(w.t1)} 秒` }));
+});
+const srcLegend = computed(() => [
+  srcSpeech.value.length ? "黄色：有人说话" : "",
+  srcEdits.value?.sourceIntervals.length ? "顶部青线：成片保留的原片" : "",
+  srcEdits.value?.audioWindows.length ? "红色斜纹：静音或降音量" : "",
+].filter(Boolean).join(" · "));
+// Several source pieces: one in/out pair cannot say which piece it trims.
+const multiPiece = computed(() => (srcEdits.value?.sourceIntervals.length ?? 0) > 1);
+// Touching pieces (a flipped window between plain ones) cut nothing away; only a gap between pieces removes take time.
+const multiPieceNote = computed(() => {
+  const pieces = srcEdits.value?.sourceIntervals ?? [];
+  const how = openedSel.value && sourceJumps(openedSel.value).length
+    ? "原片拼成（中间剪掉了一部分）"
+    : `相连的原片拼成${pieces.some(iv => iv.hflip) ? "（有的截做了左右翻转）" : ""}，没有剪掉内容`;
+  return `这一段由 ${pieces.length} 截${how}，一组入点出点说不清是哪一截的，这里不能改`;
+});
+// An in or out inside speech may cut a line: a warning only, 05's guard decides at export.
+const speechWarning = computed(() => {
+  const s = selected.value;
+  const o = openedSel.value;
+  if (!s || !o || multiPiece.value) return "";
+  const hits = ([["入点", s.inSec], ["出点", s.outSec]] as const).flatMap(([side, t]) => {
+    const span = cutsSpeech(o, t);
+    return span ? [`${side} ${fmtSec(t)} 秒落在台词里（${fmtSec(span.t0)}–${fmtSec(span.t1)} 秒）`] : [];
+  });
+  return hits.length ? `${hits.join("，")}，可能切掉半句话；只是提醒，导出时自动剪辑还会再检查` : "";
+});
 function onSourceBarClick(ev: MouseEvent) {
   if (!selectedSourceUrl.value) return;
   const box = (ev.currentTarget as HTMLElement).getBoundingClientRect();
@@ -685,6 +733,11 @@ onBeforeUnmount(() => {
     color: var(--el-text-color-secondary);
   }
 
+  .speechWarn {
+    font-size: 11px;
+    color: var(--el-color-warning);
+  }
+
   .edlNote {
     font-size: 11px;
     color: var(--el-color-warning);
@@ -765,6 +818,45 @@ onBeforeUnmount(() => {
     }
   }
 
+  // Marks paint over the windows, see-through; a click still seeks the source.
+  .kept {
+    top: 0;
+    height: 3px;
+    padding: 0;
+    border-radius: 0;
+    background: #22d3ee;
+  }
+
+  .speech {
+    top: 0;
+    bottom: 0;
+    padding: 0;
+    border-radius: 0;
+    background: rgba(253, 224, 71, 0.22);
+    box-shadow: inset 1px 0 rgba(253, 224, 71, 0.6), inset -1px 0 rgba(253, 224, 71, 0.6);
+  }
+
+  .muted {
+    top: 0;
+    bottom: 0;
+    padding: 0;
+    border-radius: 0;
+    background: repeating-linear-gradient(135deg, rgba(244, 63, 94, 0.5) 0 3px, transparent 3px 7px);
+  }
+
+  .freezeTag {
+    position: absolute;
+    right: 2px;
+    top: 50%;
+    transform: translateY(-50%);
+    padding: 0 4px;
+    border-radius: 3px;
+    font-size: 10px;
+    line-height: 14px;
+    background: rgba(15, 23, 42, 0.85);
+    color: #fde047;
+  }
+
   .srcHead {
     position: absolute;
     top: 0;
@@ -778,6 +870,7 @@ onBeforeUnmount(() => {
 .sourceScale {
   display: flex;
   justify-content: space-between;
+  gap: 6px;
   font-size: 10px;
   color: var(--el-text-color-secondary);
 }
@@ -962,6 +1055,25 @@ onBeforeUnmount(() => {
     outline: 2px solid #fde047;
     outline-offset: -2px;
   }
+
+  // Background marks paint above the clips: see-through, and clicks reach the clip below.
+  :deep(.background.speech) {
+    background: rgba(253, 224, 71, 0.2);
+    box-shadow: inset 1px 0 rgba(253, 224, 71, 0.55), inset -1px 0 rgba(253, 224, 71, 0.55);
+    pointer-events: none;
+  }
+
+  :deep(.background.freeze) {
+    background: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.35) 0 2px, transparent 2px 5px);
+    pointer-events: none;
+  }
+
+  :deep(.item.point.jump) {
+    --item-point-size: 9px;
+    background: #fde047;
+    border-radius: 1px;
+    transform: translate(-50%, -50%) rotate(45deg);
+  }
 }
 
 .itemBody {
@@ -1062,6 +1174,24 @@ onBeforeUnmount(() => {
     &.newTake {
       background: #2563eb;
       box-shadow: inset 0 -3px #f59e0b;
+    }
+
+    &.speech {
+      background: rgba(253, 224, 71, 0.35);
+      box-shadow: inset 1px 0 #fde047, inset -1px 0 #fde047;
+    }
+
+    &.jump {
+      width: 8px;
+      height: 8px;
+      margin: 0 5px;
+      border-radius: 1px;
+      background: #fde047;
+      transform: rotate(45deg);
+    }
+
+    &.freeze {
+      background: #2563eb repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.45) 0 2px, transparent 2px 5px);
     }
   }
 }

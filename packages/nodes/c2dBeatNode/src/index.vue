@@ -3,7 +3,6 @@
     <template #top>
       <div class="c2dTopToolbar nodrag nopan" @pointerdown.stop @mousedown.stop @dblclick.stop>
         <el-button size="small" @click.stop="openAnimatic">▶ {{ beatLabel("animatic") }}</el-button>
-        <el-button size="small" @click.stop="highlightUpstream">🔗 {{ beatLabel("lineageHighlight") }}</el-button>
       </div>
     </template>
 
@@ -111,14 +110,9 @@
         <strong>{{ carryoverLabel[c2dLang] }}</strong> {{ emotionalCarryover }}
       </div>
       <div class="goalText">{{ beat.goal || beatLabel("goalPlaceholder") }}</div>
-      <div v-if="beat.studioNote" class="noteText">📝 {{ beat.studioNote }}</div>
 
-      <div class="footerRow">
-        <span class="metaText" :title="[beat.shotId, beat.sceneId].filter(Boolean).join(' · ')">{{ sceneLabel(beat.sceneId) }} · {{ beat.durationSec }} 秒</span>
-        <div class="footerBtns nodrag nopan" @pointerdown.stop>
-          <el-button size="small" text @click.stop="highlightUpstream">🔗 {{ beatLabel("lineage") }}</el-button>
-        </div>
-      </div>
+      <c2dAssetChips :cardIds="beat.upstreamCardIds" :projectId="beat.projectId" />
+      <span class="metaText" :title="[beat.shotId, beat.sceneId].filter(Boolean).join(' · ')">{{ sceneLabel(beat.sceneId) }} · {{ beat.durationSec }} 秒</span>
     </div>
   </nodeSkeleton>
 
@@ -208,7 +202,6 @@
     </div>
   </el-dialog>
 
-  <cameraDesk v-if="deskMounted && beat.projectId && beat.shotId" v-model="deskVisible" :projectId="beat.projectId" :shotId="beat.shotId" />
   <reviseDialog
     v-if="reviseMounted && beat.projectId && beat.shotId"
     v-model="reviseVisible"
@@ -224,22 +217,23 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch, watchEffect } from "vue";
-import { useVueFlow } from "@vue-flow/core";
 import { IconCamera } from "@tabler/icons-vue";
 import { ElButton, ElDialog, ElImage, ElMessage, ElTag, ElTooltip } from "element-plus";
 import { nodeSkeleton, useNode, type NodeHandle } from "@code2verse/nodes-scaffold/runtime";
 import {
   c2dReadOnlyTip,
+  emitC2dOpenCameraDesk,
   emitC2dOpenPeerCard,
   emitC2dOpenTrumanMap,
   emitC2dRefresh,
-  takeC2dPendingCameraDesk,
   takeC2dPendingRevise,
   toRelativeApiUrl,
+  useC2dCanvasNav,
   useC2dRunState,
   type C2dOpenReviseDetail,
 } from "@code2verse/node-shared/c2dClient";
 import c2dSpendConfirm from "@code2verse/node-shared/c2dSpendConfirm";
+import c2dAssetChips from "@code2verse/node-shared/c2dAssetChips";
 import {
   cameraEditReasonLabel,
   cameraEditStateLabel,
@@ -275,7 +269,6 @@ import { callLabel, enumLabel, hasChinese, sceneLabel, shotLabel } from "@code2v
 import { emitC2dTrumanMapChanged, loadTrumanMapStatus, readTrumanMapStatus, trumanMapLocationOfShot } from "@code2verse/node-shared/c2dTrumanMap";
 import { useVideoSegment } from "@code2verse/node-shared/useVideoSegment";
 import { beatLabel } from "./beatLabels";
-import cameraDesk from "./cameraDesk.vue";
 import reviseDialog, { type ReviseNavigate } from "./reviseDialog.vue";
 
 type BeatData = BeatMediaFields & {
@@ -299,8 +292,6 @@ type BeatData = BeatMediaFields & {
   onerTag?: string;
   masterAudioSync?: boolean;
   upstreamCardIds?: string[];
-  studioNote?: string;
-  paramsReadOnly?: boolean;
 };
 
 defineOptions({
@@ -312,8 +303,8 @@ defineOptions({
   ] satisfies NodeHandle[],
 });
 
-const { id: currentNodeId, node, nodeProps, outputs } = useNode({ label: "分镜卡" });
-const flow = useVueFlow();
+const { node, nodeProps, outputs } = useNode({ label: "分镜卡" });
+const nav = useC2dCanvasNav();
 const beat = computed<BeatData>(() => (node.data as { c2d?: BeatData }).c2d ?? {});
 const carryoverLabel = { zh: "情绪承接", en: "Emotional carryover" };
 const emotionalCarryover = computed(() => beat.value.emotionalCarryover?.trim());
@@ -363,7 +354,7 @@ const detailImages = computed(() => {
     return url ? [{ key, label: wbTerm(key), url }] : [];
   });
 });
-// Hand-set camera path (Stage 03 patch); the dialogs mount on first use so a page of cards stays light.
+// Hand-set camera path (Stage 03 patch); the revise dialog mounts on first use so a page of cards stays light.
 const cameraEdit = computed(() => wb.value?.cameraEdit ?? null);
 const cameraStateTag = computed(() => ({ none: "info", pending: "warning", applied: "success", stale: "danger" } as const)[cameraEdit.value?.state ?? "none"]);
 const cameraTip = computed(() => {
@@ -374,16 +365,15 @@ const cameraTip = computed(() => {
   const parts = [edit.source ? cameraSourceLabel(edit.source) : "", edit.keyframeCount ? beatLabel("keyframes", { n: edit.keyframeCount }) : "", edit.note];
   return parts.filter(Boolean).join(" · ");
 });
-const deskVisible = ref(false);
-const deskMounted = ref(false);
 const reviseVisible = ref(false);
 const reviseMounted = ref(false);
 const reviseSource = ref<"fix_dialog" | "cut_panel">("fix_dialog");
 const reviseStartAt = ref<"ask" | "records">("ask");
 
+// 「3D 运镜台」: the right pane's 「3D 预演」 tab opens this shot's desk.
 function openDesk() {
-  deskMounted.value = true;
-  deskVisible.value = true;
+  const { projectId, shotId } = beat.value;
+  if (projectId && shotId) emitC2dOpenCameraDesk({ projectId, shotId });
 }
 
 // 「调机位」: the scene's layout board (TrumanMap) opens on this shot. The stage bar prepares the board exactly as for a
@@ -458,44 +448,29 @@ function onOpenReviseEvent(ev: Event) {
   acceptRevise(takeC2dPendingRevise(beat.value.projectId, beat.value.shotId));
 }
 
-// 「在 3D 运镜台（高级）里细看」 from the stage bar's write-back sheet: the desk opens on this shot and restores the draft.
-function acceptDeskRequest() {
-  if (cameraEdit.value?.supported && takeC2dPendingCameraDesk(beat.value.projectId, beat.value.shotId)) openDesk();
-}
-
 onMounted(() => {
   window.addEventListener("c2dOpenRevise", onOpenReviseEvent);
-  window.addEventListener("c2dOpenCameraDesk", acceptDeskRequest);
   acceptRevise(takeC2dPendingRevise(beat.value.projectId, beat.value.shotId));
-  acceptDeskRequest();
 });
-onBeforeUnmount(() => {
-  window.removeEventListener("c2dOpenRevise", onOpenReviseEvent);
-  window.removeEventListener("c2dOpenCameraDesk", acceptDeskRequest);
-});
+onBeforeUnmount(() => window.removeEventListener("c2dOpenRevise", onOpenReviseEvent));
 
-function focusNodes(ids: string[]) {
-  const present = ids.filter(id => flow.findNode(id));
-  for (const n of flow.nodes.value) n.selected = present.includes(n.id);
-  if (present.length) void flow.fitView({ nodes: present, padding: 0.25, maxZoom: 0.95, duration: 260 });
-  return present.length > 0;
-}
+// The canvas pans to the card and lights its lines (c2dCanvas only; elsewhere nav is null and nothing moves).
+const jumpTo = (nodeId: string) => nav?.jumpTo(nodeId, { spotlight: true }) ?? false;
 
 function onReviseNavigate(target: ReviseNavigate) {
   const projectId = beat.value.projectId;
   if (!projectId) return;
   if (target.kind === "openCard") {
-    const found = target.nodeId ? focusNodes([target.nodeId]) : false;
-    if (found) ElMessage.info(target.message);
+    if (target.nodeId && jumpTo(target.nodeId)) ElMessage.info(target.message);
     else ElMessage.warning("画布上没找到这张资产卡，请在「资产」区域里找它。");
     return;
   }
   if (!target.callId) return;
   if (target.kind === "openRollout") {
-    focusNodes([`c2d_rollout_${target.callId}`]);
+    jumpTo(`c2d_rollout_${target.callId}`);
     emitC2dOpenPeerCard("rollout", { projectId, callId: target.callId });
   } else {
-    focusNodes(["c2d_cut_05"]);
+    jumpTo("c2d_cut_05");
     emitC2dOpenPeerCard("cutPanel", { projectId, callId: target.callId });
   }
   ElMessage.info(target.message);
@@ -597,25 +572,6 @@ watchEffect(() => {
 function openAnimatic() {
   window.dispatchEvent(new CustomEvent("c2dOpenAnimatic", { detail: { shotId: beat.value.shotId } }));
 }
-
-function highlightUpstream() {
-  const wantedIds = new Set<string>([
-    currentNodeId,
-    "c2d_script_01",
-    ...(beat.value.upstreamCardIds ?? []).map(c => `c2d_02a_${c}`),
-  ]);
-  const matchedIds: string[] = [];
-  for (const n of flow.nodes.value) {
-    const hit = wantedIds.has(n.id);
-    n.selected = hit;
-    if (hit) matchedIds.push(n.id);
-  }
-  if (matchedIds.length) {
-    void flow.fitView({ nodes: matchedIds, padding: 0.2, maxZoom: 0.95, duration: 260 });
-  }
-  ElMessage.info(beatLabel("focusedSources", { shot: shotLabel(beat.value.shotId) || "这一镜", n: Math.max(0, matchedIds.length - 1) }));
-}
-
 </script>
 
 <style lang="scss" scoped>
@@ -726,33 +682,9 @@ function highlightUpstream() {
     overflow: hidden;
   }
 
-  .noteText {
-    font-size: 12px;
-    line-height: 1.45;
-    color: var(--el-color-warning-dark-2);
-    white-space: pre-wrap;
-  }
-
-  .footerRow {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 6px;
-
-    .metaText {
-      font-size: 11px;
-      color: var(--el-text-color-secondary);
-    }
-
-    .footerBtns {
-      display: flex;
-      gap: 4px;
-      align-items: center;
-
-      :deep(.el-button + .el-button) {
-        margin-left: 0;
-      }
-    }
+  .metaText {
+    font-size: 11px;
+    color: var(--el-text-color-secondary);
   }
 }
 
