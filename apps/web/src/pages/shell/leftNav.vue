@@ -417,6 +417,7 @@ async function loadProjects() {
   });
   if (seq !== loadSeq) return;
   projects.value = res.projects || [];
+  studioRunStore.c2dProjectIds = projects.value.map(p => p.projectId);
   loaded.value = true;
 }
 

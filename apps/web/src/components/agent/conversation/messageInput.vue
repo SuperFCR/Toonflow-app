@@ -1,6 +1,5 @@
 <template>
   <div class="messageInput" :class="{ draggingAttachments, voiceActive }" @dragenter.capture="dragEnterAttachments" @dragover.capture="dragOverAttachments" @dragleave.capture="dragLeaveAttachments" @drop.capture="dropAttachments">
-    <runRecordCard v-if="active" />
     <div v-if="selectedFocus.length" class="focusInfo" :title="selectedFocus.map(item => item.title || item.id).join(' · ')">
       画布关联 {{ selectedFocus.length }} 项 · {{ selectedFocus[0]?.title || selectedFocus[0]?.id }}
     </div>
@@ -55,13 +54,10 @@
       </el-button>
     </div>
     <div class="senderActions">
-      <span v-if="talkingToDirector && !progressOnly" class="noModelNotice">
-        总导演 · {{ studioRunStore.director.data?.model }} · 订阅额度
-      </span>
-      <span v-else-if="progressOnly" class="noModelNotice">制作中仅查询进度，不会提交修改或开始新任务。</span>
-      <span v-else-if="replying" class="noModelNotice">回车提交给导演，确认估价后继续制作。</span>
-      <modelPopover v-else v-model="selectedModel" v-model:reasoningEffort="reasoningEffort" :class="{ compactPopover: !hasChatModel }" :active="active" :disabled="disabled || running || submitting || voiceActive" />
-      <span v-if="!hasChatModel && !studioRunStore.pendingApproval && !progressOnly && !replying" class="noModelNotice" role="note">
+      <span v-if="progressOnly" class="noModelNotice">制作中仅查询进度，不会提交修改或开始新任务。</span>
+      <span v-else-if="replying && !talkingToDirector" class="noModelNotice">回车提交给导演，确认估价后继续制作。</span>
+      <modelPopover v-else-if="!c2d" v-model="selectedModel" v-model:reasoningEffort="reasoningEffort" :class="{ compactPopover: !hasChatModel }" :active="active" :disabled="disabled || running || submitting || voiceActive" />
+      <span v-if="!c2d && !hasChatModel" class="noModelNotice" role="note">
         未配置聊天模型，仍可制作短片和回应导演提案。
       </span>
       <el-button v-if="talkingToDirector && productionRunning" text size="small" :disabled="locked" @click="localProgress = !localProgress">
@@ -72,12 +68,12 @@
       </el-button>
       <el-button v-if="commandsEnabled && planActive" class="planButton" text size="small" :disabled="locked || !!editingId" aria-label="退出计划模式" title="退出计划模式（/plan off）" @click="emit('exitPlan')">计划<icon-x :size="12" aria-hidden="true" /></el-button>
       <input ref="attachmentInput" type="file" :accept="attachmentAccept" multiple hidden :disabled="locked || running" @change="selectAttachments" />
-      <el-button v-if="!replying && !progressOnly" text circle :disabled="locked || running" aria-label="添加附件" :title="running ? '生成期间仅支持发送文字' : '添加附件'" @click="attachmentInput?.click()"><icon-paperclip :size="16" /></el-button>
+      <el-button v-if="!c2d" text circle :disabled="locked || running" aria-label="添加附件" :title="running ? '生成期间仅支持发送文字' : '添加附件'" @click="attachmentInput?.click()"><icon-paperclip :size="16" /></el-button>
       <mentionMenu ref="mentionMenuRef" :directory="directory" :active="active" :disabled="locked || running || (replying && !talkingToDirector) || !directory" :query="mentionQuery" :editor="senderElement" :currentCanvasId="createCanvasContext?.()?.id" @open="captureMentionPosition" @select="insertMentions" @dismiss="mentionQuery = undefined" />
-      <skillMenu ref="skillMenuRef" :directory="directory" :active="active" :disabled="locked || replying || !directory || (running && (!commandsEnabled || !!editingId))" :commandsEnabled="commandsEnabled && !editingId" :running="running" :query="skillQuery" :editor="senderElement" @select="insertCommand" @dismiss="skillQuery = undefined" />
+      <skillMenu v-if="!c2d" ref="skillMenuRef" :directory="directory" :active="active" :disabled="locked || replying || !directory || (running && (!commandsEnabled || !!editingId))" :commandsEnabled="commandsEnabled && !editingId" :running="running" :query="skillQuery" :editor="senderElement" @select="insertCommand" @dismiss="skillQuery = undefined" />
       <el-button class="voiceButton" :class="{ voiceActive }" text circle :disabled="!voiceSupported || (!voiceActive && locked)" :aria-label="voiceButtonLabel" :aria-pressed="voiceActive" :title="voiceButtonLabel" @click="voiceActive ? cancelVoiceInput() : startVoiceInput()"><icon-microphone :size="18" /></el-button>
-      <contextUsagePopover v-model:visible="contextMenuVisible" :usage="contextUsage" :stats="stats" :contextWindow="contextWindow" :disabled="voiceActive" />
-      <el-button v-if="studioRunStore.director.question" class="stopButton" text circle aria-label="停止导演回复" title="停止导演回复" @click="studioRunStore.director.cancel()"><icon-player-stop-filled :size="18" /></el-button>
+      <contextUsagePopover v-if="!c2d" v-model:visible="contextMenuVisible" :usage="contextUsage" :stats="stats" :contextWindow="contextWindow" :disabled="voiceActive" />
+      <el-button v-if="c2d && studioRunStore.director.question" class="stopButton" text circle aria-label="停止导演回复" title="停止导演回复" @click="studioRunStore.director.cancel()"><icon-player-stop-filled :size="18" /></el-button>
       <el-button v-else-if="running" class="stopButton" text circle :disabled="stopping" aria-label="停止生成" title="停止生成" @click="emit('stop')"><icon-player-stop-filled :size="14" /></el-button>
       <el-button class="sendButton" type="primary" circle :disabled="locked || pendingPastes > 0 || (running && !!editingId)" :aria-label="sendLabel" :title="sendTitle" @click="submitDraft()"><icon-arrow-up :size="16" /></el-button>
     </div>
@@ -99,7 +95,6 @@ import skillMenu from "../skillMenu.vue";
 import { modelChoices } from "@/stores/settings";
 import { useStudioRunStore } from "@/stores/studioRun";
 import launchOptions from "@/components/launchOptions.vue";
-import runRecordCard from "@/pages/shell/runRecordCard.vue";
 import mentionMenu from "../mentionMenu.vue";
 import mentionContent from "../mentionContent.vue";
 import mentionThumbnail from "../mentionThumbnail.vue";
@@ -111,13 +106,16 @@ import { createPastedTextFile, readTextAttachment } from "../textAttachments";
 import type { AgentAttachment, AgentMessage } from "../types";
 import contextUsagePopover from "./contextUsage.vue";
 import useVoiceInput from "./useVoiceInput";
+import { askProgress } from "./progressReply";
 import xSender, { type AnyTagProps } from "x-sender";
 import "x-sender/lib/XSender.css";
 
-const props = withDefaults(defineProps<{ active: boolean; disabled: boolean; busy: boolean; remoteRunning: boolean; stopping: boolean; submitting: boolean; deletingId?: string; directory?: string; contextUsage?: AgentContext; stats?: AgentStats; contextWindow: number; planActive?: boolean; commandsEnabled?: boolean }>(), { commandsEnabled: true });
+// `c2d`: the short-film project's director pane. Only there does the input talk to the director, answer progress
+// questions, reply to proposals and launch runs; it has no chat model, skills, attachments or context meter.
+const props = withDefaults(defineProps<{ active: boolean; disabled?: boolean; busy?: boolean; remoteRunning?: boolean; stopping?: boolean; submitting?: boolean; deletingId?: string; directory?: string; contextUsage?: AgentContext; stats?: AgentStats; contextWindow?: number; planActive?: boolean; commandsEnabled?: boolean; c2d?: boolean }>(), { commandsEnabled: true, contextWindow: 0 });
 const emit = defineEmits<{ submit: [mode?: "steer" | "followUp"]; stop: []; exitPlan: []; compact: [tokenToClear?: string]; automations: [timer: boolean, tokenToClear?: string, prompt?: string] }>();
-const selectedModel = defineModel<string>("selectedModel", { required: true });
-const reasoningEffort = defineModel<string>("reasoningEffort", { required: true });
+const selectedModel = defineModel<string>("selectedModel", { default: "" });
+const reasoningEffort = defineModel<string>("reasoningEffort", { default: "" });
 const editingId = defineModel<string>("editingId");
 const recording = defineModel<boolean>("voiceActive", { default: false });
 const restoringAttachment = defineModel<boolean>("restoringAttachment", { default: false });
@@ -150,16 +148,14 @@ const hasChatModel = computed(() => modelChoices.value.length > 0);
 const contextMenuVisible = ref(false);
 const showOptions = ref(false);
 const running = computed(() => props.busy || props.remoteRunning);
-const talkingToDirector = computed(() => studioRunStore.director.active && !editingId.value && !running.value
-  && (studioRunStore.launchRunMode !== "default" || !!studioRunStore.pendingApproval || !hasChatModel.value));
-const awaitingChoice = computed(() => !talkingToDirector.value && studioRunStore.pendingApproval && !studioRunStore.canSendDirective && !editingId.value);
+const talkingToDirector = computed(() => props.c2d && studioRunStore.director.active && !editingId.value);
+const awaitingChoice = computed(() => props.c2d && !talkingToDirector.value && studioRunStore.pendingApproval && !studioRunStore.canSendDirective && !editingId.value);
 const locked = computed(() => (talkingToDirector.value && (!!studioRunStore.director.question || !!studioRunStore.director.retrying)) || !!awaitingChoice.value || props.disabled || props.submitting || props.stopping || props.deletingId !== undefined || restoringAttachment.value || voiceActive.value);
-const replying = computed(() => talkingToDirector.value || (studioRunStore.canSendDirective && !editingId.value));
+const replying = computed(() => talkingToDirector.value || (props.c2d && studioRunStore.canSendDirective && !editingId.value));
 const productionRunning = computed(() => studioRunStore.runSummary?.state === "running");
 const localProgress = ref(false);
 watch([productionRunning, () => studioRunStore.activeProjectId], () => { localProgress.value = false; });
-const progressOnly = computed(() => productionRunning.value && !editingId.value && !running.value
-  && (talkingToDirector.value ? localProgress.value : (studioRunStore.launchRunMode !== "default" || !hasChatModel.value)));
+const progressOnly = computed(() => props.c2d && productionRunning.value && !editingId.value && (!talkingToDirector.value || localProgress.value));
 const selectedFocus = computed(() => props.active && (talkingToDirector.value || progressOnly.value)
   ? createCanvasContext?.()?.getDirectorFocus?.([]) ?? [] : []);
 const sendLabel = computed(() => {
@@ -167,7 +163,7 @@ const sendLabel = computed(() => {
   if (replying.value) return translate("提交给导演");
   if (running.value) return translate("排队发送");
   if (editingId.value) return translate("重发消息");
-  return studioRunStore.launchRunMode === "default" ? translate("发送消息") : translate("开始制作");
+  return props.c2d || studioRunStore.launchRunMode !== "default" ? translate("开始制作") : translate("发送消息");
 });
 const sendTitle = computed(() => running.value && !replying.value ? "排队发送，本轮完成后处理（Enter）；Ctrl/Cmd + Enter 引导当前任务" : `${sendLabel.value}（Enter）`);
 const placeholder = computed(() => {
@@ -184,6 +180,7 @@ const placeholder = computed(() => {
     ? translate("输入故事或剧本，每个阶段都会请你确认…")
     : translate("输入故事或剧本，付费生成和返修前会请你确认…");
   if (studioRunStore.launchRunMode === "auto") return translate("输入故事或剧本，确认估价后自动制作…");
+  if (props.c2d) return translate("输入故事或剧本，确认后逐步制作…");
   if (props.commandsEnabled && props.planActive) return translate("描述任务以生成计划…");
   return voiceSupported ? translate("输入消息，长按语音输入，@ 提及节点输出或全局素材…") : translate("输入消息，@ 提及节点输出或全局素材…");
 });
@@ -242,7 +239,7 @@ watch(running, value => {
 function submitDraft(mode: "steer" | "followUp" = "followUp") {
   if (locked.value || pendingPastes.value || !props.active || (running.value && editingId.value)) return;
   const draft = getDraftContent();
-  if (talkingToDirector.value || progressOnly.value) {
+  if (talkingToDirector.value || progressOnly.value || (props.c2d && !replying.value)) {
     const mentions = draftMentions.value.filter(item => draft.includes(`{{mention:${item.id}}}`));
     if (draftAttachments.value.length || mentions.some(m => m.source.kind !== "canvas")) {
       return ElMessage.warning("总导演和进度问答仅支持文字与画布节点引用。");
@@ -251,13 +248,16 @@ function submitDraft(mode: "steer" | "followUp" = "followUp") {
     const targets = createCanvasContext?.()?.getDirectorFocus?.(refs) ?? directorFocus("", [], () => undefined, refs);
     const text = mentionParts(draft, mentions).map(part => part.mention ? `@${cleanFocusTitle(mentionName(part.mention)) ?? ""}` : part.text).join("").trim();
     if (progressOnly.value) {
-      studioRunStore.statusFocus = targets;
-      studioRunStore.statusQuestion = text || translate("查询制作进度");
+      askProgress(text || translate("查询制作进度"), targets);
       void clearDraft();
-    } else {
+    } else if (talkingToDirector.value) {
       void studioRunStore.director.send(text, undefined, targets).then(sent => {
         if (sent && getDraftContent() === draft) void clearDraft();
       });
+    } else if (!text) {
+      ElMessage.warning("请输入一句话需求后再发送，或直接点「开始制作」续跑当前项目");
+    } else {
+      studioRunStore.requestCenterLaunch({ prompt: text, onAccepted: () => void clearDraft() });
     }
     return;
   }
@@ -494,7 +494,7 @@ async function pasteAttachments(event: ClipboardEvent) {
   const attachments = draftAttachments.value;
   pendingPastes.value++;
   try {
-    const pending = getClipboardFiles(event, running.value || replying.value ? undefined : createPastedTextFile);
+    const pending = getClipboardFiles(event, running.value || props.c2d ? undefined : createPastedTextFile);
     if (!pending) return;
     event.preventDefault();
     event.stopImmediatePropagation();
@@ -530,7 +530,7 @@ function dragOverAttachments(event: DragEvent) {
   if (!event.dataTransfer?.types.includes("Files")) return;
   event.preventDefault();
   event.stopPropagation();
-  draggingAttachments.value = !locked.value && !running.value && !replying.value && props.active;
+  draggingAttachments.value = !locked.value && !running.value && !props.c2d && props.active;
   if (draggingAttachments.value) attachmentDragDepth = Math.max(1, attachmentDragDepth);
   event.dataTransfer.dropEffect = draggingAttachments.value ? "copy" : "none";
 }
@@ -552,7 +552,7 @@ function dropAttachments(event: DragEvent) {
 
 function addAttachments(files: File[]) {
   if (locked.value) return;
-  if (replying.value) return ElMessage.warning("导演指令仅支持文字，请先移除附件和提及。");
+  if (props.c2d) return ElMessage.warning("短片项目的对话仅支持文字与画布节点引用。");
   if (running.value) return ElMessage.warning("生成期间仅支持发送文字，请在本轮完成后添加附件");
   for (const file of files) {
     const readableMimeType = getReadableFileMimeType(file.name, file.type);

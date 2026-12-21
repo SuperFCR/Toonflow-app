@@ -1,14 +1,27 @@
 import { defineStore } from "pinia";
-import type { FocusTarget } from "@code2verse/server/directorStream";
 import { computed, ref, shallowRef } from "vue";
 import { toRelativeApiUrl, type C2dRunTarget } from "@code2verse/node-shared/c2dClient";
 import { callLabel } from "@code2verse/node-shared/c2dLabels";
+import type { CutMarkClip } from "@code2verse/node-shared/c2dCutMarks";
 import { t, translate } from "@code2verse/i18n/vue";
 import http from "@/lib/http";
 import { serverStamp, summaryLoader } from "./runActivity";
 import { useDirectorThread } from "./directorThread";
+import { useWorkspaceStore } from "./workspace";
 
-export type ArtifactTabId = "canvas" | "film" | "unfinished";
+export type ArtifactTabId = "canvas" | "previs" | "film" | "unfinished";
+/** Lines on the story canvas: smart = structure lines plus faint references, lit by a clicked card; all; none. */
+export type C2dEdgeMode = "smart" | "all" | "none";
+/** What the 「3D 预演」 tab opens: a location's TrumanMap board (optionally on a shot) or one shot's camera desk. */
+export type PrevisTarget = {
+  projectId: string;
+  mode: "board" | "desk";
+  locationId?: string;
+  sceneId?: string;
+  shotId?: string;
+  boardIssue?: string | null;
+  nonce: number;
+};
 export type CenterSectionId = "chat" | "projects" | "assets";
 export type DirectorRunMode = "auto" | "ask";
 export type LaunchRunMode = DirectorRunMode | "default";
@@ -82,6 +95,9 @@ export type RunSummaryStep = {
   status: string | null;
   summary_zh: string | null;
   items: number;
+  /** Why the director stopped refining this step: goal_met / plateau / budget_exhausted / user_choice / repeated_rollback. */
+  convergence?: string | null;
+  convergence_zh?: string | null;
 };
 
 export type RunSummarySentBack = {
@@ -133,7 +149,7 @@ export type RunLedgerEntry = {
   timestamp?: number;
   stage?: string;
   call_id?: string;
-  context?: { model?: string; asset_id?: string };
+  context?: { model?: string; asset_id?: string; group_id?: string; scene?: string };
   result?: {
     outcome?: { ok?: boolean; success?: boolean; error?: string };
     rc?: number;
@@ -153,6 +169,8 @@ export type RunOperation = {
   start?: number;
   end?: number;
   assetId?: string;
+  /** 04 scene director group id or 05 editor scene (`film` for the whole-film editor). */
+  scene?: string;
   flowTimeout?: boolean;
   billingError?: boolean;
   failed?: boolean;
@@ -243,6 +261,14 @@ export type ScriptSummary = {
   scriptPending?: boolean;
 };
 
+/** A frozen answer to a progress question asked while the run was going; `at` is in the server's epoch milliseconds. */
+export type ProgressAnswer = { at: number; question: string; answer: string };
+
+/** A 05 clip as the 「成片与剪辑」 tab marks it on the film (speech bands, $0 clip edits; see node-shared c2dCutMarks). */
+export type FilmClip = CutMarkClip & { callId: string; filmTakeKept?: boolean };
+/** A shot in film order with its scene, so shot names match the storyboard cards (「第 4 场第 3 镜」). */
+export type ShotRef = { shotId: string; sceneId?: string | null };
+
 type GraphFilmSource = {
   stage01?: ScriptSummary;
   project?: {
@@ -255,6 +281,7 @@ type GraphFilmSource = {
     totalTimelineSec?: number | null;
     readyClipsCount?: number | null;
     totalClipsCount?: number | null;
+    clips?: FilmClip[];
   } | null;
 };
 
@@ -308,13 +335,20 @@ export const useStudioRunStore = defineStore("studioRun", () => {
   const leftCollapsed = ref(readStoredBool("leftCollapsed", false));
   const rightCollapsed = ref(readStoredBool("rightCollapsed", false));
   const rightWidth = ref(readStoredNumber("rightWidth", defaultRightWidth));
-  const activeTab = ref<ArtifactTabId>(readStoredChoice("activeTab", ["canvas", "film", "unfinished"]));
+  const activeTab = ref<ArtifactTabId>(readStoredChoice("activeTab", ["canvas", "previs", "film", "unfinished"]));
+  const rightMaximized = ref(false);
+  const previsTarget = shallowRef<PrevisTarget | null>(null);
+  const c2dEdgeMode = ref<C2dEdgeMode>(readStoredChoice("c2dEdgeMode", ["smart", "all", "none"]));
   const centerSection = ref<CenterSectionId>("chat");
-  const runRecordCollapsed = ref(readStoredBool("runRecordCollapsed", true));
   const runModeLabels = computed(() => ({
     auto: translate("全自动"),
     ask: translate("交互确认"),
     default: translate("逐步手动"),
+  }));
+  const billingModeLabels = computed<Record<string, string>>(() => ({
+    subscription: translate("订阅额度"), cli: translate("命令行 · 计费待核实"),
+    api: translate("API 按量"), local: translate("本地处理"), auto: translate("自动选择"),
+    offline: translate("离线回放"), unknown: translate("未记录"),
   }));
   const askPolicyLabels = computed(() => ({
     spend_and_repairs: translate("付费与返修前"),
@@ -325,6 +359,14 @@ export const useStudioRunStore = defineStore("studioRun", () => {
   const launchSpendTier = ref<LaunchSpendTier>(readStoredChoice("launchSpendTier", ["full", "previs"]));
 
   const activeProjectId = ref("");
+  /** Every C2D project id leftNav listed on its last load. */
+  const c2dProjectIds = shallowRef<string[]>([]);
+  const workspaceStore = useWorkspaceStore();
+  /** The open workspace folder is a short-film project: a listed one, or the one this store already follows. */
+  const c2dFolder = computed(() => {
+    const tail = workspaceStore.project?.directory.split(/[\\/]/).filter(Boolean).at(-1) ?? "";
+    return !!tail && (c2dProjectIds.value.includes(tail) || tail === activeProjectId.value);
+  });
   const projectTitle = ref("");
   const finalMp4Url = ref<string | null>(null);
   const cleanMp4Url = ref<string | null>(null);
@@ -332,6 +374,7 @@ export const useStudioRunStore = defineStore("studioRun", () => {
   const totalTimelineSec = ref<number | null>(null);
   const readyClipsCount = ref(0);
   const totalClipsCount = ref(0);
+  const filmClips = shallowRef<FilmClip[]>([]);
   const loadedFilmFor = ref("");
 
   const scriptSummary = shallowRef<ScriptSummary>();
@@ -341,13 +384,15 @@ export const useStudioRunStore = defineStore("studioRun", () => {
   const runCursor = ref(0);
   const runStartedAt = ref(0);
   const assetProgress = shallowRef<AssetProgress>();
-  const statusFocus = shallowRef<FocusTarget[]>([]);
-  const statusQuestion = ref("");
+  const progressLog = shallowRef<ProgressAnswer[]>([]);
   const failedCardIds = ref("");
   const runSpend = shallowRef<RunSpend>();
   const serverClock = ref(0);
   function syncClock(epochMs: number) {
     if (Number.isFinite(epochMs)) serverClock.value = Math.max(serverClock.value, epochMs - performance.now());
+  }
+  function serverNow() {
+    return serverClock.value ? serverClock.value + performance.now() : Date.now();
   }
   const director = useDirectorThread(
     () => {
@@ -356,13 +401,20 @@ export const useStudioRunStore = defineStore("studioRun", () => {
     },
     () => [runSummary.value?.state, runSummary.value?.pendingApproval?.approval_id, runSummary.value?.approvalStale,
       runSummary.value?.stopKind, failedCardIds.value].join("|"),
+    // ACT: turns carry no time. Those already in the thread when it loads sort just before the latest run, after the
+    // earlier ones; a turn that arrives later in this session takes the current server time. Run starts carry the
+    // server's UTC offset, so serverStamp(startedAt) and serverNow() are both epoch milliseconds.
+    history => history ? serverStamp(runSummary.value?.runs.at(-1)?.startedAt) - 1 || -Infinity : serverNow(),
   );
+  /** The director's route from the production model plan, fetched once per project for the header label. */
+  const directorRoute = shallowRef<{ projectId: string; model: string | null; mode: string }>();
   const cardTitles = shallowRef<Record<string, string>>({});
   const runOperations = shallowRef<RunOperation[]>([]);
   const summaryUpdatedAt = ref(0);
   const runSummaryLoading = ref(false);
   const projectReadOnly = ref(false);
   const projectCallOrder = ref<string[]>([]);
+  const shotRefs = shallowRef<ShotRef[]>([]);
   const pendingApproval = computed(() => {
     const summary = runSummary.value;
     if (summary?.projectId !== activeProjectId.value || summary.state === "running") return null;
@@ -397,13 +449,24 @@ export const useStudioRunStore = defineStore("studioRun", () => {
     if (rightCollapsed.value) setRightCollapsed(false);
   }
 
-  function setCenterSection(section: CenterSectionId) {
-    centerSection.value = section;
+  function setRightMaximized(next: boolean) {
+    rightMaximized.value = next;
+    if (next && rightCollapsed.value) setRightCollapsed(false);
   }
 
-  function setRunRecordCollapsed(next: boolean) {
-    runRecordCollapsed.value = next;
-    writeStored("runRecordCollapsed", next ? "1" : "0");
+  function setC2dEdgeMode(next: C2dEdgeMode) {
+    c2dEdgeMode.value = next;
+    writeStored("c2dEdgeMode", next);
+  }
+
+  /** Open the 「3D 预演」 tab on a board or a shot's desk (nonce makes a repeated request for the same shot count). */
+  function openPrevis(target: Omit<PrevisTarget, "nonce">) {
+    previsTarget.value = { ...target, nonce: (previsTarget.value?.nonce ?? 0) + 1 };
+    setActiveTab("previs");
+  }
+
+  function setCenterSection(section: CenterSectionId) {
+    centerSection.value = section;
   }
 
   function setLaunchRunMode(next: LaunchRunMode) {
@@ -421,10 +484,11 @@ export const useStudioRunStore = defineStore("studioRun", () => {
     writeStored("launchSpendTier", next);
   }
 
-  function setProjectRuntimeMeta(projectId: string, meta: { readOnly?: boolean; callOrder?: string[] }) {
+  function setProjectRuntimeMeta(projectId: string, meta: { readOnly?: boolean; callOrder?: string[]; shotRefs?: ShotRef[] }) {
     if (activeProjectId.value && activeProjectId.value !== projectId) return;
     if (typeof meta.readOnly === "boolean") projectReadOnly.value = meta.readOnly;
     if (Array.isArray(meta.callOrder)) projectCallOrder.value = [...meta.callOrder];
+    if (Array.isArray(meta.shotRefs)) shotRefs.value = meta.shotRefs.map(({ shotId, sceneId }) => ({ shotId, sceneId }));
   }
 
   function applyGraphFilm(projectId: string, graph?: GraphFilmSource | null) {
@@ -446,6 +510,7 @@ export const useStudioRunStore = defineStore("studioRun", () => {
       totalTimelineSec.value = typeof cut?.totalTimelineSec === "number" ? cut.totalTimelineSec : null;
       readyClipsCount.value = typeof cut?.readyClipsCount === "number" ? cut.readyClipsCount : 0;
       totalClipsCount.value = typeof cut?.totalClipsCount === "number" ? cut.totalClipsCount : 0;
+      filmClips.value = cut?.clips ?? [];
       loadedFilmFor.value = projectId;
     } else if (typeof graph.project?.hasFinalMp4 === "boolean") {
       hasFinalMp4.value = graph.project.hasFinalMp4;
@@ -511,8 +576,6 @@ export const useStudioRunStore = defineStore("studioRun", () => {
     syncClock(start);
     if (start !== runStartedAt.value) {
       runStartedAt.value = start;
-      statusQuestion.value = "";
-      statusFocus.value = [];
       runOperations.value = [];
     }
     if (!entries?.length) return;
@@ -525,7 +588,8 @@ export const useStudioRunStore = defineStore("studioRun", () => {
       syncClock(time);
       const op = ops.get(id) ?? { id, stage: entry.stage, call: entry.call_id ?? "" };
       if (entry.kind === "operation_reserved" && op.start == null) {
-        ops.set(id, { ...op, start: time - start, model: entry.context?.model, assetId: entry.context?.asset_id });
+        ops.set(id, { ...op, start: time - start, model: entry.context?.model, assetId: entry.context?.asset_id,
+          scene: entry.context?.group_id ?? entry.context?.scene });
       }
       if (op.end == null && (entry.kind === "operation_result" || entry.kind === "cli_result")) {
         const outcome = entry.result?.outcome;
@@ -537,6 +601,22 @@ export const useStudioRunStore = defineStore("studioRun", () => {
       }
     }
     runOperations.value = [...ops.values()].slice(-80);
+  }
+
+  async function loadDirectorRoute(projectId: string) {
+    if (!projectId || directorRoute.value?.projectId === projectId) return;
+    directorRoute.value = { projectId, model: null, mode: "" };
+    try {
+      const data = await http<{ plan: { role: string; model: string | null; mode: string }[] }>({
+        method: "GET", url: "api/c2d/productionModels", params: { projectId },
+      });
+      const row = data.plan.find(item => item.role === "director");
+      if (row && directorRoute.value?.projectId === projectId) {
+        directorRoute.value = { projectId, model: row.model && row.model !== "unknown" ? row.model : null, mode: row.mode };
+      }
+    } catch {
+      // ACT: one try per project; the header then shows the model the director thread reports, if any.
+    }
   }
 
   async function fetchRunSummary(pid: string, incremental: boolean, signal: AbortSignal) {
@@ -585,7 +665,8 @@ export const useStudioRunStore = defineStore("studioRun", () => {
 
   function resetProjectFilm(projectId = "") {
     cancelSummary();
-    statusFocus.value = [];
+    progressLog.value = [];
+    directorRoute.value = undefined;
     failedCardIds.value = "";
     runSpend.value = undefined;
     serverClock.value = 0;
@@ -597,6 +678,7 @@ export const useStudioRunStore = defineStore("studioRun", () => {
     totalTimelineSec.value = null;
     readyClipsCount.value = 0;
     totalClipsCount.value = 0;
+    filmClips.value = [];
     loadedFilmFor.value = "";
     launchRequest.value = null;
     scriptSummary.value = undefined;
@@ -606,13 +688,14 @@ export const useStudioRunStore = defineStore("studioRun", () => {
     runOperations.value = [];
     runStartedAt.value = 0;
     assetProgress.value = undefined;
-    statusQuestion.value = "";
     cardTitles.value = {};
     summaryUpdatedAt.value = 0;
     runCursor.value = 0;
     runSummaryLoading.value = false;
     projectReadOnly.value = false;
     projectCallOrder.value = [];
+    shotRefs.value = [];
+    previsTarget.value = null;
   }
 
   function locateOnCanvas(target: CanvasLocateTarget) {
@@ -684,14 +767,19 @@ export const useStudioRunStore = defineStore("studioRun", () => {
     rightCollapsed,
     rightWidth,
     activeTab,
+    rightMaximized,
+    previsTarget,
+    c2dEdgeMode,
     centerSection,
-    runRecordCollapsed,
     runModeLabels,
+    billingModeLabels,
     askPolicyLabels,
     launchRunMode,
     launchAskPolicy,
     launchSpendTier,
     activeProjectId,
+    c2dProjectIds,
+    c2dFolder,
     projectTitle,
     finalMp4Url,
     cleanMp4Url,
@@ -699,6 +787,7 @@ export const useStudioRunStore = defineStore("studioRun", () => {
     totalTimelineSec,
     readyClipsCount,
     totalClipsCount,
+    filmClips,
     loadedFilmFor,
     scriptSummary,
     scriptResultsVisible,
@@ -708,10 +797,12 @@ export const useStudioRunStore = defineStore("studioRun", () => {
     runStartedAt,
     runSpend,
     serverClock,
+    serverNow,
     assetProgress,
-    statusQuestion,
-    statusFocus,
+    progressLog,
     director,
+    directorRoute,
+    loadDirectorRoute,
     cardTitles,
     summaryUpdatedAt,
     syncRunActivity,
@@ -719,6 +810,7 @@ export const useStudioRunStore = defineStore("studioRun", () => {
     runSummaryLoading,
     projectReadOnly,
     projectCallOrder,
+    shotRefs,
     pendingApproval,
     approvalStale,
     canSendDirective,
@@ -728,8 +820,10 @@ export const useStudioRunStore = defineStore("studioRun", () => {
     setRightCollapsed,
     setRightWidth,
     setActiveTab,
+    setRightMaximized,
+    setC2dEdgeMode,
+    openPrevis,
     setCenterSection,
-    setRunRecordCollapsed,
     setLaunchRunMode,
     setLaunchAskPolicy,
     setLaunchSpendTier,

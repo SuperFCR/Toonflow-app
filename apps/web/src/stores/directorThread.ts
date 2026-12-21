@@ -20,6 +20,7 @@ export type DirectorThread = {
   action: Proposal | null;
 };
 type Response = DirectorThread | { enabled: false };
+type Turn = DirectorThread["turns"][number];
 
 const url = "api/c2d/directorThread";
 export function readDirectorThread(projectId: string) {
@@ -62,8 +63,11 @@ async function streamReply(body: object, controller: AbortController, update: (e
 }
 
 // A project thread survives a fresh chat session and never shares a draft with another project.
-export function useDirectorThread(project: () => string, activity: () => string) {
+// `clock(true)` stamps the turns found when the thread first loads, `clock(false)` the ones that arrive later.
+export function useDirectorThread(project: () => string, activity: () => string, clock: (history: boolean) => number) {
   const thread = shallowRef<Response>();
+  /** When each turn first appeared in this session, parallel to `data.turns`. */
+  const stamps = shallowRef<number[]>([]);
   const question = ref("");
   const error = ref("");
   const retrying = ref("");
@@ -77,6 +81,21 @@ export function useDirectorThread(project: () => string, activity: () => string)
 
   function cancel() {
     controller?.abort();
+  }
+
+  // The engine appends turns and keeps the last 80, so the old list minus a dropped head is a prefix of the new one.
+  function adopt(next: Response) {
+    const old = thread.value?.enabled ? thread.value.turns : undefined;
+    const turns = next.enabled ? next.turns : [];
+    const same = (turn: Turn, index: number) => turn.role === turns[index]?.role && turn.text === turns[index]?.text;
+    if (!old) stamps.value = turns.map(() => clock(true));
+    else {
+      const dropped = old.findIndex((_, start) => old.slice(start).every((turn, index) => same(turn, index)));
+      const kept = dropped < 0 ? [] : stamps.value.slice(dropped, dropped + turns.length);
+      const now = clock(false);
+      stamps.value = [...kept, ...turns.slice(kept.length).map(() => now)];
+    }
+    thread.value = next;
   }
   onScopeDispose(() => {
     clearTimeout(refreshTimer);
@@ -92,7 +111,7 @@ export function useDirectorThread(project: () => string, activity: () => string)
       const data = await readDirectorThread(projectId);
       if (seq !== current) return;
       if (data.enabled && thread.value?.enabled && data.revision !== thread.value.revision) error.value = "";
-      thread.value = data;
+      adopt(data);
     } catch (err) {
       if (seq === current) error.value = (err as Error).message;
     }
@@ -104,6 +123,7 @@ export function useDirectorThread(project: () => string, activity: () => string)
     status.value = thinking.value = partial.value = "";
     seq++;
     thread.value = undefined;
+    stamps.value = [];
     question.value = error.value = retrying.value = retryResult.value = "";
   }, { flush: "sync" });
   watch([project, activity], ([id]) => {
@@ -139,7 +159,7 @@ export function useDirectorThread(project: () => string, activity: () => string)
       });
       request.signal.throwIfAborted();
       if (seq !== current) return false;
-      thread.value = updated;
+      adopt(updated);
       return true;
     } catch (err) {
       if (seq !== current) return false;
@@ -157,5 +177,5 @@ export function useDirectorThread(project: () => string, activity: () => string)
       if (seq === current) question.value = status.value = thinking.value = partial.value = "";
     }
   }
-  return reactive({ active, data, question, status, thinking, partial, error, retrying, retryResult, send, refresh, cancel });
+  return reactive({ active, data, stamps, question, status, thinking, partial, error, retrying, retryResult, send, refresh, cancel });
 }

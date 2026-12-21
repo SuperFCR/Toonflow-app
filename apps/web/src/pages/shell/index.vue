@@ -33,6 +33,8 @@
         </div>
       </template>
 
+      <directorPane v-else-if="c2dMode" :key="studioRunStore.activeProjectId" class="centerAgent" />
+
       <template v-else-if="projectOpen">
         <agent
           :modelValue="true"
@@ -68,6 +70,7 @@ import { computed, provide, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import axios from "axios";
 import { ElMessage, ElMessageBox } from "element-plus";
+import { emitC2dRefresh } from "@code2verse/node-shared/c2dClient";
 import agent from "@/components/agent/index.vue";
 import settings from "@/components/settings/index.vue";
 import modelInstallDialog from "@/components/settings/panels/pluginManagement/modelInstallDialog.vue";
@@ -80,6 +83,7 @@ import { useStudioRunStore } from "@/stores/studioRun";
 import { useWorkspaceStore, type Project } from "@/stores/workspace";
 import artifactPane from "./artifactPane.vue";
 import centerRunLauncher from "./centerRunLauncher.vue";
+import directorPane from "./directorPane.vue";
 import leftNav from "./leftNav.vue";
 import newProjectChat from "./newProjectChat.vue";
 import scriptResults from "./scriptResults.vue";
@@ -99,6 +103,27 @@ const settingsVisible = ref(false);
 const openingLocal = ref(false);
 
 const projectOpen = computed(() => route.path === "/workspace" && Boolean(workspaceStore.project));
+// A known short-film folder keeps the director pane while leftNav moves the store to another project, so switching
+// between two of them never mounts the generic chat.
+const c2dMode = computed(() => projectOpen.value && studioRunStore.c2dFolder);
+// Follow the open short-film folder whatever opened it (a reload before anything loaded it, an MCP openProject):
+// followFolder is a no-op when the run store already follows it.
+watch([c2dMode, () => workspaceStore.project?.directory], ([on]) => {
+  if (on) followFolder();
+}, { immediate: true });
+
+// The store follows the opened folder: a known short-film project is loaded again (the stage bar may already sit on
+// it, e.g. A → plain folder → A, and then reloads nothing by itself); any other folder empties it, so it never shows
+// the previous project's run, director or approvals.
+function followFolder() {
+  const tail = workspaceStore.project?.directory.split(/[\\/]/).filter(Boolean).at(-1) ?? "";
+  if (tail === studioRunStore.activeProjectId) return;
+  const known = studioRunStore.c2dProjectIds.includes(tail);
+  studioRunStore.resetProjectFilm(known ? tail : "");
+  if (!known) return;
+  void studioRunStore.loadRunSummary(tail);
+  emitC2dRefresh(tail);
+}
 
 watch(projectOpen, open => {
   if (!open) workspaceStore.projectLoading = false;
@@ -148,6 +173,7 @@ async function openLocalFolderProject(project: Project) {
       if (!chosen) return;
       await workspaceStore.openProject(chosen, project.directory);
     }
+    followFolder();
     studioRunStore.setCenterSection("chat");
     studioRunStore.setRightCollapsed(false);
     if (router.currentRoute.value.path !== "/workspace") await router.push("/workspace");
@@ -176,6 +202,7 @@ async function createLocalFolderProject() {
       }, true);
     }
     await workspaceStore.openProject(directory);
+    followFolder();
     studioRunStore.setCenterSection("chat");
     studioRunStore.setRightCollapsed(false);
     if (router.currentRoute.value.path !== "/workspace") await router.push("/workspace");

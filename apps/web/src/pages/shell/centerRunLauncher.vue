@@ -109,7 +109,7 @@ async function confirmRun(req: CenterLaunchRequest) {
   });
   if (!outcome.ok) return;
   if (approval) req.onAccepted?.();
-  ElMessage.success("已提交制作任务，可在运行记录中查看进度。");
+  ElMessage.success("已提交制作任务，可在对话中查看进度。");
   onDialogStarted();
 }
 
@@ -127,8 +127,8 @@ watch(
       return;
     }
     if (studioRunStore.pendingApproval && !req.approval) {
-      studioRunStore.setRunRecordCollapsed(false);
-      ElMessage.warning("请先回应运行记录中的导演提案。");
+      document.querySelector(".directorPane .directorProposal")?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      ElMessage.warning("请先回应对话中的导演提案。");
       return;
     }
     try {

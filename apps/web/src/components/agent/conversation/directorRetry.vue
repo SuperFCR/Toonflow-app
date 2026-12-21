@@ -30,7 +30,6 @@ import { readDirectorThread, type RetryImage, type RetryQuote } from "@/stores/d
 import { previewQuotes, retryImages, type ImageResult } from "./retryImages";
 
 const props = defineProps<{ cards: RetryImage[]; signedQuotes?: RetryQuote[] }>();
-const emit = defineEmits<{ resized: [] }>();
 const run = useStudioRunStore();
 const director = run.director;
 const projectId = run.activeProjectId;
@@ -67,7 +66,6 @@ async function quote(card: RetryImage, signal?: AbortSignal) {
   return q;
 }
 
-watch([quotes, error], () => emit("resized"), { flush: "post" });
 watch([() => props.cards.map(card => [card.id, card.model, card.version].join("/")).join("|"), readOnly, revision], async (_, previous, cleanup) => {
   if (director.retrying) return;
   const signed = props.signedQuotes;

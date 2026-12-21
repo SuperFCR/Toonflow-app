@@ -78,11 +78,10 @@ function optionCost(option: ApprovalOption, index: number) {
 <style scoped lang="scss">
 .directorProposal {
   display: grid;
-  max-height: min(26vh, 290px);
-  overflow-y: auto;
   gap: 6px;
   padding: 10px 12px;
-  border-top: 1px solid var(--el-color-primary-light-7);
+  border: 1px solid var(--el-color-primary-light-7);
+  border-radius: 10px;
   background: var(--el-color-primary-light-9);
   color: var(--el-text-color-primary);
   font-size: 13px;

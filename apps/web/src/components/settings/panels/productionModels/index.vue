@@ -28,7 +28,7 @@
               <small>{{ row.provider }}</small>
               <small v-if="!row.model && recordedModel(row.role)">本项目记录过 {{ recordedModel(row.role) }}</small>
             </div>
-            <span class="mode">{{ modes[row.mode] }}</span>
+            <span class="mode">{{ run.billingModeLabels[row.mode] }}</span>
           </div>
           <p v-if="group.id === 'audio'" class="hint">环境声和配乐可能使用素材库或本地合成，实际来源见调用记录。</p>
           <p v-if="group.id === 'image' && data.imageAlternative" class="hint">
@@ -38,7 +38,7 @@
         </template>
         <template v-else>
           <div v-for="(row, i) in usageFor(group)" :key="i" class="modelRow">
-            <div class="role">{{ roles[row.role] }}<small>{{ modes[row.mode] }}</small></div>
+            <div class="role">{{ roles[row.role] }}<small>{{ run.billingModeLabels[row.mode] }}</small></div>
             <div class="model">
               <strong>{{ modelName(row) }}</strong>
               <small>{{ row.provider }} · {{ row.count }} 笔 <b v-if="row.failed">失败 {{ row.failed }} 笔</b></small>
@@ -100,11 +100,6 @@ const roles = computed<Record<string, string>>(() => ({
   review: translate("核验"), probe: translate("工具自检"), other: translate("其他执行"),
   video: translate("视频生成模型"), voice: translate("角色声线"), sound: translate("环境声与配乐"),
   image: translate("图像模型"), stems: translate("人声分离"), beat: translate("节拍分析"), lyrics: translate("歌词对齐"),
-}));
-const modes = computed<Record<string, string>>(() => ({
-  subscription: translate("订阅额度"), cli: translate("命令行 · 计费待核实"),
-  api: translate("API 按量"), local: translate("本地处理"), auto: translate("自动选择"),
-  offline: translate("离线回放"), unknown: translate("未记录"),
 }));
 const billingErrors = computed(() => data.value?.usage.reduce((sum, row) => sum + (row.role === "image" ? row.billingErrors : 0), 0));
 const planFor = (group: Group) => data.value!.plan.filter(row => group.roles.includes(row.role));
