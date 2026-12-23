@@ -11,6 +11,7 @@
     <div class="spendBody" @pointerdown.stop @mousedown.stop @wheel.stop>
       <p v-for="(line, i) in lines" :key="`l${i}`" class="lead">{{ line }}</p>
       <uiFold :open="Boolean(notice)"><div class="tint warn">{{ notice }}</div></uiFold>
+      <div v-for="line in warningLines" :key="line" class="tint warn">{{ line }}</div>
       <div class="sheet">
         <transition name="uiSwap" mode="out-in" @beforeLeave="keepHeight" @enter="growHeight">
           <div v-if="loading" key="loading" class="waiting">
@@ -24,13 +25,20 @@
             </details>
           </div>
           <div v-else-if="estimate" :key="estimateRes?.estimateToken" class="stack">
-            <div class="costRow">
+            <template v-if="ownStep">
+              <div class="costRow">
+                <strong class="amount">{{ ownStep.price }}</strong>
+                <span class="mutedText extra">这次批准：{{ ownStep.label }}</span>
+              </div>
+              <div class="mutedText">后面全部做完：{{ formatCost(estimate.total) }}{{ ownStep.next ? `。${ownStep.next}` : "" }}</div>
+            </template>
+            <div v-else class="costRow">
               <strong class="amount">{{ amountParts[0] }}</strong>
               <uiPill :text="costClassLabel(estimate.costClass)" :tone="classTone" />
               <span v-if="amountParts[1]" class="mutedText extra">{{ amountParts[1] }}</span>
               <span v-if="estimate.total.approximate" class="mutedText">（近似估算）</span>
             </div>
-            <div v-if="estimate.dirtyVideoCalls?.length" class="tint warn" role="alert">
+            <div v-if="estimate.dirtyVideoCalls?.length && !ownStep" class="tint warn" role="alert">
               <strong>{{ impactMessage }}</strong>
               <div>{{ dirtyVideoLabels(estimate.dirtyVideoCalls) }}</div>
             </div>
@@ -40,11 +48,17 @@
             <ul v-if="estimate.notes_zh?.length" class="noteList">
               <li v-for="(line, i) in estimate.notes_zh" :key="`n${i}`">{{ line }}</li>
             </ul>
+            <label v-if="asksBudget" class="budgetRow">
+              <span>本次最多花 $</span>
+              <el-input-number v-model="budgetUsd" :controls="false" :min="0.01" size="small" :placeholder="maxUnknown ? '必填' : '按估价上限'" />
+              <span class="mutedText">到这个数就停（按步骤检查，可能略超；订阅和未知费用不计）</span>
+            </label>
             <div class="detail">
               <button type="button" class="detailToggle" :class="{ open: detailOpen }" :aria-expanded="detailOpen" @click="detailOpen = !detailOpen">
                 {{ detailOpen ? "收起明细" : "展开明细" }}<IconChevronDown :size="14" stroke="1.75" aria-hidden="true" />
               </button>
               <uiFold :open="detailOpen">
+                <p v-if="ownStep && estimate.dirtyVideoCalls?.length" class="mutedText">{{ impactMessage }}{{ dirtyVideoLabels(estimate.dirtyVideoCalls) }}</p>
                 <table v-if="estimate.stages?.length" class="stageTable">
                   <tbody>
                     <tr v-for="stage in estimate.stages" :key="stage.stage" :class="{ idle: !stage.will_run }">
@@ -77,7 +91,7 @@
     </div>
     <template #footer>
       <div class="spendFooter">
-        <span v-if="!loading && (estimate || fallbackLabel)" class="footerEstimate">预计：{{ amountSummary }}</span>
+        <span v-if="!loading && (estimate || fallbackLabel)" class="footerEstimate">{{ ownStep ? "这次批准" : "预计" }}：{{ amountSummary }}</span>
         <div class="footerBtns">
           <transition name="uiSwap" mode="out-in">
             <el-button v-if="busy && progressText" key="hide" round @click="hideWhileBusy">后台运行</el-button>
@@ -92,7 +106,7 @@
 
 <script setup lang="ts">
 import { computed, onScopeDispose, ref, shallowRef } from "vue";
-import { ElButton, ElDialog } from "element-plus";
+import { ElButton, ElDialog, ElInputNumber } from "element-plus";
 import { IconChevronDown } from "@tabler/icons-vue";
 import {
   costClassLabel,
@@ -132,12 +146,19 @@ export type SpendConfirmOptions<T> = {
   /** Shown when no estimate can be had (LLM-only actions, e.g. 「调用大模型，费用未知」); then confirming is allowed. */
   fallbackLabel?: string;
   lines?: string[];
+  /** What the user should not miss, tinted above the price (next to the estimate's own warnings). */
+  warnings?: string[];
+  /** The approved step's own price, shown first; the estimate then is what the rest of the film costs. */
+  ownStep?: { label: string; price: string; next?: string };
+  /** Offers 「本次最多花」 for this run: the number remembered for the project, or null. */
+  budgetUsd?: number | null;
   /**
    * Shown while `exec` runs (e.g. 「正在出图，一般 1 到 3 分钟，可以先去看别的卡」), with the time waited so far. With it
    * the window may be closed while waiting: the request goes on and its answer still comes back to the caller.
    */
   progressText?: string;
-  exec: (estimateToken: string | null) => Promise<T>;
+  /** `maxBudgetUsd`: the field's number, null when it was left empty, undefined when it was not offered. */
+  exec: (estimateToken: string | null, maxBudgetUsd?: number | null) => Promise<T>;
   signal?: AbortSignal;
 };
 export type SpendConfirmOutcome<T> = { ok: true; result: T } | { ok: false };
@@ -146,6 +167,10 @@ const visible = ref(false);
 const title = ref("");
 const actionLabel = ref("");
 const lines = ref<string[]>([]);
+const warnings = ref<string[]>([]);
+const ownStep = shallowRef<SpendConfirmOptions<unknown>["ownStep"]>();
+const offersBudget = ref(false);
+const budgetUsd = ref<number | null>(null);
 const fallbackLabel = ref("");
 const estimateRes = shallowRef<C2dEstimateResponse | null>(null);
 const loading = ref(false);
@@ -185,6 +210,10 @@ onScopeDispose(() => {
 });
 
 const estimate = computed<C2dEstimate | null>(() => estimateRes.value?.estimate ?? null);
+const warningLines = computed(() => [...warnings.value, ...(estimate.value?.warnings_zh ?? [])]);
+const asksBudget = computed(() => offersBudget.value && estimate.value?.costClass !== "free");
+// Without a known maximum the estimate caps nothing, so the run needs the user's own number.
+const maxUnknown = computed(() => !estimate.value?.total.max_usd);
 const impactMessage = computed(() => {
   const en = c2dLang.value === "en";
   if (estimate.value?.kind === "saveScript") return en
@@ -216,10 +245,10 @@ function growHeight(el: Element) {
 
 const canConfirm = computed(() => {
   if (busy.value || loading.value) return false;
-  if (estimate.value) return !(estimate.value.blockers?.length);
+  if (estimate.value) return !(estimate.value.blockers?.length) && !(asksBudget.value && maxUnknown.value && !budgetUsd.value);
   return Boolean(fallbackLabel.value);
 });
-const amountSummary = computed(() => (estimate.value ? formatCost(estimate.value.total, { short: true }) : fallbackLabel.value || "费用未知"));
+const amountSummary = computed(() => ownStep.value?.price ?? (estimate.value ? formatCost(estimate.value.total, { short: true }) : fallbackLabel.value || "费用未知"));
 const confirmText = computed(() => c2dLang.value === "en" && !hasChinese(actionLabel.value) ? `Confirm ${actionLabel.value}` : `确认${actionLabel.value}`);
 
 // Reasons for blockers that come without a Chinese message; the code itself stays in the row's title.
@@ -276,12 +305,17 @@ function onClosed() {
   if (!visible.value) finish("cancel");
 }
 
+function showEstimate(response: C2dEstimateResponse | null) {
+  estimateRes.value = response;
+  if (response && maxUnknown.value) budgetUsd.value ??= 15;
+}
+
 async function loadEstimate(seq: number, request: C2dEstimateRequest, signal?: AbortSignal) {
   loading.value = true;
   loadError.value = "";
   try {
     const response = await getC2dEstimate(request, signal);
-    if (seq === runSeq) estimateRes.value = response;
+    if (seq === runSeq) showEstimate(response);
   } catch (err) {
     if (seq !== runSeq) return;
     estimateRes.value = null;
@@ -299,13 +333,17 @@ async function run<T>(options: SpendConfirmOptions<T>): Promise<SpendConfirmOutc
   title.value = options.title;
   actionLabel.value = options.actionLabel;
   lines.value = options.lines ?? [];
+  warnings.value = options.warnings ?? [];
+  ownStep.value = options.ownStep;
+  offersBudget.value = options.budgetUsd !== undefined;
+  budgetUsd.value = options.budgetUsd ?? null;
   fallbackLabel.value = options.fallbackLabel ?? "";
   progressText.value = options.progressText ?? "";
   notice.value = "";
   detailOpen.value = false;
   busy.value = false;
   loading.value = false;
-  estimateRes.value = options.estimate ?? null;
+  showEstimate(options.estimate ?? null);
   loadError.value = "";
   visible.value = true;
   const onAbort = () => { if (seq === runSeq) cancel(); };
@@ -319,7 +357,7 @@ async function run<T>(options: SpendConfirmOptions<T>): Promise<SpendConfirmOutc
       busy.value = true;
       startWaitClock();
       try {
-        const result = await options.exec(estimateRes.value?.estimateToken ?? null);
+        const result = await options.exec(estimateRes.value?.estimateToken ?? null, asksBudget.value ? budgetUsd.value : undefined);
         if (seq === runSeq) visible.value = false;
         return { ok: true, result };
       } catch (err) {
@@ -328,7 +366,7 @@ async function run<T>(options: SpendConfirmOptions<T>): Promise<SpendConfirmOutc
           if (seq === runSeq) visible.value = false;
           throw err;
         }
-        estimateRes.value = fresh;
+        showEstimate(fresh);
         notice.value = "估价刚变了，下面是重新估的金额，请再确认一次（还没有开始，也没有花钱）。";
         visible.value = true;
       } finally {
@@ -474,6 +512,16 @@ defineExpose({ run, runChange });
     color: var(--uiInk);
   }
 
+  .budgetRow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    color: var(--uiInk);
+
+    .el-input-number { width: 96px; }
+  }
+
   .detail {
     display: flex;
     flex-direction: column;
@@ -552,7 +600,8 @@ defineExpose({ run, runChange });
     li::marker { color: var(--uiFaint); }
   }
 
-  .detail .noteList { margin-block: 8px; }
+  .detail .noteList,
+  .detail p { margin-block: 8px; }
 
   .mutedText {
     font-size: 12px;

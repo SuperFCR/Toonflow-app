@@ -14,8 +14,9 @@ import { currentC2dLang, type C2dLang, type C2dTerm } from "./c2dLang";
 // - take  `take_1`; card version `v3`.
 // Film order (「第 N 镜」 / 「第 N 段」) is not in the id: pass the 1-based number, or the ids in film order
 // (e.g. graph.beats02b.map(b => b.shotId), graph.calls04.map(c => c.callId), cut.clips.map(c => c.callId)). For
-// 「第 S 场第 M 镜」 pass the shots with their scenes in film order (graph.beats02b). Without any order the shot
-// label names the beat (「第 6 节拍第 1 镜」), never a scene number the id does not carry.
+// 「第 S 场第 M 镜」 pass the shots with their scenes in film order (graph.beats02b). Without an order the numbers noted
+// by rememberFilmNumbers are used; without those the shot label names the beat (「第 6 节拍第 1 镜」), never a scene
+// number the id does not carry.
 
 /** Where an id sits in film order: its 1-based number, or the ids in film order to look it up in. */
 export type C2dOrder = number | readonly (string | null | undefined)[] | null | undefined;
@@ -68,6 +69,23 @@ function orderNumber(id: string, order: C2dOrder): number | null {
   return i >= 0 ? i + 1 : null;
 }
 
+// The film-order numbers the sidecar gives (calls04[].segmentNo, beats02b[].shotNo) of the project on screen, so a
+// dialog or message that only has an id names a segment as its card does. Every node plugin bundles its own copy of
+// this file, so they live on window.
+const filmNumbersKey = Symbol.for("c2d.filmNumbers");
+type FilmNumbers = { projectId: string; numbers: Map<string, number> };
+const filmNumbersHost = () => (typeof window === "undefined" ? {} : window) as unknown as Record<symbol, FilmNumbers | undefined>;
+
+/** Note film-order numbers of a project ([callId or shotId, 1-based number]); another project's are forgotten. */
+export function rememberFilmNumbers(projectId: string | null | undefined, entries: readonly (readonly [string | null | undefined, number | null | undefined])[]) {
+  if (!projectId) return;
+  const host = filmNumbersHost();
+  if (host[filmNumbersKey]?.projectId !== projectId) host[filmNumbersKey] = { projectId, numbers: new Map() };
+  for (const [id, no] of entries) if (id && no) host[filmNumbersKey]!.numbers.set(id, no);
+}
+
+const filmNumber = (id: string) => filmNumbersHost()[filmNumbersKey]?.numbers.get(id) ?? null;
+
 /** True when the text contains Chinese characters (e.g. to show an LLM-written note only when it is in Chinese). */
 export function hasChinese(text: unknown): boolean {
   return typeof text === "string" && HAN_RE.test(text);
@@ -113,7 +131,7 @@ function sceneShotText(id: string, shots: readonly (C2dShotRef | null | undefine
 
 /**
  * Shot (02B shotId) label. With its 1-based film-order number or the shot ids in film order: 「第 12 镜」. With the
- * shots and their scenes in film order (graph.beats02b): 「第 4 场第 3 镜」. Otherwise from the id:
+ * shots and their scenes in film order (graph.beats02b): 「第 4 场第 3 镜」. Otherwise its noted film number, else from the id:
  * B06_S01 → 「第 6 节拍第 1 镜」 (B06 is a story beat, not scene 6). Other shapes come back unchanged; empty → "".
  */
 export function shotLabel(id: string | null | undefined, order?: C2dShotOrder, lang: C2dLang = currentC2dLang()): string {
@@ -126,18 +144,19 @@ export function shotLabel(id: string | null | undefined, order?: C2dShotOrder, l
     const n = orderNumber(raw, order);
     if (n) return fill(ID_TERMS.shot, lang, { n });
   }
-  return shotsText([raw], lang) ?? raw;
+  const noted = filmNumber(raw);
+  return noted ? fill(ID_TERMS.shot, lang, { n: noted }) : shotsText([raw], lang) ?? raw;
 }
 
 /**
- * Segment (生成段, 04 callId) label. With its place in film order: 「第 3 段」. Otherwise numbered ids give their
+ * Segment (生成段, 04 callId) label. With its place in film order (given or noted): 「第 3 段」. Otherwise numbered ids give their
  * number (C_SLICE_01 → 「第 1 段」, C_RB_02a → 「第 2a 段」) and shot-derived ids name their shots
  * (C_B02_S04__B02_S05 → 「第 2 节拍第 4–5 镜」). Other shapes come back unchanged; empty → "".
  */
 export function callLabel(id: string | null | undefined, order?: C2dOrder, lang: C2dLang = currentC2dLang()): string {
   const raw = str(id);
   if (!raw) return "";
-  const n = orderNumber(raw, order);
+  const n = orderNumber(raw, order) ?? filmNumber(raw);
   if (n) return fill(ID_TERMS.call, lang, { n });
   const shots = CALL_SHOTS_RE.exec(raw);
   if (shots) return shotsText(shots[1].split("__"), lang) ?? raw;
@@ -354,8 +373,8 @@ const AUDIO_MODE = table([
 
 // Control level L1–L4: the code is hidden; where it matters say how the shot is controlled.
 const CONTROL_LEVEL = table([
-  [["l1", "l2"], { zh: "文字控制的镜头", en: "Text-controlled shot" }],
-  [["l3", "l4"], { zh: "白模控制的镜头", en: "Blockout-controlled shot" }],
+  [["l1", "l2"], { zh: "由提示词控制", en: "Controlled by the prompt" }],
+  [["l3", "l4"], { zh: "由预演控制", en: "Controlled by the previs" }],
 ]);
 
 // 05 cut desk tracks.
@@ -430,13 +449,15 @@ const ENUM_TABLES: Record<C2dEnumKind, Record<string, Term>> = {
 };
 
 // Video services and models by key prefix: provider keys (Code2Verse tools/video/providers aliases: minimax_h3,
-// seedance, gflow_omni, veo_3) and model names (MiniMax-H3, MiniMax-H3-Highspeed, omni_1_2_flash, veo_3_1_lite).
+// seedance, magi_2, gflow_omni, veo_3) and model names (MiniMax-H3, MiniMax-H3-Highspeed, doubao-seedance-2-0-260128,
+// magi-2, omni_1_2_flash, veo_3_1_lite).
 // Brand names stay as they are. When a call records both, label the model: the provider key can be a default.
 const VIDEO_PROVIDERS: [RegExp, Term][] = [
   [/^(?:minimax_)?h3_highspeed/, { zh: "MiniMax H3 快速版", en: "MiniMax H3 Highspeed" }],
   [/^(?:minimax_)?h3(?:$|_)/, { zh: "MiniMax H3", en: "MiniMax H3" }],
   [/^(?:minimax|hailuo)/, { zh: "MiniMax", en: "MiniMax" }],
-  [/^seedance/, { zh: "豆包 Seedance", en: "Seedance" }],
+  [/^(?:doubao_)?seedance/, { zh: "豆包 Seedance", en: "Seedance" }],
+  [/^magi/, { zh: "MAGI-2", en: "MAGI-2" }],
   [/^(?:gflow_)?veo/, { zh: "Google Veo", en: "Google Veo" }],
   [/^(?:gflow|omni)/, { zh: "Google Flow", en: "Google Flow" }],
 ];

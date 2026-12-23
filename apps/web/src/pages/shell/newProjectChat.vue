@@ -83,14 +83,14 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from "vue";
+import { computed, onMounted, onScopeDispose, reactive, ref, watch } from "vue";
 import { ElMessage } from "element-plus";
 import { IconPaperclip } from "@tabler/icons-vue";
 import { translate } from "@code2verse/i18n/vue";
 import uiFold from "@code2verse/node-shared/uiFold";
 import http from "@/lib/http";
 import { modelChoices } from "@/stores/settings";
-import { useStudioRunStore } from "@/stores/studioRun";
+import { readDraft, saveDraft, useStudioRunStore } from "@/stores/studioRun";
 import launchOptions from "@/components/launchOptions.vue";
 
 const emit = defineEmits<{
@@ -115,7 +115,12 @@ const form = reactive({
   title: "",
   aspectRatio: "16:9",
   scriptText: "",
+  ...JSON.parse(readDraft("new") || "{}") as { title?: string; aspectRatio?: string; scriptText?: string },
 });
+watch(form, () => saveDraft("new", form.scriptText || form.title ? JSON.stringify(form) : ""));
+
+studioRunStore.setNewProjectOpen(true);
+onScopeDispose(() => studioRunStore.setNewProjectOpen(false));
 
 async function onPickScriptFile(event: Event) {
   const input = event.target as HTMLInputElement;

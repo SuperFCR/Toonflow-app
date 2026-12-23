@@ -26,7 +26,7 @@
         <uiFold :open="phase === 'loading'"><p class="note"><span class="uiShimmer">正在获取图片估价…</span></p></uiFold>
         <uiFold :open="phase === 'retrying'">
           <p class="note" role="status">
-            <transition name="uiSwap" mode="out-in"><span :key="director.retrying" class="uiShimmer">{{ director.retrying }}</span></transition>
+            <transition name="uiSwap" mode="out-in"><span :key="director.retrying" class="uiShimmer">{{ director.retrying }}{{ stopping ? "（做完就停）" : "" }}</span></transition>
           </p>
         </uiFold>
         <uiFold :open="phase === 'error'"><p class="alert" role="alert">{{ error }}</p></uiFold>
@@ -50,6 +50,9 @@
               <el-button v-else-if="phase === 'ready' && !readOnly" key="confirm" class="uiInkButton" size="small" @click="confirm">确认费用并重试 {{ cards.length }} 张</el-button>
             </transition>
           </div>
+          <div v-else-if="cards.length > 1" class="actions">
+            <el-button size="small" round :disabled="stopping" @click="stopping = true">做完这张就停</el-button>
+          </div>
         </transition>
       </footer>
     </div>
@@ -60,7 +63,7 @@
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from "vue";
 import { IconPhotoAi } from "@tabler/icons-vue";
 import { t, translate } from "@code2verse/i18n/vue";
-import { c2dErrorText, c2dPost, emitC2dRefresh } from "@code2verse/node-shared/c2dClient";
+import { c2dErrorText, c2dGet, c2dPost, emitC2dRefresh, isC2dReadOnly, type C2dRunLock } from "@code2verse/node-shared/c2dClient";
 import { formatCost, getC2dEstimate, type C2dEstimateResponse } from "@code2verse/node-shared/c2dCost";
 import { dirtyVideoLabels } from "@code2verse/node-shared/c2dLabels";
 import uiFold from "@code2verse/node-shared/uiFold";
@@ -80,6 +83,8 @@ const revision = ref(0);
 const quotes = shallowRef<C2dEstimateResponse[]>([]);
 const error = ref("");
 const phase = computed(() => director.retrying ? "retrying" : error.value ? "error" : quotes.value.length ? "ready" : "loading");
+/** The user ends the batch after the image now being made. */
+const stopping = ref(false);
 /** Each image's own state in the batch; an image with no entry has not been reached. */
 const states = ref<Record<string, "running" | "ok" | "warn" | "bad">>({});
 const images = computed(() => props.cards.map((card, index) => {
@@ -143,29 +148,35 @@ async function confirm() {
   if (director.retrying || readOnly.value || quotes.value.length !== props.cards.length) return;
   const cards = props.cards;
   const agreed = quotes.value;
-  const approvalId = run.pendingApproval?.approval_id;
+  const approvalId = run.runSummary?.pendingApproval?.approval_id;
   const changed = translate("项目、提案、价格或受影响的已拍片段发生变化，已停止后续重试。请重新确认。");
   const progress = { done: 0, failedCards: [] as string[] };
+  // The batch's own images hold the project too, so the polled read-only state says nothing here; `prepare` reads the
+  // lock itself between images, and the sidecar refuses a write that meets another job.
   function ensureCurrent() {
-    if (!mounted || readOnly.value || run.activeProjectId !== projectId || director.data?.turnId !== turnId ||
-      run.pendingApproval?.approval_id !== approvalId) throw new Error(changed);
+    if (!mounted || run.activeProjectId !== projectId || director.data?.turnId !== turnId ||
+      run.runSummary?.pendingApproval?.approval_id !== approvalId) throw new Error(changed);
   }
   let failures = 0;
-  function settle(card?: RetryImage) {
+  function settle() {
+    const card = cards.find(item => states.value[item.id] === "running");
     if (!card) return;
     states.value[card.id] = progress.failedCards.length > failures ? "bad" : "ok";
     failures = progress.failedCards.length;
   }
   director.retryResult = "";
+  stopping.value = false;
   states.value = {};
   try {
     await retryImages(cards, agreed, {
-      progress, changed,
+      progress, changed, stopped: () => stopping.value,
       async prepare(card, index) {
-        settle(cards[index - 1]);
+        settle();
         ensureCurrent();
         states.value[card.id] = "running";
         director.retrying = t`正在重试 ${index + 1}/${cards.length} · ${card.title}`;
+        const { runLock } = await c2dGet<{ runLock?: C2dRunLock | null }>("jobs", { projectId });
+        if (isC2dReadOnly(runLock)) throw new Error(changed);
         const live = await readDirectorThread(projectId);
         if (!live.enabled || live.turnId !== turnId || live.action?.kind !== "retry" ||
           !live.action.cards.some(c => c.id === card.id && c.model === card.model && c.version === card.version)) throw new Error(changed);
@@ -176,15 +187,17 @@ async function confirm() {
         return c2dPost<ImageResult>("cardOp", { projectId, ...params(card), confirmSpend: true, estimateToken });
       },
     });
-    settle(cards.at(-1));
+    settle();
   } catch (err) {
     const open = cards.find(card => states.value[card.id] === "running");
     if (open) states.value[open.id] = "warn";
     if (mounted) error.value = c2dErrorText(err, translate("重试中断，请核对画布后再决定是否继续。"));
   } finally {
     const { done, failedCards } = progress;
+    const left = cards.length - done - failedCards.length;
     if (mounted) director.retryResult = t`成功 ${done} 张，未过审 ${failedCards.length} 张。` +
-      (failedCards.length ? t`未过审的图片为 ${failedCards.join("、")}。` : "");
+      (failedCards.length ? t`未过审的图片为 ${failedCards.join("、")}。` : "") +
+      (stopping.value && left ? t`按你的要求停下，还有 ${left} 张没有做。` : "");
     emitC2dRefresh(projectId);
     if (run.activeProjectId === projectId && director.data?.turnId === turnId) {
       director.retrying = "";

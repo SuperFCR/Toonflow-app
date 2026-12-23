@@ -11,9 +11,9 @@ beforeAll(async () => {
 
 describe("V4 camera edit reasons", () => {
   test("each V4 reason has its plain Chinese label", () => {
-    expect(wb.cameraEditReasonLabel("v4_snapshot_missing", "web", "zh")).toBe("这个项目的 03 是 V4 预演，调机位前要先准备一次（免费，不调用 AI）");
-    expect(wb.cameraEditReasonLabel("v4_snapshot_stale", "web", "zh")).toBe("03 已重新生成，需要重新准备调机位");
-    expect(wb.cameraEditReasonLabel("v4_snapshot_mismatch", "web", "zh")).toBe("这一镜和已交付的 03 结果对不上，暂不能调机位，重跑 03 后可调");
+    expect(wb.cameraEditReasonLabel("v4_snapshot_missing", "web", "zh")).toBe("调机位前要先准备一次（免费，不调用 AI）");
+    expect(wb.cameraEditReasonLabel("v4_snapshot_stale", "web", "zh")).toBe("预演重新生成过，要重新准备调机位");
+    expect(wb.cameraEditReasonLabel("v4_snapshot_mismatch", "web", "zh")).toBe("这一镜和已交付的预演对不上，暂不能调机位，重做预演后可调");
     expect(wb.cameraEditReasonLabel("v4_oner_span", "web", "zh")).toBe("这一镜属于一镜到底段，暂不支持调机位");
     // Older sidecars still send v4_previs.
     expect(wb.cameraEditReasonLabel("v4_previs", "web", "zh")).toContain("新版引擎");
@@ -31,7 +31,7 @@ describe("V4 camera edit reasons", () => {
   });
 
   test("V4 stale reasons of a hand-set camera are named", () => {
-    expect(wb.cameraStaleReasonLabel("fov_out_of_range", "zh")).toBe("视角超出 03 支持的范围");
+    expect(wb.cameraStaleReasonLabel("fov_out_of_range", "zh")).toBe("视角超出预演支持的范围");
     expect(wb.cameraStaleReasonLabel("ai_repaired", "zh")).toContain("自动修复");
     expect(wb.cameraStaleReasonLabel("v4_oner_span", "zh")).toContain("一镜到底");
   });

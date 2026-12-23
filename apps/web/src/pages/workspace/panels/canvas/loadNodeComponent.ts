@@ -39,15 +39,16 @@ export function loadNodeComponent(name: string, url: string, force = false): Pro
   components.delete(name);
   // 同名节点只加载一份脚本，所有画布共享进行中的重载，避免互相清除全局导出。
   const request = (async () => {
-    const scriptUrl = force ? `${url}${url.includes("?") ? "&" : "?"}reload=${crypto.randomUUID()}` : url;
-    const response = await fetch(scriptUrl);
+    const response = await fetch(url, { cache: force ? "reload" : "default" });
     if (!response.ok) throw new Error(`节点脚本加载失败（HTTP ${response.status}）`);
     const code = await response.text();
     if (code.includes("code2verseTiptapHost")) await import("@/lib/tiptapHost");
+    // 直接运行刚取到的代码，不再按地址请求第二遍：打开项目时连接被视频和图片占满，第二遍会排队很久。
+    const codeUrl = URL.createObjectURL(new Blob([code, `\n//# sourceURL=${new URL(url, location.href)}`], { type: "text/javascript" }));
     return new Promise<NodeComponent>((resolve, reject) => {
       delete nodeWindow.code2verseNodes?.[name];
       const script = document.createElement("script");
-      script.src = scriptUrl;
+      script.src = codeUrl;
       script.onload = () => {
         script.remove();
         const component = nodeWindow.code2verseNodes?.[name];
@@ -63,7 +64,7 @@ export function loadNodeComponent(name: string, url: string, force = false): Pro
         reject(new Error("节点脚本加载失败"));
       };
       document.head.append(script);
-    });
+    }).finally(() => URL.revokeObjectURL(codeUrl));
   })().then(component => {
     components.set(name, component);
     return component;

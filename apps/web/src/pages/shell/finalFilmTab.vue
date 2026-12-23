@@ -20,9 +20,29 @@
                 <span :key="String(useCleanVersion)">{{ useCleanVersion ? "切换到配乐成片" : "无配乐对照版" }}</span>
               </transition>
             </el-button>
-            <el-button class="uiInkButton" size="small" tag="a" :href="activeVideoUrl" download>下载成片</el-button>
+            <el-button :class="{ uiInkButton: !missingCount && !exportCount }" size="small" round tag="a" :href="activeVideoUrl" download>{{ missingCount ? "下载预览片" : "下载成片" }}</el-button>
           </div>
         </header>
+        <transition-group name="uiRow" tag="ul" class="notices">
+          <li v-if="missingCount" key="missing" class="uiRow">
+            <div class="notice">
+              <uiStateIcon state="warn" />
+              <span>成片缺 <uiNumber :value="missingCount" /> 段，共 {{ studioRunStore.missingSec.toFixed(1) }} 秒，片中先用占位画面顶着</span>
+              <el-button :class="{ uiInkButton: !exportCount }" size="small" round @click="studioRunStore.setActiveTab('unfinished')">去补</el-button>
+            </div>
+          </li>
+          <li v-if="exportCount" key="export" class="uiRow">
+            <div class="notice">
+              <uiStateIcon :state="exporting ? 'running' : 'warn'" />
+              <span><uiNumber :value="exportCount" /> 段换了版本，成片还没更新</span>
+              <el-button class="uiInkButton" size="small" round :disabled="exporting || studioRunStore.projectReadOnly"
+                :title="!exporting && studioRunStore.projectReadOnly ? '正在处理别的任务，做完再导出' : undefined" @click="exportFilm">{{ exporting ? "正在导出…" : "导出成片" }}</el-button>
+            </div>
+          </li>
+          <li v-if="verdict" key="verdict" class="uiRow">
+            <div class="notice"><uiStateIcon :state="verdict.level === 'bad' ? 'bad' : 'warn'" /><span>{{ verdict.text }}</span></div>
+          </li>
+        </transition-group>
         <uiFold :open="!!filmRange">
           <div class="rangeBar" role="status">
             <span class="rangeTag">片段</span>
@@ -55,29 +75,48 @@
                 :aria-valuemin="0"
                 :aria-valuemax="Math.round(stripSec)"
                 :aria-valuenow="Math.round(currentSec)"
-                @click="seekStrip"
+                :aria-valuetext="[clock(currentSec), currentClip && segmentLine(currentClip)].filter(Boolean).join(' · ')"
+                @click="pressStrip"
                 @pointermove="hoverStrip"
                 @pointerleave="hover = undefined"
                 @keydown="stripKey">
                 <template v-for="clip in stripItems" :key="clip.callId">
-                  <span class="stripClip" :class="{ current: clip.callId === currentClip, hovered: clip.callId === hover?.callId }" :style="spanStyle(clip.range)" />
+                  <span
+                    class="stripClip"
+                    :class="[clip.states, { current: clip.callId === currentClip?.callId, hovered: clip.callId === hover?.callId, picked: clip.callId === pickedId }]"
+                    :style="spanStyle(clip.range)" />
                   <span v-for="(mark, index) in clip.marks" :key="index" class="mark" :class="mark.kind" :style="spanStyle(mark.range)" />
                 </template>
                 <transition name="uiRise">
                   <span v-if="filmRange" class="stripRange" :style="spanStyle([filmRange.startSec, filmRange.endSec])" />
                 </transition>
+                <span v-if="currentClip" :key="currentClip.callId" class="stripFrame" :style="spanStyle(currentClip.range)" />
                 <span ref="headRef" class="stripHead" :class="{ playing }" />
                 <transition name="uiRise">
                   <span v-if="hover" class="stripHover" :style="{ left: hover.at }">
-                    <span class="stripTip" :style="{ translate: `-${hover.at}` }"><time>{{ hover.time }}</time>{{ hover.label }}</span>
+                    <span class="stripTip" :style="{ translate: `-${hover.at}` }">
+                      <img v-if="hover.poster" :src="hover.poster" alt="" />
+                      <span><time>{{ hover.time }}</time>{{ hover.label }}</span>
+                    </span>
                   </span>
                 </transition>
               </div>
               <div class="stripFoot">
                 <span class="stripTime">{{ clock(currentSec) }} <span>/ {{ clock(stripSec) }}</span></span>
-                <transition-group name="uiRise">
-                  <span v-for="kind in legend" :key="kind" class="legendItem"><span class="mark" :class="kind" />{{ markNames[kind] }}</span>
-                </transition-group>
+                <transition name="uiSwap" mode="out-in">
+                  <div v-if="picked" :key="picked.callId" class="segmentBar" role="group" :aria-label="picked.label">
+                    <strong>{{ picked.label }}</strong>
+                    <span class="segmentNote" :title="picked.note">{{ picked.note }}</span>
+                    <el-button size="small" text round @click="playSegment(picked)">看这一段</el-button>
+                    <el-button size="small" text round @click="fixSegment(picked.callId)">返修</el-button>
+                    <el-button size="small" text round @click="studioRunStore.locateOnCanvas({ callId: picked.callId })">在故事板看</el-button>
+                    <button type="button" class="segmentClose" aria-label="收起" title="收起" @click="pickedId = ''"><icon-x :size="14" aria-hidden="true" /></button>
+                  </div>
+                  <div v-else class="legend">
+                    <span v-for="state in stateLegend" :key="state" class="legendItem"><span class="stripClip" :class="state" />{{ stateNames[state] }}</span>
+                    <span v-for="kind in legend" :key="kind" class="legendItem"><span class="mark" :class="kind" />{{ markNames[kind] }}</span>
+                  </div>
+                </transition>
               </div>
             </div>
           </transition>
@@ -87,7 +126,7 @@
         <span class="emptyIcon"><icon-movie-off :size="20" stroke="1.75" aria-hidden="true" /></span>
         <h3 class="emptyTitle">这个项目还没有生成成片</h3>
         <p class="emptyDesc">完成视频拍摄与终剪交片后，可以在这里直接播放和检查成片。</p>
-        <el-button v-if="studioRunStore.totalClipsCount > 0" size="small" round @click="openCutDesk">打开剪辑台</el-button>
+        <el-button v-if="studioRunStore.readyClipsCount" size="small" round @click="openCutDesk">打开剪辑台</el-button>
       </div>
     </transition>
   </section>
@@ -95,12 +134,16 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch, watchPostEffect } from "vue";
-import { IconMovieOff } from "@tabler/icons-vue";
+import { ElMessage, ElMessageBox } from "element-plus";
+import { IconMovieOff, IconX } from "@tabler/icons-vue";
 import { t, translate } from "@code2verse/i18n/vue";
-import { c2dGet, emitC2dOpenPeerCard, type C2dPlayFilmRangeDetail } from "@code2verse/node-shared/c2dClient";
+import { c2dGet, c2dPost, emitC2dOpenPeerCard, emitC2dOpenRevise, emitC2dPlayFilmRange, emitC2dRefresh, toRelativeApiUrl, type C2dPlayFilmRangeDetail } from "@code2verse/node-shared/c2dClient";
 import { clipFilmMarks, type Range } from "@code2verse/node-shared/c2dCutMarks";
 import { callLabel } from "@code2verse/node-shared/c2dLabels";
+import { openTodo } from "@code2verse/node-shared/c2dTodo";
 import uiFold from "@code2verse/node-shared/uiFold";
+import uiNumber from "@code2verse/node-shared/uiNumber";
+import uiStateIcon from "@code2verse/node-shared/uiStateIcon";
 import { useStudioRunStore, type FilmClip } from "@/stores/studioRun";
 import { useWorkspaceStore } from "@/stores/workspace";
 
@@ -120,15 +163,40 @@ const activeVideoUrl = computed(() => {
 });
 
 const filmFacts = computed(() => {
-  const parts: string[] = [];
-  if (studioRunStore.totalClipsCount > 0) {
-    parts.push(`已选 ${studioRunStore.readyClipsCount}/${studioRunStore.totalClipsCount} 段`);
-  }
-  if (typeof studioRunStore.totalTimelineSec === "number" && studioRunStore.totalTimelineSec > 0) {
-    parts.push(`约 ${studioRunStore.totalTimelineSec.toFixed(1)} 秒`);
-  }
-  return parts;
+  const { readyClipsCount, totalClipsCount, filmDurationSec, totalTimelineSec } = studioRunStore;
+  // The film's own length; the planned seconds leave out stand-ins and transitions.
+  const sec = filmDurationSec ?? totalTimelineSec;
+  return [totalClipsCount > 0 && t`已拍 ${readyClipsCount}/${totalClipsCount} 段`, !!sec && t`${sec.toFixed(1)} 秒`].filter((fact): fact is string => !!fact);
 });
+
+const missingCount = computed(() => studioRunStore.missingCount);
+const verdict = computed(() => studioRunStore.filmVerdict?.level === "ok" ? null : studioRunStore.filmVerdict);
+const exportIds = computed(() => new Set(openTodo(studioRunStore.todo).find(item => item.key === "film:export")?.callIds));
+const exportCount = computed(() => exportIds.value.size);
+const sending = ref(false);
+const exporting = computed(() => sending.value || studioRunStore.runSummary?.activeJob?.kind === "export");
+
+/** Also 「导出成片」 of a to-do (c2dExportFilm), from the list or a card. */
+async function exportFilm() {
+  const projectId = currentProjectId.value;
+  if (exporting.value) return;
+  const confirmed = await ElMessageBox.confirm(
+    translate("用现在选中的版本和切点重新导出，替换当前成片。剪辑台里还没保存的切点不会带上。免费，不调用 AI；不满意可以在「返修记录」里退回。"),
+    translate("导出成片"),
+    { confirmButtonText: translate("导出"), cancelButtonText: translate("取消") },
+  ).then(() => true, () => false);
+  if (!confirmed || projectId !== currentProjectId.value) return;
+  sending.value = true;
+  try {
+    await c2dPost("reassemble", { projectId, revision: { category: "edit", source: "cut_panel" } });
+    ElMessage.success(translate("已开始导出成片"));
+    emitC2dRefresh(projectId);
+  } catch (err) {
+    ElMessage.error(err instanceof Error ? err.message : translate("导出成片失败"));
+  } finally {
+    sending.value = false;
+  }
+}
 
 const playerRef = ref<HTMLVideoElement>();
 const headRef = ref<HTMLElement>();
@@ -137,7 +205,7 @@ const videoRatio = ref(16 / 9);
 const currentSec = ref(0);
 const playing = ref(false);
 
-// 「▶ 本场粗剪」 on a story frame plays this project's film over the scene's seconds and pauses at its end.
+// 「▶ 播放本场」 on a story frame plays this project's film over the scene's seconds and pauses at its end.
 const filmRange = shallowRef<{ startSec: number; endSec: number; label: string }>();
 const rangeText = computed(() => {
   const range = filmRange.value;
@@ -204,9 +272,16 @@ function placeHead(sec: number) {
   if (headRef.value && stripSec.value > 0) headRef.value.style.transform = `translateX(${percent(sec)})`;
 }
 
-onMounted(() => window.addEventListener("c2dPlayFilmRange", playFilmRange));
+const onExportAsked = (event: Event) => {
+  if ((event as CustomEvent<{ projectId: string }>).detail?.projectId === currentProjectId.value) void exportFilm();
+};
+onMounted(() => {
+  window.addEventListener("c2dPlayFilmRange", playFilmRange);
+  window.addEventListener("c2dExportFilm", onExportAsked);
+});
 onBeforeUnmount(() => {
   window.removeEventListener("c2dPlayFilmRange", playFilmRange);
+  window.removeEventListener("c2dExportFilm", onExportAsked);
   cancelAnimationFrame(playFrame);
 });
 watch(activeVideoUrl, () => {
@@ -238,6 +313,16 @@ function spanStyle([start, end]: Range) {
   return { left: percent(start), width: percent(Math.max(0, end - start)) };
 }
 
+// What a segment still needs: no picture at all, a pick nobody approved, or a newer version the film does not show yet.
+type SegmentState = "missing" | "open" | "changed";
+const stateNames = computed<Record<SegmentState, string>>(() => ({
+  missing: translate("没有画面"),
+  open: translate("等你决定"),
+  changed: translate("换了版本，还没导出"),
+}));
+const todoByCall = computed(() => new Map(openTodo(studioRunStore.todo).flatMap(item => item.callId ? [[item.callId, item] as const] : [])));
+const posters = computed(() => new Map(studioRunStore.shotRefs.flatMap(shot => shot.callId && shot.poster ? [[shot.callId, shot.poster] as const] : []).reverse()));
+
 // The speech, audio, jump and freeze marks are the export take's: drawn only while the film still plays that take
 // (filmTakeKept, as the cut desk does); a newer pick keeps just its clip block until the film is exported again.
 const stripItems = computed(() => stripClips.value.map(clip => {
@@ -252,18 +337,45 @@ const stripItems = computed(() => stripClips.value.map(clip => {
     ...(marks?.joins ?? []).map(sec => ({ kind: "join" as const, range: [sec, sec] as Range, title: markNames.value.join })),
     ...(marks?.freeze ? [{ kind: "freeze" as const, range: marks.freeze, title: markNames.value.freeze }] : []),
   ];
+  const item = todoByCall.value.get(clip.callId);
+  const seconds = (clip.filmEndSec - clip.filmStartSec).toFixed(1);
+  const states: SegmentState[] = [];
+  if (clip.missing) states.push("missing");
+  else if (item) states.push("open");
+  if (exportIds.value.has(clip.callId)) states.push("changed");
+  const facts = [
+    clip.missing ? t`${seconds} 秒没有画面` : t`${seconds} 秒`,
+    states.includes("changed") ? translate("换了版本，导出成片后生效") : item?.reason,
+  ].filter(Boolean);
   return {
     callId: clip.callId,
     label: callLabel(clip.callId, studioRunStore.projectCallOrder),
     range: [clip.filmStartSec, clip.filmEndSec] as Range,
     marks: drawn,
+    states,
+    note: facts.join(" · "),
+    poster: toRelativeApiUrl(item?.thumbUrl ?? posters.value.get(clip.callId)),
   };
 }));
+type StripItem = (typeof stripItems.value)[number];
+const segmentLine = (clip: StripItem) => `${clip.label} · ${clip.note}`;
+const stateLegend = computed(() => (Object.keys(stateNames.value) as SegmentState[]).filter(state => stripItems.value.some(clip => clip.states.includes(state))));
 const legend = computed(() => {
   const drawn = new Set(stripItems.value.flatMap(clip => clip.marks.map(mark => mark.kind)));
   return (Object.keys(markNames.value) as MarkKind[]).filter(kind => drawn.has(kind));
 });
-const currentClip = computed(() => clipAt(currentSec.value)?.callId);
+const currentClip = computed(() => clipAt(currentSec.value));
+
+const pickedId = ref("");
+const picked = computed(() => stripItems.value.find(clip => clip.callId === pickedId.value));
+
+function playSegment({ range: [startSec, endSec], label }: StripItem) {
+  emitC2dPlayFilmRange({ projectId: currentProjectId.value, startSec, endSec, label });
+}
+
+function fixSegment(callId: string) {
+  emitC2dOpenRevise({ projectId: currentProjectId.value, callId, source: "fix_segment" });
+}
 
 function clipAt(sec: number) {
   return stripItems.value.find(({ range }) => sec >= range[0] && sec < range[1]);
@@ -278,7 +390,7 @@ function clock(sec: number) {
 watchPostEffect(() => placeHead(currentSec.value));
 
 // Under the pointer: the time, the clip and its marks there (a jump counts within a few pixels).
-const hover = shallowRef<{ at: string; time: string; label: string; callId?: string }>();
+const hover = shallowRef<{ at: string; time: string; label: string; callId?: string; poster?: string | null }>();
 function hoverStrip(event: PointerEvent) {
   const { left, width } = (event.currentTarget as HTMLElement).getBoundingClientRect();
   if (!width) return;
@@ -289,8 +401,9 @@ function hoverStrip(event: PointerEvent) {
   hover.value = {
     at: percent(sec),
     time: clock(sec),
-    label: [clip?.label, ...new Set(marks.map(mark => mark.title))].filter(Boolean).join(" · "),
+    label: [clip && segmentLine(clip), ...new Set(marks.map(mark => mark.title))].filter(Boolean).join(" · "),
     callId: clip?.callId,
+    poster: clip?.poster,
   };
 }
 
@@ -299,25 +412,31 @@ function seekTo(sec: number) {
   if (video) video.currentTime = Math.min(Math.max(0, sec), stripSec.value);
 }
 
-function seekStrip(event: MouseEvent) {
+function pressStrip(event: MouseEvent) {
   const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
-  if (rect.width) seekTo(((event.clientX - rect.left) / rect.width) * stripSec.value);
+  if (!rect.width) return;
+  const sec = ((event.clientX - rect.left) / rect.width) * stripSec.value;
+  seekTo(sec);
+  pickedId.value = clipAt(sec)?.callId ?? "";
 }
 
 function stripKey(event: KeyboardEvent) {
   const step = event.key === "ArrowLeft" ? -1 : event.key === "ArrowRight" ? 1 : 0;
-  if (!step) return;
+  if (step) seekTo(currentSec.value + step);
+  else if (event.key === "Enter" || event.key === " ") pickedId.value = currentClip.value?.callId ?? "";
+  else if (event.key === "Escape" && pickedId.value) pickedId.value = "";
+  else return;
   event.preventDefault();
-  seekTo(currentSec.value + step);
 }
 
 // The 05 cut card on the story canvas opens the whole desk for an empty callId.
 function openCutDesk() {
-  if (currentProjectId.value) emitC2dOpenPeerCard("cutPanel", { projectId: currentProjectId.value, callId: "" });
+  if (currentProjectId.value && !emitC2dOpenPeerCard("cutPanel", { projectId: currentProjectId.value, callId: "" })) ElMessage.info("剪辑台还在加载，好了会自动打开");
 }
 
 watch(currentProjectId, async (pid) => {
   useCleanVersion.value = false;
+  pickedId.value = "";
   if (!pid || studioRunStore.loadedFilmFor === pid) return;
   try {
     const summary = await c2dGet<{ delivery?: { filmUrl?: string | null } | null }>("runSummary", { projectId: pid });
@@ -395,6 +514,29 @@ watch(currentProjectId, async (pid) => {
     }
   }
 
+  .notices {
+    flex: none;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    .notice {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-height: 36px;
+      border-top: 1px solid var(--uiLine);
+      font-size: 13px;
+      line-height: 20px;
+      color: var(--uiInk);
+
+      > span { flex: 1; min-width: 0; padding-block: 6px; }
+      .el-button { flex: none; }
+    }
+
+    > :last-child .notice { margin-bottom: 12px; }
+  }
+
   .rangeBar {
     display: flex;
     align-items: center;
@@ -424,7 +566,7 @@ watch(currentProjectId, async (pid) => {
 
   // 播放器按片子的真实比例取最大尺寸，时间轴与它同宽，底部留出时间轴和图例的高度。
   .filmBody {
-    --filmWidth: clamp(160px, calc((100cqh - 104px) * var(--filmRatio)), 100cqw);
+    --filmWidth: clamp(160px, calc((100cqh - 116px) * var(--filmRatio)), 100cqw);
 
     display: flex;
     flex: 1;
@@ -447,6 +589,22 @@ watch(currentProjectId, async (pid) => {
   .filmStripBox {
     flex: none;
     width: max(var(--filmWidth), min(100cqw, 560px));
+
+    .stripClip {
+      --clipTone: var(--uiLive);
+
+      border-radius: var(--ui-radius);
+      background: color-mix(in srgb, var(--clipTone) 26%, var(--uiShell)) padding-box;
+
+      &.open { --clipTone: var(--uiWarn); }
+      // 没有画面的段用斜纹：不靠颜色也能认出来。
+      &.missing {
+        --clipTone: var(--uiWarn);
+
+        background-image: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--uiWarn) 62%, transparent) 0 2px, transparent 2px 6px);
+      }
+      &.changed { box-shadow: inset 0 0 0 1.5px var(--uiLive); }
+    }
 
     .mark {
       --markTone: var(--uiOk);
@@ -483,12 +641,26 @@ watch(currentProjectId, async (pid) => {
         box-sizing: border-box;
         border: solid transparent;
         border-width: 0 1px;
-        border-radius: var(--ui-radius);
-        background: color-mix(in srgb, var(--uiLive) 26%, var(--uiShell)) padding-box;
         transition: background-color var(--uiBase);
 
-        &.hovered { background-color: color-mix(in srgb, var(--uiLive) 40%, var(--uiShell)); transition-duration: var(--uiFast); }
-        &.current { background-color: color-mix(in srgb, var(--uiLive) 58%, var(--uiShell)); }
+        &.hovered { background-color: color-mix(in srgb, var(--clipTone) 40%, var(--uiShell)); transition-duration: var(--uiFast); }
+        &.current:not(.missing) { background-color: color-mix(in srgb, var(--clipTone) 58%, var(--uiShell)); }
+        &.picked { outline: 1.5px solid color-mix(in srgb, var(--uiInk) 60%, transparent); outline-offset: -2px; }
+      }
+
+      // 取景框四角落在正在播放的那一段上；换段时重新合拢一次。
+      .stripFrame {
+        --corner: linear-gradient(var(--uiInk) 0 0);
+
+        inset-block: -4px;
+        background:
+          var(--corner) 0 0 / 5px 1.5px, var(--corner) 0 0 / 1.5px 5px,
+          var(--corner) 100% 0 / 5px 1.5px, var(--corner) 100% 0 / 1.5px 5px,
+          var(--corner) 0 100% / 5px 1.5px, var(--corner) 0 100% / 1.5px 5px,
+          var(--corner) 100% 100% / 5px 1.5px, var(--corner) 100% 100% / 1.5px 5px;
+        background-repeat: no-repeat;
+        pointer-events: none;
+        animation: frameLock var(--uiBase) var(--uiEase);
       }
 
       // 压混在上沿，对白在下沿，两者重叠时也分得清。
@@ -536,9 +708,11 @@ watch(currentProjectId, async (pid) => {
           position: absolute;
           bottom: calc(100% + 8px);
           left: 0;
-          display: flex;
-          gap: 8px;
-          padding: 4px 9px;
+          display: grid;
+          gap: 6px;
+          width: max-content;
+          max-width: 260px;
+          padding: 5px 9px;
           border: 1px solid var(--uiLine);
           border-radius: var(--ui-radius);
           background: var(--uiCard);
@@ -546,9 +720,9 @@ watch(currentProjectId, async (pid) => {
           font-size: 12px;
           line-height: 18px;
           color: var(--uiMuted);
-          white-space: nowrap;
 
-          time { font-family: var(--uiMono); font-variant-numeric: tabular-nums; color: var(--uiInk); }
+          img { width: 132px; aspect-ratio: 16 / 9; margin-top: 3px; border-radius: 4px; object-fit: cover; }
+          time { margin-inline-end: 8px; font-family: var(--uiMono); font-variant-numeric: tabular-nums; color: var(--uiInk); }
         }
       }
     }
@@ -558,6 +732,7 @@ watch(currentProjectId, async (pid) => {
       flex-wrap: wrap;
       align-items: center;
       gap: 2px 14px;
+      min-height: 36px;
       padding-top: 8px;
       font-size: 12px;
       line-height: 18px;
@@ -570,6 +745,44 @@ watch(currentProjectId, async (pid) => {
         color: var(--uiInk);
 
         span { color: var(--uiMuted); }
+      }
+
+      .legend, .segmentBar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: flex-end;
+      }
+
+      .legend { gap: 2px 14px; }
+      .legend .stripClip { width: 14px; height: 10px; border-radius: 2px; }
+
+      .segmentBar {
+        flex: 1 1 340px;
+        flex-wrap: nowrap;
+        gap: 2px;
+        min-width: 0;
+
+        strong { flex: none; margin-inline-end: 6px; font-weight: 600; color: var(--uiInk); }
+        .segmentNote { flex: 0 1 auto; min-width: 0; margin-inline-end: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .el-button { flex: none; padding-inline: 8px; }
+      }
+
+      .segmentClose {
+        display: grid;
+        flex: none;
+        place-items: center;
+        width: 24px;
+        height: 24px;
+        padding: 0;
+        border: 0;
+        border-radius: var(--uiRadiusPill);
+        background: none;
+        color: var(--uiMuted);
+        cursor: pointer;
+
+        &:hover { color: var(--uiInk); }
+        &:focus-visible { outline: 2px solid var(--uiLive); outline-offset: 1px; }
       }
 
       .legendItem {
@@ -627,5 +840,9 @@ watch(currentProjectId, async (pid) => {
 
     .el-button { margin-top: 10px; }
   }
+}
+
+@keyframes frameLock {
+  from { opacity: 0; transform: scale(1.35, 1.2); }
 }
 </style>

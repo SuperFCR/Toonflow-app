@@ -6,146 +6,79 @@
       </div>
     </template>
 
-    <div class="c2dBeatCard" :class="{ selected: node.selected, busy: boardOpening || preparing || reviewing }">
-      <div class="mediaFrame" :class="frameClass">
-        <i v-if="frameUrl" class="uiSkeleton placeholder" aria-hidden="true" />
+    <div class="c2dBeatCard">
+      <div v-if="picture.url" class="picture" :class="{ loaded: loadedUrl === picture.url, failed: failedUrl === picture.url }">
+        <i class="uiSkeleton placeholder" aria-hidden="true" />
         <video
-          v-if="media.kind === 'video'"
+          v-if="picture.kind !== 'image'"
           ref="cardVideo"
-          :key="media.url"
-          :src="media.url"
-          controls
+          :key="picture.url"
+          :src="picture.url"
+          :controls="picture.kind === 'previs'"
+          :muted="picture.kind === 'take'"
           preload="metadata"
-          class="draftMedia nodrag nopan"
+          class="frame nodrag nopan"
           @pointerdown.stop
-          @loadedmetadata="loadedUrl = frameUrl"
-          @error="failedUrl = frameUrl" />
-        <img v-else-if="media.kind === 'image'" :key="media.url" :src="media.url" class="draftMedia" @load="loadedUrl = frameUrl" @error="failedUrl = frameUrl" />
-        <img
-          v-else-if="media.plateUrl"
-          :key="media.plateUrl"
-          :src="media.plateUrl"
-          :alt="wbTerm('plate')"
-          class="draftMedia plate"
-          @load="loadedUrl = frameUrl"
-          @error="failedUrl = frameUrl" />
-        <div class="badges">
-          <span class="badge lead" :title="[beat.shotSize, beat.cameraMotion].filter(Boolean).join(' · ')">
-            {{ enumLabel("shotSize", beat.shotSize) }} · {{ enumLabel("cameraMove", beat.cameraMotion) }}
-          </span>
-          <span class="badge" :title="beat.controlLevel || 'L2'">{{ enumLabel("controlLevel", beat.controlLevel || "L2") }}</span>
-          <span v-if="beat.cameraYawDeg" class="badge"><icon-compass :size="14" aria-hidden="true" /><span class="num">{{ beat.cameraYawDeg }}°</span></span>
-          <span v-if="(beat.audioHandleSec ?? 0) > 0" class="badge" title="本镜声音延后切入下一镜画面（L-Cut）">
-            L-Cut 延后 <span class="num">{{ beat.audioHandleSec }}s</span>
-          </span>
-          <span v-if="beat.onerTag" class="badge" :title="beat.onerTag"><icon-link :size="14" aria-hidden="true" />{{ enumLabel("transition", beat.onerTag) }}</span>
-          <span v-if="beat.masterAudioSync" class="badge"><icon-music :size="14" aria-hidden="true" />{{ beatLabel("beatLock") }}</span>
-        </div>
-        <span v-if="isPlate" class="plateCaption">{{ wbTerm("plate") }}</span>
-      </div>
-      <div v-if="mediaCaption" class="mediaCaption">{{ wbTerm("segment") }} · {{ mediaCaption }}</div>
-
-      <p ref="titleText" class="goalText" :class="{ open: textOpen, empty: !beat.goal }">{{ beat.goal || beatLabel("goalPlaceholder") }}</p>
-
-      <div class="metaLine">
-        <span :title="[beat.shotId, beat.sceneId].filter(Boolean).join(' · ')">{{ sceneLabel(beat.sceneId) }} · <span class="num">{{ beat.durationSec }}</span> 秒</span>
-        <span v-if="wb?.renderer">{{ rendererLabel(wb.renderer) }}</span>
-        <el-tooltip v-if="cameraEdit?.supported" :disabled="!cameraTip" :content="cameraTip" placement="top" :showArrow="false">
-          <span class="cameraState" :class="cameraTone">{{ cameraEditStateLabel(cameraEdit.state) }}</span>
-        </el-tooltip>
-        <el-tooltip v-else-if="wb && cameraEdit" :content="cameraEditReasonLabel(cameraEdit.reason ?? '', wb.renderer)" placement="top" :showArrow="false">
-          <span class="cameraState">{{ wbTerm("cameraEditUnavailable") }}</span>
-        </el-tooltip>
-        <button
-          v-if="foldable"
-          type="button"
-          class="foldToggle nodrag nopan"
-          :class="{ open: textOpen }"
-          :aria-expanded="textOpen"
-          @pointerdown.stop
-          @click.stop="toggleText">
-          {{ (textOpen ? lessLabel : moreLabel)[c2dLang] }}<icon-chevron-down :size="14" aria-hidden="true" />
-        </button>
+          @loadedmetadata="loadedUrl = picture.url"
+          @error="failedUrl = picture.url" />
+        <img v-else :key="picture.url" :src="picture.url" alt="" class="frame" @load="loadedUrl = picture.url" @error="failedUrl = picture.url" />
+        <span v-if="picture.note" class="pictureNote">{{ picture.note }}</span>
       </div>
 
-      <uiFold :open="textOpen && detailLines.length > 0">
-        <ul class="detailLines">
-          <li v-for="line in detailLines" :key="line.key" :title="line.title">
-            <strong v-if="line.label">{{ line.label }}</strong> {{ line.text }}
-          </li>
-        </ul>
-      </uiFold>
+      <p class="action" :class="{ tall: !picture.url }"><span v-if="beat.sameLine" class="repeat">（同一句 {{ beat.sameLine.index }}/{{ beat.sameLine.total }}）</span>{{ title }}</p>
+      <p v-if="dialogueText" class="dialogue">{{ dialogueText }}</p>
+      <p class="facts" :title="beat.shotId">{{ facts }}</p>
+      <c2dAssetChips :cardIds="beat.shownCardIds ?? beat.upstreamCardIds" :projectId="beat.projectId" />
 
-      <p v-if="media.kind === 'none' && media.reason" class="toneLine">
-        <uiStateIcon state="idle" />{{ notRenderedLabel(media.reason) }}
-      </p>
-      <p v-if="media.kind !== 'none' && wbNotice" class="toneLine warn"><uiStateIcon state="warn" />{{ notRenderedLabel(wbNotice) }}</p>
-      <p v-if="wb && (wbIssues.length || wb.camera?.newTerm)" class="toneLine" :class="issueCounts.error ? 'bad' : 'warn'">
-        <uiStateIcon :state="issueCounts.error ? 'bad' : 'warn'" />
-        <el-tooltip v-if="wbIssues.length" placement="top" :showArrow="false" :popperStyle="{ maxWidth: '300px', lineHeight: '1.6' }">
-          <template #content>
-            <div v-for="(issue, i) in wbIssues.slice(0, TIP_ISSUES)" :key="i">
-              {{ severityLabel(issue.severity) }} · {{ issueName(issue.code) }}
-            </div>
-            <div v-if="wbIssues.length > TIP_ISSUES">{{ wbTerm("moreIssues").replace("{n}", String(wbIssues.length)) }}</div>
-          </template>
-          <span class="issueCounts">
-            <span v-if="issueCounts.error" class="bad">{{ severityLabel("error") }} <span class="num">{{ issueCounts.error }}</span></span>
-            <span v-if="issueCounts.warn" class="warn">{{ severityLabel("warn") }} <span class="num">{{ issueCounts.warn }}</span></span>
-          </span>
-        </el-tooltip>
-        <span v-if="wb.camera?.newTerm" class="warn">{{ wbTerm("newTerm") }}</span>
-      </p>
-      <div v-if="wb && sceneReview && (sceneReview.pending || reviewing)" class="toneLine warn nodrag nopan" @pointerdown.stop>
-        <uiStateIcon :state="reviewing ? 'running' : 'warn'" />
-        <el-tooltip :content="sceneReviewTip" placement="top" :showArrow="false" :popperStyle="{ maxWidth: '320px', lineHeight: '1.6' }">
-          <span class="reviewState" :title="sceneReview.sceneId">{{ sceneReviewStateLabel(sceneReview.state) }} · {{ sceneLabel(sceneReview.sceneId) }}</span>
-        </el-tooltip>
-        <el-button
-          v-if="sceneReview.canRequest"
-          class="lineAction"
-          size="small"
-          text
-          :loading="reviewing"
-          :disabled="reviewing || runReadOnly"
-          :title="runReadOnly ? c2dReadOnlyTip : ''"
-          @click.stop="requestSceneReview">
-          {{ reviewing ? wbTerm("sceneReviewRunning") : wbTerm("sceneReviewButton") }}
-        </el-button>
-      </div>
+      <div class="bottom">
+        <uiFold :open="Boolean(problem || hint)">
+          <div v-if="problem" ref="problemRow" class="problem nodrag nopan" :class="problem.state" @pointerdown.stop>
+            <uiStateIcon :state="problem.state" />
+            <p>{{ problem.text }}</p>
+            <el-button v-if="problem.keep" size="small" text :loading="keeping" :disabled="runReadOnly" @click.stop="keepAsIs">{{ todoActionLabels.keep }}</el-button>
+            <el-button v-else-if="problem.review" size="small" text :loading="reviewing" :disabled="reviewing || runReadOnly" @click.stop="requestSceneReview">
+              {{ reviewing ? wbTerm("sceneReviewRunning") : wbTerm("sceneReviewButton") }}
+            </el-button>
+          </div>
+          <p v-else-if="hint" class="hint" :class="hint.tone">{{ hint.text }}</p>
+        </uiFold>
 
-      <c2dAssetChips :cardIds="beat.upstreamCardIds" :projectId="beat.projectId" />
-
-      <div v-if="wb" class="actions nodrag nopan" @pointerdown.stop>
-        <el-button size="small" text @click.stop="detailVisible = true">{{ wbTerm("details") }}</el-button>
-        <template v-if="cameraEdit?.supported">
-          <el-button size="small" text :loading="boardOpening" :title="wbTerm('cameraBoardTip')" @click.stop="openBoard">{{ wbTerm("cameraDesk") }}</el-button>
-          <el-button size="small" text :title="wbTerm('cameraDeskTip')" @click.stop="openDesk">{{ wbTerm("cameraDeskTitle") }}</el-button>
-        </template>
-        <el-tooltip
-          v-if="cameraEdit && !cameraEdit.supported && needsCameraPrepare(cameraEdit.reason)"
-          :content="runReadOnly ? c2dReadOnlyTip : `${cameraEditReasonLabel(cameraEdit.reason ?? '')}。${wbTerm('cameraPrepareTip')}`"
-          placement="top"
-          :showArrow="false">
-          <el-button size="small" text :loading="preparing" :disabled="preparing || runReadOnly" @click.stop="prepareCameraEdit">
-            {{ preparing ? wbTerm("cameraPrepareRunning") : wbTerm("cameraPrepare") }}
+        <footer class="footer nodrag nopan" @pointerdown.stop>
+          <el-button
+            v-if="mainAction"
+            class="uiInkButton"
+            size="small"
+            :loading="mainAction.key === 'board' ? boardOpening : mainAction.key === 'prepare' && preparing"
+            :disabled="runReadOnly && mainAction.writes"
+            @click.stop="mainAction.run">
+            {{ mainAction.key === "prepare" && preparing ? wbTerm("cameraPrepareRunning") : mainAction.label }}
           </el-button>
-        </el-tooltip>
-        <template v-if="wb.callId">
-          <el-tooltip :content="runReadOnly ? c2dReadOnlyTip : beatLabel('reviseTip')" placement="top" :showArrow="false">
-            <el-button size="small" text :disabled="runReadOnly" @click.stop="openRevise('ask')">{{ wbTerm("fixSegment") }}</el-button>
-          </el-tooltip>
-          <el-button size="small" text @click.stop="openRevise('records')">{{ beatLabel("revisions") }}</el-button>
-        </template>
+          <el-dropdown trigger="click" placement="bottom-end" :showArrow="false" @command="(run: () => void) => run()">
+            <el-button size="small" text>更多<icon-chevron-down :size="14" aria-hidden="true" /></el-button>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item v-for="item in moreActions" :key="item.key" :command="item.run" :disabled="runReadOnly && item.writes">{{ item.label }}</el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
+        </footer>
       </div>
     </div>
   </nodeSkeleton>
 
-  <el-dialog v-model="detailVisible" :title="`${wbTerm('details')} · ${shotLabel(beat.shotId)}`" width="720px" appendToBody @close="detailVideoEl?.pause()">
+  <el-dialog v-model="detailVisible" :title="`${wbTerm('details')} · ${shotLabel(beat.shotId, beat.shotNo)}`" width="720px" appendToBody @close="detailVideoEl?.pause()">
+    <section class="wbDetail story">
+      <p>{{ title }}</p>
+      <p v-for="(line, i) in beat.dialogue" :key="i">{{ spoken(line) }}</p>
+      <dl class="wbCamera">
+        <template v-for="row in storyRows" :key="row.label">
+          <dt>{{ row.label }}</dt>
+          <dd>{{ row.text }}</dd>
+        </template>
+      </dl>
+    </section>
     <div v-if="wb" class="wbDetail">
-      <div class="wbTags">
-        <span v-if="wb.renderer">{{ rendererLabel(wb.renderer) }}</span>
-        <span v-if="wb.controlLevel" :title="wb.controlLevel">{{ enumLabel("controlLevel", wb.controlLevel) }}</span>
+      <div v-if="wb.camera?.newTerm || wbIssues.length" class="wbTags">
         <uiPill v-if="wb.camera?.newTerm" tone="warn" :text="wbTerm('newTerm')" />
         <uiPill v-if="issueCounts.error" tone="bad" :text="`${severityLabel('error')} ${issueCounts.error}`" />
         <uiPill v-if="issueCounts.warn" tone="warn" :text="`${severityLabel('warn')} ${issueCounts.warn}`" />
@@ -153,7 +86,7 @@
       <p v-if="wbNotice" class="wbReason"><uiStateIcon state="warn" />{{ notRenderedLabel(wbNotice) }}</p>
 
       <section v-if="wb.video" class="wbSection">
-        <h4>{{ wbTerm("segment") }} <small :title="wb.video.callId || ''">{{ segmentCaption({ ...wb.video, callId: callLabel(wb.video.callId) }) }}</small></h4>
+        <h4>{{ wbTerm("segment") }} <small :title="wb.video.callId || ''">{{ segmentCaption({ ...wb.video, callId: segment?.segmentLabel || callLabel(wb.video.callId) }) }}</small></h4>
         <video ref="detailVideo" :src="toRelativeApiUrl(wb.video.url) ?? wb.video.url" controls preload="metadata" class="wbVideo" />
       </section>
 
@@ -184,6 +117,7 @@
             <dt>{{ wbTerm("cameraSource") }}</dt>
             <dd>
               {{ cameraSourceLabel(wb.camera.cameraSource) }}<template v-if="cameraEdit?.source"> · {{ cameraSourceLabel(cameraEdit.source) }}</template>
+              <template v-if="cameraEdit?.keyframeCount"> · {{ beatLabel("keyframes", { n: cameraEdit.keyframeCount }) }}</template>
               <template v-if="cameraEdit?.note">：{{ cameraEdit.note }}</template>
             </dd>
           </template>
@@ -227,38 +161,28 @@
     </div>
   </el-dialog>
 
-  <reviseDialog
-    v-if="reviseMounted && beat.projectId && beat.shotId"
-    v-model="reviseVisible"
-    :projectId="beat.projectId"
-    :shotId="beat.shotId"
-    :callId="wb?.callId ?? null"
-    :source="reviseSource"
-    :startAt="reviseStartAt"
-    @navigate="onReviseNavigate"
-  />
   <c2dSpendConfirm ref="spendConfirm" />
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch, watchEffect } from "vue";
-import { IconCamera, IconChevronDown, IconCompass, IconLink, IconMusic, IconPlayerPlay } from "@tabler/icons-vue";
+import { computed, onBeforeUnmount, ref, useTemplateRef, watch, watchEffect } from "vue";
+import { useVueFlow } from "@vue-flow/core";
+import { IconCamera, IconChevronDown, IconPlayerPlay } from "@tabler/icons-vue";
 import uiFold from "@code2verse/node-shared/uiFold";
 import uiPill from "@code2verse/node-shared/uiPill";
 import uiStateIcon from "@code2verse/node-shared/uiStateIcon";
-import { ElButton, ElDialog, ElImage, ElMessage, ElTooltip } from "element-plus";
+import { decideTodo, runTodoAction, todoActionLabels, type C2dTodoItem } from "@code2verse/node-shared/c2dTodo";
+import { ElButton, ElDialog, ElDropdown, ElDropdownItem, ElDropdownMenu, ElImage, ElMessage } from "element-plus";
 import { nodeSkeleton, useNode, type NodeHandle } from "@code2verse/nodes-scaffold/runtime";
 import {
   c2dReadOnlyTip,
   emitC2dOpenCameraDesk,
-  emitC2dOpenPeerCard,
   emitC2dOpenTrumanMap,
   emitC2dRefresh,
-  takeC2dPendingRevise,
+  emitC2dOpenRevise,
   toRelativeApiUrl,
   useC2dCanvasNav,
   useC2dRunState,
-  type C2dOpenReviseDetail,
 } from "@code2verse/node-shared/c2dClient";
 import c2dSpendConfirm from "@code2verse/node-shared/c2dSpendConfirm";
 import c2dAssetChips from "@code2verse/node-shared/c2dAssetChips";
@@ -276,7 +200,6 @@ import {
   measuredShown,
   needsCameraPrepare,
   notRenderedLabel,
-  rendererLabel,
   resolveBeatMedia,
   sceneReviewStateLabel,
   segmentCaption,
@@ -292,12 +215,10 @@ import {
   waitC2dJob,
   type SceneReviewJobResult,
 } from "@code2verse/node-shared/c2dCameraEdit";
-import { c2dLang } from "@code2verse/node-shared/c2dLang";
-import { callLabel, enumLabel, hasChinese, sceneLabel, shotLabel } from "@code2verse/node-shared/c2dLabels";
+import { callLabel, enumLabel, hasChinese, rememberFilmNumbers, sceneLabel, shotLabel } from "@code2verse/node-shared/c2dLabels";
 import { emitC2dTrumanMapChanged, loadTrumanMapStatus, readTrumanMapStatus, trumanMapLocationOfShot } from "@code2verse/node-shared/c2dTrumanMap";
 import { useVideoSegment } from "@code2verse/node-shared/useVideoSegment";
 import { beatLabel } from "./beatLabels";
-import reviseDialog, { type ReviseNavigate } from "./reviseDialog.vue";
 
 type BeatData = BeatMediaFields & {
   cameraPerspective?: string;
@@ -309,6 +230,13 @@ type BeatData = BeatMediaFields & {
   projectId?: string;
   shotId?: string;
   sceneId?: string;
+  /** Place in the film, 1-based; missing on older sidecars, like the Chinese words below. */
+  shotNo?: number;
+  actionZh?: string;
+  /** Set when neighbours share one script line, so their equal titles can be told apart. */
+  sameLine?: { index: number; total: number } | null;
+  dialogue?: { speaker: string; text: string }[];
+  /** 02B's own instruction, in English. */
   goal?: string;
   emotionalCarryover?: string | null;
   shotSize?: string;
@@ -320,6 +248,19 @@ type BeatData = BeatMediaFields & {
   onerTag?: string;
   masterAudioSync?: boolean;
   upstreamCardIds?: string[];
+  /** The people, place and props in the picture, in the version this shot uses. */
+  shownCardIds?: string[];
+  todoItem?: C2dTodoItem | null;
+};
+
+// What the shot card reads from its segment's video card (sidecar graph calls04), which sits in the same row.
+type SegmentData = {
+  segmentLabel?: string;
+  shotIds?: string[];
+  referenceDetails?: { role?: string; path?: string; url?: string | null }[];
+  takesCount?: number;
+  selectedVideoUrl?: string | null;
+  blocked?: { hard: boolean } | null;
 };
 
 defineOptions({
@@ -334,73 +275,56 @@ defineOptions({
 const { node, nodeProps, outputs } = useNode({ label: "分镜卡" });
 const nav = useC2dCanvasNav();
 const beat = computed<BeatData>(() => (node.data as { c2d?: BeatData }).c2d ?? {});
-const carryoverLabel = { zh: "情绪承接", en: "Emotional carryover" };
-const moreLabel = { zh: "展开", en: "More" };
-const lessLabel = { zh: "收起", en: "Less" };
-const emotionalCarryover = computed(() => beat.value.emotionalCarryover?.trim());
+const flow = useVueFlow();
+const segment = computed(() => (flow.findNode(`c2d_rollout_${wb.value?.callId}`)?.data as { c2d?: SegmentData } | undefined)?.c2d);
+watchEffect(() => rememberFilmNumbers(beat.value.projectId, [[beat.value.shotId, beat.value.shotNo]]));
 
-// The shot's secondary notes fold under the goal; each keeps its raw values in the title.
-const detailLines = computed(() => {
+const title = computed(() => beat.value.actionZh || beat.value.goal || "");
+const spoken = (line: { speaker: string; text: string }) => (line.speaker ? `${line.speaker}：${line.text}` : line.text);
+// A shot that only speaks already has its line as the title.
+const dialogueText = computed(() => (beat.value.dialogue ?? []).filter(line => !title.value.includes(line.text)).map(spoken).join(" "));
+const facts = computed(() => {
   const b = beat.value;
-  const lines: { key: string; text: string; title: string; label?: string }[] = [];
-  if (b.cameraPerspective || b.secondaryMotion) {
-    lines.push({
-      key: "camera",
-      title: [b.cameraPerspective, b.secondaryMotion].filter(Boolean).join(" · "),
-      text: [b.cameraPerspective ? enumLabel("cameraAngle", b.cameraPerspective) : "", b.secondaryMotion ? enumLabel("cameraMove", b.secondaryMotion) : ""].filter(Boolean).join(" · "),
-    });
-  }
+  return [
+    b.shotSize && enumLabel("shotSize", b.shotSize),
+    b.cameraMotion && enumLabel("cameraMove", b.cameraMotion),
+    b.durationSec && `${b.durationSec} 秒`,
+    textControlled.value && enumLabel("controlLevel", b.controlLevel || "L2"),
+  ].filter(Boolean).join(" · ");
+});
+const storyRows = computed(() => {
+  const b = beat.value;
   const track = b.masterAudioBinding;
-  if (track?.track_id) {
-    lines.push({ key: "track", title: track.track_id, text: `${beatLabel("masterTrack")} ${track.audio_t0 ?? ""}–${track.audio_t1 ?? ""} 秒 ${track.lyric_excerpt ?? ""}` });
-  }
   const motivation = b.transitionFromPrev?.cut_motivation;
-  if (motivation) {
-    lines.push({
-      key: "cut",
-      title: [b.cutTransition, motivation].filter(Boolean).join(" · "),
-      text: [enumLabel("transition", b.cutTransition), hasChinese(motivation) ? motivation : ""].filter(Boolean).join(" · "),
-    });
-  }
-  if (emotionalCarryover.value) {
-    lines.push({ key: "carryover", title: emotionalCarryover.value, label: carryoverLabel[c2dLang.value], text: emotionalCarryover.value });
-  }
-  return lines;
+  const carryover = b.emotionalCarryover?.trim();
+  return [
+    { label: "场景", text: sceneLabel(b.sceneId) },
+    {
+      label: "机位",
+      text: [
+        b.cameraPerspective && enumLabel("cameraAngle", b.cameraPerspective),
+        b.secondaryMotion && enumLabel("cameraMove", b.secondaryMotion),
+        b.cameraYawDeg && `转 ${b.cameraYawDeg}°`,
+        b.onerTag && enumLabel("transition", b.onerTag),
+      ].filter(Boolean).join(" · "),
+    },
+    { label: "接上一镜", text: [b.cutTransition && enumLabel("transition", b.cutTransition), hasChinese(motivation) && motivation].filter(Boolean).join(" · ") },
+    { label: "情绪承接", text: hasChinese(carryover) ? carryover : "" },
+    {
+      label: "声音",
+      text: [
+        (b.audioHandleSec ?? 0) > 0 && `本镜声音多留 ${b.audioHandleSec} 秒，压在下一镜画面上`,
+        b.masterAudioSync && beatLabel("beatLock"),
+        track?.track_id && `${beatLabel("masterTrack")} ${track.audio_t0 ?? ""}–${track.audio_t1 ?? ""} 秒 ${track.lyric_excerpt ?? ""}`,
+      ].filter(Boolean).join(" · "),
+    },
+    { label: "分镜原文", text: b.goal !== title.value ? b.goal : "" },
+  ].filter(row => row.text);
 });
-
-// The goal is clamped to two lines; 「展开」 lifts the clamp (its height glides) and opens the notes below it.
-const textOpen = ref(false);
-const titleClamped = ref(false);
-const titleEl = useTemplateRef<HTMLElement>("titleText");
-const foldable = computed(() => detailLines.value.length > 0 || titleClamped.value || textOpen.value);
-function measureTitle() {
-  const el = titleEl.value;
-  if (el && !textOpen.value) titleClamped.value = el.scrollHeight - el.clientHeight > 1;
-}
-let titleObserver: ResizeObserver | null = null;
-onMounted(() => {
-  measureTitle();
-  if (titleEl.value && typeof ResizeObserver !== "undefined") {
-    titleObserver = new ResizeObserver(measureTitle);
-    titleObserver.observe(titleEl.value);
-  }
-});
-onBeforeUnmount(() => titleObserver?.disconnect());
-watch(() => beat.value.goal, () => void nextTick(measureTitle));
-async function toggleText() {
-  const el = titleEl.value;
-  const from = el?.offsetHeight ?? 0;
-  textOpen.value = !textOpen.value;
-  await nextTick();
-  if (!el || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  const to = el.offsetHeight;
-  if (from !== to) el.animate([{ height: `${from}px` }, { height: `${to}px` }], { duration: 240, easing: "cubic-bezier(0.22, 1, 0.36, 1)" });
-}
 // D7: while the project runs every write button is grey (the stage bar publishes the run state).
 const { readOnly: runReadOnly } = useC2dRunState(() => beat.value.projectId);
 const spendConfirm = useTemplateRef<InstanceType<typeof c2dSpendConfirm>>("spendConfirm");
 
-const TIP_ISSUES = 8;
 const wb = computed(() => beat.value.whitebox ?? null);
 const wbIssues = computed(() => wb.value?.issues ?? []);
 const issueCounts = computed(() => countIssues(wbIssues.value));
@@ -408,24 +332,23 @@ const wbNotice = computed(() => whiteboxNotice(wb.value));
 // An empty issue list proves nothing unless Stage 03 checked this shot (not before Stage 03, on Studio preview, or for Blender L1/L2).
 const geometryChecked = computed(() => geometryCheckRan(wb.value));
 const media = computed(() => resolveBeatMedia(beat.value));
-// The picture (or the plate of an unrendered shot) fades in over a shimmering placeholder once it has loaded.
-const isPlate = computed(() => media.value.kind === "none" && !!media.value.plateUrl);
-const frameUrl = computed(() => {
+// Without previs the card shows what the segment opens on, or its take, and says so. A segment of several shots only
+// lends a keyframe drawn for this shot (their files start with the shot id): its take could open on another shot.
+const openingRoles = ["keyframe", "first_frame", "start_frame_anchor", "opening"];
+const picture = computed<{ kind: "previs" | "take" | "image"; url: string; note?: string }>(() => {
   const m = media.value;
-  return (m.kind === "none" ? m.plateUrl : m.url) || "";
+  if (m.kind === "video") return { kind: "previs", url: m.url };
+  if (m.kind === "image") return { kind: "image", url: m.url };
+  const seg = segment.value;
+  const alone = seg?.shotIds?.length === 1;
+  const own = `${beat.value.shotId?.toLowerCase()}_`;
+  const opening = seg?.referenceDetails?.find(r => r.url && openingRoles.includes(r.role ?? "") && (alone || r.path?.split("/").pop()?.toLowerCase().startsWith(own)));
+  if (opening) return { kind: "image", url: toRelativeApiUrl(opening.url) ?? "", note: "关键帧 · 非预演" };
+  if (alone && seg?.takesCount && seg.selectedVideoUrl) return { kind: "take", url: toRelativeApiUrl(seg.selectedVideoUrl) ?? "", note: "已拍画面 · 非预演" };
+  return { kind: "image", url: m.plateUrl ?? "", note: wbTerm("plate") };
 });
 const loadedUrl = ref("");
 const failedUrl = ref("");
-const frameClass = computed(() => {
-  const url = frameUrl.value;
-  if (!url) return "bare";
-  return { framed: true, loaded: loadedUrl.value === url, failed: failedUrl.value === url && loadedUrl.value !== url };
-});
-const mediaCaption = computed(() => {
-  const m = media.value;
-  if (m.kind !== "video" || (!m.segment && !m.callId)) return "";
-  return segmentCaption({ callId: callLabel(m.callId), t0: m.segment?.t0 ?? 0, t1: m.segment?.t1 ?? 0, wholeFile: !m.segment, approx: m.approx });
-});
 // Geometry issue names only; an unknown code is not shown raw (it stays under 技术细节 and in the tooltip).
 function issueName(code: string) {
   const label = issueLabel(code);
@@ -457,19 +380,74 @@ const detailImages = computed(() => {
 });
 // Hand-set camera path (Stage 03 patch); the revise dialog mounts on first use so a page of cards stays light.
 const cameraEdit = computed(() => wb.value?.cameraEdit ?? null);
-const cameraTone = computed(() => ({ none: "", pending: "warn", applied: "ok", stale: "bad" } as const)[cameraEdit.value?.state ?? "none"]);
-const cameraTip = computed(() => {
+// L1/L2: the video follows the prompt, so the shot offers 「改提示词」 where others offer 「调机位」.
+const textControlled = computed(() => !cameraEdit.value?.supported && /^L[12]$/.test(beat.value.controlLevel || "L2"));
+const hint = computed<{ text: string; tone?: "ok" | "warn" } | null>(() => {
   const edit = cameraEdit.value;
-  if (!edit) return "";
-  if (edit.state === "stale") return edit.staleReason ? cameraStaleReasonLabel(edit.staleReason) : "";
-  if (edit.state === "none") return "";
-  const parts = [edit.source ? cameraSourceLabel(edit.source) : "", edit.keyframeCount ? beatLabel("keyframes", { n: edit.keyframeCount }) : "", edit.note];
-  return parts.filter(Boolean).join(" · ");
+  if (edit?.supported && edit.state !== "none") {
+    const why = edit.state === "stale" && edit.staleReason ? `（${cameraStaleReasonLabel(edit.staleReason)}）` : "";
+    return { text: cameraEditStateLabel(edit.state) + why, tone: edit.state === "applied" ? "ok" : "warn" };
+  }
+  if (edit?.reason && !edit.supported && !textControlled.value && edit.reason !== "no_stage03") return { text: cameraEditReasonLabel(edit.reason, wb.value?.renderer) };
+  if (wbNotice.value && wbNotice.value !== "l1_l2") return { text: notRenderedLabel(wbNotice.value), tone: wbNotice.value === "no_stage03" ? undefined : "warn" };
+  return runReadOnly.value && node.selected ? { text: c2dReadOnlyTip } : null;
 });
-const reviseVisible = ref(false);
-const reviseMounted = ref(false);
-const reviseSource = ref<"fix_dialog" | "cut_panel">("fix_dialog");
-const reviseStartAt = ref<"ask" | "records">("ask");
+
+// The one problem line: what the to-do list says about this shot, else the scene's review that waits for the user.
+const keptFingerprint = ref("");
+watch(beat, () => { keptFingerprint.value = ""; }); // fresh data says itself what is kept
+const todoItem = computed(() => {
+  const item = beat.value.todoItem;
+  return item?.state === "open" && item.class !== "info" && item.fingerprint !== keptFingerprint.value ? item : null;
+});
+const problem = computed<{ state: "bad" | "warn" | "running"; text: string; keep?: boolean; review?: boolean } | null>(() => {
+  const item = todoItem.value;
+  if (item) return { state: item.class === "must" ? "bad" : "warn", text: item.reason, keep: item.actions.includes("keep") };
+  const review = sceneReview.value;
+  if (!review || !(review.pending || reviewing.value)) return null;
+  const why = !review.canRequest && review.unavailableReason ? `：${review.unavailableReason}` : "";
+  return { state: reviewing.value ? "running" : "warn", text: `${sceneLabel(review.sceneId)}预演${sceneReviewStateLabel(review.state)}${why}`, review: review.canRequest || reviewing.value };
+});
+const problemRowEl = useTemplateRef<HTMLElement>("problemRow");
+const keeping = ref(false);
+async function keepAsIs() {
+  const item = todoItem.value;
+  const projectId = beat.value.projectId;
+  if (!item || !projectId || keeping.value) return;
+  keeping.value = true;
+  try {
+    await decideTodo(projectId, item, "accept", problemRowEl.value);
+    keptFingerprint.value = item.fingerprint;
+  } catch (err) {
+    ElMessage.error(err instanceof Error ? err.message : String(err));
+  } finally {
+    keeping.value = false;
+    emitC2dRefresh(projectId);
+  }
+}
+
+// One main button: what the problem asks for, else what changes this kind of shot. The rest waits under 「更多」.
+type CardAction = { key: string; label: string; run: () => void; writes?: boolean };
+const changeActions = computed<CardAction[]>(() => {
+  const list: CardAction[] = [];
+  const item = todoItem.value;
+  const asked = item?.actions.find(action => action !== "keep" && action !== "locate");
+  if (item && asked) list.push({ key: asked, label: todoActionLabels[asked], run: () => runTodoAction(beat.value.projectId ?? "", item, asked) });
+  if (cameraEdit.value?.supported) list.push({ key: "board", label: list.length ? "3D 布局" : wbTerm("cameraDesk"), run: () => void openBoard() });
+  else if (!textControlled.value && needsCameraPrepare(cameraEdit.value?.reason)) list.push({ key: "prepare", label: wbTerm("cameraPrepare"), run: () => void prepareCameraEdit(), writes: true });
+  if (wb.value?.callId) {
+    if (textControlled.value && !segment.value?.blocked?.hard) list.push({ key: "prompt", label: wbTerm("editPrompt"), run: () => openPrompt(wb.value?.callId), writes: true });
+    if (asked !== "fix") list.push({ key: "revise", label: wbTerm("fixSegment"), run: () => openRevise("ask"), writes: true });
+  }
+  return list;
+});
+const mainAction = computed(() => changeActions.value[0]);
+const moreActions = computed<CardAction[]>(() => [
+  ...changeActions.value.slice(1),
+  { key: "details", label: wbTerm("details"), run: () => { detailVisible.value = true; } },
+  ...(cameraEdit.value?.supported && mainAction.value?.key !== "desk" ? [{ key: "deskAdvanced", label: wbTerm("cameraDeskTitle"), run: openDesk }] : []),
+  ...(wb.value?.callId ? [{ key: "records", label: beatLabel("revisions"), run: () => openRevise("records") }] : []),
+]);
 
 // 「3D 运镜台」: the right pane's 「3D 预演」 tab opens this shot's desk.
 function openDesk() {
@@ -477,12 +455,12 @@ function openDesk() {
   if (projectId && shotId) emitC2dOpenCameraDesk({ projectId, shotId });
 }
 
-// 「调机位」: the scene's layout board (TrumanMap) opens on this shot. The stage bar prepares the board exactly as for a
-// story frame's button (notice, version choice) and offers the write-back sheet when it closes. The location comes
+// 「调机位」: the scene's layout board (TrumanMap) opens on this shot. The 「3D 预演」 tab prepares the board exactly as
+// for a story frame's button and offers the write-back sheet when it closes. The location comes
 // from a fresh trumanMapStatus (shared with the story frames), read only on click so a page of cards stays light.
 const boardOpening = ref(false);
 async function openBoard() {
-  const { projectId, shotId, sceneId } = beat.value;
+  const { projectId, shotId } = beat.value;
   if (!projectId || !shotId || boardOpening.value) return;
   boardOpening.value = true;
   try {
@@ -493,7 +471,7 @@ async function openBoard() {
       ElMessage.warning(entry?.error || entry?.status?.unavailableReason || wbTerm("cameraBoardMissing"));
       return;
     }
-    emitC2dOpenTrumanMap({ projectId, locationId: location.locationId, sceneId: sceneId || location.sceneIds[0], boardIssue: location.boardIssue, shotId });
+    emitC2dOpenTrumanMap({ projectId, locationId: location.locationId, shotId });
   } finally {
     boardOpening.value = false;
   }
@@ -528,66 +506,23 @@ async function prepareCameraEdit() {
 }
 onBeforeUnmount(() => prepareAbort?.abort());
 
-function openRevise(startAt: "ask" | "records", source: "fix_dialog" | "cut_panel" = "fix_dialog") {
-  reviseSource.value = source;
-  reviseStartAt.value = startAt;
-  reviseMounted.value = true;
-  reviseVisible.value = true;
+function openRevise(startAt: "ask" | "records") {
+  const { projectId, shotId } = beat.value;
+  const callId = wb.value?.callId;
+  if (projectId && callId) emitC2dOpenRevise({ projectId, callId, shotId, startAt });
 }
-
-// 「哪里不满意」 from the cut panel: the stage bar moves the canvas here and names this shot (routedShotId).
-function acceptRevise(detail: C2dOpenReviseDetail | null | undefined) {
-  if (!detail || detail.projectId !== beat.value.projectId || detail.routedShotId !== beat.value.shotId) return;
-  if (wb.value?.callId && detail.callId !== wb.value.callId) return;
-  openRevise("ask", detail.source === "cut_panel" ? "cut_panel" : "fix_dialog");
-}
-
-function onOpenReviseEvent(ev: Event) {
-  const detail = (ev as CustomEvent<C2dOpenReviseDetail>).detail;
-  if (!detail?.routedShotId || detail.projectId !== beat.value.projectId || detail.routedShotId !== beat.value.shotId) return;
-  // Taken once, so a second card of the same shot (or a late mount) does not open it again.
-  acceptRevise(takeC2dPendingRevise(beat.value.projectId, beat.value.shotId));
-}
-
-onMounted(() => {
-  window.addEventListener("c2dOpenRevise", onOpenReviseEvent);
-  acceptRevise(takeC2dPendingRevise(beat.value.projectId, beat.value.shotId));
-});
-onBeforeUnmount(() => window.removeEventListener("c2dOpenRevise", onOpenReviseEvent));
 
 // The canvas pans to the card and lights its lines (c2dCanvas only; elsewhere nav is null and nothing moves).
 const jumpTo = (nodeId: string) => nav?.jumpTo(nodeId, { spotlight: true }) ?? false;
 
-function onReviseNavigate(target: ReviseNavigate) {
-  const projectId = beat.value.projectId;
-  if (!projectId) return;
-  if (target.kind === "openCard") {
-    if (target.nodeId && jumpTo(target.nodeId)) ElMessage.info(target.message);
-    else ElMessage.warning("画布上没找到这张资产卡，请在「资产」区域里找它。");
-    return;
-  }
-  if (!target.callId) return;
-  if (target.kind === "openRollout") {
-    jumpTo(`c2d_rollout_${target.callId}`);
-    emitC2dOpenPeerCard("rollout", { projectId, callId: target.callId });
-  } else {
-    jumpTo("c2d_cut_05");
-    emitC2dOpenPeerCard("cutPanel", { projectId, callId: target.callId });
-  }
-  ElMessage.info(target.message);
+// The prompt editor belongs to the segment's video card, which may be in a collapsed section: the stage bar opens it.
+function openPrompt(callId: string | null | undefined) {
+  window.dispatchEvent(new CustomEvent("c2dLocateTarget", { detail: { projectId: beat.value.projectId, callId, openRollout: true } }));
 }
 
 // B13: after a hand-set camera apply the scene is 「待复审」; the gate does not review it, the user asks here (LLM).
 const sceneReview = computed(() => wb.value?.sceneReview ?? null);
 const reviewing = ref(false);
-const sceneReviewTip = computed(() => {
-  const review = sceneReview.value;
-  if (!review) return "";
-  const last = review.lastVerdict
-    ? `上次结论：${sceneReviewStateLabel(review.lastVerdict)}${review.lastReason ? `（${review.lastReason}）` : ""}`
-    : "还没有审查结论";
-  return [review.message, last].filter(Boolean).join(" ");
-});
 let reviewAbort: AbortController | null = null;
 
 async function followSceneReview(projectId: string, jobId: string) {
@@ -705,328 +640,159 @@ function openAnimatic() {
   margin-inline-end: 4px;
 }
 
-// Media first, then one title and one meta line; notes fold, warnings are toned lines, actions fade in on attention.
-// The node keeps the server's height: the card body scrolls (nodeSkeleton), nothing here widens it.
+// The node keeps the height the server gave its row: everything but the picture has its own height, the picture takes what is left.
 .c2dBeatCard {
-  --mediaRadius: max(4px, calc(var(--uiRadiusCard) - 8px));
-
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
   width: 100%;
   min-width: 0;
+  height: 100%;
   box-sizing: border-box;
   overflow-wrap: anywhere;
-  color: var(--el-text-color-regular);
-  font-size: 13px;
-  line-height: 1.5;
+  color: var(--uiMuted);
+  font-size: 12px;
+  line-height: 18px;
 
-  .num {
-    font-family: var(--uiMono);
-    font-variant-numeric: tabular-nums;
-  }
+  > * { flex: none; }
 
-  .mediaFrame {
-    .badges {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 4px;
-      min-width: 0;
+  p { margin: 0; }
+
+  .picture {
+    position: relative;
+    flex: 0 1 auto;
+    aspect-ratio: 16 / 9;
+    min-height: 72px;
+    max-height: 240px;
+    overflow: hidden;
+    border-radius: max(4px, calc(var(--uiRadiusCard) - 8px));
+    background: var(--uiShell);
+
+    .placeholder,
+    .frame {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      transition: opacity var(--uiSlow) var(--uiEase);
     }
 
-    .badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      min-width: 0;
-      max-width: 100%;
-      height: 22px;
-      padding: 0 8px;
-      overflow: hidden;
+    .placeholder { border-radius: 0; }
+
+    .frame {
+      object-fit: contain;
+      opacity: 0;
+    }
+
+    .pictureNote {
+      position: absolute;
+      inset-block-start: 6px;
+      inset-inline-start: 6px;
+      padding: 0 6px;
       border-radius: var(--uiRadiusPill);
-      background: var(--el-fill-color-light);
-      color: var(--uiMuted);
-      font-size: 12px;
-      font-weight: 550;
-      line-height: 1;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-      transition: background-color var(--uiBase) var(--uiEase), color var(--uiBase) var(--uiEase);
-
-      &.lead { color: var(--uiInk); }
-
-      svg { flex: none; }
+      background: rgb(0 0 0 / 56%);
+      color: rgb(255 255 255 / 92%);
+      font-size: 11px;
+      pointer-events: none;
     }
 
-    &.framed {
-      position: relative;
-      overflow: hidden;
-      aspect-ratio: 16 / 9;
-      max-height: 240px;
-      border-radius: var(--mediaRadius);
-      background: var(--el-fill-color-light);
-      isolation: isolate;
-
-      .placeholder,
-      .draftMedia {
-        position: absolute;
-        inset: 0;
-        width: 100%;
-        height: 100%;
-      }
-
-      .placeholder {
-        border-radius: 0;
-        transition: opacity var(--uiSlow) var(--uiEase);
-      }
-
-      .draftMedia {
-        display: block;
-        object-fit: cover;
-        opacity: 0;
-        transform: scale(1.015);
-        filter: blur(6px);
-        transition: opacity var(--uiSlow) var(--uiEase), transform var(--uiSlow) var(--uiEase), filter var(--uiSlow) var(--uiEase);
-      }
-
-      .badges {
-        position: absolute;
-        z-index: 1;
-        inset-block-start: 0;
-        inset-inline: 0;
-        padding: 8px 8px 24px;
-        pointer-events: none;
-
-        // The scrim fades in with the picture; before that the badges sit on the placeholder.
-        &::before {
-          content: "";
-          position: absolute;
-          z-index: -1;
-          inset: 0;
-          background: linear-gradient(to bottom, rgb(0 0 0 / 48%), rgb(0 0 0 / 0));
-          opacity: 0;
-          transition: opacity var(--uiSlow) var(--uiEase);
-        }
-
-        .badge {
-          pointer-events: auto;
-          background: color-mix(in srgb, var(--uiCard) 72%, transparent);
-        }
-      }
-
-      .plateCaption {
-        position: absolute;
-        inset-block-end: 8px;
-        inset-inline-start: 8px;
-        padding: 2px 8px;
-        border-radius: var(--uiRadiusPill);
-        background: rgb(0 0 0 / 42%);
-        color: rgb(255 255 255 / 90%);
-        font-size: 12px;
-        line-height: 18px;
-        opacity: 0;
-        transition: opacity var(--uiSlow) var(--uiEase);
-      }
-
-      &.loaded {
-        .placeholder { opacity: 0; animation-play-state: paused; }
-        .draftMedia { opacity: 1; transform: none; filter: none; }
-        .draftMedia.plate { opacity: 0.75; }
-        .plateCaption { opacity: 1; }
-        .badges::before { opacity: 1; }
-
-        .badges .badge {
-          background: rgb(255 255 255 / 16%);
-          color: rgb(255 255 255 / 84%);
-          backdrop-filter: blur(8px);
-
-          &.lead { color: #fff; }
-        }
-      }
-
-      &.failed .placeholder { animation: none; }
+    &.loaded {
+      .placeholder { opacity: 0; animation-play-state: paused; }
+      .frame { opacity: 1; }
     }
+
+    &.failed .placeholder { animation: none; }
   }
 
-  .mediaCaption {
-    margin-block-start: -4px;
-    overflow: hidden;
-    color: var(--uiMuted);
-    font-size: 12px;
-    font-variant-numeric: tabular-nums;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .goalText {
+  .action,
+  .dialogue {
     display: -webkit-box;
-    margin: 0;
     overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 1;
+  }
+
+  .action {
     color: var(--uiInk);
     font-size: 14px;
     font-weight: 600;
-    line-height: 1.45;
-    -webkit-box-orient: vertical;
+    line-height: 20px;
     -webkit-line-clamp: 2;
-    transition: color var(--uiBase);
 
-    &.open { -webkit-line-clamp: unset; }
+    &.tall { -webkit-line-clamp: 6; }
 
-    &.empty {
+    .repeat {
       color: var(--uiFaint);
       font-weight: 400;
     }
   }
 
-  .metaLine {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0 12px;
-    min-width: 0;
-    margin-block-start: -4px;
-    color: var(--uiMuted);
-    font-size: 12px;
-    line-height: 20px;
+  .dialogue { color: var(--el-text-color-regular); }
 
-    > span {
+  .facts {
+    font-family: var(--uiMono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .bottom { margin-block-start: auto; }
+
+  .hint {
+    padding-block-end: 6px;
+
+    &.ok { color: var(--uiOk); }
+    &.warn { color: var(--uiWarn); }
+  }
+
+  .problem {
+    --problemTone: var(--uiWarn);
+
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-block-end: 6px;
+    padding: 6px 8px;
+    border-radius: var(--uiRadiusPill);
+    background: color-mix(in srgb, var(--problemTone) 10%, transparent);
+    color: var(--uiInk);
+
+    &.bad { --problemTone: var(--uiBad); }
+    &.running { --problemTone: var(--uiLive); }
+
+    p {
+      flex: 1;
       min-width: 0;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
     }
 
-    .cameraState {
-      transition: color var(--uiBase) var(--uiEase);
-
-      &.ok { color: var(--uiOk); }
-      &.warn { color: var(--uiWarn); }
-      &.bad { color: var(--uiBad); }
-    }
-
-    .foldToggle {
-      display: inline-flex;
-      align-items: center;
-      gap: 2px;
-      min-height: 28px;
-      margin-block: -4px;
-      margin-inline: auto -6px;
-      padding-inline: 8px 6px;
-      border: 0;
-      border-radius: var(--uiRadiusPill);
-      background: transparent;
-      color: var(--uiMuted);
-      font: inherit;
-      cursor: pointer;
-      transition: background-color var(--uiFast), color var(--uiFast), transform var(--uiFast) var(--uiEase);
-
-      svg { transition: transform var(--uiBase) var(--uiEase); }
-
-      &:hover {
-        background: var(--el-fill-color-light);
-        color: var(--uiInk);
-      }
-
-      &:active { transform: scale(0.97); }
-      &:focus-visible { outline: 2px solid var(--uiLive); outline-offset: -2px; }
-      &.open svg { transform: rotate(180deg); }
+    .el-button {
+      height: 24px;
+      padding: 0 8px;
     }
   }
 
-  // The fold's own row takes the gap back and gives it inside, so the gap opens with the height.
-  > :deep(.uiRow) { margin-block-start: -8px; }
-
-  .detailLines {
+  .footer {
     display: flex;
-    flex-direction: column;
-    gap: 4px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+
+    .el-dropdown { margin-inline-start: auto; }
+    .el-button svg { margin-inline-start: 2px; }
+  }
+}
+
+.wbDetail.story {
+  gap: 6px;
+  margin-block-end: 16px;
+  padding-block-end: 16px;
+  border-block-end: 1px solid var(--uiLine);
+
+  p {
     margin: 0;
-    padding: 8px 0 0;
-    list-style: none;
 
-    li {
-      padding-inline-start: 10px;
-      border-inline-start: 2px solid var(--uiLine);
-    }
-
-    strong {
+    &:first-child {
       color: var(--uiInk);
-      font-weight: 550;
-    }
-  }
-
-  .toneLine {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0 8px;
-    min-width: 0;
-    margin: 0;
-    color: var(--uiMuted);
-    font-size: 12px;
-    line-height: 20px;
-    transition: color var(--uiBase) var(--uiEase);
-
-    .uiStateIcon { margin-inline-end: -2px; }
-
-    &.warn,
-    .warn { color: var(--uiWarn); }
-
-    &.bad,
-    .bad { color: var(--uiBad); }
-
-    .issueCounts {
-      display: inline-flex;
-      gap: 8px;
-    }
-
-    .lineAction { margin-inline-start: auto; }
-  }
-
-  .toneLine,
-  .actions {
-    :deep(.el-button) {
-      --el-button-text-color: var(--uiMuted);
-      --el-button-hover-text-color: var(--uiInk);
-
-      height: 28px;
-      padding: 0 10px;
-      border-radius: var(--uiRadiusPill);
-      font-weight: 550;
-    }
-
-    :deep(.el-button + .el-button) { margin-inline-start: 0; }
-  }
-
-  .toneLine.warn :deep(.el-button) { --el-button-text-color: var(--uiWarn); }
-
-  // Actions keep their place and stay focusable; hover, focus, selection or a running action brings them in.
-  .actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 2px;
-    margin-inline: -6px;
-    opacity: 0;
-    transform: translateY(2px);
-    transition: opacity var(--uiFast) var(--uiEase), transform var(--uiFast) var(--uiEase);
-  }
-
-  &:hover,
-  &:focus-within,
-  &.selected,
-  &.busy {
-    .actions {
-      opacity: 1;
-      transform: none;
-      transition-duration: var(--uiBase);
-    }
-  }
-
-  @media (hover: none) {
-    .actions {
-      opacity: 1;
-      transform: none;
+      font-size: 14px;
+      font-weight: 600;
     }
   }
 }

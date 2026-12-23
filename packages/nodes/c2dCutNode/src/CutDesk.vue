@@ -28,7 +28,7 @@
         <transition name="uiSwap" mode="out-in">
         <div v-if="selected && openedSel" :key="selected.callId" class="insBody">
           <div class="insHead">
-            <strong :title="selected.callId">{{ clipName(selected.callId, clips) }}</strong>
+            <strong>{{ clipName(selected.callId, clips) }}</strong>
             <span class="clipMarks">
               <span v-if="openedSel.appliedTransition" :class="{ join: ['l_cut', 'j_cut'].includes(openedSel.appliedTransition.mode || '') }"
                 :title="transitionTitle(openedSel, openedClips)">{{ transitionTagText(openedSel) }}</span>
@@ -37,9 +37,11 @@
             </span>
           </div>
           <div class="insTags">
-            <uiPill v-if="openedSel.flaggedForRegen" tone="bad" :text="regenText(openedSel)" :title="openedSel.regenReason || undefined" />
+            <uiPill v-if="unsaved.includes(selected.callId)" tone="warn" text="切点未保存" />
+            <uiPill v-if="openedSel.missing" tone="bad" :text="openedSel.inFilm ? '缺画面，成片里放的是占位' : '缺画面，还没拍成'" />
+            <uiPill v-if="openedSel.flaggedForRegen" tone="bad" :text="regenText(openedSel)" />
             <uiPill v-if="desk.hasFilm && !openedSel.inFilm" text="不在当前成片里" />
-            <uiPill v-if="!openedSel.videoRel && !openedSel.exportOffListFile" tone="warn" text="还没有可用的生成版本" />
+            <uiPill v-if="!openedSel.missing && !openedSel.videoRel && !openedSel.exportOffListFile" tone="warn" text="还没有可用的生成版本" />
           </div>
           <small v-if="overlapNote(openedSel)" class="filmNote">{{ overlapNote(openedSel) }}</small>
           <small v-for="line in filmLines(openedSel, cut.edlFile)" :key="line" class="filmNote">{{ line }}</small>
@@ -66,7 +68,7 @@
               <span>选用生成版本</span>
               <el-select
                 :modelValue="selected.selectedTakeId || undefined"
-                :placeholder="selected.exportOffListFile ? '成片在用列表外的片段（例如手工合并的片段）' : '请选择'"
+                :placeholder="openedSel.missing ? '成片里放的是占位画面' : selected.exportOffListFile ? '成片在用手工合并的片段' : '请选择'"
                 size="small"
                 :disabled="busy || readOnly"
                 @change="(tid: string) => emit('switchTake', selected!.callId, tid)">
@@ -92,18 +94,26 @@
               <el-button size="small" :disabled="readOnly || !!selected.outLocked || !!selected.masterLocked || multiPiece" @click="markOut">用当前画面做出点</el-button>
             </div>
           </uiFold>
-          <small v-if="selected.edlWindowReset" class="filmNote">剪辑决策表是为另一条生成版本剪的：先按 <span class="mono">{{ selected.edlTrimInSec }}–{{ selected.edlTrimOutSec }}</span> 秒显示，导出时会按这一条重新定切点</small>
-          <small v-else-if="selected.rationale" class="filmNote" :title="[selected.transitionIn?.type, selected.audioPolicy, selected.rationale].filter(Boolean).join(' · ')">
+          <small v-if="selected.rationale && !selected.edlWindowReset" class="filmNote">
             剪辑决策表：<span class="mono">{{ selected.edlTrimInSec }}–{{ selected.edlTrimOutSec }}</span> 秒{{ selected.transitionIn?.type ? ` · ${enumLabel("transition", selected.transitionIn.type)}` : "" }}{{ selected.audioPolicy ? ` · ${enumLabel("audioPolicy", selected.audioPolicy)}` : "" }}{{ hasChinese(selected.rationale) ? `：${selected.rationale}` : "" }}
           </small>
           <div v-if="clipIssues.length" class="clipIssues" role="alert">
-            <small v-for="(issue, idx) in clipIssues" :key="idx" :title="issueRaw(issue)">{{ issueText(issue, openedClips) }}</small>
+            <small v-for="text in clipIssues" :key="text">{{ text }}</small>
           </div>
           <div class="insActions">
             <el-button v-if="filmUrl && selectedPlace && !selectedPlace.planned" size="small" @click="playInFilm">播放成片片段</el-button>
             <el-button v-if="selectedSourceUrl" size="small" @click="showSource">查看原片</el-button>
             <el-button size="small" title="针对本段选择返修方案（换版本、调机位、改切点或重拍）" @click="emit('revise', selected.callId)">返修本段</el-button>
-            <el-button size="small" text title="定位上游视频、分镜、资产与剧本" @click="emit('locate', openedSel)">追踪上游</el-button>
+            <el-button
+              v-if="openedSel.trimSource === 'studio' || unsaved.includes(selected.callId)"
+              size="small"
+              text
+              :loading="busy"
+              :disabled="readOnly"
+              @click="emit('restoreAuto', selected.callId)">
+              {{ openedSel.trimSource === "studio" ? "恢复自动切点" : "撤回没保存的改动" }}
+            </el-button>
+            <el-button size="small" text title="关掉剪辑台，看这一段的视频卡和它前后的卡片" @click="emit('locate', selected.callId)">{{ todoActionLabels.locate }}</el-button>
           </div>
         </div>
         <div v-else key="none" class="insBody">
@@ -205,16 +215,18 @@ import uiPill from "@code2verse/node-shared/uiPill";
 import { Timeline, type TimelineGroup, type TimelineMarker } from "./vendor/vue-timeline-chart/vue-timeline-chart.js";
 import "./vendor/vue-timeline-chart/style.css";
 import {
-  clipName, edlNoteFor, filmLines, fmtSec, issueRaw, issueText, overlapNote, planHandleTitle, transitionTagText, transitionTitle, trimSourceText,
-  regenText, type FinalCutData, type QcIssue, type TimelineClip,
+  checkFindings, clipName, edlNoteFor, filmLines, fmtSec, overlapNote, planHandleTitle, transitionTagText, transitionTitle, trimSourceText,
+  regenText, type FinalCutData, type TimelineClip,
 } from "./cutModel";
 import { enumLabel, hasChinese, takeLabel } from "@code2verse/node-shared/c2dLabels";
 import { cutsSpeech, sourceJumps } from "@code2verse/node-shared/c2dCutMarks";
+import { todoActionLabels } from "@code2verse/node-shared/c2dTodo";
 import { buildDeskTracks, type DeskItem, type TrackKey } from "./deskTracks";
 
-// `focus`: select this clip (a new object each time another card asks); `readOnly`: the project is running.
-const props = defineProps<{ cut: FinalCutData; clips: TimelineClip[]; busy?: boolean; readOnly?: boolean; focus?: { callId: string } | null }>();
-const emit = defineEmits<{ switchTake: [callId: string, takeId: string]; locate: [clip: TimelineClip]; revise: [callId: string] }>();
+// `focus`: select this clip (a new object each time another card asks); `readOnly`: the project is running;
+// `unsaved`: the segments whose in/out moved since the last save.
+const props = defineProps<{ cut: FinalCutData; clips: TimelineClip[]; unsaved: string[]; busy?: boolean; readOnly?: boolean; focus?: { callId: string } | null }>();
+const emit = defineEmits<{ switchTake: [callId: string, takeId: string]; locate: [callId: string]; revise: [callId: string]; restoreAuto: [callId: string] }>();
 
 const openedClips = computed(() => props.cut.clips ?? []);
 const desk = computed(() => buildDeskTracks(props.cut, openedClips.value, props.clips));
@@ -236,7 +248,8 @@ const openedSel = computed(() => (selectedId.value ? openedClips.value.find(c =>
 const selectedPlace = computed(() => (selectedId.value ? desk.value.places.get(selectedId.value) ?? null : null));
 const selectedSourceUrl = computed(() => openedSel.value?.videoUrl || null);
 const activeItems = computed(() => (selectedId.value ? (["req", "v1", "a1", "a3"] as const).map(k => `${k}:${selectedId.value}`) : []));
-const clipIssues = computed<QcIssue[]>(() => (props.cut.qc?.issues ?? []).filter(i => typeof i !== "string" && i.call_id === selectedId.value));
+const findings = computed(() => checkFindings(props.cut));
+const clipIssues = computed(() => (selectedId.value ? findings.value.get(selectedId.value)?.text ?? [] : []));
 const requestDiffers = computed(() => {
   const o = openedSel.value;
   const s = selected.value;

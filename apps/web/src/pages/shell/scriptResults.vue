@@ -48,7 +48,7 @@
             <p v-if="book.review.status === 'passed'" class="positive"><uiStateIcon state="ok" />剧本核验已通过</p>
             <p v-if="!book.review.status && !book.review.assessment && !book.review.issues.length" class="hint">尚无核验记录</p>
             <div v-for="(issue, i) in book.review.issues" :key="i" class="entry">
-              <uiPill :tone="issue.severity === 'blocker' ? 'bad' : 'warn'" :text="severity[issue.severity] || issue.severity" />
+              <uiPill :tone="issue.severity === 'blocker' ? 'bad' : 'warn'" :text="severity[issue.severity] || severity.minor" />
               <p>{{ issue.text }}</p>
               <p v-if="issue.suggestion" class="hint">{{ issue.suggestion }}</p>
             </div>
@@ -108,7 +108,7 @@ const presence = computed<Record<string, string>>(() => ({
   on_screen: translate("出镜"), voice_only: translate("画外音"), mentioned: translate("仅提及"),
 }));
 const severity = computed<Record<string, string>>(() => ({
-  blocker: translate("阻塞"), major: translate("重要"), minor: translate("轻微"),
+  blocker: translate("必须改"), major: translate("重要"), minor: translate("轻微"),
 }));
 const castSummary = computed(() => Object.entries(presence.value)
   .map(([key, name]) => `${name} ${book.value?.characters.filter(c => c.presence === key).length}`).join(" · "));

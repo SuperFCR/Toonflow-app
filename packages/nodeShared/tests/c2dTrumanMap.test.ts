@@ -75,18 +75,18 @@ describe("requests", () => {
     const seen: unknown[] = [];
     const listener = (ev: Event) => seen.push((ev as CustomEvent).detail);
     window.addEventListener("c2dOpenTrumanMap", listener);
-    client.emitC2dOpenTrumanMap({ projectId: "p1", locationId: "S02", sceneId: "S02", boardIssue: null });
+    client.emitC2dOpenTrumanMap({ projectId: "p1", locationId: "S02" });
     window.removeEventListener("c2dOpenTrumanMap", listener);
-    expect(seen).toEqual([{ projectId: "p1", locationId: "S02", sceneId: "S02", boardIssue: null }]);
+    expect(seen).toEqual([{ projectId: "p1", locationId: "S02" }]);
   });
 
   test("a storyboard card's open event also names the shot", () => {
     const seen: unknown[] = [];
     const listener = (ev: Event) => seen.push((ev as CustomEvent).detail);
     window.addEventListener("c2dOpenTrumanMap", listener);
-    client.emitC2dOpenTrumanMap({ projectId: "p1", locationId: "S02", sceneId: "S02", boardIssue: null, shotId: "B02_S02" });
+    client.emitC2dOpenTrumanMap({ projectId: "p1", locationId: "S02", shotId: "B02_S02" });
     window.removeEventListener("c2dOpenTrumanMap", listener);
-    expect(seen).toEqual([{ projectId: "p1", locationId: "S02", sceneId: "S02", boardIssue: null, shotId: "B02_S02" }]);
+    expect(seen).toEqual([{ projectId: "p1", locationId: "S02", shotId: "B02_S02" }]);
   });
 });
 
@@ -185,11 +185,11 @@ describe("frame buttons", () => {
     status: { projectId: "p1", unavailableReason, locations }, error: null, loading: false,
   });
 
-  test("one button per scene, matched to its 03 location; a scene without one is off with 「先生成 03 预演」", () => {
+  test("one button per scene, matched to its 03 location; a scene without one is off with 「先生成 3D 预演」", () => {
     const entries = tm.trumanMapEntries(status([location("S01", ["S01"]), location("S02", ["S02"])]), ["S02", "S03"]);
     expect(entries.map(e => [e.sceneId, e.location?.locationId ?? null, e.disabledReason])).toEqual([
       ["S02", "S02", null],
-      ["S03", null, "先生成 03 预演"],
+      ["S03", null, "先生成 3D 预演"],
     ]);
   });
 
@@ -218,7 +218,7 @@ describe("V4 previs: 准备调机位", () => {
       ["S01", true, "还没准备调机位：先点「准备调机位」（免费，不调用 AI）"],
       ["S02", true, "还没准备调机位：先点「准备调机位」（免费，不调用 AI）"],
     ]);
-    expect(tm.trumanMapEntries(v4("v4_snapshot_stale", "03 预演在准备调机位之后又改过"), ["S01"])[0].needsPrepare).toBe(true);
+    expect(tm.trumanMapEntries(v4("v4_snapshot_stale", "3D 预演在准备调机位之后又改过"), ["S01"])[0].needsPrepare).toBe(true);
   });
 
   test("a read-only archive, an older sidecar (no code) and a ready board do not offer it", () => {

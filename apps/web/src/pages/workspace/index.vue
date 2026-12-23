@@ -30,7 +30,7 @@
     </keep-alive>
     <workspaceMenu v-if="!embedded" class="workspaceMenu" @openSettings="settingsVisible = true" />
     <c2dStageBar
-      v-if="activePanel === 'canvas'"
+      :shown="activePanel === 'canvas'"
       v-model:agentVisible="agentVisible"
       :embedded="embedded"
       :hideAssistantToggle="embedded"

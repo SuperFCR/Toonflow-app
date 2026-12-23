@@ -2,13 +2,27 @@
   <header class="projectHeader">
     <strong class="projectTitle" :title="title">{{ title }}</strong>
     <span v-if="summary?.runMode && summary.runMode !== 'default'" class="mode">{{ run.runModeLabels[summary.runMode] }}</span>
-    <uiPill class="status" :tone="statusTone" :text="statusText" :title="statusText" />
+    <uiPill v-if="summary" class="status" :tone="status.tone" :text="status.text" :title="status.text" />
+    <button v-if="openCount" type="button" class="todoLink" title="看看有哪些地方等你处理" @click="run.setActiveTab('unfinished')">
+      待办 <uiNumber class="mono" :value="openCount" />
+    </button>
+    <el-button
+      v-if="summary?.state === 'running' && (run.runLock.stoppable || run.stopping)"
+      class="headerButton stop"
+      text
+      size="small"
+      :icon="IconPlayerStop"
+      :disabled="!run.canStop"
+      aria-label="停止制作"
+      title="停止制作：做完的步骤都保留"
+      @click="run.stopRun"><span class="word">停止制作</span></el-button>
     <span v-if="directorModel" class="meta" :title="directorLabel">
       总导演 <span class="mono">{{ directorModel }}</span><span v-if="billing" class="billing">{{ billing }}</span>
     </span>
     <span v-if="run.runSpend" class="meta" :title="spendDetail">
       花费 <span class="mono">{{ formatUsdAmount(run.runSpend.knownUsd) }}</span><template v-if="run.runSpend.unknownCount"> · 另有 {{ run.runSpend.unknownCount }} 项待定</template>
     </span>
+    <span class="gap" aria-hidden="true" />
     <el-popover v-if="brief || spine" trigger="click" placement="bottom-end" :width="420">
       <template #reference>
         <el-button class="headerButton" text size="small">导演手记</el-button>
@@ -63,12 +77,14 @@
 
 <script setup lang="ts">
 import { computed, watchEffect } from "vue";
+import { IconPlayerStop } from "@tabler/icons-vue";
 import { t, translate } from "@code2verse/i18n/vue";
 import { formatUsdAmount } from "@code2verse/node-shared/c2dCost";
 import { sceneLabel } from "@code2verse/node-shared/c2dLabels";
+import uiNumber from "@code2verse/node-shared/uiNumber";
 import uiPill from "@code2verse/node-shared/uiPill";
 import { useStudioRunStore } from "@/stores/studioRun";
-import { visibleSteps } from "@/components/agent/conversation/progressReply";
+import { projectStatus } from "@/components/agent/conversation/progressReply";
 
 const run = useStudioRunStore();
 // Loads once per project and again after a project reset clears it.
@@ -77,7 +93,7 @@ watchEffect(() => { void run.loadDirectorRoute(run.activeProjectId); });
 const summary = computed(() => run.runSummary);
 const brief = computed(() => summary.value?.productionBrief);
 const spine = computed(() => summary.value?.episodeSpine);
-const title = computed(() => run.scriptSummary?.scriptTitle || run.projectTitle || run.activeProjectId);
+const title = computed(() => run.projectTitle || run.activeProjectId);
 const directorModel = computed(() => run.director.data?.model || run.directorRoute?.model || "");
 const billing = computed(() => run.billingModeLabels[run.directorRoute?.mode ?? ""] ?? "");
 const directorLabel = computed(() =>
@@ -101,39 +117,8 @@ const fidelity = computed(() => {
   return labels[mode] ?? mode;
 });
 
-const unfinishedCount = computed(() => summary.value?.unfinished?.affecting?.length ?? 0);
-const waitingLabel = computed(() => {
-  if (summary.value?.stopKind === "needs_clarification") return translate("等待补充信息");
-  if (summary.value?.stopKind === "awaiting_approval") return translate("等待确认方案");
-  return "";
-});
-const lastDoneStep = computed(() =>
-  visibleSteps(summary.value).filter(step => step.result === "passed" || step.result === "degraded").at(-1)?.name_zh || "");
-
-const statusTone = computed(() => {
-  const s = summary.value;
-  if (!s) return "plain";
-  if (s.state === "running") return "live";
-  if (waitingLabel.value) return "warn";
-  if (s.delivered) return "ok";
-  if (s.stopKind || s.state === "stopped" || s.state === "failed") return "bad";
-  return lastDoneStep.value ? "ok" : "plain";
-});
-
-const statusText = computed(() => {
-  const s = summary.value;
-  if (!s) return translate("暂无运行");
-  if (s.state === "running") {
-    const where = s.current_zh.map(label => translate(label)).join(" / ") || (s.stage_zh ? translate(s.stage_zh) : "");
-    return where ? t`正在跑：${where}` : translate("正在运行");
-  }
-  if (waitingLabel.value) return waitingLabel.value;
-  if (s.delivered) return unfinishedCount.value ? t`已交片（待办 ${unfinishedCount.value} 条）` : translate("已交片");
-  if (s.stopKind_zh) return t`已停下：${s.stopKind_zh}`;
-  if (s.state === "stopped") return translate("已停下");
-  if (s.state === "failed") return translate("上次未完成");
-  return lastDoneStep.value ? t`已完成到 ${translate(lastDoneStep.value)}` : translate("尚未运行");
-});
+const status = computed(projectStatus);
+const openCount = computed(() => run.todo?.counts.open ?? 0);
 </script>
 
 <style scoped lang="scss">
@@ -179,12 +164,32 @@ const statusText = computed(() => {
     color: var(--uiFaint);
 
     .billing { margin-inline-start: 6px; }
+    .mono { color: var(--uiMuted); }
+  }
 
-    .mono {
-      color: var(--uiMuted);
-      font-family: var(--uiMono);
-      font-variant-numeric: tabular-nums;
-    }
+  .mono {
+    font-family: var(--uiMono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .gap { flex: 1 0 0; margin-inline-start: -12px; }
+
+  .todoLink {
+    flex: none;
+    height: 28px;
+    margin-inline: -6px;
+    padding: 0 6px;
+    border: 0;
+    border-radius: var(--ui-radius);
+    background: none;
+    color: var(--uiInk);
+    font: inherit;
+    font-weight: 550;
+    cursor: pointer;
+    transition: background-color var(--uiFast), color var(--uiFast);
+
+    &:hover { background: var(--el-fill-color-light); color: var(--uiLive); }
+    &:focus-visible { outline: 2px solid var(--uiLive); outline-offset: 1px; }
   }
 
   .headerButton {
@@ -197,20 +202,17 @@ const statusText = computed(() => {
 
     &:hover { color: var(--uiInk); }
     &:focus-visible { outline: 2px solid var(--uiLive); outline-offset: 1px; }
-
-    &:first-of-type {
-      margin-inline-start: auto;
-    }
+    &.stop:hover { color: var(--uiBad); }
   }
 
-  // 窄栏先让出模型与花费（花费在故事板工具条上也有），再让出运行方式，标题和状态始终完整可读。
+  // 窄栏先让出模型与花费（花费在故事板工具条上也有），再让出运行方式和待办（右栏标签与制作卡上都有），标题和状态始终可读。
   @container (max-width: 620px) {
     .meta { display: none; }
   }
 
   @container (max-width: 470px) {
     .status { flex: 0 1 auto; min-width: 64px; }
-    .mode { display: none; }
+    .mode, .todoLink, .stop .word { display: none; }
   }
 }
 

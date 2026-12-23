@@ -1,11 +1,8 @@
 <template>
-  <nodeSkeleton v-bind="nodeProps" :previewReady="true" :topVisible="Boolean(node.selected) && !busy" topWidth="max-content">
+  <nodeSkeleton v-bind="nodeProps" :previewReady="true" :topVisible="Boolean(node.selected) && !busy && (callData.takes?.length ?? 0) > 1" topWidth="max-content">
     <template #top>
       <div class="c2dTopToolbar nodrag nopan" @pointerdown.stop @mousedown.stop @dblclick.stop>
-        <el-button class="uiInkButton" size="small" :loading="busy" :disabled="readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click.stop="openRolloutDialog">{{ shootActionLabel }}</el-button>
-        <el-button size="small" round text :disabled="(callData.takes?.length ?? 0) < 1" @click.stop="compareVisible = true">
-          并排对比
-        </el-button>
+        <el-button size="small" round text @click.stop="compareVisible = true">并排对比</el-button>
       </div>
     </template>
 
@@ -24,12 +21,13 @@
             @loadedmetadata="shownVideoUrl = activeVideoUrl"
             @error="shownVideoUrl = activeVideoUrl" />
           <div v-else class="emptyVideo">
-            <span :class="{ uiShimmer: generating }">暂无视频 · 点击下方「{{ shootActionLabel }}」（提交前先估价确认）</span>
+            <span :class="{ uiShimmer: generating }">还没有视频</span>
           </div>
         </transition>
+        <span v-if="activeVideoUrl && standIn" class="playerNote">补位画面</span>
       </div>
 
-      <div v-if="callData.takes?.length" ref="takeRow" class="takeRow nodrag nopan" @pointerdown.stop>
+      <div v-if="hasChoice" ref="takeRow" class="takeRow nodrag nopan" @pointerdown.stop>
         <span v-if="takeThumb" class="takeThumb" :style="takeThumb" aria-hidden="true" />
         <button
           v-for="tk in callData.takes"
@@ -42,86 +40,36 @@
           {{ takePillText(tk) }}
         </button>
       </div>
-      <p v-for="(line, idx) in exportNotes" :key="`export-${idx}`" class="takeNote">{{ line }}</p>
-      <transition name="uiSwap" mode="out-in">
-        <p
-          v-if="activeTake?.independentReview"
-          :key="activeTake.takeId"
-          class="takeNote"
-          :class="{ bad: activeTake.independentReview.status === 'rejected' }"
-          :title="activeTake.independentReview.reason || ''">
-          {{ independentReviewText(activeTake) }}
-          <span v-if="activeTake.independentReview.reason" class="takeNoteReason">{{ activeTake.independentReview.reason }}</span>
-        </p>
-      </transition>
-
-      <header class="segmentHead">
-        <strong class="segmentName" :title="callData.callId">{{ segmentName }}</strong>
-        <uiPill :text="`已拍 ${callData.takesCount ?? 0} 条`" :tone="(callData.takesCount ?? 0) > 0 ? 'ok' : 'warn'" />
-        <uiPill v-if="handoffLabel" :text="handoffLabel" tone="ok" :title="callData.reviewLabel || ''" />
-        <uiPill v-if="levelMismatch" text="待同步新机位" tone="warn" :title="levelMismatchTip" />
-        <uiPill v-if="callData.promptStatus === 'uncompiled_preview'" text="提示词还没写（目前只有分镜意图）" tone="warn" />
-      </header>
-      <p class="facts">
-        <span class="mono" :title="`${enumLabel('controlLevel', callData.controlLevel || 'L2')}（${callData.controlLevel || 'L2'}）`">{{ callData.durationSec }} 秒</span>
-        <span :title="[callData.videoProvider, callData.videoModel || callData.model].filter(Boolean).join(' / ')">视频模型：{{ currentModelLabel }}</span>
-        <span v-if="callData.openingMode" :title="callData.openingMode">{{ enumLabel("openingMode", callData.openingMode) }}</span>
-      </p>
-      <p v-if="callData.dirtyReason" class="toneLine warn">{{ callData.dirtyReason }}</p>
-      <p v-if="callData.cameraStale" class="toneLine warn staleLine nodrag nopan" @pointerdown.stop>
-        <span>机位已更新：本段提示词{{ callData.takes?.length ? "与视频" : "" }}仍为旧机位。</span>
-        <el-button size="small" text :loading="busy" :disabled="readOnly" :title="readOnly ? c2dReadOnlyTip : '更新提示词（调用大模型）并生成新版本（计费，提交前先估价）'" @click.stop="recompileAndShoot">应用新机位{{ shootVerb === '重拍' ? '重拍' : '生成' }}</el-button>
-      </p>
-      <c2dAssetChips :cardIds="callData.upstreamCardIds" :projectId="callData.projectId" />
-      <div v-if="refChips.length || voiceChips.length" class="refStrip nodrag nopan" @pointerdown.stop>
-        <figure v-for="(chip, idx) in refChips" :key="`ref-${idx}`" class="refChip" :title="chip.title">
+      <p v-else-if="callData.takes?.[0]" class="onlyTake">{{ takePillText(callData.takes[0]) }}</p>
+      <p class="facts" :title="callData.callId">{{ facts }}</p>
+      <div v-if="refChips.length" class="refStrip nodrag nopan" @pointerdown.stop>
+        <figure v-for="(chip, idx) in refChips" :key="idx" class="refChip" :title="chip.title">
           <video v-if="chip.url && chip.isVideo" :src="chip.url" preload="metadata" muted class="refThumb" />
           <el-image v-else-if="chip.url" :src="chip.url" :previewSrcList="[chip.url]" previewTeleported fit="cover" class="refThumb" />
           <div v-else class="refThumb refMissing">无预览</div>
           <figcaption>{{ chip.text }}</figcaption>
         </figure>
-        <div v-for="(voice, idx) in voiceChips" :key="`voice-${idx}`" class="voiceChip" :title="voice.title">
-          <span>{{ voice.text }}</span>
-          <audio v-if="voice.url" :src="voice.url" controls preload="none" />
-        </div>
       </div>
-      <section v-if="promptCheck" class="fold nodrag nopan" @pointerdown.stop>
-        <button type="button" class="foldToggle" :class="[promptCheck.tone, { open: folds.check }]" :aria-expanded="folds.check" @click.stop="folds.check = !folds.check">
-          <span>{{ promptCheck.summary }}{{ gatesPromptNote ? " · 不是当前这一版" : "" }}</span>
-          <icon-chevron-down :size="14" aria-hidden="true" />
-        </button>
-        <uiFold :open="folds.check">
-          <div class="foldBody">
-            <p v-if="gatesPromptNote" class="toneLine">{{ gatesPromptNote }}</p>
-            <p v-for="(line, idx) in promptCheck.lines" :key="`pc-${idx}`" class="toneLine" :class="line.tone" :title="line.title">{{ line.text }}</p>
+
+      <div class="bottom">
+        <uiFold :open="Boolean(problem)">
+          <div v-if="problem" ref="problemRow" class="problem nodrag nopan" :class="problem.state" @pointerdown.stop>
+            <uiStateIcon :state="problem.state" />
+            <p>{{ problem.text }}<span v-if="problem.why">{{ problem.why }}</span></p>
+            <el-button v-if="problem.keep" size="small" text :loading="keeping" :disabled="readOnly" @click.stop="keepAsIs">{{ todoActionLabels.keep }}</el-button>
           </div>
         </uiFold>
-      </section>
-      <section v-if="director" class="fold nodrag nopan" :title="director.groupId || ''" @pointerdown.stop>
-        <button type="button" class="foldToggle" :class="{ open: folds.director }" :aria-expanded="folds.director" @click.stop="folds.director = !folds.director">
-          <span>{{ directorSummary }}</span>
-          <icon-chevron-down :size="14" aria-hidden="true" />
-        </button>
-        <uiFold :open="folds.director">
-          <div class="foldBody">
-            <p v-if="director.status === 'fallback'" class="toneLine warn">场导演这次没给出能用的稿，本段的提示词按单段流程写</p>
-            <section v-if="director.sceneNotes" class="toneLine">
-              <label>全场调度</label>
-              <p>{{ director.sceneNotes }}</p>
+        <uiFold :open="detailsOpen">
+          <div class="details nodrag nopan" @pointerdown.stop>
+            <section v-for="part in detailParts" :key="part.title">
+              <h5>{{ part.title }}</h5>
+              <p v-for="(line, idx) in part.lines" :key="idx" :class="line.tone" :title="line.title">{{ line.text }}</p>
             </section>
-            <section v-if="director.editorNote" class="toneLine">
-              <label>给剪辑的说明</label>
-              <p>{{ director.editorNote }}</p>
-            </section>
-            <section v-if="director.reviewReply" class="toneLine">
-              <label>审稿答复</label>
-              <p>{{ director.reviewReply }}</p>
-            </section>
-            <div v-if="director.images?.length" class="refStrip">
-              <figure v-for="(img, idx) in director.images" :key="`dir-${idx}`" class="refChip" :title="img.name || ''">
+            <div v-if="director?.images?.length" class="refStrip">
+              <figure v-for="(img, idx) in director.images" :key="idx" class="refChip">
                 <el-image v-if="img.url" :src="toRelativeApiUrl(img.url) ?? img.url" :previewSrcList="[toRelativeApiUrl(img.url) ?? img.url]" previewTeleported fit="cover" class="refThumb" />
                 <div v-else class="refThumb refMissing">{{ img.ok ? "无预览" : "没画成" }}</div>
-                <figcaption>场导演补图 {{ idx + 1 }}</figcaption>
+                <figcaption>导演补图 {{ idx + 1 }}</figcaption>
                 <div v-if="img.draftUrls?.length" class="draftThumbs">
                   <el-image
                     v-for="(url, k) in img.draftUrls"
@@ -131,55 +79,58 @@
                     :initialIndex="k"
                     previewTeleported
                     fit="cover"
-                    title="用到的白模帧" />
+                    title="用到的预演画面" />
                 </div>
               </figure>
             </div>
+            <section v-if="voiceChips.length">
+              <h5>声音参考</h5>
+              <div v-for="(voice, idx) in voiceChips" :key="idx" class="voice" :title="voice.title">
+                <span>{{ voice.text }}</span>
+                <audio v-if="voice.url" :src="voice.url" controls preload="none" />
+              </div>
+            </section>
+            <section v-if="activeTake?.sentPrompt">
+              <h5>{{ sentPromptTitle(activeTake) }}</h5>
+              <pre class="sentPrompt">{{ activeTake.sentPrompt }}</pre>
+            </section>
+            <p v-if="!detailParts.length && !voiceChips.length && !activeTake?.sentPrompt">还没有更多记录</p>
           </div>
         </uiFold>
-      </section>
-      <section v-if="sceneEditShown && sceneEdit" class="fold nodrag nopan" :title="[sceneEdit.groupId, sceneEdit.status, sceneEdit.regenReason].filter(Boolean).join(' · ')" @pointerdown.stop>
-        <div class="foldHead">
-          <button type="button" class="foldToggle warn" :class="{ open: folds.sceneEdit }" :aria-expanded="folds.sceneEdit" @click.stop="folds.sceneEdit = !folds.sceneEdit">
-            <span>{{ sceneEdit.flaggedForRegen ? `05 场剪建议重拍${regenCause ? ` · ${regenCause}` : ""}` : "05 场剪反馈" }}</span>
-            <icon-chevron-down :size="14" aria-hidden="true" />
-          </button>
-          <el-button
-            size="small"
-            text
-            :disabled="readOnly"
-            :title="readOnly ? c2dReadOnlyTip : '打开这一段的返修：选重拍或别的修法（花钱的修法会先估价确认）'"
-            @click.stop="openFix">局部重拍</el-button>
-        </div>
-        <uiFold :open="folds.sceneEdit">
-          <div class="foldBody">
-            <p v-for="(note, idx) in sceneEdit.notes" :key="idx" class="toneLine warn" :title="note.suggestedRepair || ''">{{ sceneNoteText(note) }}</p>
-          </div>
-        </uiFold>
-      </section>
 
-      <footer class="opsRow nodrag nopan" @pointerdown.stop>
-        <el-button size="small" round :class="{ uiInkButton: !pickPending }" :loading="busy" :disabled="readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click.stop="openRolloutDialog">{{ shootActionLabel }}</el-button>
-        <transition name="uiRise">
-          <el-button v-if="pickPending && previewTakeId" class="uiInkButton" size="small" :loading="busy" :disabled="readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click.stop="chooseTake(previewTakeId)">选为正片</el-button>
-        </transition>
-      </footer>
+        <footer class="opsRow nodrag nopan" @pointerdown.stop>
+          <el-button v-if="pickPending && previewTakeId" class="uiInkButton" size="small" :loading="busy" :disabled="readOnly" @click.stop="chooseTake(previewTakeId)">选为正片</el-button>
+          <el-button
+            v-else-if="!callData.blocked?.hard"
+            size="small"
+            :class="{ uiInkButton: mainOp === 'shoot' }"
+            :loading="busy"
+            :disabled="readOnly"
+            @click.stop="callData.cameraStale ? recompileAndShoot() : openRolloutDialog()">
+            {{ callData.cameraStale ? cameraShootLabel : shootActionLabel }}
+          </el-button>
+          <el-button size="small" :class="{ uiInkButton: mainOp === 'fix' && !pickPending }" :disabled="readOnly" @click.stop="openFix">{{ wbTerm("fixSegment") }}</el-button>
+          <button type="button" class="foldToggle" :class="{ open: detailsOpen }" :aria-expanded="detailsOpen" @click.stop="detailsOpen = !detailsOpen">
+            详情<icon-chevron-down :size="14" aria-hidden="true" />
+          </button>
+        </footer>
+      </div>
     </div>
   </nodeSkeleton>
 
-  <el-dialog v-model="rolloutVisible" class="c2dRolloutDialog" :title="`${shootActionLabel} · ${segmentName}`" width="min(680px, calc(100vw - 24px))" appendToBody>
+  <el-dialog v-model="rolloutVisible" class="c2dRolloutDialog" :title="`${shootActionLabel} · ${segmentNameLong}`" width="min(680px, calc(100vw - 24px))" appendToBody>
     <div class="rolloutForm">
+      <label v-if="hasTake" class="slotEditor">
+        <span>为什么重拍</span>
+        <el-input v-model="reasonDraft" maxlength="200" placeholder="可以不写，例如：右手多了一根手指、动作太慢" />
+      </label>
       <div class="formRow">
         <el-select v-model="providerDraft" aria-label="视频服务" @change="onProviderChange">
-          <el-option label="MiniMax H3" value="minimax_h3" />
-          <el-option label="Seedance 2.0" value="seedance" />
+          <el-option v-for="key in providerOptions" :key="key" :label="enumLabel('videoProvider', key)" :value="key" />
         </el-select>
         <el-input v-model="modelDraft" aria-label="视频模型" placeholder="模型名称" />
       </div>
-      <p class="dialogNote">每次生成 1 条视频将产生计费或消耗额度，每段默认上限 2 条；拍满后可切换已有版本或调整剪辑。提交前将先展示估价并由您确认。</p>
-      <uiFold :open="Boolean(callData.cameraStale)">
-        <p class="notice warn" role="alert">提示：本镜机位已更新，在此直接生成仍沿用旧机位提示词。如需应用新机位，请关闭此窗口并点击卡片上的「应用新机位{{ shootVerb === '重拍' ? '重拍' : '生成' }}」。</p>
-      </uiFold>
+      <p class="dialogNote">每次拍 1 条，每段最多 2 条。下一步先看估价，确认后才开始花钱。</p>
       <uiFold :open="switchesWholeFilm">
         <p class="notice bad" role="alert">注意：视频服务和模型是全片设置，不是这一段的设置。在这里换视频服务或模型会让全片改用新的服务和模型：其它段已有的生成版本会失效、需要重新付费生成，全片的视频提示词也会重写（换视频服务时由大模型重写）。只想重拍这一段，请保持原来的视频服务和模型。</p>
       </uiFold>
@@ -192,7 +143,7 @@
         </div>
       </div>
 
-      <p class="dialogNote">下面是这一段当前的提示词，不一定是已拍的生成版本当时发出的那一版；每条实际发出的提示词在「并排对比」里看。</p>
+      <p class="dialogNote">这是现在的提示词；已拍的那一条当时用的提示词，在视频卡的「详情」里。</p>
       <transition name="uiSwap" mode="out-in">
         <div v-if="promptMode === 'slots'" key="slots" class="slotsPane">
           <p class="dialogNote">这里按旧的 6 项格式分项显示，和现在实际的提示词结构不完全对应；改了任何一项，都会按这 6 项的顺序重新拼成全文，原文的段落顺序可能会变。</p>
@@ -204,18 +155,18 @@
           </div>
         </div>
         <div v-else key="raw" class="slotEditor">
-          <label>整段自然提示词</label>
+          <label>整段提示词</label>
           <el-input v-model="rolloutPrompt" type="textarea" :rows="9" />
         </div>
       </transition>
     </div>
     <template #footer>
       <el-button round @click="rolloutVisible = false">取消</el-button>
-      <el-button class="uiInkButton" :loading="busy" :disabled="readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click="submitRollout">{{ shootActionLabel }}</el-button>
+      <el-button class="uiInkButton" :loading="busy" :disabled="readOnly" @click="submitRollout">{{ shootActionLabel }}</el-button>
     </template>
   </el-dialog>
 
-  <el-dialog v-model="compareVisible" class="c2dRolloutDialog" :title="`并排对比生成版本 · ${segmentName}`" width="min(840px, calc(100vw - 24px))" appendToBody>
+  <el-dialog v-model="compareVisible" class="c2dRolloutDialog" :title="`并排对比 · ${segmentNameLong}`" width="min(840px, calc(100vw - 24px))" appendToBody>
     <div class="compareGrid">
       <article v-for="tk in callData.takes" :key="tk.takeId" class="compareCell" :class="{ selectedCell: tk.takeId === committedTakeId }">
         <video v-if="tk.videoUrl" :src="toRelativeApiUrl(tk.videoUrl) ?? tk.videoUrl" controls preload="metadata" class="compareVid" />
@@ -266,20 +217,23 @@ import {
   c2dReadOnlyTip,
   emitC2dOpenRevise,
   emitC2dRefresh,
+  onC2dOpenPeerCard,
   isProjectRunningError,
   toRelativeApiUrl,
   useC2dRunState,
 } from "@code2verse/node-shared/c2dClient";
 import { getC2dEstimate, type C2dEstimateResponse } from "@code2verse/node-shared/c2dCost";
 import c2dSpendConfirm from "@code2verse/node-shared/c2dSpendConfirm";
-import c2dAssetChips from "@code2verse/node-shared/c2dAssetChips";
 import uiFold from "@code2verse/node-shared/uiFold";
-import uiPill from "@code2verse/node-shared/uiPill";
+import uiStateIcon from "@code2verse/node-shared/uiStateIcon";
+import { decideTodo, todoActionLabels, type C2dTodoItem } from "@code2verse/node-shared/c2dTodo";
+import { wbTerm } from "@code2verse/node-shared/c2dWhitebox";
 import {
   callLabel,
   enumLabel,
   hasChinese,
   regenCauseLabel,
+  rememberFilmNumbers,
   reviewHandoffLabel,
   sceneEditLayerLabel,
   shotLabel,
@@ -298,12 +252,9 @@ type TakeItem = {
   reviewStatus?: string;
   // "stage05": passed 04's free pre-check and handed to the 05 scene editor for review (not 未审查).
   reviewHandoff?: string | null;
-  reviewLabel?: string | null;
   elapsedSec?: number | null;
   error?: string | null;
-  selectedSource?: string | null;
   sentPrompt?: string | null;
-  sentPromptSource?: string | null;
   independentReview?: {
     status?: string | null;
     disposition?: string | null;
@@ -352,19 +303,15 @@ type RolloutData = {
     editorNote?: string;
     reviewReply?: string;
     images?: { name?: string; ok?: boolean; url?: string | null; draftUrls?: string[] }[];
-    reviewRounds?: number;
     changed?: boolean;
     kept?: boolean;
   } | null;
   sceneEdit?: { groupId?: string; status?: string; notes?: SceneEditNote[]; flaggedForRegen?: boolean; regenReason?: string | null } | null;
-  reviewHandoff?: string | null;
-  reviewLabel?: string | null;
   promptV2Gates?: Record<string, unknown>;
   projectId?: string;
   callId?: string;
   shotIds?: string[];
   durationSec?: number;
-  controlLevel?: string;
   model?: string;
   promptText?: string;
   // Only for a prompt that really has the old six-slot headers; null for natural prompts.
@@ -378,17 +325,23 @@ type RolloutData = {
   exportOffListFile?: string | null;
   exportOffListUrl?: string | null;
   filmTakeId?: string | null;
-  filmOffListFile?: string | null;
   exportChangesFilm?: boolean;
   // The current film's report cannot be read: which take an export would use is unknown.
   exportUnknown?: boolean;
   dirtyReason?: string | null;
   // A camera desk apply is newer than this call's compiled prompt (sidecar graph calls04).
   cameraStale?: boolean;
-  // Highest whitebox level of this call's shots (sidecar graph calls04); differs from controlLevel when the levels
-  // moved after the call was compiled.
-  whiteboxControlLevel?: string | null;
-  upstreamCardIds?: string[];
+  // Place in the film and the names built from it (「第 2 段」, 「第 2 段（第 2–4 镜）」); missing on older sidecars.
+  segmentNo?: number;
+  shotNos?: number[];
+  segmentLabel?: string;
+  segmentLabelLong?: string;
+  // Why the engine did not shoot this segment; hard: it refuses a new shoot now.
+  blocked?: { kind: string; text: string; hard: boolean } | null;
+  // The current film shows a stand-in, or nothing, for this segment.
+  missing?: boolean;
+  filmSource?: "take" | "placeholder" | "merged" | "none";
+  todoItem?: C2dTodoItem | null;
 };
 
 const slotDefs: { key: PromptSlotKey; label: string }[] = [
@@ -412,12 +365,13 @@ defineOptions({
 
 const { node, nodeProps, outputs } = useNode({ label: "视频卡" });
 // Clicking a take on the card only previews it; the take used for export changes only through
-// "设为导出用版本" (it never touches the current film until the user exports again).
+// 「选为正片」 (it never touches the current film until the user exports again).
 const localSelectedTake = ref<string | null>(null);
 const previewTakeId = ref<string | null>(null);
 watch(() => (node.data as { c2d?: RolloutData }).c2d, () => {
   localSelectedTake.value = null;
   previewTakeId.value = null;
+  keptFingerprint.value = "";
 });
 const callData = computed<RolloutData>(() => ((node.data as { c2d?: RolloutData }).c2d ?? {}));
 // "导出用" marks the take the export really uses (the current film's take, or a Studio pick saved after that
@@ -428,34 +382,41 @@ const exportTakeId = computed(() => ("exportTakeId" in callData.value
 const committedTakeId = computed(() => localSelectedTake.value ?? exportTakeId.value);
 const activeTakeId = computed(() => previewTakeId.value ?? committedTakeId.value);
 const activeTake = computed(() => callData.value.takes?.find(t => t.takeId === activeTakeId.value) ?? null);
-const compiledLevel = computed(() => callData.value.controlLevel || "L2");
-// Only for a compiled call: an uncompiled preview has no 「已编译」 level to compare.
-const levelMismatch = computed(() => {
-  const wbLevel = callData.value.whiteboxControlLevel;
-  return Boolean(wbLevel) && wbLevel !== compiledLevel.value && callData.value.promptStatus !== "uncompiled_preview";
-});
-const levelMismatchTip = computed(() => {
-  const compiled = `${enumLabel("controlLevel", compiledLevel.value)}（${compiledLevel.value}）`;
-  const wbLevel = callData.value.whiteboxControlLevel || "";
-  const whitebox = `${enumLabel("controlLevel", wbLevel)}（${wbLevel}）`;
-  const made = (callData.value.takes?.length ?? 0) > 0 || (callData.value.takesCount ?? 0) > 0 ? "提示词和已拍的片子" : "提示词";
-  return `这一段上次编译时记下的级别是 ${compiled}；白模卡按现在的设定是 ${whitebox}。两边不一致，说明这一段现在的${made}不是按白模的级别做的。`;
-});
-// 「拍」 before the first take, 「重拍」 after (glossary: 补拍 / 重拍).
-const shootVerb = computed(() => ((callData.value.takes?.length ?? 0) > 0 || (callData.value.takesCount ?? 0) > 0 ? "重拍" : "拍"));
-const shootActionLabel = computed(() => (shootVerb.value === "重拍" ? "重拍" : "生成版本"));
-// The segment by its shots (「第 1 节拍第 1 镜」); never the raw call id, which stays in the tooltip.
+// A take that is not in use can be played and chosen; a single one in use is just a line of text.
+const hasChoice = computed(() => callData.value.takes?.some(t => t.takeId !== committedTakeId.value) ?? false);
+const hasTake = computed(() => (callData.value.takes?.length ?? 0) > 0 || (callData.value.takesCount ?? 0) > 0);
+// 「拍」 before the first take, 「重拍」 after; 「补拍」 when the film is made and lacks it (glossary: 补拍 / 重拍).
+const shootVerb = computed(() => (hasTake.value ? "重拍" : "拍"));
+const shootActionLabel = computed(() => (hasTake.value ? "重拍" : callData.value.missing ? "补拍" : "生成版本"));
+const cameraShootLabel = computed(() => wbTerm(hasTake.value ? "newCameraReshoot" : "newCameraShoot"));
+watchEffect(() => rememberFilmNumbers(callData.value.projectId, [[callData.value.callId, callData.value.segmentNo]]));
+// 「第 2 段」; an older sidecar sends no number, then the segment is named by its shots. Never the raw call id.
 const segmentName = computed(() => {
-  const id = callData.value.callId;
-  const label = callLabel(id);
-  if (label && label !== id) return label;
-  const shots = (callData.value.shotIds ?? []).map(shot => shotLabel(shot)).filter(Boolean);
-  return shots.length ? shots.join("、") : "这一段";
+  const { callId, segmentLabel, shotIds } = callData.value;
+  if (segmentLabel) return segmentLabel;
+  const label = callLabel(callId);
+  if (label && label !== callId) return label;
+  return (shotIds ?? []).map(shot => shotLabel(shot)).filter(Boolean).join("、") || "这一段";
 });
+const segmentNameLong = computed(() => callData.value.segmentLabelLong || segmentName.value);
 // The recorded model names the service; the provider key alone can be a default (not what made the video).
 const currentModelLabel = computed(() => enumLabel("videoProvider", callData.value.videoModel || callData.value.model));
 
+const facts = computed(() => {
+  const d = callData.value;
+  const nos = d.shotNos ?? [];
+  const inRow = nos.length > 1 && nos.every((no, i) => !i || no === nos[i - 1]! + 1);
+  return [
+    nos.length && `第 ${inRow ? `${nos[0]}–${nos.at(-1)}` : nos.join("、")} 镜`,
+    d.durationSec && `${d.durationSec} 秒`,
+    (d.videoModel || d.model) && currentModelLabel.value,
+    d.promptStatus === "uncompiled_preview" && "提示词还没写",
+  ].filter(Boolean).join(" · ");
+});
+
 const REF_ROLE_LABELS: Record<string, string> = {
+  keyframe: "关键帧",
+  character_state: "角色状态图",
   character: "角色",
   character_ref: "角色",
   character_state_variant: "角色状态变化",
@@ -472,21 +433,15 @@ const REF_ROLE_LABELS: Record<string, string> = {
   first_frame: "首帧",
   last_frame: "尾帧",
   continuity_frame: "上一段最后一帧",
-  draft_video: "白模视频",
+  draft_video: "预演视频",
 };
 const sec = (v?: number | null) => (typeof v === "number" && Number.isFinite(v) ? v.toFixed(1) : "?");
 const secSpan = ([a, b]: SecWindow) => `${sec(a)}–${sec(b)}s`;
-// What goes to the provider, in send order: the reference images (「图 2 · 场景」), then the voices. File paths and
-// English roles stay in the tooltip.
+// The pictures really sent to the provider, in send order (the number is in the tooltip); the voices are under 「详情」.
 const refChips = computed(() => (callData.value.referenceDetails ?? []).map((reference, idx) => {
-  const m = /^reference\s+(image|video)\s+(\d+)$/i.exec(reference.label?.trim() ?? "");
-  const isVideo = m ? m[1].toLowerCase() === "video" : reference.role === "draft_video";
-  return {
-    url: toRelativeApiUrl(reference.url),
-    isVideo,
-    text: `${isVideo ? "视频" : "图"} ${m?.[2] ?? idx + 1} · ${REF_ROLE_LABELS[reference.role ?? ""] ?? "参考素材"}`,
-    title: [reference.label, reference.role, reference.subject, reference.path].filter(Boolean).join(" · "),
-  };
+  const isVideo = reference.role === "draft_video" || /video/i.test(reference.label ?? "");
+  const text = REF_ROLE_LABELS[reference.role ?? ""] ?? "参考素材";
+  return { url: toRelativeApiUrl(reference.url), isVideo, text, title: `${isVideo ? "视频" : "图"} ${/(\d+)$/.exec(reference.label ?? "")?.[1] ?? idx + 1} · ${text}` };
 }));
 const voiceChips = computed(() => (callData.value.voiceRefs ?? []).map((voice) => {
   const who = voice.name || voice.speaker || "";
@@ -494,22 +449,13 @@ const voiceChips = computed(() => (callData.value.voiceRefs ?? []).map((voice) =
   return {
     url: toRelativeApiUrl(voice.url),
     text: [voice.native ? "原声复用" : "声线", voice.native ? origin : who].filter(Boolean).join(" · "),
-    title: [who, voice.provider, voice.durationSec != null ? `${sec(voice.durationSec)} 秒` : ""].filter(Boolean).join(" · "),
+    title: [who, voice.durationSec != null ? `${sec(voice.durationSec)} 秒` : ""].filter(Boolean).join(" · "),
   };
 }));
 
 const director = computed(() => callData.value.sceneDirector ?? null);
-const directorSummary = computed(() => {
-  const d = director.value;
-  if (!d) return "";
-  const rounds = d.reviewRounds ? ` · 联审 ${d.reviewRounds} 轮` : "";
-  const outcome = d.changed ? " · 按审稿改了本段" : d.kept ? " · 本段保留原稿" : "";
-  return `本场导演统筹${rounds}${outcome}`;
-});
-
 // 05 scene editor: what editing could not fix in this segment's take, and whether it asks for a re-shoot.
 const sceneEdit = computed(() => callData.value.sceneEdit ?? null);
-const sceneEditShown = computed(() => Boolean(sceneEdit.value && (sceneEdit.value.flaggedForRegen || sceneEdit.value.notes?.length)));
 // The same cause the cut desk names (regenText): the scene editor's layer, the editor's Chinese words, else none.
 const regenCause = computed(() => regenCauseLabel(sceneEdit.value?.regenReason));
 function sceneNoteText(note: SceneEditNote) {
@@ -517,15 +463,16 @@ function sceneNoteText(note: SceneEditNote) {
   const head = [note.sourceWindowS ? `源片 ${secSpan(note.sourceWindowS)}` : "", note.layer ? sceneEditLayerLabel(note.layer) : "", note.notes].filter(Boolean).join(" · ");
   return head + usable;
 }
-// 「局部重拍」: the stage bar routes it to the segment's first shot card, which opens its revise dialog.
+// 「返修本段」: the stage bar shows the segment's repair dialog.
 function openFix() {
   const { projectId, callId } = callData.value;
   if (projectId && callId && !readOnly.value) emitC2dOpenRevise({ projectId, callId, source: "fix_segment" });
 }
 
 type PromptGateFinding = { gate?: string; result?: string; detail?: string };
+type DetailLine = { text: string; tone?: "ok" | "warn" | "bad"; title?: string };
 const GATE_RESULT_LABELS: Record<string, string> = { fail: "没通过", failed: "没通过", warn: "提醒", warning: "提醒" };
-// The prompt checks in one line (「提示词检查：通过」 / 「有 1 条提醒」); hidden when there is no result. The check codes
+// The prompt checks: 「通过」 / 「1 条提醒」, then each finding; nothing when there is no result. The check codes
 // and the English details stay in the tooltip.
 const promptCheck = computed(() => {
   const gates = callData.value.promptV2Gates as { gate_summary?: Record<string, unknown>; gate_findings?: PromptGateFinding[] } | undefined;
@@ -535,74 +482,58 @@ const promptCheck = computed(() => {
   if (!results.length) return null;
   const failed = results.filter(v => GATE_RESULT_LABELS[v] === "没通过").length;
   const warned = results.filter(v => GATE_RESULT_LABELS[v] === "提醒").length;
-  const summary = failed ? `提示词检查：有 ${failed} 项没通过` : warned ? `提示词检查：有 ${warned} 条提醒` : "提示词检查：通过";
-  const lines = (Array.isArray(gates?.gate_findings) ? gates!.gate_findings : []).map((f, i) => {
+  const lines: DetailLine[] = (Array.isArray(gates?.gate_findings) ? gates!.gate_findings : []).map((f, i) => {
     const kind = GATE_RESULT_LABELS[String(f.result || "").toLowerCase()] || "说明";
     return {
       text: `第 ${i + 1} 条${kind}${hasChinese(f.detail) ? `：${f.detail}` : ""}`,
       title: [f.gate, f.result, f.detail].filter(Boolean).join(" · "),
-      tone: kind === "没通过" ? "bad" : kind === "提醒" ? "warn" : "",
+      tone: kind === "没通过" ? "bad" : kind === "提醒" ? "warn" : undefined,
     };
   });
-  return { summary, lines, tone: failed ? "bad" : warned ? "warn" : "ok" };
+  return [
+    { text: failed ? `${failed} 项没通过` : warned ? `${warned} 条提醒` : "通过", tone: failed ? "bad" : warned ? "warn" : "ok" },
+    ...lines,
+    ...(gatesPromptNote.value ? [{ text: gatesPromptNote.value }] : []),
+  ] as DetailLine[];
 });
 
-const PICK_SOURCE_LABELS: Record<string, string> = {
-  studio_selection: "Studio 手选",
-  generation_log: "生成日志",
-  sampling_state: "采样记录",
-  inferred_latest: "没有记录，按时间推测",
-};
 // 「第 N 条」 from the take's own label (Take #N) or its id (take_N).
 const takeName = (tk: TakeItem) => c2dTakeLabel(tk.label) || c2dTakeLabel(tk.takeId);
 const takeLabel = (takeId?: string | null) => {
   const tk = callData.value.takes?.find(t => t.takeId === takeId);
   return tk ? takeName(tk) : c2dTakeLabel(takeId);
 };
+// The next export puts another take in the film than the one it has now.
+const exportChange = computed(() => {
+  const d = callData.value;
+  if (!d.exportChangesFilm || localSelectedTake.value) return "";
+  return `成片现在用的是${d.filmTakeId ? takeLabel(d.filmTakeId) : d.missing ? "补位画面" : "另一个片段"}，导出后换成${takeLabel(d.exportTakeId) || "另一条"}`;
+});
 const exportNotes = computed<string[]>(() => {
   const d = callData.value;
-  if (!("exportTakeId" in d) || localSelectedTake.value) return [];
-  const notes: string[] = [];
-  if (d.exportUnknown) {
-    notes.push("成片报告读取失败，无法确认当前导出基线，请前往剪辑卡查看");
-    return notes;
-  }
-  if (d.exportOffListFile) {
-    notes.push("正片选用的片段不在生成版本列表内（如手动合并的片段）");
-  }
-  if (d.exportChangesFilm) {
-    notes.push(`当前成片用的是${d.filmTakeId ? takeLabel(d.filmTakeId) : d.filmOffListFile ? "列表外的片段" : "另一条"}，下次导出会换成${takeLabel(d.exportTakeId) || "另一条"}`);
-  }
+  if (!("exportTakeId" in d) || localSelectedTake.value || standIn.value) return [];
+  if (d.exportUnknown) return ["成片记录读不出来，暂时不知道导出会用哪一条，请到剪辑卡看"];
   const pick = d.takes?.find(t => t.selected);
-  if (d.exportTakeSource === "current_final_cut" && (d.exportTakeId || d.exportOffListFile)) {
-    if (pick && pick.takeId !== d.exportTakeId) {
-      notes.push(`视频自己选的是${takeName(pick)}（${PICK_SOURCE_LABELS[pick.selectedSource || ""] || "来源未记录"}），导出沿用当前成片`);
-    } else if (!pick) {
-      notes.push("视频没有选定生成版本，导出沿用当前成片");
-    }
-  }
-  return notes;
+  return [
+    d.exportOffListFile ? "成片用的是合并过的片段，不在这张卡的版本里" : "",
+    exportChange.value,
+    pick && d.exportTakeSource === "current_final_cut" && d.exportTakeId && pick.takeId !== d.exportTakeId ? `拍完时选的是${takeName(pick)}，导出沿用成片现在这一条` : "",
+  ].filter(Boolean);
 });
 
 const REVIEW_LABELS: Record<string, string> = { rejected: "被拒", unavailable: "审查不可用", passed: "通过" };
 function independentReviewText(tk: TakeItem): string {
   const r = tk.independentReview;
   if (!r) return "";
-  const parts = [`独立审片（${takeName(tk)}）：${REVIEW_LABELS[r.status || ""] || "结论未记录"}`];
+  const parts = [`${takeName(tk)}审片：${REVIEW_LABELS[r.status || ""] || "结论未记录"}`];
   if (r.dispositionLabel) parts.push(r.dispositionLabel);
   if (r.evidenceFrames) parts.push(`看了 ${r.evidenceFrames} 帧`);
   return parts.join(" · ");
 }
-const SENT_SOURCE_LABELS: Record<string, string> = {
-  sampling_state: "采样记录",
-  generation_log: "生成日志",
-  attempt_snapshot: "这次尝试的记录",
-  attempt_job: "这次尝试的记录",
-};
 function sentPromptTitle(tk: TakeItem): string {
   const n = tk.sentPrompt?.length ?? 0;
   if (tk.executionMode === "dry_preview") return `旧版示意内容记下的文字（${n} 字，没有发给视频模型）`;
-  return `当时发出的提示词（${n} 字 · 来自${SENT_SOURCE_LABELS[tk.sentPromptSource || ""] || "未知记录"}）`;
+  return `发给视频模型的提示词（${n} 字）`;
 }
 // The QC record measures one version of the prompt; say so when it is not the current one.
 const gatesPromptNote = computed(() => {
@@ -610,7 +541,7 @@ const gatesPromptNote = computed(() => {
   const chars = metrics?.chars;
   const current = callData.value.promptText?.length ?? 0;
   if (typeof chars !== "number" || !current || chars === current) return "";
-  return `这个检查是对 ${chars} 字的那一版提示词做的，当前提示词是 ${current} 字，不是同一版`;
+  return "检查的是之前一版提示词，不是现在这一版";
 });
 
 function previewTake(takeId: string) {
@@ -634,7 +565,8 @@ function takePillText(tk: TakeItem): string {
   const exportMark = tk.takeId === committedTakeId.value && !status.includes("当前正片") ? " · 当前正片" : "";
   return `${takeName(tk)} · ${status}${exportMark}`;
 }
-const handoffLabel = computed(() => reviewHandoffLabel(callData.value.reviewHandoff));
+// The film shows filler where this segment belongs; the player then plays that filler.
+const standIn = computed(() => callData.value.filmSource === "placeholder" && !activeTake.value);
 const activeVideoUrl = computed(() => {
   const hit = callData.value.takes?.find(t => t.takeId === activeTakeId.value);
   if (hit?.videoUrl) return toRelativeApiUrl(hit.videoUrl);
@@ -644,7 +576,7 @@ const activeVideoUrl = computed(() => {
 const shownVideoUrl = ref<string | null | undefined>(null);
 // A previewed take that is not the export take yet: 「选为正片」 becomes the card's one main action.
 const pickPending = computed(() => Boolean(previewTakeId.value && previewTakeId.value !== committedTakeId.value));
-const folds = reactive({ check: false, director: false, sceneEdit: true });
+const detailsOpen = ref(false);
 const sentOpen = reactive<Record<string, boolean>>({});
 // A node the user resized keeps its own height; otherwise the card has a fixed height and scrolls inside.
 const resized = computed(() => typeof node.style === "object" && !!node.style?.height);
@@ -714,6 +646,82 @@ watchEffect(() => {
   }
 });
 
+// The one problem line: no picture in the film, else what the to-do list asks, else what an older sidecar or the cut says.
+const keptFingerprint = ref("");
+const todoItem = computed(() => {
+  const item = callData.value.todoItem;
+  return item && item.state !== "kept" && item.class !== "info" && item.fingerprint !== keptFingerprint.value ? item : null;
+});
+const problem = computed<{ state: "bad" | "warn" | "running"; text: string; why?: string; keep?: boolean } | null>(() => {
+  const d = callData.value;
+  const item = todoItem.value;
+  if (d.todoItem?.state === "running") return { state: "running", text: d.todoItem.reason };
+  if ((d.missing || d.blocked) && !committedTakeId.value) {
+    // A segment nobody tried yet has no reason to tell (its action is 补拍).
+    const why = d.blocked?.text ?? (item && item.actions[0] !== "shoot" ? item.reason : "");
+    return { state: "bad", text: `这一段没拍成${d.missing ? `，成片里${d.filmSource === "placeholder" ? "是补位画面" : "没有它"}` : ""}`, why };
+  }
+  if (item) return { state: item.class === "must" ? "bad" : "warn", text: item.reason, keep: item.actions.includes("keep") };
+  if (d.todoItem && !exportChange.value) return null;
+  const text = (d.cameraStale && `机位改过了，这一段${hasTake.value ? "还是按旧机位拍的" : "的提示词还是旧机位"}`)
+    || d.dirtyReason
+    || (d.sceneEdit?.flaggedForRegen && `剪辑建议重拍这一段${regenCause.value ? `：${regenCause.value}` : ""}`)
+    || exportChange.value;
+  if (text) return { state: "warn", text };
+  return readOnly.value && node.selected ? { state: "running", text: c2dReadOnlyTip } : null;
+});
+// Ink marks what the segment needs now; a segment that is fine has none.
+const mainOp = computed(() => {
+  const d = callData.value;
+  if (d.cameraStale && !d.blocked?.hard) return "shoot";
+  if (d.blocked || todoItem.value?.actions[0] === "fix") return "fix";
+  return hasTake.value ? "" : "shoot";
+});
+const problemRowEl = useTemplateRef<HTMLElement>("problemRow");
+const keeping = ref(false);
+async function keepAsIs() {
+  const item = todoItem.value;
+  const projectId = callData.value.projectId;
+  if (!item || !projectId || keeping.value) return;
+  keeping.value = true;
+  try {
+    await decideTodo(projectId, item, "accept", problemRowEl.value);
+    keptFingerprint.value = item.fingerprint;
+  } catch (err) {
+    ElMessage.error(opError(err, "没有记下来，请再试一次"));
+  } finally {
+    keeping.value = false;
+    emitC2dRefresh(projectId);
+  }
+}
+
+const detailParts = computed(() => {
+  const d = callData.value;
+  const take = activeTake.value;
+  const edit = sceneEdit.value;
+  const lead = director.value;
+  const parts: { title: string; lines: (DetailLine | string | false | null | undefined)[] }[] = [
+    { title: "还要留意", lines: todoItem.value?.more ?? [] },
+    { title: "成片", lines: exportNotes.value },
+    { title: "审片", lines: take?.independentReview ? [
+      { text: independentReviewText(take), tone: take.independentReview.status === "rejected" ? "bad" : undefined },
+      take.independentReview.reason && (hasChinese(take.independentReview.reason) ? take.independentReview.reason : `审片原文：${take.independentReview.reason}`),
+    ] : [] },
+    { title: "剪辑的意见", lines: edit ? [edit.flaggedForRegen && `建议重拍${regenCause.value ? `：${regenCause.value}` : ""}`, ...(edit.notes ?? []).map(sceneNoteText)] : [] },
+    { title: "提示词检查", lines: promptCheck.value ?? [] },
+    { title: "场导演", lines: lead ? [
+      lead.status === "fallback" ? "场导演这次没给出能用的稿，这一段的提示词是单独写的" : lead.changed ? "按审稿改了这一段" : lead.kept ? "这一段保留原稿" : "",
+      lead.sceneNotes && `全场调度：${lead.sceneNotes}`,
+      lead.editorNote && `给剪辑的说明：${lead.editorNote}`,
+      lead.reviewReply && `审稿答复：${lead.reviewReply}`,
+    ] : [] },
+    { title: "开头怎么来", lines: [d.openingMode && enumLabel("openingMode", d.openingMode)] },
+  ];
+  return parts
+    .map(part => ({ title: part.title, lines: part.lines.filter(line => !!line).map((line): DetailLine => (typeof line === "string" ? { text: line } : line as DetailLine)) }))
+    .filter(part => part.lines.length);
+});
+
 const busy = ref(false);
 const rolloutVisible = ref(false);
 const compareVisible = ref(false);
@@ -725,14 +733,18 @@ const spendConfirm = useTemplateRef<InstanceType<typeof c2dSpendConfirm>>("spend
 function opError(err: unknown, fallback: string) {
   return isProjectRunningError(err) ? c2dReadOnlyTip : err instanceof Error ? err.message : fallback;
 }
+const reasonDraft = ref("");
 const providerDraft = ref("minimax_h3");
 const modelDraft = ref("");
 const originalProvider = computed(() => callData.value.videoProvider?.startsWith("seedance") ? "seedance" : callData.value.videoProvider || "minimax_h3");
 // Provider/model are compiled for the whole film, so changing them here affects every call.
 const switchesWholeFilm = computed(() => providerDraft.value !== originalProvider.value
   || (!!modelDraft.value && modelDraft.value !== (callData.value.videoModel || callData.value.model)));
+// The film's own service comes first, so it can be picked again after looking at another one.
+const providerOptions = computed(() => [...new Set([originalProvider.value, "minimax_h3", "seedance"])]);
 function onProviderChange() {
-  modelDraft.value = providerDraft.value === "seedance" ? "doubao-seedance-2-0-260128" : "MiniMax-H3";
+  if (providerDraft.value === originalProvider.value) modelDraft.value = callData.value.videoModel || callData.value.model || "";
+  else modelDraft.value = providerDraft.value === "seedance" ? "doubao-seedance-2-0-260128" : "MiniMax-H3";
 }
 const promptMode = ref<"slots" | "raw">("raw");
 const rolloutPrompt = ref("");
@@ -755,6 +767,7 @@ function openRolloutDialog() {
     ElMessage.warning(c2dReadOnlyTip);
     return;
   }
+  reasonDraft.value = "";
   providerDraft.value = originalProvider.value;
   modelDraft.value = callData.value.videoModel || callData.value.model || "";
   const slots = callData.value.promptSlots ?? {};
@@ -796,7 +809,9 @@ type RolloutRequest = {
   promptSlots?: Record<PromptSlotKey, string>;
   videoProvider?: string;
   model?: string;
-  // 「按新机位重新编译并重拍」: the sidecar rewrites this call's prompt (LLM) before the take.
+  // Why the user wants another take: the engine re-shoots a segment that has one only with a reason on record.
+  reason?: string;
+  // 「应用新机位重拍」: the sidecar rewrites this call's prompt (LLM) before the take.
   recompile?: boolean;
 };
 
@@ -822,12 +837,12 @@ async function confirmRollout(req: RolloutRequest, signal?: AbortSignal) {
     estimate = await getC2dEstimate({ projectId, kind: "rollout", params }, signal);
   }
   const outcome = await spendConfirm.value.run({
-    title: req.recompile ? `按新机位重新编译并${shootVerb.value}${segmentName.value}` : `${shootVerb.value}${segmentName.value}`,
-    actionLabel: req.recompile ? (shootVerb.value === "重拍" ? "应用新机位重拍" : "应用新机位生成") : shootActionLabel.value,
+    title: `${req.recompile ? cameraShootLabel.value : shootActionLabel.value} · ${segmentNameLong.value}`,
+    actionLabel: req.recompile ? cameraShootLabel.value : shootActionLabel.value,
     estimate,
     lines: [
-      ...(req.recompile ? ["将先按新机位更新本段视频提示词（调用大模型），若失败将暂停且不触发视频生成。"] : []),
-      `${segmentName.value}将生成 1 条新版本并自动选为正片（旧版本保留可随时切换）；点击「导出成片」后写入成片。`,
+      ...(req.recompile ? ["先按新机位重写这一段的提示词（调用大模型），写不成就停下，不会开拍。"] : []),
+      `${segmentName.value}拍 1 条新的并选为正片，旧的保留、随时可以换回；点「导出成片」后才进成片。`,
     ],
     signal,
     exec: estimateToken => c2dPost("rollout", { projectId, ...params, confirmSpend: true, estimateToken }, signal),
@@ -838,7 +853,7 @@ async function confirmRollout(req: RolloutRequest, signal?: AbortSignal) {
 // What this dialog changes compared with the current call: only those fields go to the estimate and the rollout.
 function rolloutRequest(): RolloutRequest {
   const d = callData.value;
-  const req: RolloutRequest = {};
+  const req: RolloutRequest = hasTake.value ? { reason: reasonDraft.value.trim() } : {};
   if (promptMode.value === "slots") {
     if (slotsEdited()) req.promptSlots = { ...slotDraft };
   } else if (rolloutPrompt.value !== (d.promptText || "")) {
@@ -886,12 +901,13 @@ async function chooseTake(takeId: string) {
   }
 }
 
-// From the camera desk or a fix option: a camera-stale call goes straight to the recompile estimate.
-function onOpenRollout(ev: Event) {
-  const detail = (ev as CustomEvent<{ projectId?: string; callId?: string }>).detail;
-  if (!detail || detail.projectId !== callData.value.projectId || detail.callId !== callData.value.callId) return;
-  if (callData.value.cameraStale && !readOnly.value) void recompileAndShoot();
+// From the shot card, the camera desk or a fix option: a camera-stale call goes straight to the recompile estimate.
+function openFor({ projectId, callId }: { projectId: string; callId: string }) {
+  if (projectId !== callData.value.projectId || callId !== callData.value.callId) return false;
+  if (callData.value.blocked?.hard) ElMessage.warning(`${segmentName.value}现在不能拍：${callData.value.blocked.text}`);
+  else if (callData.value.cameraStale && !readOnly.value) void recompileAndShoot();
   else openRolloutDialog();
+  return true;
 }
 
 async function recompileAndShoot() {
@@ -908,8 +924,9 @@ async function recompileAndShoot() {
     busy.value = false;
   }
 }
-onMounted(() => window.addEventListener("c2dOpenRollout", onOpenRollout));
-onBeforeUnmount(() => window.removeEventListener("c2dOpenRollout", onOpenRollout));
+let stopPeer = () => {};
+onMounted(() => { stopPeer = onC2dOpenPeerCard("rollout", openFor); });
+onBeforeUnmount(() => stopPeer());
 
 nodeTools.register({
   name: "rolloutOrSelectTake",
@@ -917,6 +934,7 @@ nodeTools.register({
   parameters: z.strictObject({
     action: z.enum(["rollout", "selectTake"]),
     promptOverride: z.string().optional(),
+    reason: z.string().max(200).optional().describe("为什么重拍，一句话；已有生成版本时要写"),
     takeId: z.string().optional(),
   }),
   // The confirm dialog belongs to this tool call: when the call times out or is aborted it closes, so a late click
@@ -935,7 +953,7 @@ nodeTools.register({
       emitC2dRefresh(callData.value.projectId);
       return res;
     }
-    const res = await confirmRollout(args.promptOverride !== undefined ? { promptOverride: args.promptOverride } : {}, signal);
+    const res = await confirmRollout({ ...(args.promptOverride !== undefined ? { promptOverride: args.promptOverride } : {}), ...(args.reason ? { reason: args.reason } : {}) }, signal);
     if (!res) return { ok: false, message: "用户没有确认费用，没有重拍" };
     emitC2dRefresh(callData.value.projectId);
     return res;
@@ -960,7 +978,7 @@ nodeTools.register({
 .c2dRolloutCard {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
   width: 100%;
   min-width: 0;
   height: 520px;
@@ -969,21 +987,23 @@ nodeTools.register({
   overscroll-behavior: contain;
   scrollbar-width: thin;
   scrollbar-color: var(--uiLineStrong) transparent;
-  font-size: 13px;
-  line-height: 1.5;
+  font-size: 12px;
+  line-height: 18px;
   color: var(--el-text-color-regular);
   word-break: break-word;
 
   &.resized { height: 100%; }
 
-  // Scroll inside instead of squeezing: no row shrinks below its content.
-  > * { flex-shrink: 0; }
+  // Everything but the picture keeps its own height; the picture takes what is left, and only 「详情」 makes the card scroll.
+  > :not(.player) { flex: none; }
 
   p { margin: 0; }
 
   .player {
     position: relative;
+    flex: 0 1 auto;
     aspect-ratio: 16 / 9;
+    min-height: 110px;
     overflow: hidden;
     border-radius: max(var(--ui-radius), calc(var(--uiRadiusCard) - 8px));
     background: var(--uiShell);
@@ -1007,6 +1027,18 @@ nodeTools.register({
       transition: opacity var(--uiSlow) var(--uiEase), filter var(--uiSlow) var(--uiEase), transform var(--uiSlow) var(--uiEase);
 
       &.shown { opacity: 1; filter: none; transform: none; }
+    }
+
+    .playerNote {
+      position: absolute;
+      inset-block-start: 6px;
+      inset-inline-start: 6px;
+      padding: 0 6px;
+      border-radius: var(--uiRadiusPill);
+      background: rgb(0 0 0 / 56%);
+      color: rgb(255 255 255 / 92%);
+      font-size: 11px;
+      pointer-events: none;
     }
 
     .emptyVideo {
@@ -1047,8 +1079,8 @@ nodeTools.register({
     .takePill {
       position: relative;
       flex: none;
-      height: 28px;
-      padding: 0 12px;
+      height: 24px;
+      padding: 0 10px;
       border: 0;
       border-radius: var(--uiRadiusPill);
       background: transparent;
@@ -1067,43 +1099,15 @@ nodeTools.register({
     }
   }
 
-  .takeNote {
-    font-size: 12px;
-    color: var(--uiMuted);
-
-    &.bad { color: var(--uiBad); }
-
-    .takeNoteReason {
-      display: -webkit-box;
-      overflow: hidden;
-      color: var(--uiMuted);
-      -webkit-line-clamp: 2;
-      -webkit-box-orient: vertical;
-    }
-  }
-
-  .segmentHead {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px;
-    margin-block-start: 2px;
-
-    .segmentName {
-      margin-inline-end: 2px;
-      font-size: 14px;
-      font-weight: 600;
-      line-height: 22px;
-      color: var(--uiInk);
-    }
+  .onlyTake {
+    color: var(--uiInk);
+    font-weight: 550;
   }
 
   .facts {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 2px 12px;
-    font-size: 12px;
     color: var(--uiMuted);
+    font-family: var(--uiMono);
+    font-variant-numeric: tabular-nums;
   }
 
   .refStrip {
@@ -1117,7 +1121,7 @@ nodeTools.register({
 
     .refChip {
       flex: none;
-      width: 72px;
+      width: 64px;
       margin: 0;
       font-size: 11px;
       line-height: 1.35;
@@ -1125,8 +1129,8 @@ nodeTools.register({
 
       .refThumb {
         display: block;
-        width: 72px;
-        height: 48px;
+        width: 64px;
+        height: 36px;
         border-radius: var(--ui-radius);
         background: var(--uiShell);
         box-shadow: inset 0 0 0 1px var(--uiLine);
@@ -1145,7 +1149,7 @@ nodeTools.register({
       }
 
       figcaption {
-        margin-block-start: 4px;
+        margin-block-start: 2px;
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
@@ -1164,93 +1168,68 @@ nodeTools.register({
         }
       }
     }
+  }
 
-    .voiceChip {
-      flex: none;
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-      max-width: 100%;
-      padding: 6px 8px;
-      border-radius: var(--ui-radius);
-      background: var(--uiShell);
-      font-size: 11px;
-      line-height: 1.35;
-      color: var(--uiMuted);
+  .bottom { margin-block-start: auto; }
+
+  .problem {
+    --problemTone: var(--uiWarn);
+
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-block-end: 6px;
+    padding: 6px 8px;
+    border-radius: var(--uiRadiusPill);
+    background: color-mix(in srgb, var(--problemTone) 10%, transparent);
+    color: var(--uiInk);
+
+    &.bad { --problemTone: var(--uiBad); }
+    &.running { --problemTone: var(--uiLive); }
+
+    p {
+      flex: 1;
+      min-width: 0;
 
       span {
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-      }
-
-      audio {
-        width: 150px;
-        height: 24px;
+        display: block;
+        color: var(--uiMuted);
       }
     }
-  }
 
-  .toneLine {
-    --lineTone: var(--uiLineStrong);
-
-    padding-inline-start: 10px;
-    border-inline-start: 2px solid var(--lineTone);
-    font-size: 12px;
-    line-height: 1.55;
-    color: var(--el-text-color-regular);
-    transition: border-color var(--uiBase) var(--uiEase);
-
-    &.ok { --lineTone: var(--uiOk); }
-    &.warn { --lineTone: var(--uiWarn); }
-    &.bad { --lineTone: var(--uiBad); }
-
-    label {
-      display: block;
-      font-weight: 550;
-      color: var(--uiMuted);
-    }
-
-    p { white-space: pre-wrap; }
-
-    :deep(.el-button) {
-      --el-button-text-color: var(--uiWarn);
-
+    .el-button {
       height: 24px;
       padding: 0 8px;
-      font-weight: 550;
     }
   }
 
-  .staleLine {
+  .details {
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 2px 8px;
-
-    span { flex: 1 1 160px; }
-  }
-
-  .fold {
-    padding-block-start: 4px;
+    flex-direction: column;
+    gap: 10px;
+    padding-block: 8px;
     border-block-start: 1px solid var(--uiLine);
 
-    .foldHead {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-
-      :deep(.el-button) { --el-button-text-color: var(--uiWarn); font-weight: 550; }
+    h5 {
+      margin: 0 0 2px;
+      color: var(--uiMuted);
+      font-size: 12px;
+      font-weight: 550;
     }
 
-    .foldBody {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      padding-block: 4px 6px;
+    p {
+      white-space: pre-wrap;
 
-      .refStrip { margin-block-start: 2px; }
+      &.ok { color: var(--uiOk); }
+      &.warn { color: var(--uiWarn); }
+      &.bad { color: var(--uiBad); }
+    }
+
+    .voice audio {
+      display: block;
+      width: 100%;
+      height: 28px;
+      margin-block-start: 4px;
     }
   }
 
@@ -1259,17 +1238,27 @@ nodeTools.register({
     inset-block-end: 0;
     z-index: 1;
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    margin-block-start: auto;
-    padding-block-start: 8px;
-    border-block-start: 1px solid var(--uiLine);
+    gap: 6px;
     background: var(--uiCard);
 
-    :deep(.el-button + .el-button) { margin-inline-start: 0; }
+    .el-button + .el-button { margin-inline-start: 0; }
+    .foldToggle { margin-inline: auto 0; color: var(--uiMuted); font-size: 12px; }
   }
+}
+
+.sentPrompt {
+  max-height: 220px;
+  margin: 4px 0 0;
+  padding: 8px 10px;
+  overflow: auto;
+  border-radius: var(--ui-radius);
+  background: var(--uiShell);
+  color: var(--el-text-color-regular);
+  font-family: var(--uiMono);
+  font-size: 12px;
+  line-height: 1.55;
+  white-space: pre-wrap;
 }
 
 .mono {
@@ -1277,7 +1266,7 @@ nodeTools.register({
   font-variant-numeric: tabular-nums;
 }
 
-// Fold toggles on the card and in the compare dialog: the title in ink, a tone dot for checks, a chevron that turns.
+// Fold toggles on the card and in the compare dialog: the title and a chevron that turns.
 .foldToggle {
   display: inline-flex;
   align-items: center;
@@ -1298,20 +1287,6 @@ nodeTools.register({
   text-align: start;
   cursor: pointer;
   transition: background-color var(--uiFast) var(--uiEase), color var(--uiFast) var(--uiEase);
-
-  &.ok::before,
-  &.warn::before,
-  &.bad::before {
-    content: "";
-    flex: none;
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: var(--uiOk);
-  }
-
-  &.warn::before { background: var(--uiWarn); }
-  &.bad::before { background: var(--uiBad); }
 
   span { min-width: 0; }
 
@@ -1433,7 +1408,8 @@ nodeTools.register({
     flex-direction: column;
     gap: 4px;
 
-    label {
+    label,
+    > span {
       font-size: 12px;
       font-weight: 550;
       color: var(--uiMuted);
@@ -1505,20 +1481,6 @@ nodeTools.register({
       .foldToggle {
         margin-block-start: 2px;
         font-size: 12px;
-      }
-
-      .sentPrompt {
-        max-height: 220px;
-        margin: 4px 0 0;
-        padding: 8px 10px;
-        overflow: auto;
-        border-radius: var(--ui-radius);
-        background: var(--uiShell);
-        color: var(--el-text-color-regular);
-        font-family: var(--uiMono);
-        font-size: 12px;
-        line-height: 1.55;
-        white-space: pre-wrap;
       }
     }
   }

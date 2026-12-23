@@ -101,7 +101,7 @@ export function buildDeskTracks(cut: FinalCutData, opened: TimelineClip[], edite
     const flags = [
       p.planned ? "planned" : "",
       hasFilm && !f.inFilm ? "notInFilm" : "",
-      !(f.videoRel || f.exportOffListFile) ? "noTake" : "",
+      f.missing || !(f.videoRel || f.exportOffListFile) ? "noTake" : "",
       f.exportChangesTake ? "newTake" : "",
       f.filmTakeUnresolved ? "missingTake" : "",
       f.flaggedForRegen ? "regen" : "",
@@ -112,6 +112,7 @@ export function buildDeskTracks(cut: FinalCutData, opened: TimelineClip[], edite
       className: ["deskItem", "v1", ...flags].join(" "), callId: cl.callId,
       label: name(cl),
       title: `${name(cl)} · ${state}`
+        + (f.missing ? " · 缺画面" : "")
         + (f.exportChangesTake ? " · 下次导出换成另一条" : "")
         + (f.filmTakeUnresolved ? " · 成片用的那一条在这台电脑上找不到" : "")
         + (f.flaggedForRegen ? ` · ${regenText(f)}` : ""),
@@ -135,14 +136,14 @@ export function buildDeskTracks(cut: FinalCutData, opened: TimelineClip[], edite
         const a = audio.get(cl.callId)!;
         a.start -= ov;
         a.head = ov;
-        a.headBadge = `J-Cut 提前 ${fmtSec(ov)}s`;
+        a.headBadge = `声音提前 ${fmtSec(ov)}s`;
       } else if (tr.mode === "l_cut") {
         const fromId = tr.fromCallId || filmOrder[i - 1]?.callId;
         const a = fromId ? audio.get(fromId) : undefined;
         if (a && !places.get(fromId!)!.planned) {
           a.end += ov;
           a.tail = ov;
-          a.tailBadge = `L-Cut 延后 ${fmtSec(ov)}s`;
+          a.tailBadge = `声音延后 ${fmtSec(ov)}s`;
         }
       }
     });
@@ -152,7 +153,7 @@ export function buildDeskTracks(cut: FinalCutData, opened: TimelineClip[], edite
         const a = audio.get(cl.callId)!;
         a.end += cl.audioHandleSec;
         a.tail = cl.audioHandleSec;
-        a.tailBadge = `计划 L-Cut ${fmtSec(cl.audioHandleSec)}s`;
+        a.tailBadge = `计划声音延后 ${fmtSec(cl.audioHandleSec)}s`;
       }
     });
   }

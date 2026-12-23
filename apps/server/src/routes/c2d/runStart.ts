@@ -20,6 +20,8 @@ export default router.post("/", validateFields({
   approvalEstimateToken: z.string().startsWith("est_").optional(),
   fromStage: z.literal("upstream_01").optional(),
   confirmSpend: z.boolean().optional(),
+  // This run stops before it would spend more than this; null takes the remembered limit away.
+  maxBudgetUsd: z.number().positive().nullish(),
   estimateToken: z.string().max(256).optional(),
 }), async (req, res) => {
   u.mcpControl.assertAppRequest(req);

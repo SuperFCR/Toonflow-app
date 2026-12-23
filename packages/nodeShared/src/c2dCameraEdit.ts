@@ -90,6 +90,8 @@ export type PrevisDesk = {
   measuredTextZh?: string | null;
   issues: DeskIssue[];
   allowDraftVideo: boolean | null;
+  /** What 03 holds against the shot (Chinese), and whether another camera can clear it. */
+  reviewErrors?: { code: string; text: string; cameraCanFix: boolean }[];
   /** null on a Stage 03 V4 previs (no web renderer scene to drift from). */
   rendererSceneSha: string | null;
   /** "v4" for a Stage 03 V4 previs; missing on V3. */
@@ -114,8 +116,46 @@ export type PrevisDeskResponse = {
   desk: PrevisDesk;
   patch: CameraPatchRecord | null;
   patchFileSha: string;
+  /** This shot's own hand-set camera record; null while it uses the automatic camera. Older sidecars send none. */
+  recordSha?: string | null;
+  /** The hand-set path that was replaced or removed last, to take it back. */
+  previous?: { keyframes: DeskKeyframe[]; interpolation: DeskInterpolation; at: string | null } | null;
   cameraEdit: BeatCameraEdit | null;
 };
+
+/** One 03 location with all its shots, thinned for looking at (GET previsOverview); same coordinates as the desk. */
+export type PrevisOverviewShot = {
+  shotId: string;
+  shotNo: number;
+  label: string;
+  sceneLabel: string | null;
+  level: string;
+  editable: boolean;
+  /** Why its camera cannot be changed (Chinese). */
+  reason: string | null;
+  handSet: boolean;
+  callId: string | null;
+  t0: number;
+  t1: number;
+  cameras: DeskCamera[];
+  frames: DeskFrame[];
+};
+export type PrevisOverview = {
+  projectId: string;
+  locationId: string;
+  label: string;
+  aspect: number | null;
+  fps: number | null;
+  engine: string | null;
+  bounds: { min: Vec3; max: Vec3 } | null;
+  locationData: DeskLocation | null;
+  characters: Record<string, DeskCharacter & { name?: string }>;
+  shots: PrevisOverviewShot[];
+  unavailableReason: string | null;
+};
+export function getPrevisOverview(projectId: string, locationId: string, signal?: AbortSignal) {
+  return c2dRequest<PrevisOverview>("previsOverview", { query: { projectId, locationId }, signal });
+}
 
 export type DeskKeyframeError = string | { index?: number; field?: string; message?: string; code?: string };
 export type DeskPreview = {
@@ -230,7 +270,8 @@ export type C2dJob<R = unknown> = {
   updatedAt: number;
 };
 
-export type PrevisApplyJobResult = { ok: boolean; stage: "apply"; apply?: PrevisApplyResult | null; message?: string; errorCode?: string };
+/** `filmedCalls`: the segments the change reaches that were already filmed with the camera it replaced. */
+export type PrevisApplyJobResult = { ok: boolean; stage: "apply"; apply?: PrevisApplyResult | null; filmedCalls?: string[]; message?: string; errorCode?: string };
 
 export type FixStepName = "apply" | "replan" | "reject" | "recompile" | "generate" | "export" | "swap" | "reedit";
 export type FixStoppedAt =
@@ -306,10 +347,10 @@ export type PrevisApplyRequest = {
   action: "save" | "clear";
   keyframes?: DeskKeyframe[];
   interpolation?: DeskInterpolation;
-  patchFileSha: string;
-  impactToken: string;
+  /** The camera record the change was made on: 409 camera_changed when the shot has another one by now. */
+  baseRecordSha?: string | null;
 };
-/** Free and LLM-free: re-renders this shot's previs (job stage03_previs_apply). 409 impact_changed carries the new impact. */
+/** Free and LLM-free: re-renders this shot's previs (job stage03_previs_apply). */
 export function startPrevisApply(body: PrevisApplyRequest) {
   return c2dRequest<{ ok: boolean; job: C2dJob<PrevisApplyJobResult> }>("previsApply", { body });
 }
@@ -579,55 +620,35 @@ export type DeskPath = { keyframes: DeskKeyframe[]; interpolation: DeskInterpola
 export type DeskApplyHooks = {
   /** Plain-Chinese progress: the step, then the job's own messages. */
   onProgress?: (text: string) => void;
-  /** Segments with videos that the apply marks 「条件已变·待人工确认」; false stops before anything is applied. */
-  confirmMarked?: (callIds: string[]) => Promise<boolean>;
-  /** The impact changed between the estimate and the apply (409 impact_changed): it is estimated once more. */
-  onImpactChanged?: () => void;
+  /** The shot's camera record as the user saw it (null = automatic); left out, a newer one is replaced unasked. */
+  baseRecordSha?: string | null;
   /** Aborts the wait only; the job keeps running in the sidecar. */
   signal?: AbortSignal;
   /** Job poll interval (tests). */
   intervalMs?: number;
 };
 
-export type DeskApplyOutcome =
-  /** confirmMarked said no: nothing was applied. */
-  | { status: "declined" }
-  /** The job ran: `ok` false only for render_failed (cameras saved, white model not recorded). */
-  | { status: "applied"; ok: boolean; result: PrevisApplyJobResult | null; code: string | null; message: string | null };
+/** `ok` false only for render_failed: the cameras are saved, their previs picture was not recorded. */
+export type DeskApplyOutcome = { ok: boolean; result: PrevisApplyJobResult | null; code: string | null };
 
 /**
- * Free and LLM-free: fixImpact (mode previs) -> previsApply -> wait for the job, the same steps the desk's
- * 「应用并更新预演」 / 「恢复自动机位」 run. One impact_changed is answered by estimating again; any other refusal
- * (a busy project, a stale patch file …) and a failed job throw with the sidecar's Chinese message.
+ * Free, LLM-free and undoable, so nothing is asked first: previsApply -> wait for the job, whose `filmedCalls` are the
+ * segments still showing the old camera. A refusal (a busy project, a camera changed elsewhere …) and a failed job
+ * throw with the sidecar's Chinese message.
  */
 export async function applyDeskPath(projectId: string, shotId: string, action: "save" | "clear", path: DeskPath | null, hooks: DeskApplyHooks = {}): Promise<DeskApplyOutcome> {
-  const body = action === "save" && path ? { keyframes: path.keyframes, interpolation: path.interpolation } : null;
-  if (action === "save" && !body) throw new Error("没有要应用的机位关键帧");
-  for (let attempt = 0; ; attempt++) {
-    hooks.onProgress?.("正在估算影响…");
-    const impact = await getFixImpact({ projectId, shotId, mode: "previs", ...(body ?? { clear: true }) });
-    const marked = impact.impact.calls.filter(call => call.action === "mark_condition_changed").map(call => call.call_id);
-    if (marked.length && hooks.confirmMarked && !(await hooks.confirmMarked(marked))) return { status: "declined" };
-    let started;
-    try {
-      started = await startPrevisApply({ projectId, shotId, action, ...(body ?? {}), patchFileSha: impact.patchFileSha, impactToken: impact.impactToken });
-    } catch (err) {
-      if (err instanceof C2dApiError && err.errorCode === "impact_changed" && attempt === 0) {
-        hooks.onImpactChanged?.();
-        continue;
-      }
-      throw err;
-    }
-    hooks.onProgress?.(action === "save" ? "正在应用新机位并更新预演…" : "正在恢复自动机位…");
-    const done = await waitC2dJob<PrevisApplyJobResult>(projectId, started.job.jobId, (job) => {
-      if (job.message) hooks.onProgress?.(job.message);
-    }, { signal: hooks.signal, intervalMs: hooks.intervalMs });
-    if (done.status !== "succeeded") throw new Error(done.error || done.message || "重做预演失败");
-    const result = done.result;
-    const code = result?.apply?.error_code ?? result?.errorCode ?? null;
-    if (!result?.ok && code !== "render_failed") throw new Error(result?.message || previsApplyErrorLabel(code));
-    return { status: "applied", ok: Boolean(result?.ok), result, code, message: result?.message ?? null };
-  }
+  if (action === "save" && !path) throw new Error("没有要应用的机位关键帧");
+  hooks.onProgress?.(action === "save" ? "正在应用新机位并更新预演…" : "正在恢复自动机位…");
+  const started = await startPrevisApply({ projectId, shotId, action, ...(action === "save" && path ? { keyframes: path.keyframes, interpolation: path.interpolation } : {}),
+    ...(hooks.baseRecordSha !== undefined && { baseRecordSha: hooks.baseRecordSha }) });
+  const done = await waitC2dJob<PrevisApplyJobResult>(projectId, started.job.jobId, (job) => {
+    if (job.message) hooks.onProgress?.(job.message);
+  }, { signal: hooks.signal, intervalMs: hooks.intervalMs });
+  if (done.status !== "succeeded") throw new Error(done.error || done.message || "重做预演失败");
+  const result = done.result;
+  const code = result?.apply?.error_code ?? result?.errorCode ?? null;
+  if (!result?.ok && code !== "render_failed") throw new Error(result?.message || previsApplyErrorLabel(code));
+  return { ok: Boolean(result?.ok), result, code };
 }
 
 // ---- Unapplied desk draft, kept in this browser (the desk restores it; the write-back sheet saves one) ----
@@ -729,17 +750,17 @@ export const fixStoppedAtLabels: Record<FixStoppedAt, string> = {
 export const previsApplyErrorLabels: Record<string, string> = {
   invalid_record: "关键帧参数不合法，未写入文件",
   level_not_rendered: "本镜由文字提示词控制，预演机位不参与视频生成，调整机位无效",
-  needs_replan: "03 预演输入已变更，需先重新运行 03 预演（可能调用大模型）",
+  needs_replan: "3D 预演输入已变更，需先重新运行 3D 预演（可能调用大模型）",
   not_web: "当前项目的预演由旧版生成，暂不支持调机位",
-  no_world: "尚未生成 03 预演",
+  no_world: "尚未生成 3D 预演",
   side_effect_other_shots: "此修改会影响其他镜头的几何校验结果，已拒绝",
-  stage03_busy: "03 预演正被其他任务占用，请稍后再试",
+  stage03_busy: "3D 预演正被其他任务占用，请稍后再试",
   render_busy: "预演渲染正忙，请稍后再试",
   busy: "项目正忙，请稍后再试",
   // Shown by the desk and by the layout board's write-back sheet (both apply through applyDeskPath).
+  camera_changed: "这一镜的机位刚在别处改过，这次没有写入；重新打开这一镜再试，你的改动会留作草稿",
   patch_changed: "机位在打开后被别处改过，这次没有写入；请关掉重新打开后再试",
   render_failed: "机位已保存，预演渲染失败，可重试",
-  impact_changed: "影响范围已变更，请重新确认",
   project_busy: "项目有任务正在运行，请等待结束",
   // Stage 03 V4 previs (Code2Verse v4_camera_apply; c2d_previs_apply.py exit codes 9-15). The sidecar's own message
   // goes first wherever one is shown (`result.message || previsApplyErrorLabel(code)`): camera_gate_failed names the
@@ -748,7 +769,7 @@ export const previsApplyErrorLabels: Record<string, string> = {
   v4_snapshot_stale: "03 已重新生成，需要重新准备调机位",
   snapshot_mismatch: "这一镜和已交付的 03 结果对不上，暂不能调机位，重跑 03 后可调",
   v4_snapshot_mismatch: "这一镜和已交付的 03 结果对不上，暂不能调机位，重跑 03 后可调",
-  camera_gate_failed: "新机位没通过 03 预演的硬检查，没有写入任何文件",
+  camera_gate_failed: "新机位没通过 3D 预演的硬检查，没有写入任何文件",
   fov_out_of_range: "视角超出 03 支持的范围",
   v4_oner_span: "这一镜属于一镜到底段，暂不支持调机位",
   v4_unit_not_cached: "03 交付时这一段没通过审查、AI 方案没有存下来，要重出这一段的 03 才能调机位",

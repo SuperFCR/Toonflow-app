@@ -26,7 +26,18 @@
               {{ showDetail ? "收起明细" : "展开明细" }}<icon-chevron-down :size="14" aria-hidden="true" />
             </button>
           </template>
-          <div v-if="listed" ref="choices" class="choices" role="radiogroup" :aria-label="title">
+          <el-input
+            v-if="answering"
+            v-model="answer"
+            type="textarea"
+            :rows="3"
+            resize="none"
+            :maxlength="4000"
+            :disabled="studioRunStore.projectReadOnly"
+            aria-label="你的回答"
+            placeholder="直接写下你的回答"
+            class="answer" />
+          <div v-else-if="listed" ref="choices" class="choices" role="radiogroup" :aria-label="title">
             <label v-for="(option, index) in approval.options" :key="option.id" class="choice" :class="{ chosen: index === chosenIndex }">
               <i v-if="index === chosenIndex" class="marker" aria-hidden="true" />
               <input
@@ -38,7 +49,7 @@
                 @change="choose(option.id)" />
               <span class="name">{{ option.label_zh || option.id }}</span>
               <small v-if="index === 0 && approval.options.length > 1" class="recommend">推荐</small>
-              <span v-if="approval.options.length > 1" class="price">{{ optionCost(option, index) }}</span>
+              <span v-if="approval.options.length > 1" class="price">{{ approvalPrice(approval, option) }}</span>
             </label>
           </div>
           <div v-if="approval.can_grant_extra_take_for?.length" class="grants">
@@ -53,19 +64,23 @@
               特批 {{ callLabel(callId, studioRunStore.projectCallOrder) }} 重拍 +1 条
             </el-button>
           </div>
-          <small class="hint">也可以先在右栏修改卡片或调整机位。</small>
+          <small v-if="!clarification" class="hint">也可以先在右栏修改卡片或调整机位。</small>
         </uiFold>
       </div>
 
       <footer>
         <transition name="uiSwap" mode="out-in">
-          <span v-if="!stale" :key="cost" class="cost">{{ cost }}</span>
+          <span v-if="!stale && !answering" :key="cost" class="cost">{{ cost }}</span>
         </transition>
-        <el-button class="uiInkButton" size="small" :disabled="studioRunStore.projectReadOnly" @click="proceed">
-          <transition name="uiSwap" mode="out-in">
-            <span :key="String(stale)">{{ stale ? "按最新画布继续" : "查看估价并继续" }}</span>
-          </transition>
-        </el-button>
+        <div class="actions">
+          <el-button v-if="stale && scriptPending" size="small" round :disabled="studioRunStore.projectReadOnly" @click="proceed">仍用原来的剧本继续</el-button>
+          <el-button v-else-if="answering" size="small" round :disabled="studioRunStore.projectReadOnly" @click="proceed">让导演自行补全</el-button>
+          <el-button class="uiInkButton" size="small" :disabled="studioRunStore.projectReadOnly || (answering && !answer.trim())" @click="mainAction">
+            <transition name="uiSwap" mode="out-in">
+              <span :key="mainLabel">{{ mainLabel }}</span>
+            </transition>
+          </el-button>
+        </div>
       </footer>
     </section>
   </transition>
@@ -75,10 +90,10 @@
 import { computed, nextTick, ref, useTemplateRef } from "vue";
 import { IconBulb, IconChevronDown, IconMessageQuestion, IconRefreshAlert } from "@tabler/icons-vue";
 import { t, translate } from "@code2verse/i18n/vue";
-import { formatUsdAmount } from "@code2verse/node-shared/c2dCost";
 import { callLabel } from "@code2verse/node-shared/c2dLabels";
 import uiFold from "@code2verse/node-shared/uiFold";
-import { useStudioRunStore, type ApprovalCost, type ApprovalOption, type PendingApprovalPayload } from "@/stores/studioRun";
+import { approvalPrice } from "@/stores/runActivity";
+import { useStudioRunStore, type PendingApprovalPayload } from "@/stores/studioRun";
 
 const props = defineProps<{ approval: PendingApprovalPayload }>();
 const studioRunStore = useStudioRunStore();
@@ -92,15 +107,20 @@ const title = computed(() => {
   return name ? t`是否开始制作「${name}」？` : title_zh;
 });
 
-function costLabel({ known_usd, unknown_items }: ApprovalCost) {
-  if (!unknown_items.length) return formatUsdAmount(known_usd);
-  return known_usd ? t`${formatUsdAmount(known_usd)}，另有 ${unknown_items.length} 项待定` : translate("费用待定");
-}
+/** The user saved another script while this proposal waited: going on with it would still use the old one. */
+const scriptPending = computed(() => !!studioRunStore.scriptSummary?.scriptPending);
+/** A question is answered in the card; the text stays until the run that carries it has really started. */
+const answering = computed(() => clarification.value && studioRunStore.canSendDirective);
+const answer = ref("");
+const mainLabel = computed(() => {
+  if (stale.value) return scriptPending.value ? translate("按新剧本从头做") : translate("按最新画布继续");
+  return answering.value ? translate("提交回答并继续") : translate("查看估价并继续");
+});
 
-function optionCost(option: ApprovalOption, index: number) {
-  const amount = option.estimated_usd ?? option.known_usd;
-  if (amount != null) return costLabel({ known_usd: amount, unknown_items: option.unknown_items ?? [] });
-  return index === 0 ? costLabel(props.approval.estimate) : translate("费用待定");
+function mainAction() {
+  if (stale.value && scriptPending.value) studioRunStore.requestCenterLaunch({ fromStage: "upstream_01" });
+  else if (answering.value) studioRunStore.respondToApproval({ directive: answer.value }, () => { answer.value = ""; });
+  else proceed();
 }
 
 // The first line says what is wrong; the rest of the diagnosis waits in a fold.
@@ -113,10 +133,7 @@ const showDetail = ref(false);
 const chosen = ref(props.approval.options[0].id);
 const chosenIndex = computed(() => Math.max(0, props.approval.options.findIndex(option => option.id === chosen.value)));
 const listed = computed(() => props.approval.options.length > 1 || props.approval.options[0].id !== "approve");
-const cost = computed(() => {
-  const { options, estimate } = props.approval;
-  return options.length > 1 ? optionCost(options[chosenIndex.value]!, chosenIndex.value) : costLabel(estimate);
-});
+const cost = computed(() => approvalPrice(props.approval, props.approval.options[chosenIndex.value]!));
 
 /** The marker lives in the chosen row; it sets off from wherever it was last drawn, so it glides between rows. */
 const choices = useTemplateRef<HTMLElement>("choices");
@@ -285,6 +302,8 @@ function proceed() {
     }
   }
 
+  .answer:not(:first-child) { margin-top: 10px; }
+
   .grants {
     display: flex;
     flex-wrap: wrap;
@@ -314,7 +333,14 @@ function proceed() {
       color: var(--uiInk);
     }
 
-    .el-button { margin-inline-start: auto; }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-inline-start: auto;
+
+      .el-button { margin: 0; }
+    }
   }
 }
 </style>

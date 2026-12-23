@@ -6,13 +6,8 @@ const TERMS = {
   animatic: { zh: "分镜连播", en: "Play storyboard" },
   beatLock: { zh: "跟着歌曲节拍", en: "Follows the song" },
   masterTrack: { zh: "歌曲母带", en: "Song master" },
-  goalPlaceholder: { zh: "分镜叙事意图", en: "Story intent of the shot" },
   keyframes: { zh: "{n} 个关键帧", en: "{n} keyframes" },
   revisions: { zh: "返修记录", en: "Revisions" },
-  reviseTip: {
-    zh: "定位本段问题并选择返修方案（换版本、调机位、AI 重规划、重拍或重剪）；完成后支持对比与撤销",
-    en: "Identify the issue and choose a revision method; compare results and undo if needed",
-  },
 } satisfies Record<string, C2dTerm>;
 
 export type BeatLabelKey = keyof typeof TERMS;

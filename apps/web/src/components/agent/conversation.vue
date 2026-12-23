@@ -697,7 +697,7 @@ async function sendMessage(source?: AgentMessage, command?: { prompt: string; go
   const resendFrom = source ? source.entryId ?? messages.value.slice(resendIndex + 1).find(item => item.role === "user" && item.entryId)?.entryId : undefined;
   if (locked.value || !instance || (!prompt && !attachments.length)) return;
   if (!directory) return ElMessage.warning("请先打开项目");
-  if (!source && !command && studioRunStore.launchRunMode !== "default") {
+  if (!source && !command && studioRunStore.c2dFolder && studioRunStore.launchRunMode !== "default") {
     if (!prompt) {
       return ElMessage.warning("请输入一句话需求后再发送，或直接点「开始制作」续跑当前项目");
     }
@@ -713,7 +713,7 @@ async function sendMessage(source?: AgentMessage, command?: { prompt: string; go
   if (!model) {
     return ElMessage.warning(
       modelChoices.value.length === 0
-        ? "未配置聊天模型。请选择「全自动」或「交互确认」发起制作。"
+        ? "还没有配置聊天模型，暂时不能对话。"
         : "请先选择模型",
     );
   }

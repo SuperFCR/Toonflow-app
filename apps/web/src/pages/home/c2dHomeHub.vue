@@ -127,6 +127,7 @@ import { useRouter } from "vue-router";
 import { ElButton, ElInput, ElMessage, ElTooltip } from "element-plus";
 import { formatSpent } from "@code2verse/node-shared/c2dCost";
 import http from "@/lib/http";
+import { listenC2dEvents } from "@/lib/c2dEvents";
 import { useWorkspaceStore } from "@/stores/workspace";
 
 /** Sidecar run state of a project (projects[].runState, also in the projectsChanged event). */
@@ -318,26 +319,13 @@ async function openC2dProject(projectId: string) {
 }
 
 // Live list: a run started from a terminal or a script, or ended, shows up without a manual refresh. The sidecar sends
-// projectsChanged (a project's run state changed, or one was added or removed) and projectCreated to a stream without
-// projectId; the list reloads 1 s after the last of them. Coming back to the tab reloads too (at most every 10 s).
-let homeEvents: EventSource | null = null;
-let reloadTimer: ReturnType<typeof setTimeout> | null = null;
+// projectsChanged (a project's run state changed, or one was added or removed) and projectCreated; the list reloads 1 s after the last of them. Coming back to the tab reloads too (at most every 10 s).
+let reloadTimer: ReturnType<typeof setTimeout> | undefined;
 let lastReturnReload = 0;
-// The browser reconnects a dropped stream by itself, but not one the server refused (502 while the sidecar
-// restarts): that one is opened again after 5 s.
-let eventsRetryTimer: ReturnType<typeof setTimeout> | null = null;
-
-function clearEventsRetry() {
-  if (eventsRetryTimer) clearTimeout(eventsRetryTimer);
-  eventsRetryTimer = null;
-}
 
 function scheduleReload() {
-  if (reloadTimer) clearTimeout(reloadTimer);
-  reloadTimer = setTimeout(() => {
-    reloadTimer = null;
-    void loadProjects().catch(() => undefined);
-  }, 1000);
+  clearTimeout(reloadTimer);
+  reloadTimer = setTimeout(() => void loadProjects().catch(() => undefined), 1000);
 }
 
 // The chip follows the event at once; the reload that follows brings the rest of the card.
@@ -349,38 +337,13 @@ function patchRunState(projectId: string, runState: ProjectRunState | null) {
   projects.value = next;
 }
 
-function connectHomeEvents(reconnect = false) {
-  homeEvents?.close();
-  clearEventsRetry();
-  // After a reconnect of our own the first `ready` catches up too.
-  let connectedBefore = reconnect;
-  const es = new EventSource("api/c2d/events");
-  es.onerror = () => {
-    if (es.readyState !== EventSource.CLOSED || homeEvents !== es) return;
-    clearEventsRetry();
-    eventsRetryTimer = setTimeout(() => {
-      eventsRetryTimer = null;
-      if (homeEvents === es) connectHomeEvents(true);
-    }, 5000);
-  };
-  es.onmessage = (ev) => {
-    let msg: { type?: string; projectId?: string | null; reason?: string; runState?: ProjectRunState | null };
-    try {
-      msg = JSON.parse(ev.data);
-    } catch {
-      return;
-    }
-    if (msg.type === "ready") {
-      // The browser reconnects a dropped stream by itself; what changed during the gap was not announced.
-      if (connectedBefore) scheduleReload();
-      connectedBefore = true;
-    } else if (msg.type === "projectsChanged" || msg.type === "projectCreated") {
-      if (msg.type === "projectsChanged" && msg.reason === "runState" && msg.projectId) patchRunState(msg.projectId, msg.runState ?? null);
-      scheduleReload();
-    }
-  };
-  homeEvents = es;
-}
+const stopListening = listenC2dEvents({
+  onGap: scheduleReload,
+  onMessage(msg) {
+    if (msg.type === "projectsChanged" && msg.reason === "runState" && msg.projectId) patchRunState(msg.projectId, (msg.runState ?? null) as ProjectRunState | null);
+    if (msg.type === "projectsChanged" || msg.type === "projectCreated") scheduleReload();
+  },
+});
 
 function reloadOnReturn() {
   if (document.visibilityState === "hidden") return;
@@ -393,17 +356,13 @@ function reloadOnReturn() {
 onMounted(() => {
   lastReturnReload = Date.now();
   void loadProjects().catch(() => undefined);
-  connectHomeEvents();
   window.addEventListener("focus", reloadOnReturn);
   document.addEventListener("visibilitychange", reloadOnReturn);
 });
 
 onUnmounted(() => {
-  homeEvents?.close();
-  homeEvents = null;
-  clearEventsRetry();
-  if (reloadTimer) clearTimeout(reloadTimer);
-  reloadTimer = null;
+  stopListening();
+  clearTimeout(reloadTimer);
   window.removeEventListener("focus", reloadOnReturn);
   document.removeEventListener("visibilitychange", reloadOnReturn);
 });

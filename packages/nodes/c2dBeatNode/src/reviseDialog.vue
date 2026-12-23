@@ -8,20 +8,22 @@
     :closeOnClickModal="false"
     :beforeClose="beforeClose"
     @update:modelValue="(value: boolean) => emit('update:modelValue', value)"
-    @closed="onClosed"
   >
     <div class="reviseRoot">
+      <ol v-if="step !== 'records'" class="stepRail" aria-label="返修进行到哪一步">
+        <li v-for="(label, i) in railLabels" :key="label" :class="{ done: i < railIndex, current: i === railIndex }" :aria-current="i === railIndex ? 'step' : undefined">{{ label }}</li>
+      </ol>
       <uiFold :open="Boolean(readOnly)"><div class="tint warn">{{ c2dReadOnlyTip }}：可以看选项、对比和返修记录，执行和退回要等运行停下。</div></uiFold>
 
-      <!-- 每一步是外壳上的一行标题加一张内卡；换步时旧卡散去、新卡浮起。1. 选择问题类型 -->
+      <!-- 每一步是外壳上的一行标题加一张内卡；换步时旧卡散去、新卡浮起。1. 选问题 -->
       <transition name="uiRise" mode="out-in">
         <div v-if="step === 'ask'" key="ask" class="stepPane">
           <div class="stepHead">
-            <strong>选择问题类型</strong>
+            <strong>哪里不满意</strong>
             <el-button size="small" text @click="openRecords">返修记录</el-button>
           </div>
           <div class="sheet">
-            <p class="lead">选择需要调整的方向，系统将按成本由低到高推荐返修方案，并标明是否调用大模型或产生生成费用。</p>
+            <p class="lead">先推荐最省钱的办法；每个办法都写明要不要用 AI、要不要花钱。</p>
             <div class="categoryGrid">
               <button
                 v-for="(item, i) in categoryItems"
@@ -40,23 +42,23 @@
         <!-- 2. 推荐修法 + 更多 -->
         <div v-else-if="step === 'options'" key="options" class="stepPane">
           <div class="stepHead">
-            <strong>{{ options?.category_zh || fixCategoryLabels[category] }} · 返修方案</strong>
-            <el-button size="small" text @click="step = 'ask'">上一步</el-button>
+            <strong>{{ options?.missing || missing ? "这一段还没拍成" : `${options?.category_zh || fixCategoryLabels[category]} · 返修方案` }}</strong>
+            <el-button v-if="options?.missing || missing" size="small" text @click="openRecords">返修记录</el-button>
+            <el-button v-else size="small" text @click="step = 'ask'">上一步</el-button>
           </div>
           <div class="sheet">
-            <div v-if="optionsLoading" class="waiting"><uiStateIcon state="running" /><span class="uiShimmer">正在加载返修方案…</span></div>
+            <div v-if="missing && !options" class="tint bad">{{ missing }}</div>
+            <div v-if="optionsLoading" class="waiting"><uiStateIcon state="running" /><span class="uiShimmer">正在算有哪些办法、各要多少钱…</span></div>
             <div v-else-if="optionsError" class="dangerText">{{ optionsError }}</div>
             <template v-else-if="options">
-              <div class="segmentLine">
-                <span :title="options.segment.callId">{{ segmentName(options.segment.callId) }}</span>
+              <div v-if="options.missing" class="tint bad">{{ options.missing.text }}</div>
+              <div v-else class="segmentLine">
+                <span>{{ segmentName(options.segment.callId) }}</span>
                 <span>已拍 {{ options.segment.takes.used }}/{{ options.segment.takes.max }} 条</span>
-                <span v-if="options.segment.currentTakeId" :title="options.segment.currentTakeId">当前用{{ takeLabel(options.segment.currentTakeId) }}</span>
+                <span v-if="options.segment.currentTakeId">当前用{{ takeLabel(options.segment.currentTakeId) }}</span>
                 <span v-if="options.segment.otherUsableTakes.length">还有 {{ options.segment.otherUsableTakes.length }} 条可免费换用</span>
               </div>
-              <div v-if="options.segment.takes.used === 0" class="warnText">
-                本段尚未生成视频版本，无需返修。调整机位请点击本镜的「调机位」，在场景布局板里改好，关闭布局板时写回预演。
-              </div>
-              <div v-else-if="options.segment.takes.left <= 0" class="warnText">这段已拍满 {{ options.segment.takes.max }} 条，只能换用已有的生成版本或改剪辑。</div>
+              <div v-if="!options.missing && options.segment.takes.left <= 0" class="warnText">这段已拍满 {{ options.segment.takes.max }} 条，只能换用已有的生成版本或改剪辑。</div>
               <section v-if="options.recommended" class="optionCard recommended">
                 <div class="optionHead">
                   <span class="recommendTag">推荐</span>
@@ -78,7 +80,8 @@
                   @click="prepareCameraAndReload">{{ preparingCamera ? wbTerm("cameraPrepareRunning") : wbTerm("cameraPrepare") }}</el-button>
                 <el-button v-else size="small" round class="uiInkButton" :disabled="!options.recommended.available" @click="chooseOption(options.recommended)">{{ optionButton(options.recommended) }}</el-button>
               </section>
-              <div v-else class="mutedText">这类问题没有可推荐的修法。</div>
+              <div v-else-if="!options.more.length" class="mutedText">{{ options.missing ? "现在没有能马上做的办法，成片里先放着占位画面。" : "这类问题没有可推荐的修法。" }}</div>
+              <div v-else class="mutedText">没有能直接推荐的办法，可以看看下面这些。</div>
 
               <div v-if="options.more.length" class="moreBlock">
                 <button type="button" class="moreToggle" :class="{ open: moreOpen }" :aria-expanded="moreOpen" @click="moreOpen = !moreOpen">
@@ -115,6 +118,25 @@
           </div>
         </div>
 
+        <!-- 重做参考图：这一段用到好几张时，先选是哪一张 -->
+        <div v-else-if="step === 'cards'" key="cards" class="stepPane">
+          <div class="stepHead">
+            <strong>哪一张不对</strong>
+            <el-button size="small" text @click="step = 'options'">上一步</el-button>
+          </div>
+          <div class="sheet">
+            <p class="lead">选中后打开这张卡，在那里改说明、重新生成（付费，先估价）或上传替换。</p>
+            <div class="cardGrid">
+              <button v-for="(card, i) in chosen?.cards" :key="card.cardId" type="button" class="cardChoice" :style="{ '--rowIndex': i }" @click="openCard(`c2d_02a_${card.cardId}`, card.title)">
+                <img v-if="card.thumbUrl" :src="toRelativeApiUrl(card.thumbUrl) ?? card.thumbUrl" alt="" />
+                <span v-else class="noThumb">还没有图</span>
+                <strong>{{ card.title || "没有名字的卡" }}</strong>
+                <small>影响 {{ card.affectedCount }} 段</small>
+              </button>
+            </div>
+          </div>
+        </div>
+
         <!-- 3. 修法要的输入（原因 / 一句话说明） -->
         <div v-else-if="step === 'form'" key="form" class="stepPane">
           <div class="stepHead">
@@ -122,7 +144,8 @@
             <el-button size="small" text @click="step = 'options'">上一步</el-button>
           </div>
           <div v-if="mode === 'reshoot'" class="sheet">
-            <p class="lead">保持机位不变，记录驳回原因后直接重拍本段；不更换参考图，也不改写提示词。审片与终审所需步骤将在下一步列出。</p>
+            <p class="lead">不改提示词和参考图，再拍一条；原因只做记录，可以不写。</p>
+            <div v-if="lastTake" class="tint warn">这是最后一次：拍完这一条，这一段就不能再拍了。</div>
             <el-radio-group
               v-if="category === 'people'"
               v-model="failureType"
@@ -132,7 +155,7 @@
               <el-radio-button value="action">{{ failureTypeLabels.action }}</el-radio-button>
               <el-radio-button value="character">{{ failureTypeLabels.character }}</el-radio-button>
             </el-radio-group>
-            <el-input v-model="reason" type="textarea" :rows="2" maxlength="500" showWordLimit placeholder="请简述驳回原因（必填）" />
+            <el-input v-model="reason" type="textarea" :rows="2" maxlength="500" showWordLimit placeholder="哪里不满意（可以不写）" />
             <p v-if="chosen?.action === 'reshoot' && category === 'camera'" class="warnText">直接重拍不改机位：机位不会变。</p>
           </div>
           <div v-else-if="mode === 'replan'" class="sheet">
@@ -157,8 +180,9 @@
                 <strong class="amount">{{ formatCost(impactCost) }}</strong>
                 <uiPill :text="costClassLabel(impactClass)" :tone="classTone(impactClass)" />
               </div>
+              <div v-if="lastTake" class="tint warn">这是最后一次：拍完这一条，这一段就不能再拍了。</div>
               <p v-if="!impact.exact" class="warnText">{{ wbTerm("inexactImpact") }}</p>
-              <p v-if="mode === 'swap'" class="lead">换用{{ swapTakeId ? takeLabel(swapTakeId) : "另一条生成版本" }}，再按当前剪辑导出成片。免费，不调用大模型；终审标为「需要重新审片」。</p>
+              <p v-if="mode === 'swap'" class="lead">换用{{ swapTakeId ? takeLabel(swapTakeId) : "另一条生成版本" }}，再按当前剪辑导出成片。免费，不用 AI；导出后 AI 不会再审一遍，请自己看一遍。</p>
               <p v-if="mode === 'reedit'" class="lead">整片重新剪辑：调用大模型；在次数上限内可能付费重拍。</p>
               <table v-if="impact.calls.length" class="impactTable">
                 <thead>
@@ -166,7 +190,7 @@
                 </thead>
                 <tbody>
                   <tr v-for="call in impact.calls" :key="call.call_id">
-                    <td :title="[call.call_id, ...call.shot_ids].join(' · ')">{{ segmentName(call.call_id, call.shot_ids) }}</td>
+                    <td>{{ segmentName(call.call_id, call.shot_ids) }}</td>
                     <td>
                       {{ call.reason_zh || fixRoleLabels[call.role] || "受这次修改影响" }}
                       <div v-if="call.condition?.changed" class="warnText">条件已变{{ call.condition.reason ? `：${call.condition.reason}` : "" }}</div>
@@ -229,9 +253,9 @@
                       </transition>
                       <span v-if="item.llmCalls" class="mutedText">调用大模型 {{ item.llmCalls }} 次</span>
                     </div>
-                    <template v-if="item.message && item.state === 'failed'">
-                      <div class="mutedText">这一步没成功，已停下</div>
-                      <details class="mutedText"><summary>技术详情</summary>{{ item.message }}</details>
+                    <template v-if="item.state === 'failed'">
+                      <div class="mutedText">{{ item.message || "这一步没成功，已停下" }}</div>
+                      <details v-if="item.raw" class="mutedText"><summary>技术详情</summary>{{ item.raw }}</details>
                     </template>
                     <div v-else-if="item.message" class="mutedText">{{ item.message }}</div>
                   </div>
@@ -241,7 +265,7 @@
             <uiFold :open="running">
               <div class="runProgress">
                 <el-progress :percentage="job?.progress ?? 0" :strokeWidth="4" />
-                <p class="mutedText"><span class="uiShimmer">{{ job?.message || "已提交…" }}</span>　生成中途不能取消；关掉这个窗口不会停止任务，进度会显示在顶部阶段栏右侧。</p>
+                <p class="mutedText"><span class="uiShimmer">{{ job?.message || "已提交…" }}</span>　生成中途不能取消；可以关掉这个窗口，做完会告诉你。</p>
               </div>
             </uiFold>
             <div v-if="runError" class="dangerText">{{ runError }}</div>
@@ -252,10 +276,12 @@
                   <a v-if="runResult.finalVideo" :href="mediaUrl(runResult.finalVideo)" target="_blank" rel="noopener">打开成片</a>
                 </p>
                 <template v-else>
-                  <p class="dangerText">停在：{{ runResult.stoppedAt ? fixStoppedAtLabels[runResult.stoppedAt] || "未知步骤" : "未知步骤" }}，这次没有做完。</p>
-                  <details v-if="runResult.message" class="mutedText"><summary>技术详情</summary>{{ runResult.message }}</details>
+                  <p class="dangerText">停在：{{ stoppedText(runResult) }}，这次没有做完。</p>
+                  <details v-if="runResult.message && !hasChinese(runResult.message)" class="mutedText"><summary>技术详情</summary>{{ runResult.message }}</details>
+                  <p v-else-if="runResult.message" class="mutedText">{{ runResult.message }}</p>
                 </template>
-                <p v-if="runResult.ok && !runResult.revisionId" class="mutedText">这次没有返修记录（Studio 后端版本较旧），不能对比和退回。</p>
+                <ul v-if="runResult.notes_zh?.length" class="noteList"><li v-for="line in runResult.notes_zh" :key="line">{{ line }}</li></ul>
+                <p v-if="runResult.ok && !runResult.revisionId" class="mutedText">这次没有留下返修记录，不能对比和退回。</p>
               </div>
             </transition>
           </div>
@@ -276,21 +302,55 @@
                   <el-radio-button value="film">成片片段</el-radio-button>
                   <el-radio-button value="take" :disabled="!hasTakeVideos">原片版本</el-radio-button>
                 </el-radio-group>
-                <el-button size="small" round @click="playBoth">并排播放</el-button>
                 <uiPill v-if="compareRow.status === 'undone'" text="已撤销" />
+                <uiPill v-else-if="compareRow.status === 'failed'" tone="warn" text="这次没有做完" />
               </div>
-              <div class="compareGrid">
+              <!-- 两条都在：叠在一起同步播，拖中间的线看前后 -->
+              <div v-if="beforeUrl && afterUrl" class="splitView">
+                <div ref="splitStage" class="splitStage" :style="{ '--split': `${split}%` }" @pointerdown="dragSplit" @pointermove="dragSplit">
+                  <video
+                    ref="afterVideo"
+                    :src="afterUrl"
+                    preload="metadata"
+                    playsinline
+                    @loadedmetadata="syncBefore"
+                    @timeupdate="syncBefore"
+                    @seeked="syncBefore"
+                    @play="syncBefore"
+                    @pause="syncBefore"
+                    @emptied="syncBefore" />
+                  <video ref="beforeVideo" class="beforeLayer" :src="beforeUrl" muted preload="metadata" playsinline />
+                  <span class="sideTag">修之前{{ takeTag("before") }}</span>
+                  <span class="sideTag after">修之后{{ takeTag("after") }}</span>
+                  <span
+                    class="divider"
+                    role="slider"
+                    tabindex="0"
+                    aria-label="左边看修之前，右边看修之后"
+                    aria-valuemin="0"
+                    aria-valuemax="100"
+                    :aria-valuenow="Math.round(split)"
+                    @keydown="moveSplit" />
+                </div>
+                <div class="splitBar">
+                  <el-button size="small" round @click="togglePlay">{{ playing ? "暂停" : "播放" }}</el-button>
+                  <input type="range" min="0" :max="clipLength" step="0.04" :value="playedSec" aria-label="播放位置" @input="seekBoth" />
+                  <span class="mono">{{ playedSec.toFixed(1) }} / {{ clipLength.toFixed(1) }} 秒</span>
+                </div>
+              </div>
+              <div v-else class="compareGrid">
                 <figure>
-                  <figcaption>修之前<template v-if="compareRow.compare?.before?.takeId"> · {{ takeLabel(compareRow.compare.before.takeId) }}</template></figcaption>
+                  <figcaption>修之前{{ takeTag("before") }}</figcaption>
                   <video v-if="beforeUrl" ref="beforeVideo" :src="beforeUrl" controls preload="metadata" class="compareVideo" />
                   <div v-else class="missingMedia">没有修之前的画面</div>
                 </figure>
                 <figure>
-                  <figcaption>修之后<template v-if="compareRow.compare?.after?.takeId"> · {{ takeLabel(compareRow.compare.after.takeId) }}</template></figcaption>
+                  <figcaption>修之后{{ takeTag("after") }}</figcaption>
                   <video v-if="afterUrl" ref="afterVideo" :src="afterUrl" controls preload="metadata" class="compareVideo" />
                   <div v-else class="missingMedia">没有修之后的画面</div>
                 </figure>
               </div>
+              <div v-if="compareNotes.length" class="tint warn"><div v-for="line in compareNotes" :key="line">{{ line }}</div></div>
               <p class="mutedText mono">{{ revisionCostText(compareRow) }}</p>
               <div v-if="undoBlockedText(compareRow)" class="warnText">{{ undoBlockedText(compareRow) }}</div>
             </template>
@@ -318,18 +378,18 @@
                 <tr v-for="row in records" :key="row.id">
                   <td class="mono">{{ formatTime(row.createdAt) }}</td>
                   <td>{{ row.category_zh }} · {{ row.action_zh }}</td>
-                  <td :title="row.callIds.join('、')">{{ row.callIds.map(id => segmentName(id)).join("、") }}</td>
+                  <td>{{ row.callIds.map(id => segmentName(id)).join("、") }}</td>
                   <td><uiPill :text="revisionStatusLabels[row.status] || '未知'" :tone="revisionTone(row.status)" /></td>
                   <td class="num">{{ revisionCostText(row) }}</td>
                   <td class="rowActions">
                     <el-button size="small" text @click="showCompare(row)">查看对比</el-button>
                     <el-button
-                      v-if="row.status === 'done'"
+                      v-if="row.status !== 'undone' && row.status !== 'running'"
                       size="small"
                       text
                       class="warnButton"
                       :disabled="readOnly || undoing || !row.undo.possible"
-                      :title="row.undo.possible ? '' : undoBlockedText(row)"
+                      :title="undoBlockedText(row)"
                       @click="undoRevision(row)">撤销返修</el-button>
                   </td>
                 </tr>
@@ -344,11 +404,11 @@
       <div class="reviseFooter">
         <template v-if="step === 'compare' && compareRow">
           <el-button
-            v-if="compareRow.status === 'done'"
+            v-if="compareRow.undo.possible"
             round
             class="warnButton"
             :loading="undoing"
-            :disabled="readOnly || !compareRow.undo.possible"
+            :disabled="readOnly"
             @click="undoRevision(compareRow)">撤销返修</el-button>
           <el-button round class="uiInkButton" @click="requestClose">保留结果</el-button>
         </template>
@@ -357,17 +417,25 @@
           <el-button v-if="step === 'form'" round class="uiInkButton" :disabled="!canGoImpact" @click="goImpact()">下一步：确认影响</el-button>
           <el-button v-if="step === 'impact'" round class="uiInkButton" :disabled="!canConfirm" :title="readOnly ? c2dReadOnlyTip : ''" @click="confirmRun">{{ confirmText }}</el-button>
           <el-button v-if="step === 'run' && !running && !runResult?.ok" round @click="step = 'ask'">返回重选</el-button>
-          <el-button v-if="step === 'run' && !running && runResult?.ok && runResult.revisionId" round class="uiInkButton" @click="showCompareById(runResult.revisionId)">查看对比</el-button>
+          <el-button v-if="step === 'run' && !running && runResult?.revisionId" round class="uiInkButton" @click="showCompareById(runResult.revisionId)">查看对比</el-button>
         </template>
       </div>
     </template>
   </el-dialog>
 
   <cameraDesk v-if="activeShotId" v-model="deskVisible" :projectId="projectId" :shotId="activeShotId" mode="fix" @next="onDeskPath" />
+  <c2dSpendConfirm ref="spendConfirm" />
 </template>
 
+<script lang="ts">
+export type ReviseNavigate = { kind: "openCard" | "openRollout" | "openCutPanel"; nodeId?: string; callId?: string; message: string };
+
+// A finished repair to compare, for the dialog that opens next: the card that ran it may be gone by then.
+let openAtCompare: { callId: string; revisionId: string } | null = null;
+</script>
+
 <script setup lang="ts">
-import { computed, ref, shallowRef, useTemplateRef, watch } from "vue";
+import { computed, h, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from "vue";
 import {
   ElButton,
   ElCheckbox,
@@ -375,14 +443,17 @@ import {
   ElInput,
   ElMessage,
   ElMessageBox,
+  ElNotification,
   ElProgress,
   ElRadioButton,
   ElRadioGroup,
 } from "element-plus";
-import { c2dReadOnlyTip, emitC2dRefresh, useC2dRunState } from "@code2verse/node-shared/c2dClient";
+import {
+  c2dErrorText, c2dPost, c2dReadOnlyTip, emitC2dOpenPeerCard, emitC2dOpenRevise, emitC2dRefresh, toRelativeApiUrl, useC2dRunState,
+} from "@code2verse/node-shared/c2dClient";
 import { costClassLabel, formatCost, type C2dCostClass, type C2dCostRange } from "@code2verse/node-shared/c2dCost";
 import { issueLabel, needsCameraPrepare, wbTerm } from "@code2verse/node-shared/c2dWhitebox";
-import { callLabel, shotLabel, takeLabel } from "@code2verse/node-shared/c2dLabels";
+import { callLabel, hasChinese, shotLabel, takeLabel } from "@code2verse/node-shared/c2dLabels";
 import {
   C2dApiError,
   failureTypeLabels,
@@ -421,17 +492,22 @@ import {
   type RevisionUndoJobResult,
 } from "@code2verse/node-shared/c2dCameraEdit";
 import { useVideoSegment } from "@code2verse/node-shared/useVideoSegment";
+import c2dSpendConfirm from "@code2verse/node-shared/c2dSpendConfirm";
 import uiFold from "@code2verse/node-shared/uiFold";
 import uiPill from "@code2verse/node-shared/uiPill";
 import uiStateIcon from "@code2verse/node-shared/uiStateIcon";
 import cameraDesk from "./cameraDesk.vue";
 import { clearDeskDraft } from "./deskCamera";
 
-// D7 A4: 修这一段 starts from 「哪里不满意」 → fixOptions (recommended + 更多) → the fix's impact and cost → run →
-// compare (before / after side by side) → 保留 or 退回. Free fixes say 免费; paid ones confirm with the amount.
+// D7 A4: 返修 starts from 「哪里不满意」 → fixOptions (recommended + 更多) → the fix's impact and cost → run →
+// compare (one take over the other) → 保留 or 退回. Free fixes say 免费; paid ones confirm with the amount.
+// A segment without a take skips the question: it shows why it was not shot and how to shoot it.
 
+// Fields the sidecar sends that the shared types do not name yet.
+type RepairOption = FixOption & { cards?: { cardId: string; title?: string | null; thumbUrl?: string | null; affectedCount: number }[] };
+type RepairOptions = Omit<FixOptionsResponse, "recommended" | "more"> & { recommended: RepairOption | null; more: RepairOption[]; missing?: { kind: string; text: string } };
+type RepairResult = Omit<FixRunJobResult, "steps"> & { steps: (FixRunJobResult["steps"][number] & { detail?: string | null })[]; notes_zh?: string[] };
 type RunMode = Exclude<FixMode, "previs">;
-export type ReviseNavigate = { kind: "openCard" | "openRollout" | "openCutPanel"; nodeId?: string; callId?: string; message: string };
 
 const props = withDefaults(defineProps<{
   modelValue: boolean;
@@ -441,19 +517,23 @@ const props = withDefaults(defineProps<{
   source?: "fix_dialog" | "cut_panel";
   /** Open on the revision list instead of 「哪里不满意」. */
   startAt?: "ask" | "records";
+  /** Why the segment has no picture yet, when that is known: then there is nothing to ask about first. */
+  missing?: string;
 }>(), { shotId: null, callId: null, source: "fix_dialog", startAt: "ask" });
 
 const emit = defineEmits<{ "update:modelValue": [value: boolean]; navigate: [target: ReviseNavigate] }>();
 
 const { readOnly } = useC2dRunState(() => props.projectId);
 
-const step = ref<"ask" | "options" | "form" | "impact" | "run" | "compare" | "records">("ask");
+const step = ref<"ask" | "options" | "cards" | "form" | "impact" | "run" | "compare" | "records">("ask");
+const railLabels = ["选问题", "选办法", "看影响", "进行中", "对比"];
+const railIndex = computed(() => ({ ask: 0, options: 1, cards: 1, form: 1, impact: 2, run: 3, compare: 4, records: -1 })[step.value]);
 const category = ref<FixCategory>("camera");
-const options = shallowRef<FixOptionsResponse | null>(null);
+const options = shallowRef<RepairOptions | null>(null);
 const optionsLoading = ref(false);
 const optionsError = ref("");
 const moreOpen = ref(false);
-const chosen = shallowRef<FixOption | null>(null);
+const chosen = shallowRef<RepairOption | null>(null);
 const targetShotId = ref<string | null>(null);
 const activeShotId = computed(() => targetShotId.value || props.shotId);
 const preparingCamera = ref(false);
@@ -468,7 +548,7 @@ const impactRes = shallowRef<FixImpactResponse | null>(null);
 const impactLoading = ref(false);
 const impactError = ref("");
 const reconfirmNotice = ref("");
-const job = shallowRef<C2dJob<FixRunJobResult> | null>(null);
+const job = shallowRef<C2dJob<RepairResult> | null>(null);
 const running = ref(false);
 const runError = ref("");
 const records = ref<RevisionRow[]>([]);
@@ -480,7 +560,12 @@ const compareLoading = ref(false);
 const compareError = ref("");
 const compareView = ref<"film" | "take">("film");
 const undoing = ref(false);
-let waitAbort: AbortController | null = null;
+const spendConfirm = useTemplateRef<InstanceType<typeof c2dSpendConfirm>>("spendConfirm");
+// A repair outlives this window: closed, its end is announced and leads back here.
+let mounted = true;
+let keepState = false;
+onBeforeUnmount(() => { mounted = false; });
+const inBackground = () => !mounted || !props.modelValue;
 
 const categoryItems: { key: FixCategory; hint: string }[] = [
   { key: "camera", hint: "机位、景别、镜头运动不对" },
@@ -504,6 +589,7 @@ const dialogTitle = computed(() => `${wbTerm("fixSegment")}${segmentCallId.value
 const impact = computed(() => impactRes.value?.impact ?? null);
 const reshootCalls = computed(() => impact.value?.calls.filter(call => call.action === "reshoot") ?? []);
 const needsReshoot = computed(() => mode.value === "camera" || mode.value === "replan" || mode.value === "reshoot");
+const lastTake = computed(() => needsReshoot.value && options.value?.segment.takes.left === 1);
 const quotaMax = computed(() => Math.max(0, ...(impact.value?.calls ?? []).map(call => call.quota?.max ?? 0)));
 const runResult = computed(() => (job.value?.status === "succeeded" ? job.value.result : null));
 const impactClass = computed<C2dCostClass>(() => impact.value?.costClass ?? (mode.value === "swap" ? "free" : mode.value === "reedit" ? "llm" : "paid"));
@@ -520,11 +606,7 @@ const impactCost = computed<C2dCostRange>(() => {
   };
 });
 
-const canGoImpact = computed(() => {
-  if (mode.value === "replan") return Boolean(note.value.trim());
-  if (mode.value === "reshoot") return Boolean(reason.value.trim());
-  return true;
-});
+const canGoImpact = computed(() => mode.value !== "replan" || Boolean(note.value.trim()));
 
 const canConfirm = computed(() => Boolean(impact.value) && !impactLoading.value && !running.value && !readOnly.value
   && !impact.value!.blockers.length && (!needsReshoot.value || reshootCalls.value.length > 0));
@@ -576,7 +658,8 @@ const runSteps = computed(() => {
       label: fixStepLabels[name as FixStepName] || "其他步骤",
       state: failed ? "failed" : rows.length ? "ok" : "pending",
       llmCalls: rows.reduce((sum, row) => sum + (row.llmCalls || 0), 0),
-      message: rows.map(row => row.message).filter(Boolean).join("；"),
+      message: rows.map(row => row.message).filter(hasChinese).join("；"),
+      raw: rows.map(row => row.detail || (hasChinese(row.message) ? "" : row.message)).filter(Boolean).join("；"),
     };
   });
 });
@@ -598,11 +681,61 @@ function filmSegment(side: "before" | "after") {
   if (compareView.value !== "film" || typeof row?.t0 !== "number" || typeof row?.t1 !== "number") return null;
   return { t0: row.t0, t1: row.t1 };
 }
-useVideoSegment(beforeVideoEl, () => filmSegment("before"), { loop: true });
+const stacked = computed(() => Boolean(beforeUrl.value && afterUrl.value));
+useVideoSegment(beforeVideoEl, () => filmSegment("before"), { loop: () => !stacked.value });
 useVideoSegment(afterVideoEl, () => filmSegment("after"), { loop: true });
+const takeTag = (side: "before" | "after") => {
+  const id = compareRow.value?.compare?.[side]?.takeId;
+  return id ? ` · ${takeLabel(id)}` : "";
+};
+// What the user has to look at himself (e.g. a take nobody reviewed), told by the run that made this record.
+const compareNotes = computed(() => (runResult.value?.revisionId === compareRow.value?.id ? runResult.value?.notes_zh ?? [] : []));
 
-function playBoth() {
-  for (const el of [beforeVideoEl.value, afterVideoEl.value]) void el?.play().catch(() => undefined);
+// Stacked, the 「修之后」 video leads; the one before it is held to the same place in the segment.
+const playing = ref(false);
+const playedSec = ref(0);
+const clipLength = ref(0);
+function syncBefore() {
+  const after = afterVideoEl.value;
+  const before = beforeVideoEl.value;
+  if (!after || !before) return;
+  const range = filmSegment("after");
+  const from = range?.t0 ?? 0;
+  playing.value = !after.paused;
+  clipLength.value = Math.max(0, (range?.t1 ?? (after.duration || 0)) - from);
+  playedSec.value = Math.min(clipLength.value, Math.max(0, after.currentTime - from));
+  if (!before.duration) return;
+  const other = filmSegment("before");
+  const end = (other?.t1 ?? before.duration) - 0.1;
+  const at = Math.min(end, (other?.t0 ?? 0) + playedSec.value);
+  if (Math.abs(before.currentTime - at) > 0.15) before.currentTime = at;
+  if (after.paused || at >= end) before.pause();
+  else if (before.paused) void before.play().catch(() => undefined);
+}
+function togglePlay() {
+  const el = afterVideoEl.value;
+  if (el?.paused) void el.play().catch(() => undefined);
+  else el?.pause();
+}
+function seekBoth(ev: Event) {
+  if (afterVideoEl.value) afterVideoEl.value.currentTime = (filmSegment("after")?.t0 ?? 0) + Number((ev.target as HTMLInputElement).value);
+}
+
+// Where the divider stands, in percent: left of it is before, right of it after.
+const split = ref(50);
+const splitStage = useTemplateRef<HTMLElement>("splitStage");
+function dragSplit(ev: PointerEvent) {
+  const stage = splitStage.value;
+  if (!stage || !(ev.buttons & 1)) return;
+  if (ev.type === "pointerdown") stage.setPointerCapture(ev.pointerId);
+  const box = stage.getBoundingClientRect();
+  split.value = Math.min(100, Math.max(0, ((ev.clientX - box.left) / box.width) * 100));
+}
+function moveSplit(ev: KeyboardEvent) {
+  const to = { ArrowLeft: split.value - 5, ArrowDown: split.value - 5, ArrowRight: split.value + 5, ArrowUp: split.value + 5, Home: 0, End: 100 }[ev.key];
+  if (to == null) return;
+  ev.preventDefault();
+  split.value = Math.min(100, Math.max(0, to));
 }
 
 // ---- helpers ----
@@ -630,12 +763,12 @@ function optionCost(opt: FixOption) {
   return formatCost({ ...opt.cost, costClass: opt.costClass === "free" ? "free" : undefined });
 }
 
-function optionButton(opt: FixOption) {
+function optionButton(opt: RepairOption) {
   switch (opt.next.type) {
     case "openCutPanel": return "前往剪辑台";
-    case "openRollout": return "前往视频卡";
-    case "openCard": return "前往资产卡";
-    case "desk": return opt.next.fixMode === "camera" ? "打开 3D 运镜台（高级）" : "下一步";
+    case "openRollout": return options.value?.missing ? "下一步：看价格" : "前往视频卡";
+    case "openCard": return (opt.cards?.length ?? 0) > 1 ? "选哪一张" : "前往资产卡";
+    case "desk": return opt.next.fixMode === "camera" ? "打开运镜台" : "下一步";
     default: return opt.costClass === "free" ? "选择此方案" : "下一步：确认影响";
   }
 }
@@ -680,10 +813,12 @@ function revisionCostText(row: RevisionRow) {
 }
 
 function undoBlockedText(row: RevisionRow) {
-  if (row.status !== "done" || row.undo.possible) return "";
+  if (row.status === "undone" || row.status === "running" || row.undo.possible) return "";
   const reasons = row.undo.blockedBy.map(item => (typeof item === "string" ? item : item.reason_zh || item.path_zh || "")).filter(Boolean);
-  return `现在退不回：${reasons.join("；") || "之后又有改动碰过同样的内容"}。先退回更晚的那次返修。`;
+  return `现在退不回：${reasons.join("；") || "之后又有改动碰过同样的内容，先退回更晚的那次返修"}。`;
 }
+
+const stoppedText = (result: RepairResult) => (result.stoppedAt && fixStoppedAtLabels[result.stoppedAt]) || "未知步骤";
 
 // v busts the media cache: the re-exported film keeps its path.
 function mediaUrl(rel: string) {
@@ -715,9 +850,31 @@ function resetState() {
 
 watch(() => props.modelValue, (open) => {
   if (!open) return;
+  // Still running, or called back by the notice of its end: show where it is.
+  if (running.value || keepState) {
+    keepState = false;
+    return;
+  }
   resetState();
-  if (step.value === "records") void loadRecords();
+  if (openAtCompare && openAtCompare.callId === props.callId) {
+    const { revisionId } = openAtCompare;
+    openAtCompare = null;
+    void showCompareById(revisionId);
+  } else if (step.value === "records") void loadRecords();
+  else if (props.missing) void chooseCategory("camera");
+  else void lookForMissing();
 }, { immediate: true });
+
+// A segment that was never shot has nothing to be unhappy with: go straight to how it can be shot.
+async function lookForMissing() {
+  const { projectId, callId, shotId } = props;
+  if (!callId) return;
+  const res: RepairOptions | null = await getFixOptions({ projectId, callId, ...(shotId ? { shotId } : {}), category: "edit" }).catch(() => null);
+  if (!res?.missing || step.value !== "ask" || callId !== props.callId || !props.modelValue) return;
+  options.value = res;
+  category.value = "camera";
+  step.value = "options";
+}
 
 // ---- steps ----
 async function chooseCategory(key: FixCategory) {
@@ -756,12 +913,21 @@ async function prepareCameraAndReload() {
   }
 }
 
-function chooseOption(opt: FixOption) {
+function openCard(nodeId: string, title?: string | null) {
+  emit("navigate", { kind: "openCard", nodeId, message: `已打开${title ? `「${title}」` : "资产卡"}：在卡上改（付费的会先估价）。改好后回到${segmentName(segmentCallId.value)}，再点一次返修重拍。` });
+  emit("update:modelValue", false);
+}
+
+function chooseOption(opt: RepairOption) {
   chosen.value = opt;
   const next = opt.next;
   if (next.type === "openCard") {
-    emit("navigate", { kind: "openCard", nodeId: next.nodeId, message: "已定位到资产卡：在卡上重新生成（付费，会先估价确认）。重做后，一键出片会重拍所有用到它的段。" });
-    emit("update:modelValue", false);
+    if ((opt.cards?.length ?? 0) > 1) step.value = "cards";
+    else openCard(next.nodeId, opt.cards?.[0]?.title);
+    return;
+  }
+  if (next.type === "openRollout" && options.value?.missing) {
+    void shootMissing(opt.title_zh, (next as { recompile?: boolean }).recompile === true);
     return;
   }
   if (next.type === "openRollout" || next.type === "openCutPanel") {
@@ -804,6 +970,62 @@ function chooseOption(opt: FixOption) {
     return;
   }
   void goImpact();
+}
+
+// Shoot a segment that has no take: its price, then the job. The window closes; the end is announced.
+async function shootMissing(title: string, recompile: boolean) {
+  const { projectId, callId } = props;
+  if (!callId || !spendConfirm.value) return;
+  if (readOnly.value) return void ElMessage.warning(c2dReadOnlyTip);
+  const name = segmentName(callId);
+  const params = { callId, ...(recompile ? { recompile } : {}) };
+  try {
+    const outcome = await spendConfirm.value.run<{ job?: { jobId?: string } }>({
+      title: `${title} · ${name}`,
+      actionLabel: title,
+      request: { projectId, kind: "rollout", params },
+      lines: [...(recompile ? ["先重写这一段的提示词（调用大模型），写不成就停下，不会开拍。"] : []), "拍好后点「导出成片」，才会进片子。"],
+      exec: estimateToken => c2dPost("rollout", { projectId, ...params, confirmSpend: true, estimateToken }),
+    });
+    if (!outcome.ok) return;
+    emit("update:modelValue", false);
+    emitC2dRefresh(projectId);
+    ElMessage.success(`${name}已经开始，做完会告诉你`);
+    const jobId = outcome.result.job?.jobId;
+    if (!jobId) return;
+    const done = await waitC2dJob(projectId, jobId);
+    emitC2dRefresh(projectId);
+    // A failed job is reported by the stage bar.
+    if (done.status === "succeeded") announce(`${name}拍好了，导出成片后才会进片子。`, "success", "去导出", () => emitC2dOpenPeerCard("cutPanel", { projectId, callId }));
+  } catch (err) {
+    ElMessage.error(c2dErrorText(err, "没有拍成"));
+  }
+}
+
+// The end of a repair whose window was closed. It stays until the user has seen it.
+function announce(text: string, type: "success" | "warning", action: string, run: () => void) {
+  const notice = ElNotification({
+    title: `返修 · ${segmentName(segmentCallId.value)}`,
+    type,
+    duration: 0,
+    message: h("div", { class: "reviseNotice" }, [
+      h("p", text),
+      h(ElButton, { size: "small", round: true, onClick: () => { notice.close(); run(); } }, () => action),
+    ]),
+  });
+}
+
+function reopen(revisionId?: string | null) {
+  if (mounted) {
+    keepState = !props.modelValue;
+    emit("update:modelValue", true);
+    if (revisionId) void showCompareById(revisionId);
+    return;
+  }
+  const { projectId, callId } = props;
+  if (!callId) return;
+  openAtCompare = revisionId ? { callId, revisionId } : null;
+  emitC2dOpenRevise({ projectId, callId });
 }
 
 function onDeskPath(next: { keyframes: DeskKeyframe[]; interpolation: DeskInterpolation }) {
@@ -853,7 +1075,6 @@ async function confirmRun() {
   running.value = true;
   runError.value = "";
   job.value = null;
-  waitAbort = new AbortController();
   try {
     const started = await startFixRun({
       projectId: props.projectId,
@@ -867,13 +1088,13 @@ async function confirmRun() {
       ...(impactNeedsSpendNow() ? { confirmSpend: true } : {}),
       ...(mode.value === "camera" && path.value ? path.value : {}),
       ...(mode.value === "replan" ? { note: note.value.trim() } : {}),
-      ...(mode.value === "reshoot" ? { reason: reason.value.trim(), failureType: failureType.value } : {}),
+      ...(mode.value === "reshoot" ? { reason: reason.value.trim() || "不满意，按原样再拍一条", failureType: failureType.value } : {}),
       ...(mode.value === "swap" && swapTakeId.value ? { takeId: swapTakeId.value } : {}),
     });
     job.value = started.job;
-    const done = await waitC2dJob<FixRunJobResult>(props.projectId, started.job.jobId, (row) => {
+    const done = await waitC2dJob<RepairResult>(props.projectId, started.job.jobId, (row) => {
       job.value = row;
-    }, { signal: waitAbort.signal });
+    });
     job.value = done;
     emitC2dRefresh(props.projectId);
     if (done.status !== "succeeded") {
@@ -888,6 +1109,7 @@ async function confirmRun() {
       reconfirmNotice.value = `影响范围比刚才确认的大，已在重拍前停下（没有花视频钱）。请看新的影响再确认一次。${result?.message ? `（${result.message}）` : ""}`;
       impactError.value = "";
       impactRes.value = fresh;
+      if (inBackground()) announce("影响范围比刚才确认的大，已在拍之前停下，没有花视频的钱。看过新的影响再确认一次才会继续。", "warning", "继续确认", reopen);
       return;
     }
     if (result?.ok && mode.value === "camera" && activeShotId.value) clearDeskDraft(props.projectId, activeShotId.value);
@@ -895,21 +1117,24 @@ async function confirmRun() {
       .map(s => (typeof s.message === "string" ? s.message : ""))
       .filter(m => m.includes("一镜到底接缝") || m.includes("只用了这一镜的新机位"));
     if (result?.ok && notices.length) ElMessage.warning({ message: notices.join("；"), duration: 7000 });
-    if (result?.ok && result.revisionId) {
+    if (result && inBackground()) {
+      const text = result.ok ? "做完了，成片已重新导出。" : `停在：${stoppedText(result)}，这次没有做完。`;
+      const { revisionId } = result;
+      announce([text, ...(result.notes_zh ?? [])].join("\n"), result.ok ? "success" : "warning", revisionId ? "查看对比" : "看结果", () => reopen(revisionId));
+    } else if (result?.ok && result.revisionId) {
       running.value = false;
       await showCompareById(result.revisionId);
     }
   } catch (err) {
-    if (waitAbort?.signal.aborted) return;
     if (err instanceof C2dApiError && (err.errorCode === "impact_changed" || err.errorCode === "estimate_changed")) {
       running.value = false;
       await goImpact("影响范围或费用刚变了，以下是重新估算的结果，请再确认一次。");
       return;
     }
-    runError.value = err instanceof Error ? err.message : "返修任务失败";
+    runError.value = c2dErrorText(err, "返修任务失败");
+    if (inBackground()) announce(runError.value, "warning", "看结果", reopen);
   } finally {
     running.value = false;
-    waitAbort = null;
   }
 }
 
@@ -925,6 +1150,7 @@ async function showCompareById(revisionId: string) {
   compareError.value = "";
   compareRow.value = null;
   compareView.value = "film";
+  split.value = 50;
   try {
     const rows = await fetchRevisions(props.callId ?? undefined);
     compareRow.value = rows.find(row => row.id === revisionId) ?? (await fetchRevisions()).find(row => row.id === revisionId) ?? null;
@@ -970,7 +1196,7 @@ function undoConfirmText(row: RevisionRow) {
     `· 已经花掉的钱（${revisionCostText(row)}）；`,
     `· 用掉的生成次数：${used}`,
     "· 新拍的生成版本不会删除，留作备选，以后可以免费换回来。",
-    "终审结论会标为「需要重新审片」。",
+    "退回后 AI 不会再审一遍成片，请自己看一遍。",
   ].join("\n");
 }
 
@@ -993,7 +1219,7 @@ async function undoRevision(row: RevisionRow) {
       ElMessage.error(done.result?.message || done.error || done.message || "退回失败");
       return;
     }
-    ElMessage.success(done.result?.message || "已退回；终审标为「需要重新审片」");
+    ElMessage.success(done.result?.message || "已退回");
     const rows = await fetchRevisions(recordsThisSegment.value && props.callId ? props.callId : undefined).catch(() => null);
     if (rows) {
       records.value = rows;
@@ -1019,18 +1245,11 @@ async function undoRevision(row: RevisionRow) {
 
 // ---- closing ----
 async function beforeClose(done: () => void) {
-  if (running.value) {
-    const ok = await ElMessageBox.confirm("返修任务会在后台继续（包括付费重拍），关掉窗口不会停止它，进度会显示在顶部阶段栏右侧。确定关闭？", "关闭返修窗口", {
-      confirmButtonText: "关闭窗口",
-      cancelButtonText: "留在这里",
-      type: "warning",
-      closeOnClickModal: false,
-      distinguishCancelAndClose: true,
-    }).then(() => true, () => false);
-    if (!ok) return;
-    waitAbort?.abort();
-    ElMessage.info("返修任务仍在后台运行，进度会显示在顶部阶段栏右侧");
-  }
+  if (running.value) ElMessage.info("返修还在进行，做完会告诉你");
+  else if ((step.value === "form" || step.value === "impact") && (note.value.trim() || reason.value.trim())
+    && !await ElMessageBox.confirm("写好的说明还没提交，关掉就没了。", "放弃这次返修？", {
+      confirmButtonText: "放弃", cancelButtonText: "继续", type: "warning",
+    }).then(() => true, () => false)) return;
   beforeVideoEl.value?.pause();
   afterVideoEl.value?.pause();
   done();
@@ -1038,10 +1257,6 @@ async function beforeClose(done: () => void) {
 
 function requestClose() {
   void beforeClose(() => emit("update:modelValue", false));
-}
-
-function onClosed() {
-  waitAbort?.abort();
 }
 </script>
 
@@ -1056,6 +1271,28 @@ function onClosed() {
   color: var(--el-text-color-regular);
 
   p { margin: 0; }
+
+  // 进度轨：一条细线串起五步，走过的变实，当前一步点亮。
+  .stepRail {
+    display: flex;
+    gap: 8px;
+    margin: 0;
+    padding: 0 10px 4px;
+    list-style: none;
+    font-size: 12px;
+    line-height: 18px;
+    color: var(--uiFaint);
+
+    li {
+      flex: 1;
+      padding-block-start: 6px;
+      border-block-start: 2px solid var(--uiLine);
+      transition: color var(--uiBase), border-color var(--uiSlow) var(--uiEase);
+    }
+
+    .done { border-color: var(--uiMuted); color: var(--uiMuted); }
+    .current { border-color: var(--uiLive); color: var(--uiInk); font-weight: 600; }
+  }
 
   // 提示条只用一层色调底。
   .tint {
@@ -1163,6 +1400,46 @@ function onClosed() {
       }
 
       &:active { transform: scale(0.97); }
+      &:focus-visible { outline: 2px solid var(--uiLive); outline-offset: 2px; }
+    }
+  }
+
+  // 选哪一张参考图：缩略图加名字和影响范围。
+  .cardGrid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    gap: 12px;
+
+    .cardChoice {
+      display: grid;
+      align-content: start;
+      gap: 4px;
+      padding: 6px 6px 10px;
+      border: 1px solid var(--uiLine);
+      border-radius: var(--uiRadiusCard);
+      background: none;
+      color: var(--uiInk);
+      font: inherit;
+      text-align: start;
+      cursor: pointer;
+      animation: rowIn var(--uiSlow) var(--uiEase) calc(min(var(--rowIndex, 0), 5) * 30ms) backwards;
+      transition: border-color var(--uiBase), transform var(--uiFast) var(--uiEase);
+
+      img,
+      .noThumb {
+        width: 100%;
+        aspect-ratio: 4 / 3;
+        border-radius: var(--ui-radius);
+        background: var(--uiShell);
+        object-fit: contain;
+      }
+
+      .noThumb { display: grid; place-items: center; font-size: 12px; color: var(--uiFaint); }
+      strong { padding-inline: 4px; font-size: 12px; font-weight: 600; line-height: 18px; }
+      small { padding-inline: 4px; font-size: 12px; color: var(--uiMuted); }
+
+      &:hover { border-color: var(--uiLive); }
+      &:active { transform: scale(0.98); }
       &:focus-visible { outline: 2px solid var(--uiLive); outline-offset: 2px; }
     }
   }
@@ -1447,6 +1724,83 @@ function onClosed() {
     gap: 8px;
   }
 
+  // 前后两条叠在一起，左边露出修之前；中间的线可以拖，也能用方向键移。
+  .splitStage {
+    position: relative;
+    overflow: hidden;
+    aspect-ratio: 16 / 9;
+    border-radius: var(--uiRadiusCard);
+    background: #000;
+    cursor: ew-resize;
+    touch-action: none;
+    user-select: none;
+
+    video {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      pointer-events: none;
+    }
+
+    .beforeLayer { background: #000; clip-path: inset(0 calc(100% - var(--split)) 0 0); }
+
+    .sideTag {
+      position: absolute;
+      inset-block-start: 10px;
+      left: 10px;
+      padding: 0 8px;
+      border-radius: var(--uiRadiusPill);
+      background: rgb(0 0 0 / 55%);
+      color: #fff;
+      font-size: 12px;
+      line-height: 22px;
+      pointer-events: none;
+
+      &.after { right: 10px; left: auto; }
+    }
+
+    .divider {
+      position: absolute;
+      inset-block: 0;
+      left: var(--split);
+      width: 2px;
+      margin-left: -1px;
+      background: #fff;
+      outline: none;
+
+      &::after {
+        content: "";
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        width: 12px;
+        height: 32px;
+        border-radius: var(--uiRadiusPill);
+        background: #fff;
+        box-shadow: 0 1px 6px rgb(0 0 0 / 40%);
+        transform: translate(-50%, -50%);
+        transition: transform var(--uiFast) var(--uiEase);
+      }
+
+      &:focus-visible::after { outline: 2px solid var(--uiLive); outline-offset: 2px; }
+    }
+
+    &:hover .divider::after { transform: translate(-50%, -50%) scale(1.12); }
+  }
+
+  .splitBar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding-block-start: 10px;
+    font-size: 12px;
+    color: var(--uiMuted);
+
+    input { flex: 1; min-width: 0; accent-color: var(--uiLive); }
+  }
+
   .compareGrid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
@@ -1601,4 +1955,6 @@ function onClosed() {
   .el-dialog__headerbtn { width: 40px; height: 40px; }
   .el-dialog__title { font-size: 12px; font-weight: 550; line-height: 18px; color: var(--uiMuted); }
 }
+
+.reviseNotice p { margin: 0 0 8px; white-space: pre-line; }
 </style>

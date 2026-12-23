@@ -182,6 +182,7 @@
     "apps/web/src/pages/home/workspacePicker.vue",
     "apps/web/src/pages/home/pages/projects/index.vue",
     "apps/web/src/pages/shell/index.vue",
+    "apps/web/src/pages/shell/finalFilmTab.vue",
     "packages/providerWeb/providerEditor.vue",
     "packages/providerWeb/modelEditorDialog.vue"
   ],
@@ -2882,7 +2883,8 @@
     "apps/web/src/components/settings/panels/developer/index.vue"
   ],
   "导出": [
-    "apps/web/src/components/settings/panels/developer/index.vue"
+    "apps/web/src/components/settings/panels/developer/index.vue",
+    "apps/web/src/pages/shell/finalFilmTab.vue"
   ],
   "刷新列表": [
     "apps/web/src/components/settings/panels/developer/index.vue"
@@ -3390,7 +3392,9 @@
     "apps/web/src/components/agent/conversation/messageList.vue"
   ],
   "{0} 秒": [
-    "apps/web/src/components/agent/conversation/messageList.vue"
+    "apps/web/src/components/agent/conversation/messageList.vue",
+    "apps/web/src/pages/shell/finalFilmTab.vue",
+    "apps/web/src/pages/shell/unfinishedTab.vue"
   ],
   "正在下方编辑": [
     "apps/web/src/components/agent/conversation/messageList.vue"
@@ -3471,6 +3475,9 @@
   "等待恢复": [
     "apps/web/src/components/agent/conversation/goalBar.vue"
   ],
+  "正在看 {0}（3D）": [
+    "apps/web/src/components/agent/conversation/messageInput.vue"
+  ],
   "画布关联 {0} 项 · {1}": [
     "apps/web/src/components/agent/conversation/messageInput.vue"
   ],
@@ -3502,33 +3509,30 @@
   "项目正在运行（只读）": [
     "apps/web/src/components/agent/conversation/messageInput.vue"
   ],
-  "沿用当前剧本，聊天草稿不会覆盖原文": [
+  "剧本改过了：从剧本这一步重新做": [
     "apps/web/src/components/agent/conversation/messageInput.vue"
   ],
   "估价并确认后发起运行": [
     "apps/web/src/components/agent/conversation/messageInput.vue"
   ],
-  "运行中（只读）": [
+  "正在 3D 预演里处理…": [
     "apps/web/src/components/agent/conversation/messageInput.vue"
-  ],
-  "按当前剧本制作": [
-    "apps/web/src/components/agent/conversation/messageInput.vue"
-  ],
-  "开始制作": [
-    "apps/web/src/components/agent/conversation/messageInput.vue",
-    "apps/web/src/pages/workspace/components/c2dRunDialog.vue",
-    "apps/web/src/pages/shell/newProjectChat.vue",
-    "apps/web/src/pages/shell/centerRunLauncher.vue"
   ],
   "制作中仅查询进度，不会提交修改或开始新任务。": [
+    "apps/web/src/components/agent/conversation/messageInput.vue"
+  ],
+  "正在读取项目记录…": [
+    "apps/web/src/components/agent/conversation/messageInput.vue"
+  ],
+  "打开剧本卡": [
     "apps/web/src/components/agent/conversation/messageInput.vue"
   ],
   "回车提交给导演，确认估价后继续制作。": [
     "apps/web/src/components/agent/conversation/messageInput.vue"
   ],
-  "未配置聊天模型，仍可制作短片和回应导演提案。": [
+  "还没有配置聊天模型，暂时不能对话。": [
     "apps/web/src/components/agent/conversation/messageInput.vue",
-    "apps/web/src/pages/shell/newProjectChat.vue"
+    "apps/web/src/components/agent/conversation.vue"
   ],
   "返回总导演": [
     "apps/web/src/components/agent/conversation/messageInput.vue"
@@ -3558,8 +3562,33 @@
   "生成期间仅支持发送文字": [
     "apps/web/src/components/agent/conversation/messageInput.vue"
   ],
-  "停止导演回复": [
+  "只停这条回复，不影响正在进行的制作": [
     "apps/web/src/components/agent/conversation/messageInput.vue"
+  ],
+  "停止回复": [
+    "apps/web/src/components/agent/conversation/messageInput.vue"
+  ],
+  "这个项目没有接入总导演，暂时不能对话。改剧本请到剧本卡。": [
+    "apps/web/src/components/agent/conversation/messageInput.vue"
+  ],
+  "开始制作后才能和总导演对话。改剧本请到剧本卡。": [
+    "apps/web/src/components/agent/conversation/messageInput.vue"
+  ],
+  "运行中（只读）": [
+    "apps/web/src/components/agent/conversation/messageInput.vue"
+  ],
+  "按新剧本从头做": [
+    "apps/web/src/components/agent/conversation/messageInput.vue",
+    "apps/web/src/pages/shell/directorProposal.vue"
+  ],
+  "按当前剧本制作": [
+    "apps/web/src/components/agent/conversation/messageInput.vue"
+  ],
+  "开始制作": [
+    "apps/web/src/components/agent/conversation/messageInput.vue",
+    "apps/web/src/pages/workspace/components/c2dRunDialog.vue",
+    "apps/web/src/pages/shell/newProjectChat.vue",
+    "apps/web/src/pages/shell/centerRunLauncher.vue"
   ],
   "查询制作进度": [
     "apps/web/src/components/agent/conversation/messageInput.vue"
@@ -3579,6 +3608,9 @@
   "查询当前进度，例如「图片生成了吗？」": [
     "apps/web/src/components/agent/conversation/messageInput.vue"
   ],
+  "补充剧情或制作要求…": [
+    "apps/web/src/components/agent/conversation/messageInput.vue"
+  ],
   "和总导演聊进度、修改建议或重试范围，付费前会请你确认…": [
     "apps/web/src/components/agent/conversation/messageInput.vue"
   ],
@@ -3588,10 +3620,13 @@
   "请在提案卡中选择方案。": [
     "apps/web/src/components/agent/conversation/messageInput.vue"
   ],
-  "补充剧情或制作要求…": [
+  "输入导演修改指令…": [
     "apps/web/src/components/agent/conversation/messageInput.vue"
   ],
-  "输入导演修改指令…": [
+  "用一句话说怎么改 3D 里的机位…": [
+    "apps/web/src/components/agent/conversation/messageInput.vue"
+  ],
+  "现在还没有人接收消息": [
     "apps/web/src/components/agent/conversation/messageInput.vue"
   ],
   "输入文字，Enter 排队，Ctrl/Cmd + Enter 引导…": [
@@ -3606,7 +3641,7 @@
   "输入故事或剧本，确认估价后自动制作…": [
     "apps/web/src/components/agent/conversation/messageInput.vue"
   ],
-  "输入故事或剧本，确认后逐步制作…": [
+  "输入故事或剧本，确认估价后一次做完…": [
     "apps/web/src/components/agent/conversation/messageInput.vue"
   ],
   "描述任务以生成计划…": [
@@ -3627,21 +3662,26 @@
     "apps/web/src/components/agent/mentionContent.vue",
     "apps/web/src/pages/workspace/panels/canvas/components/assetLibrary.vue"
   ],
-  "总导演和进度问答仅支持文字与画布节点引用。": [
-    "apps/web/src/components/agent/conversation/messageInput.vue"
-  ],
-  "请输入一句话需求后再发送，或直接点「开始制作」续跑当前项目": [
-    "apps/web/src/components/agent/conversation/messageInput.vue",
-    "apps/web/src/components/agent/conversation.vue"
-  ],
-  "导演指令仅支持文字，请先移除附件和提及。": [
-    "apps/web/src/components/agent/conversation/messageInput.vue"
-  ],
   "此命令仅支持文字": [
     "apps/web/src/components/agent/conversation/messageInput.vue",
     "apps/web/src/components/agent/conversation.vue"
   ],
   "生成期间仅支持发送文字，请先移除附件和提及；当前草稿已保留": [
+    "apps/web/src/components/agent/conversation/messageInput.vue"
+  ],
+  "总导演和进度问答仅支持文字与画布节点引用。": [
+    "apps/web/src/components/agent/conversation/messageInput.vue"
+  ],
+  "已在 3D 预演里完成。": [
+    "apps/web/src/components/agent/conversation/messageInput.vue"
+  ],
+  "3D 预演没能完成这个操作，请稍后再试。": [
+    "apps/web/src/components/agent/conversation/messageInput.vue"
+  ],
+  "请先写下要说的话。": [
+    "apps/web/src/components/agent/conversation/messageInput.vue"
+  ],
+  "导演指令仅支持文字，请先移除附件和提及。": [
     "apps/web/src/components/agent/conversation/messageInput.vue"
   ],
   "每条消息最多提及 20 个输出或素材": [
@@ -3725,6 +3765,9 @@
   "正在获取图片估价…": [
     "apps/web/src/components/agent/conversation/directorRetry.vue"
   ],
+  "（做完就停）": [
+    "apps/web/src/components/agent/conversation/directorRetry.vue"
+  ],
   "以下已拍视频将标为待重拍，后续重拍可能产生费用。{0}": [
     "apps/web/src/components/agent/conversation/directorRetry.vue"
   ],
@@ -3743,6 +3786,9 @@
     "apps/web/src/pages/workspace/components/c2dRunDialog.vue"
   ],
   "确认费用并重试 {0} 张": [
+    "apps/web/src/components/agent/conversation/directorRetry.vue"
+  ],
+  "做完这张就停": [
     "apps/web/src/components/agent/conversation/directorRetry.vue"
   ],
   "当前无法重试图片。": [
@@ -3767,6 +3813,9 @@
     "apps/web/src/components/agent/conversation/directorRetry.vue"
   ],
   "未过审的图片为 {0}。": [
+    "apps/web/src/components/agent/conversation/directorRetry.vue"
+  ],
+  "按你的要求停下，还有 {0} 张没有做。": [
     "apps/web/src/components/agent/conversation/directorRetry.vue"
   ],
   "运行中": [
@@ -3821,6 +3870,66 @@
     "apps/web/src/components/agent/conversation/progressReply.ts"
   ],
   "其他步骤": [
+    "apps/web/src/components/agent/conversation/progressReply.ts"
+  ],
+  "等待补充信息": [
+    "apps/web/src/components/agent/conversation/progressReply.ts"
+  ],
+  "等待确认方案": [
+    "apps/web/src/components/agent/conversation/progressReply.ts"
+  ],
+  "已停下": [
+    "apps/web/src/components/agent/conversation/progressReply.ts"
+  ],
+  "已停下：{0}": [
+    "apps/web/src/components/agent/conversation/progressReply.ts"
+  ],
+  "暂无运行": [
+    "apps/web/src/components/agent/conversation/progressReply.ts"
+  ],
+  "正在跑：{0}": [
+    "apps/web/src/components/agent/conversation/progressReply.ts",
+    "apps/web/src/pages/shell/leftNav.vue"
+  ],
+  "正在运行": [
+    "apps/web/src/components/agent/conversation/progressReply.ts",
+    "apps/web/src/pages/shell/leftNav.vue"
+  ],
+  "成片缺 {0} 段": [
+    "apps/web/src/components/agent/conversation/progressReply.ts",
+    "apps/web/src/pages/shell/stageMilestone.vue",
+    "apps/web/src/pages/shell/artifactPane.vue",
+    "apps/web/src/pages/shell/leftNav.vue"
+  ],
+  "成片等你看一遍": [
+    "apps/web/src/components/agent/conversation/progressReply.ts"
+  ],
+  "已交片": [
+    "apps/web/src/components/agent/conversation/progressReply.ts",
+    "apps/web/src/pages/shell/leftNav.vue"
+  ],
+  "已出成片": [
+    "apps/web/src/components/agent/conversation/progressReply.ts",
+    "apps/web/src/pages/home/c2dHomeHub.vue",
+    "apps/web/src/pages/shell/leftNav.vue"
+  ],
+  "已完成到 {0}": [
+    "apps/web/src/components/agent/conversation/progressReply.ts",
+    "apps/web/src/pages/shell/leftNav.vue"
+  ],
+  "尚未运行": [
+    "apps/web/src/components/agent/conversation/progressReply.ts"
+  ],
+  "出过一版成片": [
+    "apps/web/src/components/agent/conversation/progressReply.ts"
+  ],
+  "中途中断": [
+    "apps/web/src/components/agent/conversation/progressReply.ts"
+  ],
+  "已结束": [
+    "apps/web/src/components/agent/conversation/progressReply.ts"
+  ],
+  "目标：{0}": [
     "apps/web/src/components/agent/conversation/progressReply.ts"
   ],
   "生成参考图": [
@@ -3916,13 +4025,19 @@
   "尚未收到账单，无法确定费用。": [
     "apps/web/src/components/agent/conversation/progressReply.ts"
   ],
-  "影响成片的待办有 {0} 项，另有 {1} 条提醒。": [
+  "成片缺 {0} 段，共 {1} 秒没有画面。": [
     "apps/web/src/components/agent/conversation/progressReply.ts"
   ],
-  "图片 API 额度耗尽，已停止出图。其他任务仍可独立运行。": [
+  "待办 {0} 处：要补 {1} 处，要你定 {2} 处。": [
     "apps/web/src/components/agent/conversation/progressReply.ts"
   ],
-  "本轮出现过 HTTP 402，请核对对应服务的账单和额度。": [
+  "现在没有待办。": [
+    "apps/web/src/components/agent/conversation/progressReply.ts"
+  ],
+  "出图额度用完了，已停止出图。其他任务不受影响。": [
+    "apps/web/src/components/agent/conversation/progressReply.ts"
+  ],
+  "本轮有付费服务拒绝了请求，多半是余额不足，请核对账单和额度。": [
     "apps/web/src/components/agent/conversation/progressReply.ts"
   ],
   "本轮有 Flow 请求等待新建项目按钮超时。": [
@@ -4314,7 +4429,7 @@
   "存在无法读取的提及，请删除后重新选择": [
     "apps/web/src/components/agent/conversation.vue"
   ],
-  "未配置聊天模型。请选择「全自动」或「交互确认」发起制作。": [
+  "请输入一句话需求后再发送，或直接点「开始制作」续跑当前项目": [
     "apps/web/src/components/agent/conversation.vue"
   ],
   "收到重复的画布调用": [
@@ -4446,7 +4561,8 @@
   ],
   "移动": [
     "apps/web/src/lib/canvasShortcuts.ts",
-    "apps/web/src/pages/workspace/components/canvasToolButtons.vue"
+    "apps/web/src/pages/workspace/components/canvasToolButtons.vue",
+    "apps/web/src/pages/workspace/components/c2dWriteBackSheet.vue"
   ],
   "抓手工具": [
     "apps/web/src/lib/canvasShortcuts.ts",
@@ -4707,7 +4823,7 @@
   "交互确认": [
     "apps/web/src/stores/studioRun.ts"
   ],
-  "逐步手动": [
+  "一次跑完（不带导演）": [
     "apps/web/src/stores/studioRun.ts"
   ],
   "订阅额度": [
@@ -4731,9 +4847,41 @@
   "每阶段确认": [
     "apps/web/src/stores/studioRun.ts"
   ],
+  "现在就停。已经交给视频服务的片段仍会计费，结果可能拿不回来；做完的步骤都保留，之后可以接着做。": [
+    "apps/web/src/stores/studioRun.ts"
+  ],
+  "停止制作": [
+    "apps/web/src/stores/studioRun.ts",
+    "apps/web/src/pages/shell/projectHeader.vue",
+    "apps/web/src/pages/shell/stageMilestone.vue"
+  ],
+  "立即停止": [
+    "apps/web/src/stores/studioRun.ts"
+  ],
+  "继续制作": [
+    "apps/web/src/stores/studioRun.ts",
+    "apps/web/src/pages/shell/stageMilestone.vue",
+    "apps/web/src/pages/shell/unfinishedTab.vue",
+    "apps/web/src/pages/shell/centerRunLauncher.vue"
+  ],
+  "正在停止，停下后就能修改。": [
+    "apps/web/src/stores/studioRun.ts"
+  ],
+  "这次运行是从命令行开始的，请在那里停。": [
+    "apps/web/src/stores/studioRun.ts"
+  ],
+  "没能停下来，请稍后再试。": [
+    "apps/web/src/stores/studioRun.ts"
+  ],
+  "正在读取项目记录，请稍后再试。": [
+    "apps/web/src/stores/studioRun.ts"
+  ],
   "按最新画布继续": [
     "apps/web/src/stores/studioRun.ts",
     "apps/web/src/pages/shell/directorProposal.vue"
+  ],
+  "按推荐方案继续": [
+    "apps/web/src/stores/studioRun.ts"
   ],
   "特批 {0} 重拍 +1 条": [
     "apps/web/src/stores/studioRun.ts",
@@ -4759,6 +4907,12 @@
   "等待总导演回复超时，请稍后重新发送。": [
     "apps/web/src/stores/directorThread.ts",
     "apps/server/src/routes/c2d/directorThread.ts"
+  ],
+  "费用待定": [
+    "apps/web/src/stores/runActivity.ts"
+  ],
+  "{0}，另有 {1} 项待定": [
+    "apps/web/src/stores/runActivity.ts"
   ],
   "配置模型供应商": [
     "apps/web/src/pages/hello/index.vue"
@@ -4863,6 +5017,84 @@
   "框选与多选": [
     "apps/web/src/pages/workspace/components/canvasToolButtons.vue"
   ],
+  "下面几镜现在写不回预演，原因见各行。": [
+    "apps/web/src/pages/workspace/components/c2dWriteBackSheet.vue"
+  ],
+  "布局板改了这几镜的机位。勾选的会逐镜写回预演，免费；时长不变，已拍的片子不会跟着变。": [
+    "apps/web/src/pages/workspace/components/c2dWriteBackSheet.vue"
+  ],
+  "换成了新机位：{0}": [
+    "apps/web/src/pages/workspace/components/c2dWriteBackSheet.vue"
+  ],
+  "收起": [
+    "apps/web/src/pages/workspace/components/c2dWriteBackSheet.vue",
+    "apps/web/src/pages/shell/finalFilmTab.vue",
+    "apps/web/src/pages/shell/artifactPane.vue",
+    "apps/web/src/pages/shell/directorPane.vue",
+    "apps/web/src/pages/shell/unfinishedTab.vue"
+  ],
+  "详细数据": [
+    "apps/web/src/pages/workspace/components/c2dWriteBackSheet.vue"
+  ],
+  "这几段还是用旧机位拍的，下次继续出片会自动重拍，开拍前先估价。也可以现在点开重拍。": [
+    "apps/web/src/pages/workspace/components/c2dWriteBackSheet.vue"
+  ],
+  "新机位会用在接下来的拍摄里。": [
+    "apps/web/src/pages/workspace/components/c2dWriteBackSheet.vue"
+  ],
+  "都写回了，预演里已经是新机位。": [
+    "apps/web/src/pages/workspace/components/c2dWriteBackSheet.vue"
+  ],
+  "已写回": [
+    "apps/web/src/pages/workspace/components/c2dWriteBackSheet.vue"
+  ],
+  "继续拍片": [
+    "apps/web/src/pages/workspace/components/c2dWriteBackSheet.vue",
+    "apps/web/src/pages/workspace/components/c2dRunDialog.vue",
+    "apps/web/src/pages/shell/stageMilestone.vue"
+  ],
+  "挪了{0}": [
+    "apps/web/src/pages/workspace/components/c2dWriteBackSheet.vue"
+  ],
+  "删了{0}": [
+    "apps/web/src/pages/workspace/components/c2dWriteBackSheet.vue"
+  ],
+  "你在布局板里{0}。人物站位只留在布局板里，不会进预演，也不会进视频。": [
+    "apps/web/src/pages/workspace/components/c2dWriteBackSheet.vue"
+  ],
+  "正在制作，等这次制作结束才能写回": [
+    "apps/web/src/pages/workspace/components/c2dWriteBackSheet.vue"
+  ],
+  "转向": [
+    "apps/web/src/pages/workspace/components/c2dWriteBackSheet.vue"
+  ],
+  "机高": [
+    "apps/web/src/pages/workspace/components/c2dWriteBackSheet.vue"
+  ],
+  "焦距": [
+    "apps/web/src/pages/workspace/components/c2dWriteBackSheet.vue"
+  ],
+  "开头": [
+    "apps/web/src/pages/workspace/components/c2dWriteBackSheet.vue"
+  ],
+  "结尾": [
+    "apps/web/src/pages/workspace/components/c2dWriteBackSheet.vue"
+  ],
+  "没有写回": [
+    "apps/web/src/pages/workspace/components/c2dWriteBackSheet.vue"
+  ],
+  "画面没更新": [
+    "apps/web/src/pages/workspace/components/c2dWriteBackSheet.vue"
+  ],
+  "{0}的机位已写回，但预演画面没重画出来。后面的镜头没有动。": [
+    "apps/web/src/pages/workspace/components/c2dWriteBackSheet.vue"
+  ],
+  "{0}由文字控制镜头，调机位不影响视频，不用写回。": [
+    "apps/web/src/pages/workspace/components/c2dWriteBackSheet.vue"
+  ],
+  "这一场能调机位的是{0}。": [
+    "apps/web/src/pages/workspace/components/c2dWriteBackSheet.vue"
+  ],
   "剧本已保存。本次将从「剧本」开始重新生成，后续阶段将按新剧本重建；此前已产生的费用不会退回。": [
     "apps/web/src/pages/workspace/components/c2dRunDialog.vue"
   ],
@@ -4879,7 +5111,9 @@
     "apps/web/src/pages/workspace/components/c2dRunDialog.vue"
   ],
   "技术详情": [
-    "apps/web/src/pages/workspace/components/c2dRunDialog.vue"
+    "apps/web/src/pages/workspace/components/c2dRunDialog.vue",
+    "apps/web/src/pages/shell/stageMilestone.vue",
+    "apps/web/src/pages/shell/unfinishedTab.vue"
   ],
   "收起明细": [
     "apps/web/src/pages/workspace/components/c2dRunDialog.vue",
@@ -4895,10 +5129,7 @@
   "已是最新": [
     "apps/web/src/pages/workspace/components/c2dRunDialog.vue"
   ],
-  "点击后将弹出费用确认框；所有计费操作均需手动确认，不设自动批准。": [
-    "apps/web/src/pages/workspace/components/c2dRunDialog.vue"
-  ],
-  "继续拍片": [
+  "开始前确认一次费用，之后一直做到底，中途不再请你确认。想每一步都看一下，请把运行方式换成「交互确认」的「每阶段确认」。": [
     "apps/web/src/pages/workspace/components/c2dRunDialog.vue"
   ],
   "资产（图片与声音）": [
@@ -4956,6 +5187,9 @@
   "创建项目": [
     "apps/web/src/pages/workspace/components/c2dStageBar.vue"
   ],
+  "画布上没找到这张资产卡，请在「资产」区域里找它。": [
+    "apps/web/src/pages/workspace/components/c2dStageBar.vue"
+  ],
   "请先输入或上传剧本内容": [
     "apps/web/src/pages/workspace/components/c2dStageBar.vue"
   ],
@@ -5011,6 +5245,9 @@
   "从左上角打开一个画布，就可以开始创作啦": [
     "apps/web/src/pages/workspace/panels/canvas/index.vue"
   ],
+  "画布没存上 · 重试": [
+    "apps/web/src/pages/workspace/panels/canvas/index.vue"
+  ],
   "↩ 返回刚才位置": [
     "apps/web/src/pages/workspace/panels/canvas/index.vue"
   ],
@@ -5035,7 +5272,7 @@
   "画布已切换，无法确认节点任务保存结果": [
     "apps/web/src/pages/workspace/panels/canvas/index.vue"
   ],
-  "已拍视频受波及": [
+  "改了会影响它": [
     "apps/web/src/pages/workspace/panels/canvas/index.vue"
   ],
   "工作区或画布已切换，请重新删除": [
@@ -6430,9 +6667,6 @@
   "全部 ({0})": [
     "apps/web/src/pages/home/c2dHomeHub.vue"
   ],
-  "已出成片": [
-    "apps/web/src/pages/home/c2dHomeHub.vue"
-  ],
   "运行中 ({0})": [
     "apps/web/src/pages/home/c2dHomeHub.vue"
   ],
@@ -6594,7 +6828,7 @@
   "仅提及": [
     "apps/web/src/pages/shell/scriptResults.vue"
   ],
-  "阻塞": [
+  "必须改": [
     "apps/web/src/pages/shell/scriptResults.vue"
   ],
   "重要": [
@@ -6613,6 +6847,12 @@
   "返回当前项目对话": [
     "apps/web/src/pages/shell/index.vue"
   ],
+  "正在打开": [
+    "apps/web/src/pages/shell/projectOpening.vue"
+  ],
+  "正在读取剧本、分镜和制作进度…": [
+    "apps/web/src/pages/shell/projectOpening.vue"
+  ],
   "成片与剪辑": [
     "apps/web/src/pages/shell/finalFilmTab.vue",
     "apps/web/src/pages/shell/artifactPane.vue"
@@ -6629,7 +6869,31 @@
   "无配乐对照版": [
     "apps/web/src/pages/shell/finalFilmTab.vue"
   ],
+  "下载预览片": [
+    "apps/web/src/pages/shell/finalFilmTab.vue"
+  ],
   "下载成片": [
+    "apps/web/src/pages/shell/finalFilmTab.vue"
+  ],
+  "成片缺": [
+    "apps/web/src/pages/shell/finalFilmTab.vue"
+  ],
+  "段，共 {0} 秒，片中先用占位画面顶着": [
+    "apps/web/src/pages/shell/finalFilmTab.vue"
+  ],
+  "去补": [
+    "apps/web/src/pages/shell/finalFilmTab.vue"
+  ],
+  "段换了版本，成片还没更新": [
+    "apps/web/src/pages/shell/finalFilmTab.vue"
+  ],
+  "正在处理别的任务，做完再导出": [
+    "apps/web/src/pages/shell/finalFilmTab.vue"
+  ],
+  "正在导出…": [
+    "apps/web/src/pages/shell/finalFilmTab.vue"
+  ],
+  "导出成片": [
     "apps/web/src/pages/shell/finalFilmTab.vue"
   ],
   "片段": [
@@ -6641,10 +6905,33 @@
   "成片时间轴": [
     "apps/web/src/pages/shell/finalFilmTab.vue"
   ],
+  "看这一段": [
+    "apps/web/src/pages/shell/finalFilmTab.vue",
+    "apps/web/src/pages/shell/unfinishedTab.vue"
+  ],
+  "返修": [
+    "apps/web/src/pages/shell/finalFilmTab.vue"
+  ],
+  "在故事板看": [
+    "apps/web/src/pages/shell/finalFilmTab.vue"
+  ],
   "这个项目还没有生成成片": [
     "apps/web/src/pages/shell/finalFilmTab.vue"
   ],
   "完成视频拍摄与终剪交片后，可以在这里直接播放和检查成片。": [
+    "apps/web/src/pages/shell/finalFilmTab.vue"
+  ],
+  "已拍 {0}/{1} 段": [
+    "apps/web/src/pages/shell/finalFilmTab.vue",
+    "apps/web/src/pages/shell/leftNav.vue"
+  ],
+  "用现在选中的版本和切点重新导出，替换当前成片。剪辑台里还没保存的切点不会带上。免费，不调用 AI；不满意可以在「返修记录」里退回。": [
+    "apps/web/src/pages/shell/finalFilmTab.vue"
+  ],
+  "已开始导出成片": [
+    "apps/web/src/pages/shell/finalFilmTab.vue"
+  ],
+  "导出成片失败": [
     "apps/web/src/pages/shell/finalFilmTab.vue"
   ],
   "{0}–{1} 秒": [
@@ -6662,11 +6949,41 @@
   "末帧定格": [
     "apps/web/src/pages/shell/finalFilmTab.vue"
   ],
+  "没有画面": [
+    "apps/web/src/pages/shell/finalFilmTab.vue"
+  ],
+  "等你决定": [
+    "apps/web/src/pages/shell/finalFilmTab.vue"
+  ],
+  "换了版本，还没导出": [
+    "apps/web/src/pages/shell/finalFilmTab.vue"
+  ],
   "压混 {0} dB": [
     "apps/web/src/pages/shell/finalFilmTab.vue"
   ],
   "压混": [
     "apps/web/src/pages/shell/finalFilmTab.vue"
+  ],
+  "{0} 秒没有画面": [
+    "apps/web/src/pages/shell/finalFilmTab.vue"
+  ],
+  "换了版本，导出成片后生效": [
+    "apps/web/src/pages/shell/finalFilmTab.vue"
+  ],
+  "剪辑台还在加载，好了会自动打开": [
+    "apps/web/src/pages/shell/finalFilmTab.vue"
+  ],
+  "看看有哪些地方等你处理": [
+    "apps/web/src/pages/shell/projectHeader.vue"
+  ],
+  "待办": [
+    "apps/web/src/pages/shell/projectHeader.vue",
+    "apps/web/src/pages/shell/stageMilestone.vue",
+    "apps/web/src/pages/shell/artifactPane.vue",
+    "apps/web/src/pages/shell/unfinishedTab.vue"
+  ],
+  "停止制作：做完的步骤都保留": [
+    "apps/web/src/pages/shell/projectHeader.vue"
   ],
   "花费": [
     "apps/web/src/pages/shell/projectHeader.vue"
@@ -6713,52 +7030,12 @@
   "自由改写": [
     "apps/web/src/pages/shell/projectHeader.vue"
   ],
-  "等待补充信息": [
-    "apps/web/src/pages/shell/projectHeader.vue"
-  ],
-  "等待确认方案": [
-    "apps/web/src/pages/shell/projectHeader.vue"
-  ],
-  "暂无运行": [
-    "apps/web/src/pages/shell/projectHeader.vue"
-  ],
-  "正在跑：{0}": [
-    "apps/web/src/pages/shell/projectHeader.vue"
-  ],
-  "正在运行": [
-    "apps/web/src/pages/shell/projectHeader.vue"
-  ],
-  "已交片（待办 {0} 条）": [
-    "apps/web/src/pages/shell/projectHeader.vue"
-  ],
-  "已交片": [
-    "apps/web/src/pages/shell/projectHeader.vue",
-    "apps/web/src/pages/shell/stageMilestone.vue"
-  ],
-  "已停下：{0}": [
-    "apps/web/src/pages/shell/projectHeader.vue"
-  ],
-  "已停下": [
-    "apps/web/src/pages/shell/projectHeader.vue",
-    "apps/web/src/pages/shell/stageMilestone.vue"
-  ],
-  "上次未完成": [
-    "apps/web/src/pages/shell/projectHeader.vue"
-  ],
-  "已完成到 {0}": [
-    "apps/web/src/pages/shell/projectHeader.vue"
-  ],
-  "尚未运行": [
-    "apps/web/src/pages/shell/projectHeader.vue"
-  ],
   "第 {0} 轮": [
     "apps/web/src/pages/shell/stageMilestone.vue"
   ],
-  "做到 {0}": [
-    "apps/web/src/pages/shell/stageMilestone.vue"
-  ],
-  "已结束": [
-    "apps/web/src/pages/shell/stageMilestone.vue"
+  "停在{0}": [
+    "apps/web/src/pages/shell/stageMilestone.vue",
+    "apps/web/src/pages/shell/leftNav.vue"
   ],
   "本轮制作": [
     "apps/web/src/pages/shell/stageMilestone.vue"
@@ -6766,7 +7043,7 @@
   "最近一轮制作": [
     "apps/web/src/pages/shell/stageMilestone.vue"
   ],
-  "第 {0} 轮 · 做到 {1}": [
+  "第 {0} 轮 · {1}": [
     "apps/web/src/pages/shell/stageMilestone.vue"
   ],
   "进度同步延迟，正在等待新的运行状态。": [
@@ -6775,14 +7052,21 @@
   "各步骤进度与结局": [
     "apps/web/src/pages/shell/stageMilestone.vue"
   ],
+  "打开待办": [
+    "apps/web/src/pages/shell/stageMilestone.vue"
+  ],
   "另有 {0} 项同时进行": [
     "apps/web/src/pages/shell/stageMilestone.vue"
   ],
   "等待下一条进度消息": [
     "apps/web/src/pages/shell/stageMilestone.vue"
   ],
-  "制作记录": [
+  "另外正在做：{0}": [
     "apps/web/src/pages/shell/stageMilestone.vue"
+  ],
+  "制作记录": [
+    "apps/web/src/pages/shell/stageMilestone.vue",
+    "apps/web/src/pages/shell/unfinishedTab.vue"
   ],
   "用时": [
     "apps/web/src/pages/shell/stageMilestone.vue"
@@ -6796,13 +7080,25 @@
   "制作记录 {0}": [
     "apps/web/src/pages/shell/stageMilestone.vue"
   ],
-  "待办 {0}": [
+  "正在停…": [
     "apps/web/src/pages/shell/stageMilestone.vue"
   ],
-  "提醒 {0}": [
+  "这次运行是从命令行开始的，请在那里停": [
+    "apps/web/src/pages/shell/stageMilestone.vue"
+  ],
+  "待办 ": [
     "apps/web/src/pages/shell/stageMilestone.vue"
   ],
   "看成片": [
+    "apps/web/src/pages/shell/stageMilestone.vue"
+  ],
+  "检查制作模型": [
+    "apps/web/src/pages/shell/stageMilestone.vue"
+  ],
+  "正在处理别的任务，做完再继续": [
+    "apps/web/src/pages/shell/stageMilestone.vue"
+  ],
+  "先看估价，确认后才开始": [
     "apps/web/src/pages/shell/stageMilestone.vue"
   ],
   "退回 {0} 修过一次": [
@@ -6814,10 +7110,7 @@
   "{0} 项进行中": [
     "apps/web/src/pages/shell/stageMilestone.vue"
   ],
-  "等你拍板": [
-    "apps/web/src/pages/shell/stageMilestone.vue"
-  ],
-  "{0}（{1} 项）": [
+  "已做完": [
     "apps/web/src/pages/shell/stageMilestone.vue"
   ],
   "通过": [
@@ -6850,6 +7143,21 @@
   "正在根据原文撰写初稿。初稿生成后会核对剧情和台词。": [
     "apps/web/src/pages/shell/stageMilestone.vue"
   ],
+  "制作被中途停下了。": [
+    "apps/web/src/pages/shell/stageMilestone.vue"
+  ],
+  "制作被中途停下了，{0}等 {1} 步还没做完。": [
+    "apps/web/src/pages/shell/stageMilestone.vue"
+  ],
+  "制作被中途停下了，{0}还没做完。": [
+    "apps/web/src/pages/shell/stageMilestone.vue"
+  ],
+  "提高上限并继续": [
+    "apps/web/src/pages/shell/stageMilestone.vue"
+  ],
+  "从「{0}」继续": [
+    "apps/web/src/pages/shell/stageMilestone.vue"
+  ],
   "可用图片 {0} 张 · 音频 {1} 条": [
     "apps/web/src/pages/shell/stageMilestone.vue"
   ],
@@ -6871,10 +7179,10 @@
   "{0}，本次调用失败": [
     "apps/web/src/pages/shell/stageMilestone.vue"
   ],
-  "{0}，计费请求被拒绝（HTTP 402）": [
+  "{0}，付费服务拒绝了请求，多半是余额不足": [
     "apps/web/src/pages/shell/stageMilestone.vue"
   ],
-  "{0}，Flow 等待新建项目按钮超时": [
+  "{0}，视频网页没有响应，等到超时": [
     "apps/web/src/pages/shell/stageMilestone.vue"
   ],
   "项目产物窗格": [
@@ -6895,7 +7203,7 @@
   "已有成片": [
     "apps/web/src/pages/shell/artifactPane.vue"
   ],
-  "共有 {0} 条待办": [
+  "{0} 件待办": [
     "apps/web/src/pages/shell/artifactPane.vue"
   ],
   "还原右栏（Esc）": [
@@ -6913,19 +7221,13 @@
   "收起右栏": [
     "apps/web/src/pages/shell/artifactPane.vue"
   ],
-  "收起": [
-    "apps/web/src/pages/shell/artifactPane.vue",
-    "apps/web/src/pages/shell/directorPane.vue"
-  ],
   "故事板": [
     "apps/web/src/pages/shell/artifactPane.vue"
   ],
   "3D 预演": [
-    "apps/web/src/pages/shell/artifactPane.vue"
-  ],
-  "待办": [
     "apps/web/src/pages/shell/artifactPane.vue",
-    "apps/web/src/pages/shell/unfinishedTab.vue"
+    "apps/web/src/pages/shell/directorPane.vue",
+    "apps/web/src/pages/shell/previsTab.vue"
   ],
   "主导航与项目列表": [
     "apps/web/src/pages/shell/leftNav.vue"
@@ -6960,10 +7262,19 @@
   "最近": [
     "apps/web/src/pages/shell/leftNav.vue"
   ],
-  "待补充信息": [
+  "正在做：{0}": [
     "apps/web/src/pages/shell/leftNav.vue"
   ],
-  "待确认方案": [
+  "上次没做成": [
+    "apps/web/src/pages/shell/leftNav.vue"
+  ],
+  "{0} 镜": [
+    "apps/web/src/pages/shell/leftNav.vue"
+  ],
+  "待出分镜": [
+    "apps/web/src/pages/shell/leftNav.vue"
+  ],
+  "新项目": [
     "apps/web/src/pages/shell/leftNav.vue"
   ],
   "打开项目失败": [
@@ -6985,6 +7296,9 @@
     "apps/web/src/pages/shell/newProjectChat.vue"
   ],
   "导入剧本文本": [
+    "apps/web/src/pages/shell/newProjectChat.vue"
+  ],
+  "未配置聊天模型，仍可制作短片和回应导演提案。": [
     "apps/web/src/pages/shell/newProjectChat.vue"
   ],
   "仅保存项目": [
@@ -7032,55 +7346,272 @@
   "查看所选方案和估价": [
     "apps/web/src/pages/shell/directorPane.vue"
   ],
-  "待办（{0} 条）": [
+  "选择场景": [
+    "apps/web/src/pages/shell/previsTab.vue"
+  ],
+  "选择镜头": [
+    "apps/web/src/pages/shell/previsTab.vue"
+  ],
+  "提示词控制": [
+    "apps/web/src/pages/shell/previsTab.vue"
+  ],
+  "正在打开布局板…": [
+    "apps/web/src/pages/shell/previsTab.vue"
+  ],
+  "正在打开…": [
+    "apps/web/src/pages/shell/previsTab.vue"
+  ],
+  "还没有 3D 预演": [
+    "apps/web/src/pages/shell/previsTab.vue"
+  ],
+  "分镜做完后，程序会按剧本搭好场景、人物和机位，到时在这里看整场布局、调机位。": [
+    "apps/web/src/pages/shell/previsTab.vue"
+  ],
+  "选一个镜头，进去调它的机位": [
+    "apps/web/src/pages/shell/previsTab.vue"
+  ],
+  "准备调机位（免费）": [
+    "apps/web/src/pages/shell/previsTab.vue"
+  ],
+  "布局板没能加载，请刷新重试": [
+    "apps/web/src/pages/shell/previsTab.vue"
+  ],
+  "运镜台没能加载，请刷新重试": [
+    "apps/web/src/pages/shell/previsTab.vue"
+  ],
+  "场景总览没能加载，请刷新重试": [
+    "apps/web/src/pages/shell/previsTab.vue"
+  ],
+  "场景总览": [
+    "apps/web/src/pages/shell/previsTab.vue"
+  ],
+  "布局板": [
+    "apps/web/src/pages/shell/previsTab.vue"
+  ],
+  "运镜台": [
+    "apps/web/src/pages/shell/previsTab.vue"
+  ],
+  "按现在的预演新建第 {n} 版": [
+    "apps/web/src/pages/shell/previsTab.vue"
+  ],
+  "新建布局板": [
+    "apps/web/src/pages/shell/previsTab.vue"
+  ],
+  "打开第 {n} 版": [
+    "apps/web/src/pages/shell/previsTab.vue"
+  ],
+  "打开布局板": [
+    "apps/web/src/pages/shell/previsTab.vue"
+  ],
+  "第 {n} 版布局板做好之后，预演又重新生成过，布景和走位可能对不上。旧版会留着，随时能打开。": [
+    "apps/web/src/pages/shell/previsTab.vue"
+  ],
+  "布局板里可以摆人物、道具和机位，免费。": [
+    "apps/web/src/pages/shell/previsTab.vue"
+  ],
+  "知道了": [
+    "apps/web/src/pages/shell/previsTab.vue"
+  ],
+  "（第 {n} 版布局板）": [
+    "apps/web/src/pages/shell/previsTab.vue"
+  ],
+  "{place}：布局板改了 {n} 个镜头的机位，还没写回预演。拍摄仍会用旧机位。": [
+    "apps/web/src/pages/shell/previsTab.vue"
+  ],
+  "另外还有 {n} 处。": [
+    "apps/web/src/pages/shell/previsTab.vue"
+  ],
+  "查看并写回": [
+    "apps/web/src/pages/shell/previsTab.vue"
+  ],
+  "先放着": [
+    "apps/web/src/pages/shell/previsTab.vue"
+  ],
+  "正在把机位写回预演，写完再切换": [
+    "apps/web/src/pages/shell/previsTab.vue"
+  ],
+  "布局板没能打开": [
+    "apps/web/src/pages/shell/previsTab.vue"
+  ],
+  "布局板免费。关闭时只有改过的机位可以写回预演；人物和道具的移动留在布局板里，不会进成片。": [
+    "apps/web/src/pages/shell/previsTab.vue"
+  ],
+  "{shots}的运镜只能近似还原，和预演略有差异。": [
+    "apps/web/src/pages/shell/previsTab.vue"
+  ],
+  "没带进来的镜头：{shots}": [
+    "apps/web/src/pages/shell/previsTab.vue"
+  ],
+  "第 {n} 版的文件不在这台机器上，打开的是能找到的最新一版。": [
+    "apps/web/src/pages/shell/previsTab.vue"
+  ],
+  "第 {n} 版布局板里没有{shot}{why}，所以没有定位过去。": [
+    "apps/web/src/pages/shell/previsTab.vue"
+  ],
+  "正在看布局板改了哪些机位…": [
+    "apps/web/src/pages/shell/previsTab.vue"
+  ],
+  "没能查看布局板改了哪些机位，布局板本身已保存": [
+    "apps/web/src/pages/shell/previsTab.vue"
+  ],
+  "布局板开着，机位直接在板上拖。想用一句话改机位，先切到「运镜台」。": [
+    "apps/web/src/pages/shell/previsTab.vue"
+  ],
+  "{shot}的运镜台没能打开，机位没有动。": [
+    "apps/web/src/pages/shell/previsTab.vue"
+  ],
+  "{reply}。还是草稿，满意了说「写回预演」就生效。": [
+    "apps/web/src/pages/shell/previsTab.vue"
+  ],
+  "处等你处理": [
     "apps/web/src/pages/shell/unfinishedTab.vue"
   ],
-  "影响成片、还需要处理或拍板的镜头与环节（含全自动运行中改用保底做法顶上的）。点击任意一条即可切回故事板并定位对应卡片。": [
+  "没有待办": [
     "apps/web/src/pages/shell/unfinishedTab.vue"
   ],
-  "当前没有待办": [
+  "全片上的待办位置": [
     "apps/web/src/pages/shell/unfinishedTab.vue"
   ],
-  "该项目还没有待办记录": [
+  "只看这一场的待办": [
     "apps/web/src/pages/shell/unfinishedTab.vue"
   ],
-  "本次全自动运行的各个环节均已通过，无需保底顶替。": [
+  "看全部": [
     "apps/web/src/pages/shell/unfinishedTab.vue"
   ],
-  "使用「全自动」方式运行项目后，需要处理或拍板的镜头都会列在这里。": [
+  "全部保留": [
     "apps/web/src/pages/shell/unfinishedTab.vue"
   ],
-  "这一处需要人工复核": [
+  "在故事板定位": [
     "apps/web/src/pages/shell/unfinishedTab.vue"
   ],
-  "保留当前可用结果": [
+  "正在处理": [
+    "apps/web/src/pages/shell/unfinishedTab.vue",
+    "apps/server/src/agent/runtime/subAgent.ts"
+  ],
+  "撤销保留": [
     "apps/web/src/pages/shell/unfinishedTab.vue"
   ],
-  "保底：{0}": [
+  "全部原因": [
     "apps/web/src/pages/shell/unfinishedTab.vue"
   ],
-  "在故事板定位 →": [
+  "详情": [
     "apps/web/src/pages/shell/unfinishedTab.vue"
   ],
-  "收起全文": [
+  "正在制作，停下来之后可以改": [
     "apps/web/src/pages/shell/unfinishedTab.vue"
   ],
-  "展开全文": [
+  "补上这一段": [
     "apps/web/src/pages/shell/unfinishedTab.vue"
   ],
-  "自动处理与参考件提醒（{0} 条）": [
+  "做完会自动更新": [
     "apps/web/src/pages/shell/unfinishedTab.vue"
   ],
-  "已自动处理": [
+  "没做完的步骤": [
     "apps/web/src/pages/shell/unfinishedTab.vue"
   ],
-  "处理：{0}": [
+  "继续制作会从停下的地方接着做": [
     "apps/web/src/pages/shell/unfinishedTab.vue"
   ],
-  "在故事板查看 →": [
+  "要补的画面": [
     "apps/web/src/pages/shell/unfinishedTab.vue"
   ],
-  "继续制作": [
+  "成片里这些地方还没有真正的画面": [
+    "apps/web/src/pages/shell/unfinishedTab.vue"
+  ],
+  "要你定的": [
+    "apps/web/src/pages/shell/unfinishedTab.vue"
+  ],
+  "片子能看，满意就保留，不满意就返修": [
+    "apps/web/src/pages/shell/unfinishedTab.vue"
+  ],
+  "不影响成片，不用处理": [
+    "apps/web/src/pages/shell/unfinishedTab.vue"
+  ],
+  "已保留": [
+    "apps/web/src/pages/shell/unfinishedTab.vue"
+  ],
+  "你确认过的，可以撤销": [
+    "apps/web/src/pages/shell/unfinishedTab.vue"
+  ],
+  "第 {n} 段": [
+    "apps/web/src/pages/shell/unfinishedTab.vue"
+  ],
+  "成片还缺 {n} 段，共 {sec} 秒": [
+    "apps/web/src/pages/shell/unfinishedTab.vue"
+  ],
+  "{n} 处必须处理": [
+    "apps/web/src/pages/shell/unfinishedTab.vue"
+  ],
+  "{n} 处能看，等你定": [
+    "apps/web/src/pages/shell/unfinishedTab.vue"
+  ],
+  "{n} 处正在处理": [
+    "apps/web/src/pages/shell/unfinishedTab.vue"
+  ],
+  "正在制作": [
+    "apps/web/src/pages/shell/unfinishedTab.vue"
+  ],
+  "需要你处理的地方会自己出现在这里": [
+    "apps/web/src/pages/shell/unfinishedTab.vue"
+  ],
+  "导演在等你回应": [
+    "apps/web/src/pages/shell/unfinishedTab.vue"
+  ],
+  "请在对话里回应提案": [
+    "apps/web/src/pages/shell/unfinishedTab.vue"
+  ],
+  "上次制作停下来了": [
+    "apps/web/src/pages/shell/unfinishedTab.vue"
+  ],
+  "还没做：{list}": [
+    "apps/web/src/pages/shell/unfinishedTab.vue"
+  ],
+  "成片完整，没有要处理的地方": [
+    "apps/web/src/pages/shell/unfinishedTab.vue"
+  ],
+  "目前没有要处理的地方": [
+    "apps/web/src/pages/shell/unfinishedTab.vue"
+  ],
+  "还没有开始制作": [
+    "apps/web/src/pages/shell/unfinishedTab.vue"
+  ],
+  "开始之后，缺的画面和要你定的地方会列在这里": [
+    "apps/web/src/pages/shell/unfinishedTab.vue"
+  ],
+  "没能记下来，请再试一次": [
+    "apps/web/src/pages/shell/unfinishedTab.vue"
+  ],
+  "已保留 {n} 处，可以在「已保留」里撤销": [
+    "apps/web/src/pages/shell/unfinishedTab.vue"
+  ],
+  "保留了 {n} 处，其余的没能记下来": [
+    "apps/web/src/pages/shell/unfinishedTab.vue"
+  ],
+  "这个项目已有剧本，这段文字没有保存。改剧本请在剧本卡里点「编辑原文」。": [
+    "apps/web/src/pages/shell/centerRunLauncher.vue"
+  ],
+  "{0} 改过的机位还没写回预演（共 {1} 镜）。现在开拍，用的还是旧机位。": [
+    "apps/web/src/pages/shell/centerRunLauncher.vue"
+  ],
+  "有机位还没写回": [
+    "apps/web/src/pages/shell/centerRunLauncher.vue"
+  ],
+  "先写回": [
+    "apps/web/src/pages/shell/centerRunLauncher.vue"
+  ],
+  "仍用旧机位拍": [
+    "apps/web/src/pages/shell/centerRunLauncher.vue"
+  ],
+  "原提案作废，按新剧本重做。": [
+    "apps/web/src/pages/shell/centerRunLauncher.vue"
+  ],
+  "{0} → {1}：之后不再请你确认。": [
+    "apps/web/src/pages/shell/centerRunLauncher.vue"
+  ],
+  "{0} → {1}：之后不再每个阶段都停下。": [
+    "apps/web/src/pages/shell/centerRunLauncher.vue"
+  ],
+  "这一轮的花费上限不变：开始时设的 {0}，到了就停。": [
     "apps/web/src/pages/shell/centerRunLauncher.vue"
   ],
   "导演会自动推进制作，缺少关键信息时会请你补充。": [
@@ -7090,6 +7621,9 @@
     "apps/web/src/pages/shell/centerRunLauncher.vue"
   ],
   "确认{0}": [
+    "apps/web/src/pages/shell/centerRunLauncher.vue"
+  ],
+  "每个阶段开始前都会再问你": [
     "apps/web/src/pages/shell/centerRunLauncher.vue"
   ],
   "费用估价已失效，请重新确认。": [
@@ -7102,6 +7636,9 @@
     "apps/web/src/pages/shell/centerRunLauncher.vue"
   ],
   "请先打开或创建一个项目": [
+    "apps/web/src/pages/shell/centerRunLauncher.vue"
+  ],
+  "这个文件夹不是短片项目，请先新建项目。": [
     "apps/web/src/pages/shell/centerRunLauncher.vue"
   ],
   "项目正在运行（只读），停止后可发起新的运行": [
@@ -7125,22 +7662,31 @@
   "原提案已过期。确认估价后，导演会根据最新画布重新处理受影响的阶段。": [
     "apps/web/src/pages/shell/directorProposal.vue"
   ],
+  "你的回答": [
+    "apps/web/src/pages/shell/directorProposal.vue"
+  ],
+  "直接写下你的回答": [
+    "apps/web/src/pages/shell/directorProposal.vue"
+  ],
   "推荐": [
     "apps/web/src/pages/shell/directorProposal.vue"
   ],
   "也可以先在右栏修改卡片或调整机位。": [
     "apps/web/src/pages/shell/directorProposal.vue"
   ],
-  "查看估价并继续": [
+  "仍用原来的剧本继续": [
+    "apps/web/src/pages/shell/directorProposal.vue"
+  ],
+  "让导演自行补全": [
     "apps/web/src/pages/shell/directorProposal.vue"
   ],
   "是否开始制作「{0}」？": [
     "apps/web/src/pages/shell/directorProposal.vue"
   ],
-  "{0}，另有 {1} 项待定": [
+  "提交回答并继续": [
     "apps/web/src/pages/shell/directorProposal.vue"
   ],
-  "费用待定": [
+  "查看估价并继续": [
     "apps/web/src/pages/shell/directorProposal.vue"
   ],
   "请提供供应商代码或模型配置，不能同时提供": [
@@ -8153,9 +8699,6 @@
     "apps/server/src/agent/runtime/automations.ts"
   ],
   "任务正在等待调用方补充输入，不能继续执行工具": [
-    "apps/server/src/agent/runtime/subAgent.ts"
-  ],
-  "正在处理": [
     "apps/server/src/agent/runtime/subAgent.ts"
   ],
   "子任务没有返回回复": [

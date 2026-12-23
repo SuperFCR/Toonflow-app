@@ -1,4 +1,5 @@
-import { onScopeDispose, ref, shallowRef } from "vue";
+import { onScopeDispose, ref, shallowRef, watch } from "vue";
+import { tabAway } from "./tabAway";
 
 export type DownloadState = { phase: "idle" | "downloading" | "verifying" | "installing" | "completed" | "error" | "cancelled"; file?: string; received: number; total?: number; error?: string };
 export const ffmpegProgress = shallowRef<DownloadState>();
@@ -28,6 +29,11 @@ export function useFfmpegRequired(listener: () => void) {
   }
   window.addEventListener("code2verse:ffmpeg-required", handleRequired);
   connectFfmpegEvents();
+  watch(tabAway, away => {
+    if (!away) return connectFfmpegEvents();
+    events?.close();
+    events = undefined;
+  });
   window.addEventListener("online", connectFfmpegEvents);
   window.addEventListener("focus", connectFfmpegEvents);
   onScopeDispose(() => {

@@ -1,28 +1,19 @@
 <template>
-  <nodeSkeleton v-bind="nodeProps" :previewReady="true" :topVisible="Boolean(node.selected) && !busy" topWidth="max-content">
-    <template #top>
-      <div class="c2dTopToolbar nodrag nopan" @pointerdown.stop @mousedown.stop @dblclick.stop>
-        <el-button v-if="shownMediaUrl" size="small" title="查看大图" @click.stop="viewerVisible = true">大图</el-button>
-        <el-button
-          v-if="card.status !== 'deferred' && card.status !== 'disabled'"
-          size="small"
-          class="uiInkButton"
-          :loading="busy"
-          :disabled="readOnly"
-          :title="readOnly ? c2dReadOnlyTip : generateTip"
-          @click.stop="handleDirectReroll">
-          <transition name="uiSwap" mode="out-in"><span :key="generateLabel">{{ generateLabel }}</span></transition>
-        </el-button>
-        <el-button size="small" :disabled="readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click.stop="openTweakDialog">改提示词</el-button>
-        <el-button size="small" :loading="busy" :disabled="readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click.stop="fileInputRef?.click()">上传替换</el-button>
-        <el-button size="small" title="卡片版本" @click.stop="openHistory">版本&nbsp;<span class="count">{{ card.versionCount ?? 0 }}</span></el-button>
-        <el-button size="small" :class="{ lockOn: card.locked }" :disabled="readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click.stop="toggleLock">
-          <transition name="uiSwap" mode="out-in"><span :key="String(Boolean(card.locked))">{{ card.locked ? "解锁" : "锁定" }}</span></transition>
-        </el-button>
-      </div>
-    </template>
-
+  <nodeSkeleton v-bind="nodeProps" :previewReady="true">
     <div class="c2dVisualCard">
+      <transition name="uiRise">
+        <div v-if="card.status === 'needs_attention'" class="attention" role="alert">
+          <span class="attentionHead" :title="card.lastError || undefined"><uiStateIcon state="bad" />{{ attentionText }}</span>
+          <small v-if="attentionDetail">{{ attentionDetail }}</small>
+        </div>
+      </transition>
+      <transition name="uiRise">
+        <div v-if="card.parentUpdatedNotice" class="noticeLine warn">
+          <IconAlertTriangle class="noticeIcon" aria-hidden="true" />
+          <span>{{ card.parentUpdatedNotice.message || "上游参考图已更新；当前卡片已锁定或为手动上传图，未自动重绘" }}</span>
+        </div>
+      </transition>
+
       <div class="metaLine">
         <span class="subLabel">{{ card.subtitle || (card.category ? enumLabel("cardCategory", card.category) : "") }}</span>
         <uiPill v-if="card.sourceType === 'user_ref'" text="手动上传" />
@@ -40,13 +31,6 @@
         <div v-if="generating" class="liveLine" role="status">
           <uiStateIcon state="running" />
           <span class="uiShimmer">{{ GENERATING_TEXT }}</span>
-        </div>
-      </transition>
-
-      <transition name="uiRise">
-        <div v-if="card.parentUpdatedNotice" class="noticeLine warn">
-          <IconAlertTriangle class="noticeIcon" aria-hidden="true" />
-          <span>{{ card.parentUpdatedNotice.message || "上游参考图已更新；当前卡片已锁定或为手动上传图，未自动重绘" }}</span>
         </div>
       </transition>
 
@@ -86,7 +70,6 @@
             aria-label="查看大图"
             @pointerdown.stop
             @click.stop="viewerVisible = true"><IconZoomIn aria-hidden="true" /></button>
-          <span v-if="card.status === 'needs_attention'" class="cornerBadge danger"><IconAlertTriangle aria-hidden="true" /></span>
           <span v-if="card.executionMode === 'dry_preview'" class="cornerBadge dryBadge" :title="enumLabel('executionMode', 'dry_preview')">旧版示意</span>
           <transition name="uiSwap">
             <span v-if="card.locked" class="cornerBadge locked"><IconLock aria-hidden="true" /></span>
@@ -97,13 +80,6 @@
         </div>
       </div>
 
-      <transition name="uiRise">
-        <div v-if="card.status === 'needs_attention'" class="attention" role="alert">
-          <span class="attentionHead" :title="card.lastError || undefined"><uiStateIcon state="bad" />{{ attentionText }}</span>
-          <small v-if="card.gateSummary" :title="card.gateSummary.l1_status">自动审图：{{ reviewStatusText(card.gateSummary.l1_status) }}</small>
-          <small v-if="card.gateSummary?.defects?.length">{{ card.gateSummary.defects.join(" · ") }}</small>
-        </div>
-      </transition>
       <div v-if="card.status === 'deferred' && card.writeback" class="noticeLine" :title="[card.writeback.shotId, card.writeback.producerCall].filter(Boolean).join(' · ')">
         <IconMovie class="noticeIcon" aria-hidden="true" />
         <span>这张图取自{{ shotLabel(card.writeback.shotId) || "某一镜" }}视频的最后一帧</span>
@@ -112,29 +88,38 @@
         <IconMovie class="noticeIcon" aria-hidden="true" />
         <span>等视频拍完后，从最后一帧取图</span>
       </div>
-      <c2dProvenance :provenance="card.provenance" :basePrompt="card.basePrompt" :title="cardName" />
-      <div class="summaryRow">
-        <span class="summaryText" :class="{ isEmpty: !card.summary }" :title="card.summary">{{ card.summary || "暂无资产描述" }}</span>
+      <p class="summaryText" :class="{ isEmpty: !card.summary }" :title="card.summary">{{ card.summary || "暂无资产描述" }}</p>
+
+      <footer class="footer nodrag nopan" @pointerdown.stop>
         <el-button
-          v-if="!card.mediaUrl && card.status !== 'deferred' && card.status !== 'disabled'"
+          v-if="canGenerate && !card.mediaUrl"
           size="small"
-          class="uiInkButton quickGenBtn nodrag nopan"
+          class="uiInkButton"
           :loading="busy"
           :disabled="readOnly"
           :title="readOnly ? c2dReadOnlyTip : generateTip"
-          @pointerdown.stop
-          @click.stop="runCardOp('generate_one')">
-          {{ generateLabel }}
+          @click.stop="handleDirectReroll">
+          <transition name="uiSwap" mode="out-in"><span :key="generateLabel">{{ generateLabel }}</span></transition>
         </el-button>
-      </div>
+        <el-button v-else size="small" :class="{ uiInkButton: canGenerate }" :loading="busy" :disabled="readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click.stop="canGenerate ? openTweakDialog() : pickUpload()">{{ canGenerate ? "改一改" : uploadLabel }}</el-button>
+        <el-dropdown trigger="click" placement="bottom-end" :showArrow="false" @command="(run: () => void) => run()">
+          <el-button size="small" text>更多<icon-chevron-down :size="14" aria-hidden="true" /></el-button>
+          <template #dropdown>
+            <el-dropdown-menu>
+              <el-dropdown-item v-for="item in moreActions" :key="item.label" :command="item.run" :disabled="item.writes && (readOnly || busy)" :title="item.tip">{{ item.label }}</el-dropdown-item>
+            </el-dropdown-menu>
+          </template>
+        </el-dropdown>
+      </footer>
 
+      <div ref="provenanceHost" class="provenanceHost"><c2dProvenance :provenance="card.provenance" :basePrompt="card.basePrompt" :title="cardName" /></div>
       <input ref="fileInputRef" type="file" accept="image/*" class="hiddenFile nodrag nopan" @change="onUploadFile" />
     </div>
   </nodeSkeleton>
 
   <el-image-viewer v-if="viewerVisible && shownMediaUrl" :urlList="[shownMediaUrl]" teleported @close="viewerVisible = false" />
 
-  <el-dialog v-model="tweakVisible" :title="`编辑提示词 · ${cardName}`" width="580px" appendToBody>
+  <el-dialog v-model="tweakVisible" :title="`改一改 · ${cardName}`" width="580px" appendToBody :closeOnClickModal="false" :beforeClose="closeTweak">
     <div class="tweakDialogBody">
       <div class="modeBar">
         <span class="engineMeta" :title="modelKeys">出图模型：{{ modelName }}</span>
@@ -142,33 +127,32 @@
       </div>
 
       <div class="promptSection">
-        <div class="sectionLabel">{{ card.basePromptLabel || "基础生成提示词（英文）" }}</div>
-        <div class="basePromptBox">{{ card.basePrompt || card.promptText || "（暂无记录；生成时将按剧本自动编写英文提示词）" }}</div>
-        <div class="liveNote">重新生成时将结合当前剧本与下方的修改说明。</div>
-      </div>
-
-      <div v-if="card.promptOverride" class="activeOverrideNote">
-        <strong>当前生效的修改说明（英文）：</strong>{{ stripPromptTag(card.promptOverride) }}
-      </div>
-
-      <div class="promptSection">
-        <div class="sectionLabel">修改说明（可选；留空则按原提示词生成）</div>
+        <div class="sectionLabel">想怎么改（留空就按原来的提示词生成）</div>
         <el-input
           v-model="promptPatch"
           type="textarea"
           :rows="4"
-          placeholder="填写外观、光线、材质等调整要求（中英文均可；引号外中文自动翻译，引号内文字原样保留）" />
+          placeholder="写清外观、光线、材质要怎么调整，中文英文都行；引号里的文字会原样保留" />
+      </div>
+
+      <div v-if="card.promptOverride" class="activeOverrideNote">
+        <strong>现在生效的修改说明（英文）：</strong>{{ stripPromptTag(card.promptOverride) }}
+      </div>
+
+      <div class="promptSection">
+        <div class="sectionLabel">{{ card.basePromptLabel || "原来的提示词（英文）" }}</div>
+        <div class="basePromptBox">{{ card.basePrompt || card.promptText || "还没有记录；生成时会按剧本自动写" }}</div>
       </div>
     </div>
     <template #footer>
-      <el-button @click="tweakVisible = false">取消</el-button>
+      <el-button @click="closeTweak">取消</el-button>
       <el-button
         v-if="card.promptOverride || card.promptNote || promptPatch.trim()"
         :loading="busy"
         :disabled="readOnly"
-        @click="confirmTweakReroll(true)">重置并生成</el-button>
+        @click="confirmTweakReroll(true)">去掉说明，按原来的生成 $</el-button>
       <el-button class="uiInkButton" :loading="busy" :disabled="readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click="confirmTweakReroll(false)">
-        按说明生成
+        按说明生成 $
       </el-button>
     </template>
   </el-dialog>
@@ -192,8 +176,8 @@
 
 <script setup lang="ts">
 import { computed, ref, useTemplateRef, watch, watchEffect } from "vue";
-import { IconAlertTriangle, IconBuildingArch, IconKey, IconLock, IconMovie, IconPalette, IconUser, IconUserScan, IconZoomIn } from "@tabler/icons-vue";
-import { ElButton, ElDialog, ElImageViewer, ElInput, ElMessage } from "element-plus";
+import { IconAlertTriangle, IconBuildingArch, IconChevronDown, IconKey, IconLock, IconMovie, IconPalette, IconUser, IconUserScan, IconZoomIn } from "@tabler/icons-vue";
+import { ElButton, ElDialog, ElDropdown, ElDropdownItem, ElDropdownMenu, ElImageViewer, ElInput, ElMessage, ElMessageBox } from "element-plus";
 import { nodeSkeleton, nodeTools, useNode, z, type NodeHandle } from "@code2verse/nodes-scaffold/runtime";
 import {
   c2dErrorText,
@@ -294,11 +278,14 @@ const modelName = computed(() => {
   const known = keys.find(v => hasEnumLabel("mediaModel", v));
   return known || keys.length ? enumLabel("mediaModel", known ?? keys[0]) : "默认模型";
 });
-// The needs-attention bar: a Chinese error as it is, a raw (English or machine-code) one in plain words; raw text in the title.
+// The needs-attention bar: the two usual causes in plain words, a Chinese error as it is; raw text stays in the title.
 const attentionText = computed(() => {
   const err = card.value.lastError;
-  return err ? c2dErrorText(new Error(err), "上次生成出错了") : "资产没通过质检";
+  if (card.value.gateSummary?.defects?.some(d => d.endsWith("anchor_not_ready"))) return "要先有这个人物的正面定妆图，那一张还没做好";
+  if (/quota exhausted/i.test(err ?? "")) return "出图额度用完了，没有出成；额度恢复后再生成";
+  return err ? c2dErrorText(new Error(err), "上次生成出错了") : "没通过自动审图";
 });
+const attentionDetail = computed(() => card.value.gateSummary?.defects?.filter(hasChinese).join(" · ") ?? "");
 const emptyStateText = computed(() => {
   if (card.value.category === "style" && card.value.producer === "text_only") return "纯文字画风说明，没有生成过图片";
   const st = card.value.status;
@@ -307,15 +294,6 @@ const emptyStateText = computed(() => {
   if (st === "needs_attention") return "需重新生成或上传参考图";
   return "待生成，或上传参考图";
 });
-const REVIEW_STATUS: Record<string, string> = {
-  passed: "通过",
-  rejected: "未通过",
-  failed: "异常",
-  skipped: "已跳过",
-  skipped_user_ref: "上传图免审",
-  planned: "待审",
-};
-const reviewStatusText = (status?: string) => (status && REVIEW_STATUS[status]) || "结果未记录";
 const clusterBadge = computed(() => {
   const c = card.value;
   if (!c.visualClusterId) return "";
@@ -335,6 +313,23 @@ const generateLabel = computed(() => (card.value.imageJob?.resumable ? "继续�
 const generateTip = computed(() => (card.value.imageJob?.resumable ? resumeTip : "计费生成：点击后先估价再确认"));
 /** The override as written, without the pipeline's mode tag (EDIT_SELF: / REPLACE_T2I: / REPLACE:). */
 const stripPromptTag = (text?: string) => String(text || "").replace(/^\s*(?:EDIT_SELF|REPLACE_T2I|REPLACE)\s*:\s*/i, "");
+
+// Filled in from the video's last frame, or not used: nothing to generate here.
+const canGenerate = computed(() => card.value.status !== "deferred" && card.value.status !== "disabled");
+const uploadLabel = computed(() => shownMediaUrl.value ? "上传替换" : "上传一张图");
+const pickUpload = () => fileInputRef.value?.click();
+const moreActions = computed(() => {
+  const c = card.value;
+  const list: { label: string; run: () => void; writes?: boolean; tip?: string }[] = [];
+  if (canGenerate.value) {
+    list.push(c.mediaUrl ? { label: generateLabel.value, run: handleDirectReroll, writes: true, tip: generateTip.value } : { label: "改一改", run: openTweakDialog, writes: true });
+    list.push({ label: uploadLabel.value, run: pickUpload, writes: true });
+  }
+  if (c.versionCount) list.push({ label: `版本（${c.versionCount}）`, run: openHistory });
+  list.push({ label: c.locked ? "解锁" : "锁定", run: toggleLock, writes: true, tip: c.locked ? "" : "锁定后，重新跑项目也不会改这张图" });
+  if (c.provenance?.chip?.length) list.push({ label: "来源", run: openProvenance });
+  return list;
+});
 
 const aspectClass = computed(() => {
   const asp = String(card.value.aspect || "3:4").trim();
@@ -380,6 +375,7 @@ const promptPatch = ref("");
 const historyVisible = ref(false);
 const historyVersions = ref<HistoryItem[]>([]);
 const fileInputRef = ref<HTMLInputElement>();
+const provenanceHost = useTemplateRef<HTMLElement>("provenanceHost");
 // D7: read-only while the project runs; generating costs money, so it goes through the shared estimate + confirm.
 const { readOnly } = useC2dRunState(() => card.value.projectId);
 const spendConfirm = useTemplateRef<InstanceType<typeof c2dSpendConfirm>>("spendConfirm");
@@ -423,7 +419,7 @@ async function confirmPaidCardOp(op: PaidOp, body: Record<string, unknown>, sign
     request: { projectId, kind: "cardOp", params: { cardId, op } },
     lines: [
       `出图模型：${modelName.value}。将生成新卡片版本并自动启用，旧版本可在「版本」中切换。`,
-      "引用本卡的生成段将标记为「条件已变·待人工确认」；后续运行「全流程出片」时会自动重拍。",
+      "用到这张图的段会进「待办」；之后跑「全流程出片」时会自动重拍。",
     ],
     signal,
     progressText: GENERATING_TEXT,
@@ -473,9 +469,23 @@ function handleDirectReroll() {
   void runCardOp(card.value.mediaUrl ? "reroll_one" : "generate_one");
 }
 
+// ACT: the shared provenance dialog opens only from its own chip, which stays out of sight here.
+function openProvenance() {
+  provenanceHost.value?.querySelector("button")?.click();
+}
+
+const savedPatch = () => card.value.promptNote || card.value.promptOverride || "";
 function openTweakDialog() {
-  promptPatch.value = card.value.promptNote || card.value.promptOverride || "";
+  promptPatch.value = savedPatch();
   tweakVisible.value = true;
+}
+// Closing asks first when something was typed and not sent.
+async function closeTweak() {
+  const typed = promptPatch.value.trim();
+  if (typed && typed !== savedPatch().trim() && !await ElMessageBox.confirm("写好的修改说明还没提交，关掉就没了。", "放弃这次修改？", {
+    confirmButtonText: "放弃", cancelButtonText: "继续写", type: "warning",
+  }).then(() => true, () => false)) return;
+  tweakVisible.value = false;
 }
 
 async function confirmTweakReroll(clearOverride = false) {
@@ -610,56 +620,6 @@ nodeTools.register({
 </script>
 
 <style lang="scss" scoped>
-.c2dTopToolbar {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  padding: 4px;
-  border-radius: var(--uiRadiusPill);
-  background: var(--uiCard);
-  border: 1px solid var(--uiLine);
-  box-shadow: var(--uiShadowFloat);
-  animation: toolbarIn var(--uiBase) var(--uiEase);
-
-  :deep(.el-button) {
-    height: 28px;
-    padding-inline: 10px;
-    border-radius: var(--uiRadiusPill);
-    font-weight: 550;
-  }
-
-  :deep(.el-button:not(.uiInkButton)) {
-    --el-button-bg-color: transparent;
-    --el-button-border-color: transparent;
-    --el-button-text-color: var(--el-text-color-regular);
-    --el-button-hover-bg-color: var(--el-fill-color-light);
-    --el-button-hover-border-color: transparent;
-    --el-button-hover-text-color: var(--uiInk);
-    --el-button-active-bg-color: var(--el-fill-color);
-    --el-button-active-border-color: transparent;
-    --el-button-disabled-bg-color: transparent;
-    --el-button-disabled-border-color: transparent;
-  }
-
-  :deep(.el-button + .el-button) {
-    margin-left: 0;
-  }
-
-  :deep(.el-button.lockOn) {
-    --el-button-text-color: var(--uiOk);
-    --el-button-hover-text-color: var(--uiOk);
-  }
-
-  .count {
-    font-family: var(--uiMono);
-    font-variant-numeric: tabular-nums;
-  }
-}
-
-@keyframes toolbarIn {
-  from { opacity: 0; transform: translateY(4px) scale(0.98); filter: blur(3px); }
-}
-
 .c2dVisualCard {
   width: 100%;
   min-width: 0;
@@ -929,12 +889,6 @@ nodeTools.register({
         inset-inline-start: 6px;
       }
 
-      &.danger {
-        padding: 0;
-        background: var(--uiBad);
-        color: #fff;
-      }
-
       &.locked {
         padding: 0;
       }
@@ -979,7 +933,7 @@ nodeTools.register({
     }
 
     // Over a picture the badges read white on the gradient.
-    &.hasMedia .cornerBadge:not(.danger, .zoomBtn) {
+    &.hasMedia .cornerBadge:not(.zoomBtn) {
       color: rgb(255 255 255 / 94%);
       text-shadow: 0 1px 2px rgb(0 0 0 / 35%);
 
@@ -999,60 +953,28 @@ nodeTools.register({
     }
   }
 
-  // The provenance chain reads as one quiet line of muted text; it is still the button that opens the details.
-  :deep(.c2dProvChip) {
+  .summaryText {
     margin: 0;
-    padding: 2px 0;
-    border: 0;
-    border-radius: 4px;
-    background: none;
-    color: var(--uiMuted);
-    font-size: 11px;
-    gap: 4px;
-    transition: color var(--uiFast);
+    font-size: 12px;
+    line-height: 1.5;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
 
-    .arrow {
-      color: var(--uiFaint);
-    }
-
-    &:hover {
-      color: var(--uiInk);
-    }
-
-    &:focus-visible {
-      outline: 2px solid var(--uiLive);
-      outline-offset: 2px;
-    }
+    &.isEmpty { color: var(--uiFaint); }
   }
 
-  .summaryRow {
+  .footer {
     display: flex;
     align-items: center;
+    justify-content: space-between;
     gap: 8px;
 
-    .summaryText {
-      flex: 1;
-      min-width: 0;
-      font-size: 12px;
-      line-height: 1.5;
-      color: var(--el-text-color-regular);
-      display: -webkit-box;
-      -webkit-line-clamp: 2;
-      -webkit-box-orient: vertical;
-      overflow: hidden;
-
-      &.isEmpty {
-        color: var(--uiFaint);
-      }
-    }
-
-    .quickGenBtn {
-      flex-shrink: 0;
-      height: 28px;
-      padding-inline: 12px;
-    }
+    .el-button svg { margin-inline-start: 2px; }
   }
 
+  .provenanceHost,
   .hiddenFile {
     display: none;
   }
@@ -1189,10 +1111,5 @@ nodeTools.register({
 
 @keyframes historyIn {
   from { opacity: 0; transform: translateY(6px); filter: blur(3px); }
-}
-
-.liveNote {
-  color: var(--uiMuted);
-  font-size: 12px;
 }
 </style>

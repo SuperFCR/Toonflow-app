@@ -15,6 +15,9 @@ export default router.post("/", validateFields({
   videoProvider: z.string().max(64).optional(),
   model: z.string().max(128).optional(),
   confirmWholeFilmSwitch: z.boolean().optional(),
+  /** Why the take on hand is shot again; the sidecar records it before anything is paid. */
+  reason: z.string().max(500).optional(),
+  recompile: z.boolean().optional(),
   confirmSpend: z.boolean().optional(),
   estimateToken: z.string().max(256).optional(),
 }), async (req, res) => {

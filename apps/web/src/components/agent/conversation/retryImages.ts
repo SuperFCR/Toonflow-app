@@ -22,10 +22,13 @@ export async function retryImages(cards: RetryImage[], agreed: C2dEstimateRespon
   prepare: (card: RetryImage, index: number) => Promise<C2dEstimateResponse>;
   generate: (card: RetryImage, token: string) => Promise<ImageResult>;
   changed: string;
+  /** Asked before each image: the user ended the batch after the last one. */
+  stopped: () => boolean;
   progress: { done: number; failedCards: string[] };
 }) {
   // Signing a later card before this write completes would bind it to the previous fingerprint.
   for (const [index, card] of cards.entries()) {
+    if (options.stopped()) return;
     const fresh = await options.prepare(card, index);
     const price = fresh.estimate.total;
     const original = agreed[index]!.estimate;

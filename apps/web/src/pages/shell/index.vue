@@ -1,5 +1,5 @@
 <template>
-  <div class="studioShell" :inert="openingLocal || workspaceStore.projectLoadingVisible">
+  <div class="studioShell" :inert="openingLocal">
     <leftNav
       ref="leftNavRef"
       :projectOpen="projectOpen"
@@ -33,18 +33,14 @@
         </div>
       </template>
 
-      <directorPane v-else-if="c2dMode" :key="studioRunStore.activeProjectId" class="centerAgent" />
+      <!-- Kept alive under the sections above: a look at 素材库 or 最近 must not cost a half-written message. -->
+      <directorPane v-if="c2dMode" v-show="studioRunStore.centerSection === 'chat'" :key="studioRunStore.activeProjectId" class="centerAgent" />
+      <agent v-else-if="projectOpen" :modelValue="studioRunStore.centerSection === 'chat'" :closable="false" class="centerAgent" />
+      <newProjectChat v-else v-show="studioRunStore.centerSection === 'chat'" @opened="handleNewProjectOpened" />
 
-      <template v-else-if="projectOpen">
-        <agent
-          :modelValue="true"
-          :closable="false"
-          class="centerAgent" />
-      </template>
-
-      <newProjectChat
-        v-else
-        @opened="handleNewProjectOpened" />
+      <transition name="uiRise">
+        <projectOpening v-if="studioRunStore.openingTitle" :title="studioRunStore.openingTitle" />
+      </transition>
     </main>
 
     <artifactPane :projectOpen="projectOpen">
@@ -86,6 +82,7 @@ import centerRunLauncher from "./centerRunLauncher.vue";
 import directorPane from "./directorPane.vue";
 import leftNav from "./leftNav.vue";
 import newProjectChat from "./newProjectChat.vue";
+import projectOpening from "./projectOpening.vue";
 import scriptResults from "./scriptResults.vue";
 
 const route = useRoute();
@@ -226,6 +223,7 @@ async function createLocalFolderProject() {
   background: var(--el-bg-color);
 
   .centerColumn {
+    position: relative;
     flex: 1 1 0%;
     min-width: 340px;
     height: 100%;

@@ -59,9 +59,57 @@ export function shadowExtentForLocation(loc: DeskLocation | undefined) {
   return 25;
 }
 
+// ---- The two looks that are not the official render: the dark plan view, and the hologram of the scene overview ----
+
+const night = new THREE.Color(0x0a1120);
+const holoEdge = new THREE.LineBasicMaterial({ color: 0x5fb4ff, transparent: true, opacity: 0.34 });
+
+/** Dark glass with lit edges; people keep their own colour so they can be told apart. */
+function holoSurface(mesh: THREE.Mesh, rgb?: number[] | null) {
+  const own = rgb ? new THREE.Color(rgb[0], rgb[1], rgb[2]) : null;
+  (mesh.material as THREE.Material).dispose();
+  mesh.material = new THREE.MeshBasicMaterial({
+    color: own ?? 0x16294a, transparent: true, opacity: own ? 0.62 : 0.42, depthWrite: Boolean(own), polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1,
+  });
+  mesh.castShadow = mesh.receiveShadow = false;
+  const edges = new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry, 32), holoEdge);
+  edges.raycast = () => {};
+  mesh.add(edges);
+}
+
+/** A camera in the room: a wire pyramid as wide as its picture. */
+export class CameraMark extends THREE.LineSegments<THREE.BufferGeometry, THREE.LineBasicMaterial> {
+  constructor(color: number, opacity = 1) {
+    super(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color, transparent: true, opacity, depthTest: false }));
+    this.geometry.setAttribute("position", new THREE.BufferAttribute(new Float32Array(66), 3));
+    this.frustumCulled = false;
+    this.renderOrder = 3;
+  }
+
+  place(pose: DeskCameraPose, aspect: number, depth: number) {
+    const h = Math.tan(pose.fov * Math.PI / 360) * depth, w = h * aspect;
+    const corners = [[w, h], [-w, h], [-w, -h], [w, -h]].map(([x, y]) => new THREE.Vector3(x, y, depth));
+    const eye = new THREE.Vector3();
+    const roof = [new THREE.Vector3(w * 0.4, h * 1.12, depth), new THREE.Vector3(-w * 0.4, h * 1.12, depth), new THREE.Vector3(0, h * 1.5, depth)];
+    const lines = [...corners.flatMap(corner => [eye, corner]), ...corners.flatMap((corner, i) => [corner, corners[(i + 1) % 4]!]), roof[0]!, roof[1]!, roof[1]!, roof[2]!, roof[2]!, roof[0]!];
+    const position = this.geometry.getAttribute("position") as THREE.BufferAttribute;
+    lines.forEach((point, i) => position.setXYZ(i, point.x, point.y, point.z));
+    position.needsUpdate = true;
+    this.position.set(...pose.pos);
+    this.lookAt(pose.look[0], pose.look[1], pose.look[2]);
+    this.rotateZ((pose.roll ?? 0) * Math.PI / 180);
+  }
+
+  dispose() {
+    this.removeFromParent();
+    this.geometry.dispose();
+    this.material.dispose();
+  }
+}
+
 // ---- components.mjs ----
 
-export function componentMesh(component: DeskComponent, rgb?: number[] | null) {
+export function componentMesh(component: DeskComponent, rgb?: number[] | null, hologram = false) {
   const group = new THREE.Group();
   for (const part of component.parts) {
     const [w, h, d] = part.size;
@@ -88,6 +136,7 @@ export function componentMesh(component: DeskComponent, rgb?: number[] | null) {
     mesh.castShadow = mesh.receiveShadow = true;
     mesh.userData.role = part.role ?? "structure";
     mesh.userData.radius = w / 2;
+    if (hologram) holoSurface(mesh, rgb);
     group.add(mesh);
   }
   return group;
@@ -97,7 +146,7 @@ export function disposeComponent(group: THREE.Object3D) {
   group.traverse((object) => {
     const mesh = object as THREE.Mesh;
     mesh.geometry?.dispose();
-    (mesh.material as THREE.Material | undefined)?.dispose();
+    if (mesh.material !== holoEdge) (mesh.material as THREE.Material | undefined)?.dispose();
   });
 }
 
@@ -125,17 +174,24 @@ export class DeskScene {
   private readonly boxes = new Map<string, THREE.Mesh>();
   private readonly components = new Map<string, THREE.Object3D>();
   private readonly componentKeys = new WeakMap<object, string>();
+  private readonly day = new THREE.Color(0xb0b0b0);
+  private readonly grid: THREE.GridHelper;
   private characters: Record<string, DeskCharacter>;
+  private readonly hologram: boolean;
 
-  constructor(location: DeskLocation, characters: Record<string, DeskCharacter>) {
+  constructor(location: DeskLocation, characters: Record<string, DeskCharacter>, hologram = false) {
     this.characters = characters;
+    this.hologram = hologram;
     const { scene, sun } = this;
-    scene.background = new THREE.Color(0xb0b0b0);
     this.ground = new THREE.Mesh(new THREE.PlaneGeometry(20000, 20000), new THREE.MeshLambertMaterial({ color: 0x888888 }));
     this.ground.rotation.x = -Math.PI / 2;
     this.ground.position.y = -0.012;
     this.ground.receiveShadow = true;
-    scene.add(this.ground, this.hemisphere);
+    const span = Math.ceil(Math.max(Number(location.size?.width_m) || 10, Number(location.size?.depth_m) || 10, 20) * 1.5 / 10) * 10;
+    this.grid = new THREE.GridHelper(span, span, 0x2f6fb5, 0x1a2f50);
+    Object.assign(this.grid.material, { transparent: true, opacity: 0.55, depthWrite: false });
+    scene.add(this.ground, this.hemisphere, this.grid);
+    this.asPlan(hologram);
     sun.castShadow = true;
     sun.shadow.mapSize.set(1024, 1024);
     sun.shadow.camera.far = 120;
@@ -153,9 +209,17 @@ export class DeskScene {
     this.characters = characters;
   }
 
-  private mesh(rgb: number[]) {
+  /** The dark plan view with a metre grid, or (false) exactly what the official render shows. */
+  asPlan(on: boolean) {
+    this.scene.background = on ? night : this.day;
+    this.ground.visible = !on;
+    this.grid.visible = on;
+  }
+
+  private mesh(rgb: number[], own = false) {
     const object = new THREE.Mesh(this.geometry, new THREE.MeshLambertMaterial({ color: new THREE.Color(rgb[0], rgb[1], rgb[2]) }));
     object.castShadow = object.receiveShadow = true;
+    if (this.hologram) holoSurface(object, own ? rgb : null);
     return object;
   }
 
@@ -175,7 +239,7 @@ export class DeskScene {
       scene.add(object);
     }
     for (const item of location.components ?? []) {
-      const object = componentMesh(item.component);
+      const object = componentMesh(item.component, null, this.hologram);
       object.userData.origin = item.position ?? [0, 0, 0];
       object.userData.yaw = item.yaw ?? 0;
       this.components.set(item.id, object);
@@ -226,7 +290,7 @@ export class DeskScene {
         let object = figures.get(id);
         if (!object || object.userData.key !== key) {
           if (object) { scene.remove(object); disposeComponent(object); }
-          object = componentMesh(component, state.rgb ?? character?.rgb);
+          object = componentMesh(component, state.rgb ?? character?.rgb, this.hologram);
           object.userData.key = key;
           figures.set(id, object);
           scene.add(object);
@@ -240,7 +304,7 @@ export class DeskScene {
       if (!figure || figure.userData.key !== undefined) {
         if (figure) { scene.remove(figure); disposeComponent(figure); }
         figure = new THREE.Group();
-        figure.add(this.mesh([0.5, 0.5, 0.5]), this.mesh([0.5, 0.5, 0.5]), this.mesh([0.3, 0.3, 0.3]));
+        figure.add(this.mesh([0.5, 0.5, 0.5], true), this.mesh([0.5, 0.5, 0.5], true), this.mesh([0.3, 0.3, 0.3], true));
         figures.set(id, figure);
         scene.add(figure);
       }
@@ -292,11 +356,12 @@ export class DeskScene {
   }
 
   dispose() {
-    for (const object of this.boxes.values()) (object.material as THREE.Material).dispose();
-    for (const object of [...this.components.values(), ...this.figures.values()]) disposeComponent(object);
+    for (const object of [...this.boxes.values(), ...this.components.values(), ...this.figures.values()]) disposeComponent(object);
     this.geometry.dispose();
     this.ground.geometry.dispose();
     (this.ground.material as THREE.Material).dispose();
+    this.grid.geometry.dispose();
+    (this.grid.material as THREE.Material).dispose();
     this.sun.shadow.map?.dispose();
     this.boxes.clear();
     this.components.clear();

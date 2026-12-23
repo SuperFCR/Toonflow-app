@@ -26,7 +26,7 @@
             <stageMilestone v-else-if="item.kind === 'run'" :entry="item.entry" :latest="item.latest" :order="item.order" />
             <template v-else-if="item.kind === 'progress'">
               <div class="turn user"><strong class="author">你</strong><p class="text">{{ item.question }}</p></div>
-              <div class="turn studio"><strong class="author">进度问答</strong><p class="text">{{ item.answer }}</p></div>
+              <div class="turn studio"><strong class="author">{{ item.by === "previs" ? "3D 预演" : "进度问答" }}</strong><p class="text">{{ item.answer }}</p></div>
             </template>
             <div v-else class="turn" :class="item.role">
               <strong class="author">{{ item.role === "user" ? "你" : item.role === "studio" ? "Studio" : "总导演" }}</strong>
@@ -93,6 +93,7 @@
 import { computed, onScopeDispose, ref, useTemplateRef, watch } from "vue";
 import { IconChevronDown } from "@tabler/icons-vue";
 import { locale, translate } from "@code2verse/i18n/vue";
+import type { FocusTarget } from "@code2verse/server/directorStream";
 import uiFold from "@code2verse/node-shared/uiFold";
 import uiStateIcon from "@code2verse/node-shared/uiStateIcon";
 import messageInput from "@/components/agent/conversation/messageInput.vue";
@@ -109,7 +110,7 @@ type Item =
   | { kind: "past"; key: string; at: number; hidden: PastRun[]; shown: PastRun[] }
   | { kind: "run"; key: string; at: number; entry: PastRunEntry | null; latest: boolean; order: number }
   | { kind: "turn"; key: string; at: number; role: "user" | "director" | "studio"; text: string; live?: boolean }
-  | { kind: "progress"; key: string; at: number; question: string; answer: string };
+  | { kind: "progress"; key: string; at: number; question: string; answer: string; by?: "previs" };
 
 const run = useStudioRunStore();
 const workspaceStore = useWorkspaceStore();
@@ -174,7 +175,15 @@ watch(() => director.question, () => { thinkingPinned.value = null; });
 function reviewApproval() {
   const choice = action.value;
   if (!choice || choice.kind === "retry" || choice.approvalId !== run.pendingApproval?.approval_id || run.approvalStale) return;
-  if (choice.kind === "directive") return run.respondToApproval({ directive: choice.directive });
+  if (choice.kind === "directive") {
+    // The message's subject (「这个镜头」) goes along with its words: with the id for the crew, by name for the reader.
+    const targets = director.focus?.turnId === data.value?.turnId ? director.focus?.targets ?? [] : [];
+    const about = (name: (item: FocusTarget) => string) => targets.length ? `关于${targets.map(name).join("、")}：${choice.directive}` : choice.directive;
+    return run.respondToApproval({
+      directive: about(item => item.title ? `${item.title}（${item.id}）` : item.id),
+      shown: about(item => item.title ?? "所选内容"),
+    });
+  }
   const option = run.pendingApproval.options.find(o => o.id === choice.optionId);
   if (option) run.respondToApproval({ option });
 }

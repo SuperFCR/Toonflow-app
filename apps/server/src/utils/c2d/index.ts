@@ -76,6 +76,8 @@ export async function viewerDetails(res: Response, view: "productionModels" | "s
   }
 }
 
+const mediaPartBytes = 1024 * 1024;
+
 export function forwardMediaStream(req: Request, res: Response, query: { projectId?: string; path?: string; v?: string; download?: string }) {
   const url = new URL(`${getSidecarOrigin()}/api/c2d/media`);
   if (query.projectId) url.searchParams.set("projectId", query.projectId);
@@ -84,8 +86,11 @@ export function forwardMediaStream(req: Request, res: Response, query: { project
   const forceAttachment = query.download === "1" || query.download === "true";
 
   const headers: Record<string, string> = {};
+  // A player asks for the rest of the file and stops reading once it has enough, which keeps one of the browser's six
+  // connections busy. It gets a part at a time instead and asks for the next one when it needs it.
   const range = req.get("range");
-  if (range) headers.Range = range;
+  const from = forceAttachment ? undefined : range?.match(/^bytes=(\d+)-$/)?.[1];
+  if (range) headers.Range = from ? `bytes=${from}-${Number(from) + mediaPartBytes - 1}` : range;
 
   const upstream = httpRequest(url, { method: "GET", headers }, (upRes) => {
     const status = upRes.statusCode ?? 502;
@@ -108,7 +113,8 @@ export function forwardMediaStream(req: Request, res: Response, query: { project
 }
 
 export function forwardEventStream(req: Request, res: Response, projectId?: string) {
-  const url = new URL(`${getSidecarOrigin()}/api/c2d/events`);
+  // A page keeps one stream: it follows the open project and hears of the others too, for the project list.
+  const url = new URL(`${getSidecarOrigin()}/api/c2d/events?all=1`);
   if (projectId) url.searchParams.set("projectId", projectId);
 
   const upstream = httpRequest(url, { method: "GET", headers: { Accept: "text/event-stream" } }, (upRes) => {

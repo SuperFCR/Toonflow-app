@@ -1,10 +1,11 @@
 <template>
   <aside
-    v-if="projectOpen"
+    v-if="projectOpen || studioRunStore.openingTitle"
     class="artifactPane"
-    :class="{ collapsed: studioRunStore.rightCollapsed, resizing: !!dragState, maximized }"
-    :style="maximized ? undefined : paneStyle"
+    :class="{ collapsed: studioRunStore.rightCollapsed, resizing: !!dragState, maximized: maximized && !besideChat, besideChat }"
+    :style="maximized && !besideChat ? undefined : paneStyle"
     aria-label="项目产物窗格"
+    :tabindex="shownTab === 'film' || shownTab === 'unfinished' ? -1 : undefined"
     @keydown.esc="restoreOnEscape">
     <div
       v-if="!studioRunStore.rightCollapsed && !maximized"
@@ -61,9 +62,10 @@
             @click="studioRunStore.setActiveTab(tab.id)">
             <component :is="tab.icon" :size="15" aria-hidden="true" />
             <span>{{ tab.label }}</span>
-            <span v-if="tab.id === 'film' && studioRunStore.hasFinalMp4" class="readyDot" title="已有成片" />
-            <span v-if="tab.id === 'unfinished' && unfinishedCount > 0" class="countNum" :title="`共有 ${unfinishedCount} 条待办`">
-              {{ unfinishedCount }}
+            <span v-if="tab.id === 'film' && studioRunStore.hasFinalMp4" class="readyDot" :class="{ lacking: studioRunStore.missingCount }"
+              :title="studioRunStore.missingCount ? t`成片缺 ${studioRunStore.missingCount} 段` : '已有成片'" />
+            <span v-if="tab.id === 'unfinished' && openCount" class="countNum" :class="{ must: studioRunStore.todo?.counts.must }" :title="t`${openCount} 件待办`">
+              <uiNumber :value="openCount" />
             </span>
           </button>
         </div>
@@ -113,6 +115,8 @@
         <div class="tabLayer" :class="{ inactiveTab: shownTab !== 'unfinished' }">
           <unfinishedTab />
         </div>
+        <loadingPage v-model:visible="workspaceStore.projectLoadingVisible" v-model:drawn="workspaceStore.projectLoadingDrawn" :active="opening" />
+        <i ref="scanRef" class="tabScan" aria-hidden="true" />
       </div>
     </div>
   </aside>
@@ -130,15 +134,20 @@ import {
   IconMovie,
   IconVector,
 } from "@tabler/icons-vue";
+import { t } from "@code2verse/i18n/vue";
+import uiNumber from "@code2verse/node-shared/uiNumber";
 import { useStudioRunStore, type ArtifactTabId } from "@/stores/studioRun";
+import loadingPage from "@/components/loadingPage.vue";
+import { useWorkspaceStore } from "@/stores/workspace";
 import finalFilmTab from "./finalFilmTab.vue";
 import previsTab from "./previsTab.vue";
 import unfinishedTab from "./unfinishedTab.vue";
 
-defineProps<{ projectOpen: boolean }>();
+const props = defineProps<{ projectOpen: boolean }>();
 
 const studioRunStore = useStudioRunStore();
-const unfinishedCount = computed(() => studioRunStore.runSummary?.unfinished?.affecting?.length ?? 0);
+const workspaceStore = useWorkspaceStore();
+const openCount = computed(() => studioRunStore.todo?.counts.open ?? 0);
 const minPaneWidth = 420;
 const viewport = reactive({
   width: typeof window !== "undefined" ? window.innerWidth : 1600,
@@ -153,6 +162,8 @@ const tabs = computed<{ id: ArtifactTabId; label: string; icon: typeof IconVecto
   { id: "unfinished", label: "待办", icon: IconListCheck },
 ]);
 const shownTab = computed<ArtifactTabId>(() => (studioRunStore.activeTab === "previs" && !studioRunStore.c2dFolder ? "canvas" : studioRunStore.activeTab));
+// The story canvas takes a few seconds to come up; the other tabs say themselves what they wait for.
+const opening = computed(() => !!studioRunStore.openingTitle || workspaceStore.projectLoading && shownTab.value === "canvas");
 
 // The one selected-tab block slides between tabs: measured from the shown tab (offset* ignores the maximize scale),
 // again whenever a tab or the bar changes size (labels, counts, narrow container) and when the tab set changes.
@@ -194,8 +205,31 @@ watch(tabBarRef, () => {
 watch(tabs, observeTabs, { flush: "post" });
 watch(shownTab, measureIndicator, { flush: "post" });
 
+// A line sweeps the pane once, towards the side the new tab lies on.
+const scanRef = shallowRef<HTMLElement>();
+watch(shownTab, (to, from) => {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const order = tabs.value.map(tab => tab.id);
+  const ends = ["translateX(0)", "translateX(100%)"];
+  if (order.indexOf(to) < order.indexOf(from)) ends.reverse();
+  scanRef.value?.animate([
+    { opacity: 0, transform: ends[0] },
+    { opacity: 1, offset: 0.3 },
+    { opacity: 0, transform: ends[1] },
+  ], { duration: 240, easing: "cubic-bezier(0.22, 1, 0.36, 1)" });
+});
+
 // Maximized: the pane covers the whole shell (fixed overlay, no resize handle) until 还原 or Esc; never saved.
 const maximized = computed(() => studioRunStore.rightMaximized && !studioRunStore.rightCollapsed);
+// The 3D desk is worked on while talking to the director, so there it only grows until the chat column is at its
+// minimum width. The project list folds away for that long; its saved state stays as it was.
+const besideChat = computed(() => props.projectOpen && maximized.value && shownTab.value === "previs");
+let navFolded = false;
+function placeNav(beside: boolean) {
+  if (beside ? studioRunStore.leftCollapsed : !navFolded) return;
+  navFolded = studioRunStore.leftCollapsed = beside;
+}
+watch(besideChat, placeNav, { immediate: true });
 
 function collapse() {
   studioRunStore.setRightMaximized(false);
@@ -203,6 +237,7 @@ function collapse() {
 }
 
 // Esc from inside the pane (the board and the desk keep their own keys; a field or an open picker keeps its Esc).
+// 成片 and 待办 take the focus of a click on plain content; the canvas must not, its shortcuts listen on the page body.
 function restoreOnEscape(event: KeyboardEvent) {
   const target = event.target as HTMLElement | null;
   if (!maximized.value || event.defaultPrevented || target?.closest("input,textarea,select,[contenteditable]")) return;
@@ -219,11 +254,10 @@ const effectiveWidth = computed(() =>
   Math.min(maxPaneWidth.value, Math.max(minPaneWidth, studioRunStore.rightWidth)),
 );
 
-const paneStyle = computed(() =>
-  studioRunStore.rightCollapsed
-    ? { width: "40px", flexBasis: "40px" }
-    : { width: `${effectiveWidth.value}px`, flexBasis: `${effectiveWidth.value}px` },
-);
+const paneStyle = computed(() => {
+  const width = `${studioRunStore.rightCollapsed ? 40 : besideChat.value ? maxPaneWidth.value : effectiveWidth.value}px`;
+  return { width, flexBasis: width };
+});
 
 const dragState = shallowRef<{ pointerId: number; startX: number; startWidth: number; element: HTMLElement }>();
 
@@ -271,6 +305,7 @@ function onWindowResize() {
 
 window.addEventListener("resize", onWindowResize);
 onBeforeUnmount(() => {
+  placeNav(false);
   stopResize();
   window.removeEventListener("resize", onWindowResize);
   tabResizeObserver?.disconnect();
@@ -286,6 +321,7 @@ onBeforeUnmount(() => {
   height: 100%;
   min-height: 0;
   border-inline-start: 1px solid var(--uiLine);
+  outline: 0;
   background: var(--uiPage);
 
   &.resizing {
@@ -301,11 +337,11 @@ onBeforeUnmount(() => {
 
   // 铺满、还原、展开时窗格只做一次短促的透明度与缩放（不逐帧改尺寸，3D 画布不会每帧重排）。
   // 两种状态用不同的动画名，切换时动画会重新播放；收起时整块藏在屏外，不播放。
-  &:not(.collapsed, .maximized) > .paneBody {
+  &:not(.collapsed, .maximized, .besideChat) > .paneBody {
     animation: paneSettle var(--uiBase) var(--uiEase);
   }
 
-  &.maximized > .paneBody {
+  &:is(.maximized, .besideChat) > .paneBody {
     animation: paneGrow var(--uiSlow) var(--uiEase);
   }
 
@@ -427,7 +463,7 @@ onBeforeUnmount(() => {
     &.hiddenOffscreen {
       position: fixed;
       top: 0;
-      left: -9var(--uiRadiusPill);
+      left: -9999px;
       width: 640px;
       height: 600px;
       opacity: 0;
@@ -539,6 +575,8 @@ onBeforeUnmount(() => {
         height: 6px;
         border-radius: 50%;
         background: var(--uiOk);
+
+        &.lacking { background: var(--uiWarn); }
       }
 
       .countNum {
@@ -548,6 +586,8 @@ onBeforeUnmount(() => {
         font-size: 11px;
         font-weight: 400;
         font-variant-numeric: tabular-nums;
+
+        &.must { color: var(--uiWarn); }
       }
     }
 
@@ -617,6 +657,24 @@ onBeforeUnmount(() => {
         visibility: hidden;
         pointer-events: none;
         transition: opacity var(--uiFast) var(--uiEase), visibility 0s linear var(--uiFast);
+      }
+    }
+
+    .tabScan {
+      position: absolute;
+      z-index: 5;
+      inset: 0;
+      opacity: 0;
+      pointer-events: none;
+
+      &::before {
+        content: "";
+        position: absolute;
+        inset-block: 0;
+        left: 0;
+        width: 1.5px;
+        background: var(--uiLive);
+        box-shadow: 0 0 16px 1px color-mix(in srgb, var(--uiLive) 55%, transparent);
       }
     }
   }

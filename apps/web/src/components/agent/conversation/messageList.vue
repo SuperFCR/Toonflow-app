@@ -229,10 +229,10 @@ watch([() => props.active, messageList], async ([active, element]) => {
   messageListInitialized = true;
 }, { immediate: true, flush: "post" });
 const welcomeSuggestions = [
-  { label: "看看项目进度和花费", description: "各阶段进度、待处理的地方和已花费用", icon: IconVector, prompt: "请调用 c2dGetContext 读取当前项目的全阶段进度、待办卡点与 ledger 账单。" },
-  { label: "帮我改选中的卡片", description: "看看选中的资产卡或分镜卡，给出修改建议", icon: IconPhoto, prompt: "请检查当前画布选中的节点，给出 Stage 02A 视觉提示词或锁定策略建议。" },
-  { label: "检查分镜节奏", description: "景别、运镜、声音衔接，给出批注建议", icon: IconMovie, prompt: "请审阅 Stage 02B 分镜的景别节奏与 L-cut 音频手柄配置，指出可优化镜头。" },
-  { label: "检查视频和成片", description: "找出要重拍或还没拍的段", icon: IconScissors, prompt: "请排查 Stage 04 待重抽或缺失视频的镜头，并检查 Stage 05 多轨增益设置。" },
+  { label: "看看项目进度和花费", description: "各阶段进度、待处理的地方和已花费用", icon: IconVector, prompt: "请看看当前项目：每一步做到哪了、还有哪些待办、已经花了多少钱，先说最要紧的。" },
+  { label: "帮我改选中的卡片", description: "看看选中的资产卡或分镜卡，给出修改建议", icon: IconPhoto, prompt: "请看看我在故事板上选中的卡片，说说哪里可以改得更好，并给出改好的写法。" },
+  { label: "检查分镜节奏", description: "景别、运镜、声音衔接，给出批注建议", icon: IconMovie, prompt: "请检查分镜的节奏：景别变化、运镜和前后镜头的声音衔接，指出哪几镜值得改、怎么改。" },
+  { label: "检查视频和成片", description: "找出要重拍或还没拍的段", icon: IconScissors, prompt: "请检查视频和成片：哪几段没有画面、哪几段需要返修，按先后顺序告诉我先处理哪一段。" },
 ];
 </script>
 

@@ -1,47 +1,15 @@
 <template>
-  <nodeSkeleton v-bind="nodeProps" :previewReady="true" :topVisible="Boolean(node.selected) && !busy" topWidth="max-content">
-    <template #top>
-      <div class="c2dTopToolbar nodrag nopan" @pointerdown.stop @mousedown.stop @dblclick.stop>
-        <el-button size="small" text :icon="IconPencil" :disabled="readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click.stop="openEditor">编辑原文</el-button>
-      </div>
-    </template>
-
+  <nodeSkeleton v-bind="nodeProps" :previewReady="true">
     <div class="c2dScriptCard">
-      <div class="badgeRow">
-        <span class="facts">
-          <span>{{ channelLabel }}</span>
-          <span v-if="info.aspectRatio" class="ratio">{{ info.aspectRatio }}</span>
-        </span>
-        <span class="states">
-          <ui-pill :text="canonAudit.text" :tone="canonAudit.tone" :title="canonAudit.tip" />
-          <transition name="uiRise">
-            <ui-pill v-if="info.scriptPending" text="已修改 · 待生效" tone="warn" title="原文已保存，重新生成剧本后生效" />
-          </transition>
-        </span>
+      <p class="facts" :title="factsTip">{{ facts }}</p>
+      <div v-if="info.canonAuditOk != null || info.scriptPending" class="states">
+        <ui-pill v-if="info.canonAuditOk != null" :text="canonAudit.text" :tone="canonAudit.tone" :title="canonAudit.tip" />
+        <transition name="uiRise">
+          <ui-pill v-if="info.scriptPending" text="已修改 · 待生效" tone="warn" title="原文已保存，重新生成剧本后生效" />
+        </transition>
       </div>
 
-      <div v-if="info.linesCount || !info.sourceText" class="statsGrid">
-        <div class="statItem">
-          <ui-number class="statVal" :value="info.linesCount ?? 0" />
-          <span class="statKey">总行数（对白 {{ info.dialogueCount ?? 0 }} 行）</span>
-        </div>
-        <div class="statItem">
-          <ui-number class="statVal" :value="info.charactersCount ?? 0" />
-          <span class="statKey">出镜角色</span>
-        </div>
-        <div class="statItem">
-          <ui-number class="statVal" :value="info.voiceOnlyCount ?? 0" />
-          <span class="statKey">{{ voiceOnlyLabel }}</span>
-        </div>
-        <div class="statItem">
-          <span class="statVal"><ui-number :value="info.scenesCount ?? 0" /> / <ui-number :value="info.propsCount ?? 0" /></span>
-          <span class="statKey">场景 / 道具</span>
-        </div>
-      </div>
-
-      <div v-if="arcSummary" class="arcSummary" :title="arcSummary">
-        <strong>{{ arcLabel[c2dLang] }}</strong> {{ arcSummary }}
-      </div>
+      <p v-if="arcSummary" class="arcSummary" :title="arcSummary">{{ arcSummary }}</p>
       <div v-if="screenplay.length" class="excerptBox nowheel nodrag">
         <p v-for="(line, i) in screenplay" :key="i" :class="{ scene: line.type === 'STAGE' }">
           <strong v-if="line.speaker">{{ line.speaker }} · </strong>{{ line.text }}
@@ -49,16 +17,11 @@
       </div>
       <div v-else-if="!info.sourceText && info.sourceExcerpt" class="excerptBox nowheel">{{ info.sourceExcerpt }}</div>
 
-      <div class="actionRow nodrag nopan" @pointerdown.stop>
-        <el-button v-if="screenplay.length" size="small" text @click.stop="reading = 'script'">
-          {{ c2dLang === "en" ? "View screenplay" : "查看剧本" }}
-        </el-button>
-        <el-button v-if="info.sourceText" size="small" text @click.stop="reading = 'source'">
-          {{ c2dLang === "en" ? "View source" : "查看原文" }}
-        </el-button>
-        <el-button class="uiInkButton mainAction" size="small" :disabled="readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click.stop="openEditor">编辑原文</el-button>
-      </div>
-      <span v-if="readOnly" class="readOnlyText">{{ c2dReadOnlyTip }}</span>
+      <footer class="actionRow nodrag nopan" @pointerdown.stop>
+        <el-button v-if="!readOnly" class="uiInkButton" size="small" @click.stop="openEditor">编辑原文</el-button>
+        <el-button v-else-if="info.sourceText" size="small" :title="c2dReadOnlyTip" @click.stop="reading = 'source'">{{ c2dLang === "en" ? "View source" : "看原文" }}</el-button>
+        <el-button v-if="screenplay.length" size="small" text @click.stop="reading = 'script'">{{ c2dLang === "en" ? "View screenplay" : "看剧本" }}</el-button>
+      </footer>
     </div>
   </nodeSkeleton>
 
@@ -74,9 +37,9 @@
       </template>
     </div>
   </el-dialog>
-  <el-dialog v-model="dialogVisible" title="编辑原文" width="640px" appendToBody>
+  <el-dialog v-model="dialogVisible" title="编辑原文" width="640px" appendToBody :closeOnClickModal="false" :beforeClose="closeEditor">
     <div class="editorBody">
-      <p class="editorNote">保存原文后，可选择重新生成剧本。确认估价前不会开始制作。</p>
+      <p class="editorNote"><b v-if="!info.sourceText">这个项目没有保存过原文。</b>保存原文后，可选择重新生成剧本。确认估价前不会开始制作。</p>
       <div class="editorRow">
         <span>项目名称</span>
         <el-input v-model="draftTitle" placeholder="输入项目名称" :maxlength="120" showWordLimit />
@@ -89,7 +52,7 @@
       <div v-if="readOnly" class="readOnlyText">{{ c2dReadOnlyTip }}</div>
     </div>
     <template #footer>
-      <el-button @click="dialogVisible = false">取消</el-button>
+      <el-button @click="closeEditor">取消</el-button>
       <el-button class="uiInkButton" :loading="busy" :disabled="readOnly || !draftText.trim()" @click="submitSave">保存原文</el-button>
     </template>
   </el-dialog>
@@ -98,8 +61,8 @@
 
 <script setup lang="ts">
 import { computed, ref, useTemplateRef, watchEffect } from "vue";
-import { IconPencil, IconScript } from "@tabler/icons-vue";
-import { ElButton, ElDialog, ElInput, ElMessage } from "element-plus";
+import { IconScript } from "@tabler/icons-vue";
+import { ElButton, ElDialog, ElInput, ElMessage, ElMessageBox } from "element-plus";
 import { nodeSkeleton, nodeTools, useNode, z, type NodeHandle } from "@code2verse/nodes-scaffold/runtime";
 import {
   c2dErrorText,
@@ -111,7 +74,6 @@ import {
   useC2dRunState,
 } from "@code2verse/node-shared/c2dClient";
 import c2dSpendConfirm from "@code2verse/node-shared/c2dSpendConfirm";
-import UiNumber from "@code2verse/node-shared/uiNumber";
 import UiPill from "@code2verse/node-shared/uiPill";
 import { c2dLang } from "@code2verse/node-shared/c2dLang";
 import { enumLabel, sceneLabel } from "@code2verse/node-shared/c2dLabels";
@@ -154,7 +116,6 @@ const readerTitle = computed(() => {
   const count = Array.from(info.value.sourceText || "").length.toLocaleString();
   return c2dLang.value === "en" ? `Source · ${count} characters` : `原文 · 共 ${count} 个字符`;
 });
-const arcLabel = { zh: "全片弧线", en: "Story arc" };
 const arcSummary = computed(() => info.value.episodeSpine?.arc_summary?.trim());
 const channelLabel = computed(() => {
   const ch = info.value.channel || "";
@@ -162,14 +123,20 @@ const channelLabel = computed(() => {
   if (ch === "script" || ch.includes("Ch3")) return "成品剧本（台词一字不改）";
   return "小说改编";
 });
-// 原著核对 (G1 canon audit): true = passed, false = needs a re-check, missing / null = it has not run.
-const canonAudit = computed(() => {
-  const ok = info.value.canonAuditOk;
-  if (ok === true) return { tone: "ok" as const, text: "原著核对通过", tip: "剧本已经和原著核对过，没有发现问题" };
-  if (ok === false) return { tone: "warn" as const, text: "原著核对待复查", tip: "和原著核对时发现了要再看一遍的地方" };
-  return { tone: "plain" as const, text: "未做原著核对", tip: "该项目暂无原著核对记录" };
+// One line of facts; the smaller ones wait in its tooltip.
+const facts = computed(() => {
+  const { linesCount, charactersCount, scenesCount } = info.value;
+  return linesCount ? `${linesCount} 行 · ${charactersCount ?? 0} 人 · ${scenesCount ?? 0} 场` : info.value.sourceText ? "剧本还没写" : "还没有原文";
 });
-const voiceOnlyLabel = computed(() => enumLabel("audioMode", "voice_only"));
+const factsTip = computed(() => {
+  const i = info.value;
+  return [channelLabel.value, i.aspectRatio ? `画幅 ${i.aspectRatio}` : "", i.dialogueCount ? `对白 ${i.dialogueCount} 行` : "",
+    i.voiceOnlyCount ? `${enumLabel("audioMode", "voice_only")} ${i.voiceOnlyCount} 人` : "", i.propsCount ? `道具 ${i.propsCount} 件` : ""].filter(Boolean).join(" · ");
+});
+// 原著核对 (G1 canon audit): shown once it has run.
+const canonAudit = computed(() => (info.value.canonAuditOk
+  ? { tone: "ok" as const, text: "原著核对通过", tip: "剧本已经和原著核对过，没有发现问题" }
+  : { tone: "warn" as const, text: "原著核对待复查", tip: "和原著核对时发现了要再看一遍的地方" }));
 
 watchEffect(() => {
   const st = typeof node.style === "object" && node.style ? (node.style as Record<string, unknown>) : {};
@@ -192,6 +159,7 @@ watchEffect(() => {
 const dialogVisible = ref(false);
 const draftTitle = ref("");
 const draftText = ref("");
+let opened = { title: "", text: "" };
 const busy = ref(false);
 // D7: read-only while the project runs; running from the script goes through the one run dialog and its estimate.
 const { readOnly } = useC2dRunState(() => info.value.projectId);
@@ -200,8 +168,17 @@ const spendConfirm = useTemplateRef<InstanceType<typeof c2dSpendConfirm>>("spend
 function openEditor() {
   if (readOnly.value) return;
   draftTitle.value = info.value.title || "";
-  draftText.value = info.value.sourceText || info.value.sourceExcerpt || "";
+  // Never the card's short excerpt: saved, that fragment would become the whole source.
+  draftText.value = info.value.sourceText || "";
+  opened = { title: draftTitle.value, text: draftText.value };
   dialogVisible.value = true;
+}
+// Closing asks first when something was changed and not saved.
+async function closeEditor() {
+  if ((draftText.value !== opened.text || draftTitle.value !== opened.title) && !await ElMessageBox.confirm("改过的原文还没保存，关掉就没了。", "放弃这次修改？", {
+    confirmButtonText: "放弃", cancelButtonText: "继续改", type: "warning",
+  }).then(() => true, () => false)) return;
+  dialogVisible.value = false;
 }
 
 async function saveScript(projectId: string, scriptText: string, title?: string, signal?: AbortSignal) {
@@ -270,32 +247,11 @@ nodeTools.register({
 </script>
 
 <style lang="scss" scoped>
-.c2dTopToolbar {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 4px;
-  border: 1px solid var(--uiLine);
-  border-radius: var(--uiRadiusPill);
-  background: var(--uiCard);
-  box-shadow: var(--uiShadowFloat);
-
-  .el-button {
-    --el-button-text-color: var(--el-text-color-regular);
-    height: 28px;
-    padding-inline: 10px;
-    border-radius: var(--uiRadiusPill);
-    font-weight: 550;
-
-    &:not(.is-disabled):hover { --el-button-text-color: var(--uiInk); }
-  }
-}
-
-/* 剧本卡：事实用次要色排成一行，状态用胶囊；数字等宽对齐；梗概可读；操作安静，只有一个主按钮。 */
+/* 剧本卡：一行事实、一句故事、一段摘录，底部一个主按钮。 */
 .c2dScriptCard {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
   width: 100%;
   min-width: 0;
   box-sizing: border-box;
@@ -303,70 +259,23 @@ nodeTools.register({
   overflow-x: hidden;
   overflow-wrap: anywhere;
 
-  .badgeRow {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 6px 12px;
-
-    .facts {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 2px 10px;
-      min-width: 0;
-      color: var(--uiMuted);
-      font-size: 12px;
-      line-height: 22px;
-
-      .ratio {
-        font-family: var(--uiMono);
-        font-variant-numeric: tabular-nums;
-      }
-    }
-
-    .states {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      min-width: 0;
-    }
+  .facts {
+    margin: 0;
+    color: var(--uiMuted);
+    font-family: var(--uiMono);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    line-height: 20px;
   }
 
-  .statsGrid {
+  .states {
     display: flex;
     flex-wrap: wrap;
-    justify-content: space-between;
-    gap: 8px 12px;
-    padding-top: 12px;
-    border-top: 1px solid var(--uiLine);
-
-    .statItem {
-      display: flex;
-      flex: none;
-      flex-direction: column;
-      gap: 2px;
-      min-width: 0;
-
-      .statVal {
-        color: var(--uiInk);
-        font-family: var(--uiMono);
-        font-size: 16px;
-        font-weight: 600;
-        font-variant-numeric: tabular-nums;
-        line-height: 22px;
-      }
-
-      .statKey {
-        color: var(--uiMuted);
-        font-size: 11px;
-        line-height: 16px;
-        white-space: nowrap;
-      }
-    }
+    gap: 6px;
   }
 
   .arcSummary {
+    margin: 0;
     display: -webkit-box;
     overflow: hidden;
     color: var(--el-text-color-regular);
@@ -374,13 +283,6 @@ nodeTools.register({
     line-height: 1.6;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 3;
-
-    strong {
-      margin-inline-end: 4px;
-      color: var(--uiMuted);
-      font-size: 12px;
-      font-weight: 550;
-    }
   }
 
   .excerptBox {
@@ -404,29 +306,10 @@ nodeTools.register({
   .actionRow {
     display: flex;
     align-items: center;
-    gap: 4px;
+    justify-content: space-between;
+    gap: 8px;
 
-    .el-button {
-      margin: 0;
-      height: 28px;
-      padding-inline: 10px;
-      border-radius: var(--uiRadiusPill);
-    }
-
-    .el-button.is-text {
-      --el-button-text-color: var(--uiMuted);
-
-      &:not(.is-disabled):hover { --el-button-text-color: var(--uiInk); }
-    }
-
-    .mainAction { margin-inline-start: auto; padding-inline: 14px; }
-  }
-
-  .readOnlyText {
-    margin-top: -6px;
-    color: var(--uiWarn);
-    font-size: 12px;
-    text-align: end;
+    .el-button { margin: 0; }
   }
 }
 
@@ -491,6 +374,8 @@ nodeTools.register({
     color: var(--uiMuted);
     font-size: 12px;
     line-height: 1.6;
+
+    b { color: var(--uiWarn); font-weight: 600; }
   }
 
   .readOnlyText {

@@ -1,22 +1,20 @@
 <template>
-  <teleport to="body">
-    <transition name="loadingPage">
-      <div v-if="visible" class="loadingPage" role="status" aria-label="正在加载项目">
-        <div class="loadingMark" :class="{ drawn, filling }" aria-hidden="true">
-          <div class="logoWrap">
-            <div class="logoOutline" @animationend="finishDrawing">
-              <div ref="logoElement" class="logoPulse" v-html="logoSvg" />
-            </div>
-            <img class="logoFill" :src="logoUrl" alt="" @animationend="finishFilling" />
+  <transition name="loadingPage">
+    <div v-if="visible" class="loadingPage" role="status" aria-label="正在加载项目">
+      <div class="loadingMark" :class="{ drawn, filling }" aria-hidden="true">
+        <div class="logoWrap">
+          <div class="logoOutline" @animationend="finishDrawing">
+            <div ref="logoElement" class="logoPulse" v-html="logoSvg" />
           </div>
-          <div class="loadingStatus">
-            <uiStateIcon :state="filling ? 'ok' : 'running'" />
-            <span class="loadingLine" />
-          </div>
+          <img class="logoFill" :src="logoUrl" alt="" @animationend="finishFilling" />
+        </div>
+        <div class="loadingStatus">
+          <uiStateIcon :state="filling ? 'ok' : 'running'" />
+          <span class="loadingLine" />
         </div>
       </div>
-    </transition>
-  </teleport>
+    </div>
+  </transition>
 </template>
 
 <script setup lang="ts">
@@ -81,9 +79,9 @@ function finishFilling() {
 
 <style lang="scss" scoped>
 .loadingPage {
-  position: fixed;
+  position: absolute;
   inset: 0;
-  z-index: 1100;
+  z-index: 6;
   display: grid;
   place-items: center;
   background: var(--uiPage);

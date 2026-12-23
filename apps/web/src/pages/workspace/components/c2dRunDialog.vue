@@ -9,6 +9,7 @@
     @update:modelValue="(value: boolean) => emit('update:modelValue', value)">
     <div class="runDialog">
       <p v-if="fromStage === 'upstream_01'" class="noticeText">剧本已保存。本次将从「剧本」开始重新生成，后续阶段将按新剧本重建；此前已产生的费用不会退回。</p>
+      <p v-for="line in warnings" :key="line" class="noticeText warn">{{ line }}</p>
       <uiFold :open="Boolean(readOnly)">
         <p class="noticeText warn">项目正在运行（只读），停止后可发起新的运行。</p>
       </uiFold>
@@ -89,7 +90,7 @@
     </div>
     <template #footer>
       <div class="runFooter">
-        <p>点击后将弹出费用确认框；所有计费操作均需手动确认，不设自动批准。</p>
+        <p>开始前确认一次费用，之后一直做到底，中途不再请你确认。想每一步都看一下，请把运行方式换成「交互确认」的「每阶段确认」。</p>
         <el-button round @click="emit('update:modelValue', false)">关闭</el-button>
       </div>
     </template>
@@ -146,6 +147,12 @@ const props = defineProps<{
   readOnly?: boolean;
   /** Segment ids in film order (graph.calls04), for 「第 N 段」 in blocker lines. */
   callOrder?: readonly string[];
+  /** What this launch changes against the project's last run. */
+  warnings?: string[];
+  /** The spending limit remembered for the project. */
+  budgetUsd?: number | null;
+  /** Asked before a card that films; false = do not start. */
+  beforeFilming?: () => Promise<boolean>;
 }>();
 
 const emit = defineEmits<{
@@ -172,7 +179,7 @@ function makeCard(target: C2dRunTarget): RunCard {
       lines: [
         "从当前进度直达终剪成片，已达最新状态的阶段将自动跳过。",
         "拍摄条件已变的生成段会自动重拍；终审未通过的段将在次数上限内自动重拍（每段最多 2 条）。",
-        "本次花费上限：确认时的已知最高估价，超出将自动暂停等待确认；未知部分无法封顶。",
+        "花到上限就停下：上限是确认时你填的数，没填就按已知的最高估价；未知费用不计入。",
       ],
     };
   }
@@ -184,7 +191,7 @@ function makeCard(target: C2dRunTarget): RunCard {
       actionLabel: "先出预演",
       lines: [
         "依次完成剧本、资产（图片与音频，计费）、分镜、预演（含首帧构图检查），并在预演完成后暂停。",
-        "暂不生成视频提示词、开端图及视频。可点分镜卡的「调机位」在场景布局板里调整机位并写回预演，再点击「继续拍片」。",
+        "暂不生成视频提示词、开端图及视频。可点分镜卡的「调机位」在场景布局板里调整机位并写回预演，再接着拍片。",
       ],
     };
   }
@@ -195,7 +202,7 @@ function makeCard(target: C2dRunTarget): RunCard {
     actionLabel: "继续拍片",
     lines: [
       "承接当前预演继续执行：生成视频提示词、视频拍摄与终剪；已写回预演的机位将自动生效。",
-      "本次花费上限：确认时的已知最高估价，超出将自动暂停等待确认；未知部分无法封顶。",
+      "花到上限就停下：上限是确认时你填的数，没填就按已知的最高估价；未知费用不计入。",
     ],
   };
 }
@@ -226,7 +233,7 @@ watch(() => [props.modelValue, props.projectId, props.target, props.fromStage] a
   if (!open || !props.projectId) return;
   loadSerial++;
   const targets: C2dRunTarget[] = props.target === "continue" ? ["continue"] : ["full", "previs"];
-  activeCard.value = 0;
+  activeCard.value = Math.max(0, targets.indexOf(props.target ?? "full"));
   cards.splice(0, cards.length, ...targets.map(makeCard));
   for (const card of cards) void loadCard(card);
 }, { immediate: true });
@@ -275,18 +282,25 @@ function canStart(card: RunCard) {
 
 async function start(card: RunCard) {
   if (!canStart(card) || !card.estimate || !spendConfirm.value) return;
+  if (card.target !== "previs" && !props.fromStage && props.beforeFilming && !await props.beforeFilming()) {
+    emit("update:modelValue", false);
+    return;
+  }
   try {
     const outcome = await spendConfirm.value.run({
       title: `确认${card.title}`,
       actionLabel: card.actionLabel,
       estimate: card.estimate,
       lines: card.lines,
-      exec: estimateToken => c2dPost<{ ok: boolean; job?: C2dJob<unknown> }>("runStart", {
+      warnings: props.warnings,
+      budgetUsd: props.budgetUsd ?? null,
+      exec: (estimateToken, maxBudgetUsd) => c2dPost<{ ok: boolean; job?: C2dJob<unknown> }>("runStart", {
         projectId: props.projectId,
         target: card.target,
         ...(props.fromStage && card.target !== "continue" ? { fromStage: props.fromStage } : {}),
         confirmSpend: true,
         estimateToken,
+        ...(maxBudgetUsd !== undefined && { maxBudgetUsd }),
       }),
     });
     if (!outcome.ok) return;

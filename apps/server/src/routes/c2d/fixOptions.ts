@@ -10,7 +10,8 @@ export default router.post("/", validateFields({
   projectId: z.string().min(1).max(128),
   callId: z.string().min(1).max(128),
   shotId: z.string().max(128).optional(),
-  category: z.enum(["camera", "people", "quality", "edit"]),
+  /** Not needed for a segment without a take. */
+  category: z.enum(["camera", "people", "quality", "edit"]).optional(),
 }), async (req, res) => {
   u.mcpControl.assertAppRequest(req);
   return u.c2d.forwardJson(res, "/api/c2d/fixOptions", { method: "POST", body: req.body, timeoutMs: 120000 });

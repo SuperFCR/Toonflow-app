@@ -1,5 +1,5 @@
 <template>
-  <header class="c2dStageBar" :class="{ compact }" role="region" :aria-label="stageBarLabel('barAria')">
+  <header v-show="shown" class="c2dStageBar" :class="{ compact }" role="region" :aria-label="stageBarLabel('barAria')">
     <div v-if="!embedded" class="cluster">
       <el-select
         :modelValue="activeProjectId"
@@ -40,52 +40,11 @@
         </template>
       </div>
 
-      <template v-if="storyline">
-        <div class="cluster" role="group" :aria-label="stageBarLabel('pendingAria')">
-          <!-- Each chip opens its list: every item can be located on the canvas; a 「等你决定」 item that only needs a
-               look can be accepted as it is (free), and an accepted one undone. -->
-          <transition-group name="uiRise">
-            <span v-for="lv in pendingChips" :key="lv.level">
-              <el-popover trigger="click" placement="bottom-start" width="min(420px, calc(100vw - 24px))" :showArrow="false" :popperStyle="popoverStyle">
-                <template #reference>
-                  <button type="button" class="chip" :class="lv.level" :title="stageBarLabel('pendingOpen', { label: lv.label })">
-                    {{ lv.label }} <uiNumber :value="lv.count" /><IconChevronDown :size="14" aria-hidden="true" />
-                  </button>
-                </template>
-                <div class="pendingPopover">
-                  <p>{{ stageBarLabel(lv.level === "accepted" ? "acceptedHint" : lv.level === "decide" ? "decideHint" : "pendingHint") }}</p>
-                  <transition-group name="uiRow" tag="ul">
-                    <li v-for="item in pendingItemsOf(lv.level)" :key="item.key || `${item.stage}:${item.id}`" class="uiRow">
-                      <div>
-                        <div class="item">
-                          <span class="what"><b>{{ pendingSubject(item) || stageName(item.stage) }}</b>{{ item.reason }}</span>
-                          <el-button size="small" text @click="locatePending(item)">{{ stageBarLabel("locate") }}</el-button>
-                          <el-button
-                            v-if="item.level === 'decide' && item.acceptable"
-                            size="small"
-                            round
-                            :loading="decidingKey === item.key"
-                            :disabled="!!decidingKey"
-                            @click="decidePending(item, 'accept')">{{ stageBarLabel("acceptAsIs") }}</el-button>
-                          <el-button
-                            v-if="item.level === 'accepted'"
-                            size="small"
-                            text
-                            :loading="decidingKey === item.key"
-                            :disabled="!!decidingKey"
-                            @click="decidePending(item, 'undo')">{{ stageBarLabel("undoAccept") }}</el-button>
-                        </div>
-                      </div>
-                    </li>
-                  </transition-group>
-                </div>
-              </el-popover>
-            </span>
-            <span v-if="storyline.pending.counts.running" key="running" class="fact live">{{ stageBarLabel("running") }} <uiNumber :value="storyline.pending.counts.running" /></span>
-            <span v-if="!pendingChips.length" key="none" class="fact">{{ stageBarLabel("noPending") }}</span>
-          </transition-group>
-        </div>
-      </template>
+      <!-- Everything that waits for a person, as one number; its list, with what to do, is the 「待办」 tab. -->
+      <button v-if="todo" type="button" class="todoButton" :class="{ must: todo.counts.must, open: todo.counts.open }" :title="stageBarLabel('todoTip')" @click="openTodoTab">
+        <template v-if="todo.counts.open">{{ stageBarLabel("todo") }} <uiNumber :value="todo.counts.open" /></template>
+        <template v-else>{{ stageBarLabel("noTodo") }}</template>
+      </button>
     </div>
 
     <!-- Canvas view tools: icons for the layout, the line mode, the animatic. -->
@@ -132,7 +91,7 @@
               <el-button v-if="runCommand" size="small" round @click="copyRunCommand">{{ stageBarLabel("copyRunCommand") }}</el-button>
             </div>
           </el-popover>
-          <el-button v-if="canStopRun" text class="tool stop" :icon="IconPlayerStop" :loading="stopping" @click="stopRun">{{ stageBarLabel("stop") }}</el-button>
+          <el-button v-if="canStopRun" text class="tool stop" :icon="IconPlayerStop" :disabled="!studioRunStore.canStop" @click="studioRunStore.stopRun">{{ stageBarLabel("stop") }}</el-button>
         </div>
         <div v-else-if="run?.state === 'previs_ready'" key="previs" class="cluster">
           <el-tooltip :content="stageBarLabel('previsReadyTip')" placement="bottom" :showArrow="false">
@@ -234,6 +193,18 @@
     :callOrder="callOrder"
     @started="onRunStarted" />
 
+  <reviseDialog
+    v-if="revise"
+    :key="`${revise.projectId}:${revise.callId}`"
+    v-model="reviseVisible"
+    :projectId="revise.projectId"
+    :shotId="revise.shotId || firstShotOfCall(revise.callId)"
+    :callId="revise.callId"
+    :source="revise.source === 'cut_panel' ? 'cut_panel' : 'fix_dialog'"
+    :startAt="revise.startAt ?? 'ask'"
+    :missing="reviseMissing"
+    @navigate="onReviseNavigate" />
+
   <el-dialog v-model="animaticVisible" :title="stageBarLabel('animaticTitle')" width="740px" appendToBody @closed="stopAnimaticTimer">
     <div v-if="currentAnimaticBeat" class="animaticBody">
       <div class="animaticStage">
@@ -299,16 +270,16 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onScopeDispose, reactive, ref, useTemplateRef, watch } from "vue";
+import { computed, defineAsyncComponent, inject, nextTick, onMounted, onScopeDispose, reactive, ref, shallowRef, useTemplateRef, watch } from "vue";
 import http from "@/lib/http";
+import { listenC2dEvents } from "@/lib/c2dEvents";
+import type { ReviseNavigate } from "@code2verse/node-c2d-beat/reviseDialog";
 import {
-  C2dApiError,
   c2dGet,
   c2dPost,
-  emitC2dOpenRevise,
+  emitC2dOpenPeerCard,
   emitC2dRunState,
   isC2dReadOnly,
-  setC2dPendingRevise,
   type C2dOpenReviseDetail,
   type C2dOpenRunDialogDetail,
   type C2dRunInfo,
@@ -317,6 +288,7 @@ import {
   type C2dSpend,
 } from "@code2verse/node-shared/c2dClient";
 import { formatSpent } from "@code2verse/node-shared/c2dCost";
+import { withTodoState, type C2dTodoDecidedDetail } from "@code2verse/node-shared/c2dTodo";
 import {
   countIssues,
   formatPrimitives,
@@ -332,12 +304,10 @@ import uiNumber from "@code2verse/node-shared/uiNumber";
 import uiPill from "@code2verse/node-shared/uiPill";
 import uiStateIcon from "@code2verse/node-shared/uiStateIcon";
 import {
-  callLabel,
   cameraMoveLabel,
   compileSectionLabel,
   errorMessage,
   hasChinese,
-  sceneLabel,
   shotLabel,
   shotSizeLabel,
   stageBarLabel,
@@ -362,7 +332,6 @@ import {
   ElTooltip,
 } from "element-plus";
 import {
-  IconChevronDown,
   IconFold,
   IconLayoutDistributeHorizontal,
   IconLock,
@@ -401,28 +370,14 @@ type BeatSummary = BeatMediaFields & {
   audioHandleSec: number;
   controlLevel: string;
   goal: string;
+  shotNo?: number;
+  actionZh?: string;
 };
 
-type PendingLevel = "blocked" | "decide" | "stale" | "accepted";
-type PendingItem = {
-  level: PendingLevel | "running";
-  key?: string;
-  fingerprint?: string;
-  acceptable?: boolean;
-  acceptedAt?: string | null;
-  stage: string;
-  unit: string;
-  id: string;
-  reason: string;
-  sectionId: string | null;
-  visible: boolean;
-  nodeIds: string[];
-};
 type StorylineView = { op: string; [key: string]: unknown };
 type StorylineSection = { sectionId: string; expanded: boolean; shotIds?: string[]; callIds?: string[] };
 type StorylineSummary = {
   expandAllAllowed: boolean;
-  pending: { counts: Record<PendingLevel | "running", number>; items: PendingItem[] };
   frames?: { frameId: string; expanded: boolean; sections: StorylineSection[] }[];
 };
 
@@ -496,7 +451,9 @@ type CompileIssue = { section: string; error?: string; detail?: string };
 
 const agentVisible = defineModel<boolean>("agentVisible", { default: false });
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
+  /** False while the document panel covers the canvas: the bar hides, but keeps following the project. */
+  shown?: boolean;
   activateCanvas?: (fileName: string) => Promise<void>;
   /** The canvas file open right now (the workspace's canvas host); "" while none is. */
   activeCanvasId?: () => string;
@@ -505,7 +462,7 @@ const props = defineProps<{
   focusStage?: (stageId: string) => boolean | void;
   hideAssistantToggle?: boolean;
   embedded?: boolean;
-}>();
+}>(), { shown: true });
 
 const workspaceStore = useWorkspaceStore();
 const studioRunStore = useStudioRunStore();
@@ -542,12 +499,9 @@ const run = ref<RunInfo | null>(null);
 const callShots = ref<Record<string, string[]>>({});
 // Segment ids in film order (graph.calls04): 「第 N 段」 in toasts and in the 出片 dialog.
 const callOrder = ref<string[]>([]);
-// Older sidecars send no story line: the pending chips and collapse buttons stay hidden.
+// Older sidecars send no story line: the to-do button and the collapse buttons stay hidden.
 const storyline = ref<StorylineSummary | null>(null);
-const pendingChips = computed(() => (["blocked", "decide", "stale", "accepted"] as const)
-  .map(level => ({ level, label: stageBarLabel(level), count: storyline.value?.pending.counts[level] ?? 0 }))
-  .filter(chip => chip.count > 0));
-const decidingKey = ref("");
+const todo = computed(() => studioRunStore.todo);
 const edgeModeOptions = computed(() => [
   { label: stageBarLabel("edgeSmart"), value: "smart" },
   { label: stageBarLabel("edgeAll"), value: "all" },
@@ -584,7 +538,6 @@ const canStopRun = computed(() => {
   if (lock?.held) return typeof lock.stoppable === "boolean" ? lock.stoppable : studioRunning.value;
   return lock?.activeJob?.jobType === "studio_run" || studioRunning.value;
 });
-const stopping = ref(false);
 // The holder's entry name, command, pid and user@host (runLock.holder) are never shown; only who, stage and time.
 const runningNow = computed(() => (run.value?.state === "running" ? run.value : null));
 const runKind = computed<RunKind>(() => {
@@ -658,15 +611,9 @@ const readOnlyTip = computed(() => {
   const stage = runStage.value ? stageBarLabel("readOnlyStage", { stage: runStage.value }) : "";
   return stageBarLabel("readOnlyTip", { who, stage });
 });
-// The one-line notice when the project turns read-only.
-function runStartedMessage() {
-  const kind = runKind.value;
-  if (kind === "cli") return stageBarLabel("runStartedCli");
-  if (kind === "studio") return stageBarLabel("runStartedStudio");
-  const lock = runLock.value;
-  const what = lock?.activeJob?.title ? stageBarLabel("whoJob", { title: lock.activeJob.title })
-    : plainSource(lock) || stageBarLabel("whoJobUntitled");
-  return stageBarLabel("runStartedJob", { what });
+// Only a run from a terminal is announced: what the Studio itself started already shows where it was asked for.
+function noticeOutsideRun() {
+  if (runKind.value === "cli") ElMessage.warning({ message: stageBarLabel("runStartedCli"), grouping: true });
 }
 
 // Plain-http pages and older browsers have no navigator.clipboard: copy through a selected, hidden text area.
@@ -746,7 +693,7 @@ const activeProjectId = computed(() => {
   return projects.value.some(p => p.projectId === tail) ? tail : (visibleProjects.value[0]?.projectId || "");
 });
 
-let eventSource: EventSource | null = null;
+let stopListening: (() => void) | undefined;
 let jobPollTimer: ReturnType<typeof setInterval> | null = null;
 let runLockTimer: ReturnType<typeof setInterval> | null = null;
 let runLockTicks = 0;
@@ -761,14 +708,8 @@ function animaticFraming(beat: BeatSummary) {
   return [shotSizeLabel(beat.shotSize), cameraMoveLabel(beat.cameraMotion)].filter(Boolean).join(" · ");
 }
 
-/** What a pending item is about, in words: 「第 3 场第 1 镜」 / 「第 7 段」 / 「成片」 / 「02B 分镜」. */
-function pendingSubject(item: PendingItem) {
-  if (item.unit === "shot") return shotLabel(item.id, beats02b.value);
-  if (item.unit === "call") return callLabel(item.id, callOrder.value);
-  if (item.unit === "scene") return sceneLabel(item.id);
-  if (item.unit === "film") return stageBarLabel("pendingFilm");
-  if (item.unit === "stage") return stageName(item.id || item.stage);
-  return "";
+function openTodoTab() {
+  window.dispatchEvent(new CustomEvent("c2dOpenTodo", { detail: { projectId: activeProjectId.value } }));
 }
 
 function navigateStage(stageId: string) {
@@ -792,6 +733,11 @@ function watchActiveJobsUntilSettled(projectId: string) {
         url: "/api/c2d/jobs",
         params: { projectId },
       });
+      if (projectId !== activeProjectId.value) {
+        if (jobPollTimer) clearInterval(jobPollTimer);
+        jobPollTimer = null;
+        return;
+      }
       if (data.runLock !== undefined) applyRunLock(data.runLock, projectId);
       const active = (data.jobs || []).find(j => j.status === "queued" || j.status === "running");
       if (active) {
@@ -832,7 +778,7 @@ function applyRunLock(next: RunLockView | null, projectId: string) {
   publishRunState(projectId);
   if (!known) return;
   if (wasReadOnly && !nowReadOnly) void refreshCurrentGraph(projectId, true);
-  else if (!wasReadOnly && nowReadOnly) ElMessage.warning({ message: runStartedMessage(), grouping: true });
+  else if (!wasReadOnly && nowReadOnly) noticeOutsideRun();
 }
 
 // While running, the run's stage and spend are read from the graph every ~15 s (the canvas itself is left alone).
@@ -877,7 +823,7 @@ function applyProjectFields(graph: GraphSummary, projectId: string) {
   ledger.unknownCount = graph.ledger?.unknownCount ?? 0;
   publishRunState(projectId);
   // A run that started between two lock polls can first show up in a live canvas refresh.
-  if (known && !wasReadOnly && readOnly.value) ElMessage.warning({ message: runStartedMessage(), grouping: true });
+  if (known && !wasReadOnly && readOnly.value) noticeOutsideRun();
 }
 
 function applyGraphSummary(graph: SyncResponse["graph"], projectId: string) {
@@ -1094,43 +1040,20 @@ async function openAssetGroupOf(nodeIds: string[]) {
   await waitForCanvas();
 }
 
-function pendingItemsOf(level: PendingLevel) {
-  return (storyline.value?.pending.items ?? []).filter(it => it.level === level);
-}
-
-// A collapsed section or 02A group is opened first, then the canvas moves to the item's cards.
-async function locatePending(item: PendingItem) {
-  if (!item.visible && item.sectionId) {
-    await queueViewOp({ op: "reveal", sectionId: item.sectionId });
-    await waitForCanvas();
-  }
-  await openAssetGroupOf(item.nodeIds);
-  if (item.nodeIds.length) props.focusStage?.(`ids:${item.nodeIds.join(",")}`);
-  else props.focusStage?.(item.stage);
-}
-
-// Free: only records the decision (artifacts/studio_decisions.json). The sidecar refuses an item that changed since
-// the list was drawn, and a new review or take brings the item back as 「等你决定」.
-async function decidePending(item: PendingItem, action: "accept" | "undo") {
-  const pid = activeProjectId.value;
-  if (!pid || !item.key || decidingKey.value) return;
-  decidingKey.value = item.key;
-  try {
-    await c2dPost("pendingDecision", { projectId: pid, key: item.key, fingerprint: item.fingerprint, action });
-    ElMessage.success(stageBarLabel(action === "accept" ? "acceptDone" : "acceptUndone"));
-    await refreshCurrentGraph(pid, true);
-  } catch (err) {
-    ElMessage.error(errorMessage(stageBarLabel(action === "accept" ? "acceptFailed" : "undoFailed"), err));
-    await refreshCurrentGraph(pid, true);
-  } finally {
-    decidingKey.value = "";
-  }
-}
-
 function handleStorylineView(ev: Event) {
   const detail = (ev as CustomEvent<{ projectId?: string; op?: StorylineView }>).detail;
   if (!detail?.op || (detail.projectId && detail.projectId !== activeProjectId.value)) return;
   void queueViewOp(detail.op);
+}
+
+const activateCanvasPanel = inject<(() => Promise<unknown>) | undefined>("activateCanvasPanel", undefined);
+
+// A jump asked for in another tab, or while the document covers the canvas: the canvas comes into view first.
+async function showCanvas() {
+  const hidden = !props.shown || (props.embedded && (studioRunStore.activeTab !== "canvas" || studioRunStore.rightCollapsed));
+  if (props.embedded) studioRunStore.setActiveTab("canvas");
+  if (!props.shown) await activateCanvasPanel?.();
+  if (hidden) await waitForCanvas();
 }
 
 async function handleLocateTarget(ev: Event) {
@@ -1142,8 +1065,11 @@ async function handleLocateTarget(ev: Event) {
     assetId?: string | null;
     source?: string | null;
     fixLayer?: string | null;
+    /** Open the segment's shooting dialog where the user is, instead of travelling to its card. */
+    openRollout?: boolean;
   }>).detail;
   if (!detail || (detail.projectId && detail.projectId !== activeProjectId.value)) return;
+  if (!detail.openRollout) await showCanvas();
 
   const shotId = detail.shot?.trim() || "";
   const callId = detail.callId?.trim() || "";
@@ -1178,6 +1104,10 @@ async function handleLocateTarget(ev: Event) {
     }
     if (matchedSection) break;
   }
+  if (detail.openRollout && callId) {
+    emitC2dOpenPeerCard("rollout", { projectId: activeProjectId.value, callId });
+    return;
+  }
 
   const nodeIds: string[] = [];
   if (callId) nodeIds.push(`c2d_rollout_${callId}`);
@@ -1189,14 +1119,14 @@ async function handleLocateTarget(ev: Event) {
     nodeIds.push(`c2d_02a_${assetId}`, `c2d_02a_CHAR_${assetId}_front`, `c2d_02a_PROP_${assetId}`, `c2d_02a_SCENE_${assetId}_master`);
   }
 
-  await openAssetGroupOf(nodeIds);
-  if (nodeIds.length && props.focusStage?.(`ids:${nodeIds.join(",")}`)) return;
   const layer = detail.fixLayer || detail.source || "";
-  if (layer.includes("final_cut") || layer.includes("deliver")) props.focusStage?.("05");
-  else if (layer.includes("generation") || callId) props.focusStage?.("04");
-  else if (layer.includes("storyboard") || layer.includes("shot_package") || layer.includes("sync_03") || shotId || sceneId) props.focusStage?.("02B");
-  else if (layer.includes("assets") || assetId) props.focusStage?.("02A");
-  else props.focusStage?.("01");
+  const stage = /final_cut|deliver/.test(layer) ? "05"
+    : layer.includes("generation") || callId ? "04"
+    : /storyboard|shot_package|sync_03/.test(layer) || shotId || sceneId ? "02B"
+    : layer.includes("assets") || assetId ? "02A" : "01";
+  await openAssetGroupOf(nodeIds);
+  activeStageId.value = stage;
+  if (!nodeIds.length || !props.focusStage?.(`ids:${nodeIds.join(",")}`)) props.focusStage?.(stage);
 }
 
 async function resetCanvasLayout() {
@@ -1213,51 +1143,19 @@ async function resetCanvasLayout() {
   }
 }
 
-// The browser reconnects a dropped stream by itself, but not one the server refused (502 while the sidecar
-// restarts): that one is opened again after a pause.
-const EVENTS_RETRY_MS = 5000;
-let eventsRetryTimer: ReturnType<typeof setTimeout> | null = null;
-
-function clearEventsRetry() {
-  if (eventsRetryTimer) {
-    clearTimeout(eventsRetryTimer);
-    eventsRetryTimer = null;
-  }
-}
-
-function connectEvents(projectId: string, reconnect = false) {
-  eventSource?.close();
-  eventSource = null;
-  clearEventsRetry();
-  if (!reconnect) clearExternalRefresh();
-  if (!projectId) return;
-  const es = new EventSource(`api/c2d/events?projectId=${encodeURIComponent(projectId)}`);
-  // Every `ready` after the first (an automatic or a manual reconnect) catches up: changes during the gap were
-  // not announced, and the sidecar's watcher took a silent first look again.
-  let connectedBefore = reconnect;
-  es.onerror = () => {
-    if (es.readyState !== EventSource.CLOSED || eventSource !== es) return;
-    clearEventsRetry();
-    eventsRetryTimer = setTimeout(() => {
-      eventsRetryTimer = null;
-      if (eventSource === es) connectEvents(projectId, true);
-    }, EVENTS_RETRY_MS);
-  };
-  es.onmessage = (ev) => {
-    try {
-      const msg = JSON.parse(ev.data) as {
-        type?: string;
-        projectId?: string | null;
-        reason?: string;
-        revision?: string | null;
-        contentRevision?: string | null;
-        summary?: GraphSummary | null;
-        job?: { title?: string; progress?: number; status?: string; error?: string; message?: string };
-      };
-      if (msg.type === "ready") {
-        if (connectedBefore) scheduleExternalRefresh({ projectId, revision: null, contentRevision: null, summary: null });
-        connectedBefore = true;
-      } else if (msg.type === "jobUpdate" && msg.job) {
+function connectEvents(projectId: string) {
+  stopListening?.();
+  clearExternalRefresh();
+  stopListening = projectId ? listenC2dEvents({
+    projectId,
+    onGap() {
+      scheduleExternalRefresh({ projectId, revision: null, contentRevision: null, summary: null });
+      void studioRunStore.loadRunSummary(projectId, { incremental: true });
+      // A job shown before the gap may have ended unseen.
+      if (runningJobTitle.value) watchActiveJobsUntilSettled(projectId);
+    },
+    onMessage(msg) {
+      if (msg.type === "jobUpdate" && msg.job) {
         runningJobTitle.value = msg.job.title || stageBarLabel("running");
         runningJobPct.value = msg.job.progress ?? 0;
         void studioRunStore.loadRunSummary(projectId, { incremental: true });
@@ -1281,7 +1179,7 @@ function connectEvents(projectId: string, reconnect = false) {
             projectId,
             revision: msg.revision ?? null,
             contentRevision: msg.contentRevision ?? null,
-            summary: msg.summary ?? null,
+            summary: (msg.summary ?? null) as GraphSummary | null,
           });
         } else {
           void refreshCurrentGraph(projectId, true);
@@ -1292,11 +1190,8 @@ function connectEvents(projectId: string, reconnect = false) {
         void pollRunLock();
         void studioRunStore.loadRunSummary(projectId, { incremental: true });
       }
-    } catch {
-      // ignore heartbeat parse
-    }
-  };
-  eventSource = es;
+    },
+  }) : undefined;
 }
 
 function openRunDialog(detail: C2dOpenRunDialogDetail) {
@@ -1318,29 +1213,6 @@ function onRunStarted() {
   watchActiveJobsUntilSettled(pid);
   void pollRunLock();
   void refreshCurrentGraph(pid, true);
-}
-
-async function stopRun() {
-  const pid = activeProjectId.value;
-  if (!pid || stopping.value) return;
-  const ok = await ElMessageBox.confirm(stageBarLabel("stopConfirm"), stageBarLabel("stopTitle"), {
-    confirmButtonText: stageBarLabel("stopConfirmButton"),
-    cancelButtonText: stageBarLabel("cancel"),
-    type: "warning",
-    distinguishCancelAndClose: true,
-  }).then(() => true, () => false);
-  if (!ok) return;
-  stopping.value = true;
-  try {
-    const res = await c2dPost<{ ok?: boolean; message_zh?: string }>("runStop", { projectId: pid });
-    ElMessage.info(res?.message_zh || stageBarLabel("stopSent"));
-    await pollRunLock();
-  } catch (err) {
-    if (err instanceof C2dApiError && err.errorCode === "not_studio_run") ElMessage.warning(stageBarLabel("stopOnlyStudio"));
-    else ElMessage.error(errorMessage(stageBarLabel("stopFailed"), err));
-  } finally {
-    stopping.value = false;
-  }
 }
 
 // D7 E3: never automatic; the user presses 「清理（免费，可退回）」 and can undo it in 返修记录.
@@ -1375,31 +1247,39 @@ function firstShotOfCall(callId: string) {
   return beats02b.value.find(b => b.whitebox?.callId === callId)?.shotId ?? null;
 }
 
-// 「哪里不满意」 from the cut panel: reveal and focus the segment's first shot card, then hand the request to it.
-async function routeRevise(detail: C2dOpenReviseDetail) {
-  const pid = activeProjectId.value;
-  if (!pid) return;
-  const shotId = firstShotOfCall(detail.callId);
-  if (!shotId) {
-    ElMessage.warning(stageBarLabel("reviseNoShot", { call: callLabel(detail.callId, callOrder.value) }));
-    return;
-  }
-  const routed: C2dOpenReviseDetail = { ...detail, projectId: pid, routedShotId: shotId };
-  setC2dPendingRevise(routed);
-  const section = (storyline.value?.frames ?? []).flatMap(f => f.sections).find(sec => sec.shotIds?.includes(shotId));
-  if (section && !section.expanded) {
-    await queueViewOp({ op: "reveal", sectionId: section.sectionId });
-    await waitForCanvas();
-  }
-  props.focusStage?.(`ids:c2d_beat_${shotId}`);
-  emitC2dOpenRevise(routed);
+function handleTodoDecided(ev: Event) {
+  const { projectId, key, state } = (ev as CustomEvent<C2dTodoDecidedDetail>).detail;
+  if (projectId === activeProjectId.value && studioRunStore.todo) studioRunStore.todo = withTodoState(studioRunStore.todo, key, state);
 }
 
-function handleOpenReviseEvent(ev: Event) {
+// 返修 of one segment, asked for anywhere on the page.
+const reviseDialog = defineAsyncComponent(() => import("@code2verse/node-c2d-beat/reviseDialog"));
+const revise = shallowRef<C2dOpenReviseDetail | null>(null);
+const reviseVisible = ref(false);
+const reviseMissing = computed(() => studioRunStore.todo?.items.find(item => item.callId === revise.value?.callId && item.class === "must" && item.stage === "04")?.reason);
+async function handleOpenReviseEvent(ev: Event) {
   const detail = (ev as CustomEvent<C2dOpenReviseDetail>).detail;
-  if (!detail?.callId || detail.routedShotId) return;
-  if (detail.projectId && detail.projectId !== activeProjectId.value) return;
-  void routeRevise(detail);
+  if (!detail?.callId || detail.projectId !== activeProjectId.value) return;
+  reviseVisible.value = false;
+  revise.value = detail;
+  await nextTick();
+  reviseVisible.value = true;
+}
+
+/** A repair that has to be made elsewhere: on an asset card, in the shooting dialog or at the cut desk. */
+async function onReviseNavigate({ kind, nodeId, callId, message }: ReviseNavigate) {
+  const projectId = activeProjectId.value;
+  if (kind === "openRollout" && callId) window.dispatchEvent(new CustomEvent("c2dLocateTarget", { detail: { projectId, callId, openRollout: true } }));
+  else if (kind === "openCutPanel" && callId) emitC2dOpenPeerCard("cutPanel", { projectId, callId });
+  else if (nodeId) {
+    await showCanvas();
+    await openAssetGroupOf([nodeId]);
+    if (!props.focusStage?.(`ids:${nodeId}`)) {
+      ElMessage.warning("画布上没找到这张资产卡，请在「资产」区域里找它。");
+      return;
+    }
+  }
+  ElMessage.info(message);
 }
 
 // 「准备调机位」 (free, no AI) from a story frame (CAMERA_PREPARE_EVENT): a Stage 03 V4 previs is snapshotted once
@@ -1570,15 +1450,22 @@ function handleOpenAnimaticEvent(ev: Event) {
   openAnimatic(shotId);
 }
 
-// The film-order shots go along (shotRefs): the 3D tab names shots as the storyboard cards do (「第 4 场第 3 镜」).
-watch([activeProjectId, readOnly, callOrder, beats02b] as const, ([pid, ro, co, beats]) => {
-  if (pid) studioRunStore.setProjectRuntimeMeta(pid, { readOnly: ro, callOrder: co, shotRefs: beats.map(b => ({ shotId: b.shotId, sceneId: b.sceneId })) });
+// What the rest of the page needs to know about the project: whether it runs and who holds it.
+watch([activeProjectId, readOnly, canStopRun, runTagText] as const, ([pid, held, stoppable, holder]) => {
+  if (pid) studioRunStore.setProjectRuntimeMeta(pid, { readOnly: held, runLock: { held, stoppable, holderZh: held ? holder : null } });
 }, { immediate: true });
 
 watch(activeProjectId, (pid) => {
+  // The other project's job stays with it; one running here announces itself.
+  if (jobPollTimer) clearInterval(jobPollTimer);
+  jobPollTimer = null;
+  runningJobTitle.value = "";
+  runningJobPct.value = 0;
   if (!pid) return;
   connectEvents(pid);
   void studioRunStore.loadRunSummary(pid);
+  const read = studioRunStore.readGraph;
+  if (read?.projectId === pid) applyGraphSummary(read.graph as SyncResponse["graph"], pid);
   if (lastAppliedRevision?.projectId !== pid) {
     void refreshCurrentGraph(pid, true);
   }
@@ -1599,6 +1486,7 @@ onMounted(() => {
   window.addEventListener("c2dLocateTarget", handleLocateTarget);
   if (!props.embedded) window.addEventListener("c2dOpenRunDialog", handleOpenRunDialogEvent);
   window.addEventListener("c2dOpenRevise", handleOpenReviseEvent);
+  window.addEventListener("c2dTodoDecided", handleTodoDecided);
   window.addEventListener(CAMERA_PREPARE_EVENT, handlePrepareCameraEditEvent);
   // A failed load used to leave the picker silently empty; say that the work could not be read.
   void loadProjectList().catch(err => ElMessage.error(errorMessage(stageBarLabel("projectListFailed"), err)));
@@ -1617,13 +1505,12 @@ onScopeDispose(() => {
   window.removeEventListener("c2dLocateTarget", handleLocateTarget);
   window.removeEventListener("c2dOpenRunDialog", handleOpenRunDialogEvent);
   window.removeEventListener("c2dOpenRevise", handleOpenReviseEvent);
+  window.removeEventListener("c2dTodoDecided", handleTodoDecided);
   window.removeEventListener(CAMERA_PREPARE_EVENT, handlePrepareCameraEditEvent);
   for (const type of USER_INPUT_EVENTS) window.removeEventListener(type, noteUserInput, { capture: true });
   clearExternalRefresh();
-  clearEventsRetry();
   stopAnimaticTimer();
-  eventSource?.close();
-  eventSource = null;
+  stopListening?.();
   if (jobPollTimer) {
     clearInterval(jobPollTimer);
     jobPollTimer = null;
@@ -1765,32 +1652,33 @@ onScopeDispose(() => {
     .uiStateIcon { width: 14px; height: 14px; }
   }
 
-  .chip {
-    --chipTone: var(--uiMuted);
+  .todoButton {
+    --todoTone: var(--uiMuted);
 
     display: inline-flex;
     align-items: center;
-    gap: 5px;
+    gap: 6px;
     height: 28px;
-    padding: 0 7px 0 10px;
+    padding: 0 10px;
     border: 0;
     border-radius: var(--uiRadiusPill);
-    background: color-mix(in srgb, var(--chipTone) 11%, transparent);
-    color: var(--chipTone);
+    background: none;
+    color: var(--todoTone);
     font: 550 12px/1 var(--uiFont);
     white-space: nowrap;
     cursor: pointer;
     transition: background-color var(--uiFast), transform var(--uiFast) var(--uiEase);
 
-    &:hover { background: color-mix(in srgb, var(--chipTone) 19%, transparent); }
+    &:hover { background: color-mix(in srgb, var(--todoTone) 19%, transparent); }
     &:active { transform: scale(0.97); }
 
-    &.blocked { --chipTone: var(--uiBad); }
-    &.decide { --chipTone: var(--uiWarn); }
-    &.accepted { --chipTone: var(--uiOk); }
+    &.open {
+      --todoTone: var(--uiWarn);
 
-    svg { transition: transform var(--uiBase) var(--uiEase); }
-    &[aria-expanded="true"] svg { transform: rotate(180deg); }
+      background: color-mix(in srgb, var(--todoTone) 11%, transparent);
+    }
+
+    &.must { --todoTone: var(--uiBad); }
   }
 
   .fact {
@@ -1851,18 +1739,12 @@ onScopeDispose(() => {
     white-space: nowrap;
   }
 
-  // Narrow pane: stages and pending on one row, tools and run on the next; long status texts give way (full on hover).
+  // Narrow pane: stages and the to-do button on one row, tools and run on the next; long status texts give way (full on hover).
   &.compact {
     .projectSelect { width: 140px; }
     .link { flex-basis: 6px; }
     .stage { padding: 0 5px; }
     .uiPill { min-width: 56px; }
-
-    .chip {
-      padding-inline: 10px;
-
-      svg { display: none; }
-    }
 
     .run {
       flex: 1 1 300px;
@@ -1918,49 +1800,6 @@ onScopeDispose(() => {
 }
 
 // Popover contents are teleported to body; scoped styles still reach them.
-.pendingPopover {
-  max-height: 360px;
-  overflow-y: auto;
-  font-size: 13px;
-  line-height: 20px;
-  overflow-wrap: anywhere;
-
-  p {
-    margin: 0 0 6px;
-    font-size: 12px;
-    line-height: 18px;
-    color: var(--uiMuted);
-  }
-
-  ul {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .item {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    padding: 7px 0;
-    border-top: 1px solid var(--uiLine);
-
-    .el-button { flex: none; margin: 0; }
-  }
-
-  .what {
-    flex: 1;
-    min-width: 0;
-    color: var(--el-text-color-regular);
-
-    b {
-      margin-inline-end: 8px;
-      font-weight: 600;
-      color: var(--uiInk);
-    }
-  }
-}
-
 .runPopover {
   display: grid;
   justify-items: start;

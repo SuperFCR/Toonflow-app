@@ -69,7 +69,7 @@
               <button
                 type="button"
                 class="projectRow"
-                :class="[statusToneClass(group.rep), {
+                :class="[toneClasses[statusOf(group.rep).tone], {
                   active: isGroupActive(group),
                   loading: openingId === group.rep.projectId,
                 }]"
@@ -86,12 +86,12 @@
                     {{ group.runs.length }}
                   </span>
                 </span>
-                <uiFold :open="Boolean(runningRunOf(group))">
+                <uiFold :open="Boolean(runningRunOf(group)) && statusOf(group.rep).tone !== 'live'">
                   <span class="rowRunBadge uiShimmer">{{ runLabel(runningRunOf(group)!) }}</span>
                 </uiFold>
                 <span class="rowSub">
                   <transition name="uiSwap" mode="out-in">
-                    <span :key="statusText(group.rep)" class="rowStatus">{{ statusText(group.rep) }}</span>
+                    <span :key="statusOf(group.rep).text" class="rowStatus" :class="{ uiShimmer: statusOf(group.rep).tone === 'live' }" :title="statusOf(group.rep).text">{{ statusOf(group.rep).text }}</span>
                   </transition>
                   <span class="rowCost">{{ spendText(group.rep) }}</span>
                 </span>
@@ -105,7 +105,7 @@
                     :key="`r-${rIdx}-${runRow.timeLabel}`"
                     class="pastRunItem">
                     <span class="pastRunTime">{{ runRow.timeLabel }}</span>
-                    <span class="pastRunOutcome" :class="runRow.tone">{{ runRow.outcomeLabel }}</span>
+                    <span class="pastRunOutcome" :class="toneClasses[runRow.tone]" :title="runRow.title">{{ runRow.text }}</span>
                   </div>
                 </div>
               </uiFold>
@@ -167,12 +167,14 @@ import {
   IconPlus,
   IconSettings,
 } from "@tabler/icons-vue";
-import { translate } from "@code2verse/i18n/vue";
+import { t, translate } from "@code2verse/i18n/vue";
 import { formatSpent } from "@code2verse/node-shared/c2dCost";
 import uiFold from "@code2verse/node-shared/uiFold";
 import http from "@/lib/http";
+import { listenC2dEvents } from "@/lib/c2dEvents";
 import { useStudioRunStore, type CenterSectionId, type DirectorRunMode, type PastRunEntry, type RunStopKind } from "@/stores/studioRun";
 import { useWorkspaceStore } from "@/stores/workspace";
+import { pastRunEnding, projectStatus, runGoal, stoppedText, waitingText, type StatusLine } from "@/components/agent/conversation/progressReply";
 import homeMoreMenu from "@/pages/home/homeMoreMenu.vue";
 
 type ProjectRunState = {
@@ -188,7 +190,6 @@ type DirectorProjectBrief = {
   stopKind: RunStopKind | null;
   stopKind_zh: string | null;
   delivered: boolean;
-  unfinishedCount: number;
   current_zh: string[];
   lastDone_zh: string | null;
   runs: PastRunEntry[];
@@ -203,6 +204,8 @@ type C2dProjectItem = {
   callsTotal: number;
   callsReady: number;
   hasFinalMp4: boolean;
+  /** Segments of the film without a real picture. */
+  missingCount?: number;
   status?: string;
   updatedAt?: string | null;
   lastActivityAt?: number | null;
@@ -275,11 +278,10 @@ const runningRunOf = (group: WorkGroup) =>
 
 function runLabel(item: C2dProjectItem): string {
   const stage = item.runState?.stage_zh || item.auto?.current_zh?.join(" / ") || "";
-  if (typeof stage === "string" && /\p{Script=Han}/u.test(stage)) {
-    return `正在跑：${stage}`;
-  }
-  const label = item.runState?.label_zh;
-  return typeof label === "string" && /\p{Script=Han}/u.test(label) ? label : "正在运行";
+  if (/\p{Script=Han}/u.test(stage)) return t`正在跑：${translate(stage)}`;
+  // 「Studio 运行中 · 重拍」: a single job, named after the dot.
+  const job = item.runState?.label_zh?.split(" · ")[1];
+  return job ? t`正在做：${translate(job)}` : translate("正在运行");
 }
 
 const baseProjects = computed(() => projects.value.filter(p => !p.isEphemeral));
@@ -300,54 +302,32 @@ const workGroups = computed(() => {
   return onlyRunning.value ? groups.filter(g => g.runs.some(isRunning)) : groups;
 });
 
-const untilStageNames: Record<string, string> = {
-  upstream_01: "剧本",
-  assets_02a: "资产",
-  storyboard_02b: "分镜",
-  sync_03_01: "预演",
-  shot_package: "预演",
-  generation: "视频",
-  final_cut: "终剪",
-};
-
 function isGroupActive(group: WorkGroup): boolean {
   return props.projectOpen && studioRunStore.centerSection === "chat" && activeProjectId.value === group.rep.projectId;
 }
 
-function waitingLabel(kind?: RunStopKind | null): string {
-  if (kind === "needs_clarification") return translate("待补充信息");
-  if (kind === "awaiting_approval") return translate("待确认方案");
-  return "";
-}
+const toneClasses: Record<StatusLine["tone"], string> = {
+  live: "toneRunning", warn: "toneWaiting", bad: "toneStopped", ok: "toneOk", plain: "toneMuted",
+};
 
-function statusToneClass(item: C2dProjectItem): string {
-  if (isRunning(item)) return "toneRunning";
-  if (waitingLabel(item.auto?.stopKind)) return "toneWaiting";
-  if (item.auto?.stopKind_zh || item.status === "failed") return "toneStopped";
-  return item.hasFinalMp4 ? "toneOk" : "toneMuted";
-}
-
-function statusText(item: C2dProjectItem): string {
-  if (isRunning(item)) {
-    const step = item.runState?.stage_zh || item.auto?.current_zh?.[0];
-    return step ? `正在跑 ${step}` : "运行中";
+/** The open project prints the line of its own header; the others say what the list knows. */
+function statusOf(item: C2dProjectItem): StatusLine {
+  if (item.projectId === studioRunStore.runSummary?.projectId) {
+    const own = projectStatus();
+    if (own.tone !== "plain") return own;
   }
-  const waiting = waitingLabel(item.auto?.stopKind);
-  if (waiting) return waiting;
-  if (item.auto?.stopKind_zh) {
-    return `已停下：${item.auto.stopKind_zh}`;
-  }
-  if (item.auto?.delivered && item.hasFinalMp4) {
-    return item.auto.unfinishedCount > 0 ? `已交片（清单 ${item.auto.unfinishedCount}）` : "已交片";
-  }
-  if (item.auto && !item.hasFinalMp4 && item.auto.lastDone_zh) {
-    return `做到 ${item.auto.lastDone_zh}`;
-  }
-  const failed = item.status === "failed" && !isRunning(item) ? " · 上次失败" : "";
-  if (item.hasFinalMp4) return `已出成片${failed}`;
-  if (item.callsTotal > 0 && item.callsReady > 0) return `已拍 ${item.callsReady}/${item.callsTotal} 段${failed}`;
-  if (item.shotsCount > 0) return `${item.shotsCount} 镜${failed}`;
-  return `待出分镜${failed}`;
+  if (isRunning(item)) return { tone: "live", text: runLabel(item) };
+  const auto = item.auto;
+  const waiting = waitingText(auto?.stopKind);
+  if (waiting) return { tone: "warn", text: waiting };
+  if (auto?.stopKind_zh) return { tone: auto.stopKind === "limit" ? "warn" : "bad", text: stoppedText(auto.stopKind_zh) };
+  if (auto?.runs.at(-1)?.ended === "interrupted") return { tone: "warn", text: stoppedText() };
+  if (item.missingCount) return { tone: "warn", text: t`成片缺 ${item.missingCount} 段` };
+  if (item.hasFinalMp4) return { tone: "ok", text: auto?.delivered ? translate("已交片") : translate("已出成片") };
+  if (item.status === "failed") return { tone: "bad", text: translate("上次没做成") };
+  if (auto?.lastDone_zh) return { tone: "ok", text: t`已完成到 ${translate(auto.lastDone_zh)}` };
+  if (item.callsTotal > 0 && item.callsReady > 0) return { tone: "plain", text: t`已拍 ${item.callsReady}/${item.callsTotal} 段` };
+  return { tone: "plain", text: item.shotsCount > 0 ? t`${item.shotsCount} 镜` : translate("待出分镜") };
 }
 
 function shortRunTime(raw?: string | null, epochSec?: number | null): string {
@@ -374,46 +354,16 @@ function shortRunTime(raw?: string | null, epochSec?: number | null): string {
   return "最近一次";
 }
 
-function formatPastRunOutcome(run: PastRunEntry, currentlyRunning: boolean): { outcomeLabel: string; tone: string } {
-  if (!run.endedAt && currentlyRunning) {
-    return { outcomeLabel: "进行中", tone: "toneRunning" };
-  }
-  const waiting = waitingLabel(run.stopKind);
-  if (waiting) return { outcomeLabel: waiting, tone: "toneWaiting" };
-  if (run.delivered) {
-    return { outcomeLabel: "已交片", tone: "toneOk" };
-  }
-  if (run.stopKind_zh) {
-    return { outcomeLabel: `已停下：${run.stopKind_zh}`, tone: "toneStopped" };
-  }
-  if (run.until && untilStageNames[run.until]) {
-    return { outcomeLabel: `做到 ${untilStageNames[run.until]}`, tone: "toneOk" };
-  }
-  return { outcomeLabel: "已完成", tone: "toneOk" };
-}
-
-function displayRunsOf(item: C2dProjectItem): Array<{ timeLabel: string; outcomeLabel: string; tone: string }> {
-  const activeSummaryRuns =
-    item.projectId === studioRunStore.runSummary?.projectId ? studioRunStore.runSummary?.runs : undefined;
-  const runs = activeSummaryRuns?.length ? activeSummaryRuns : (item.auto?.runs ?? []);
-  const runningNow = isRunning(item);
-  if (runs.length) {
-    return runs.map((r, idx) => {
-      const { outcomeLabel, tone } = formatPastRunOutcome(r, runningNow && idx === runs.length - 1);
-      return {
-        timeLabel: shortRunTime(r.startedAt || r.endedAt, item.lastActivityAt),
-        outcomeLabel,
-        tone,
-      };
-    });
-  }
-  return [
-    {
-      timeLabel: shortRunTime(item.updatedAt, item.lastActivityAt),
-      outcomeLabel: statusText(item),
-      tone: statusToneClass(item),
-    },
-  ];
+/** Earlier runs say how they ended; the newest one is the project's state now. */
+function displayRunsOf(item: C2dProjectItem): Array<StatusLine & { timeLabel: string; title?: string }> {
+  const own = item.projectId === studioRunStore.runSummary?.projectId;
+  const runs = (own ? studioRunStore.runSummary?.runs : item.auto?.runs) ?? [];
+  if (!runs.length) return [{ timeLabel: shortRunTime(item.updatedAt, item.lastActivityAt), ...statusOf(item) }];
+  return runs.map((run, index) => ({
+    timeLabel: shortRunTime(run.startedAt || run.endedAt, item.lastActivityAt),
+    title: [own && runGoal(run.until), !run.delivered && run.lastStage_zh && t`停在${translate(run.lastStage_zh)}`].filter(Boolean).join(" · ") || undefined,
+    ...(index === runs.length - 1 ? statusOf(item) : pastRunEnding(run)),
+  }));
 }
 
 function spendText(item: C2dProjectItem): string {
@@ -454,8 +404,9 @@ function selectSection(section: CenterSectionId) {
 
 async function openC2dProject(projectId: string) {
   if (!projectId || openingId.value) return;
-  const fromHome = !props.projectOpen;
   openingId.value = projectId;
+  if (!props.projectOpen) studioRunStore.setRightCollapsed(false);
+  studioRunStore.openingTitle = projects.value.find(item => item.projectId === projectId)?.title ?? translate("新项目");
   try {
     const synced = await http<SyncedProjectResponse>({
       method: "POST",
@@ -467,7 +418,6 @@ async function openC2dProject(projectId: string) {
     void studioRunStore.loadRunSummary(synced.projectId || projectId);
     await workspaceStore.openProject(synced.workspaceDirectory);
     studioRunStore.setCenterSection("chat");
-    if (fromHome) studioRunStore.setRightCollapsed(false);
     if (router.currentRoute.value.path !== "/workspace") {
       await router.push("/workspace");
     }
@@ -475,28 +425,17 @@ async function openC2dProject(projectId: string) {
     ElMessage.error(err instanceof Error ? err.message : "打开项目失败");
   } finally {
     openingId.value = "";
+    studioRunStore.openingTitle = "";
   }
 }
 
 defineExpose({ openC2dProject, reloadProjects: loadProjects });
 
-let navEvents: EventSource | null = null;
-let reloadTimer: ReturnType<typeof setTimeout> | null = null;
-let retryTimer: ReturnType<typeof setTimeout> | null = null;
-
-function clearTimers() {
-  if (reloadTimer) clearTimeout(reloadTimer);
-  if (retryTimer) clearTimeout(retryTimer);
-  reloadTimer = null;
-  retryTimer = null;
-}
+let reloadTimer: ReturnType<typeof setTimeout> | undefined;
 
 function scheduleReload() {
-  if (reloadTimer) clearTimeout(reloadTimer);
-  reloadTimer = setTimeout(() => {
-    reloadTimer = null;
-    void loadProjects().catch(() => undefined);
-  }, 900);
+  clearTimeout(reloadTimer);
+  reloadTimer = setTimeout(() => void loadProjects().catch(() => undefined), 900);
 }
 
 function patchRunState(projectId: string, runState: ProjectRunState | null) {
@@ -507,41 +446,13 @@ function patchRunState(projectId: string, runState: ProjectRunState | null) {
   projects.value = copy;
 }
 
-function connectNavEvents(reconnect = false) {
-  navEvents?.close();
-  if (retryTimer) clearTimeout(retryTimer);
-  retryTimer = null;
-  let seenReady = reconnect;
-  const source = new EventSource("api/c2d/events");
-  source.onerror = () => {
-    if (source.readyState !== EventSource.CLOSED || navEvents !== source) return;
-    retryTimer = setTimeout(() => {
-      retryTimer = null;
-      if (navEvents === source) connectNavEvents(true);
-    }, 5000);
-  };
-  source.onmessage = ev => {
-    try {
-      const msg = JSON.parse(ev.data) as {
-        type?: string;
-        projectId?: string | null;
-        runState?: ProjectRunState | null;
-      };
-      if (msg.type === "ready") {
-        if (seenReady) scheduleReload();
-        seenReady = true;
-      } else if (msg.type === "projectsChanged") {
-        if (msg.projectId && msg.runState !== undefined) patchRunState(msg.projectId, msg.runState);
-        scheduleReload();
-      } else if (msg.type === "projectCreated") {
-        scheduleReload();
-      }
-    } catch {
-      // ignore keepalive parse
-    }
-  };
-  navEvents = source;
-}
+const stopListening = listenC2dEvents({
+  onGap: scheduleReload,
+  onMessage(msg) {
+    if (msg.type === "projectsChanged" && msg.projectId && msg.runState !== undefined) patchRunState(msg.projectId, msg.runState as ProjectRunState | null);
+    if (msg.type === "projectsChanged" || msg.type === "projectCreated") scheduleReload();
+  },
+});
 
 function onCustomRefresh() {
   scheduleReload();
@@ -549,14 +460,12 @@ function onCustomRefresh() {
 
 onMounted(() => {
   void loadProjects().catch(() => undefined);
-  connectNavEvents();
   window.addEventListener("c2dRefresh", onCustomRefresh);
 });
 
 onUnmounted(() => {
-  navEvents?.close();
-  navEvents = null;
-  clearTimers();
+  stopListening();
+  clearTimeout(reloadTimer);
   window.removeEventListener("c2dRefresh", onCustomRefresh);
 });
 </script>

@@ -21,18 +21,11 @@ function answerWith(reply: (call: Call) => Envelope) {
 
 const PATH = { keyframes: [{ t: 6.2, position: [1, 1.6, 6] as [number, number, number], target: [1, 0.9, 0] as [number, number, number], fov: 22.9, roll: 0 }], interpolation: "monotone_cubic" as const };
 
-function impact(token: string, marked: string[] = []) {
-  return {
-    impact: { calls: [{ call_id: "C01", action: "rerender_previs" }, ...marked.map(id => ({ call_id: id, action: "mark_condition_changed" }))] },
-    previsPlan: null, impactToken: token, patchFileSha: `sha_${token}`,
-  };
-}
-
 function job(status: string, result: unknown, message = "") {
   return { jobs: [{ jobId: "j1", projectId: "p1", jobType: "stage03_previs_apply", targetId: "p1", title: "", status, progress: 100, message, result, error: null, createdAt: 0, updatedAt: 0 }] };
 }
 
-const okResult = { ok: true, stage: "apply", apply: { affected_calls: ["C01"], llm_calls: 0 }, message: "白模已重做（免费，没有调用大模型）" };
+const okResult = { ok: true, stage: "apply", apply: { affected_calls: ["C01"], llm_calls: 0 }, filmedCalls: ["C01"], message: "白模已重做（免费，没有调用大模型）" };
 const routes = (call: Call) => call.url.split("?")[0]!.replace("api/c2d/", "");
 
 beforeAll(async () => {
@@ -48,72 +41,27 @@ afterEach(() => {
 });
 
 describe("applyDeskPath", () => {
-  test("estimates, applies with that estimate's token and waits for the job", async () => {
+  test("applies at once, waits for the job and says which filmed segments it left behind", async () => {
     answerWith(call => ({
-      fixImpact: { code: 200, data: impact("t1") },
       previsApply: { code: 200, data: { ok: true, job: { jobId: "j1" } } },
       jobs: { code: 200, data: job("succeeded", okResult, "正在按新机位重做") },
     } as Record<string, Envelope>)[routes(call)]!);
     const progress: string[] = [];
-    let asked = 0;
-    const outcome = await ce.applyDeskPath("p1", "B01_S02", "save", PATH, {
-      onProgress: text => progress.push(text), confirmMarked: async () => { asked++; return true; }, intervalMs: 1,
-    });
-    expect(outcome).toEqual({ status: "applied", ok: true, result: okResult as never, code: null, message: okResult.message });
-    expect(asked).toBe(0);
-    expect(progress).toEqual(["正在估算影响…", "正在应用新机位并更新预演…", "正在按新机位重做"]);
-    expect(calls.map(c => [routes(c), c.method])).toEqual([["fixImpact", "POST"], ["previsApply", "POST"], ["jobs", "GET"]]);
-    expect(calls[0]!.body).toEqual({ projectId: "p1", shotId: "B01_S02", mode: "previs", ...PATH });
-    expect(calls[1]!.body).toEqual({ projectId: "p1", shotId: "B01_S02", action: "save", ...PATH, patchFileSha: "sha_t1", impactToken: "t1" });
-  });
-
-  test("one impact_changed is estimated again; a second one is thrown", async () => {
-    let estimates = 0;
-    let applies = 0;
-    answerWith((call) => {
-      if (routes(call) === "fixImpact") return { code: 200, data: impact(`t${++estimates}`) };
-      if (routes(call) === "previsApply") {
-        return ++applies === 1 || call.body?.impactToken === "t9"
-          ? { code: 409, data: { ok: false, errorCode: "impact_changed" }, message: "影响范围在你确认之后变了，请重新查看后再确认" }
-          : { code: 200, data: { ok: true, job: { jobId: "j1" } } };
-      }
-      return { code: 200, data: job("succeeded", okResult) };
-    });
-    let told = 0;
-    const outcome = await ce.applyDeskPath("p1", "B01_S02", "save", PATH, { onImpactChanged: () => told++, intervalMs: 1 });
-    expect(outcome.status).toBe("applied");
-    expect(told).toBe(1);
-    expect(calls.filter(c => routes(c) === "previsApply").map(c => c.body?.impactToken)).toEqual(["t1", "t2"]);
-
-    answerWith(call => routes(call) === "fixImpact"
-      ? { code: 200, data: impact("t9") }
-      : { code: 409, data: { ok: false, errorCode: "impact_changed" }, message: "影响范围在你确认之后变了，请重新查看后再确认" });
-    const err = await ce.applyDeskPath("p1", "B01_S02", "save", PATH, { intervalMs: 1 }).catch(e => e);
-    expect(err).toBeInstanceOf(ce.C2dApiError);
-    expect(err.errorCode).toBe("impact_changed");
-    expect(calls.filter(c => routes(c) === "previsApply").length).toBe(2);
-  });
-
-  test("declining the marked segments applies nothing", async () => {
-    answerWith(() => ({ code: 200, data: impact("t1", ["C02"]) }));
-    let seen: string[] = [];
-    const outcome = await ce.applyDeskPath("p1", "B01_S02", "save", PATH, { confirmMarked: async ids => { seen = ids; return false; } });
-    expect(outcome).toEqual({ status: "declined" });
-    expect(seen).toEqual(["C02"]);
-    expect(calls.map(routes)).toEqual(["fixImpact"]);
+    const outcome = await ce.applyDeskPath("p1", "B01_S02", "save", PATH, { baseRecordSha: null, onProgress: text => progress.push(text), intervalMs: 1 });
+    expect(outcome).toEqual({ ok: true, result: okResult as never, code: null });
+    expect(progress).toEqual(["正在应用新机位并更新预演…", "正在按新机位重做"]);
+    expect(calls.map(c => [routes(c), c.method])).toEqual([["previsApply", "POST"], ["jobs", "GET"]]);
+    expect(calls[0]!.body).toEqual({ projectId: "p1", shotId: "B01_S02", action: "save", ...PATH, baseRecordSha: null });
   });
 
   test("a busy project is refused with the sidecar's message; a failed job throws; render_failed is not ok", async () => {
     const busy = "项目上还有任务运行中：重拍第 1 段。等它结束后再试。";
-    answerWith(call => routes(call) === "fixImpact"
-      ? { code: 200, data: impact("t1") }
-      : { code: 409, data: { ok: false, errorCode: "project_busy" }, message: busy });
+    answerWith(() => ({ code: 409, data: { ok: false, errorCode: "project_busy" }, message: busy }));
     const err = await ce.applyDeskPath("p1", "B01_S02", "save", PATH).catch(e => e);
     expect([err.message, err.errorCode]).toEqual([busy, "project_busy"]);
 
     const failed = { ok: false, stage: "apply", apply: { error_code: "patch_changed" }, message: "机位在你打开之后被别处改过，请刷新后重试", errorCode: "patch_changed" };
     answerWith(call => ({
-      fixImpact: { code: 200, data: impact("t1") },
       previsApply: { code: 200, data: { ok: true, job: { jobId: "j1" } } },
       jobs: { code: 200, data: job("succeeded", failed) },
     } as Record<string, Envelope>)[routes(call)]!);
@@ -121,14 +69,11 @@ describe("applyDeskPath", () => {
 
     const render = { ok: false, stage: "apply", apply: null, message: "机位已保存，但白模画面没录成，可以重试", errorCode: "render_failed" };
     answerWith(call => ({
-      fixImpact: { code: 200, data: impact("t1") },
       previsApply: { code: 200, data: { ok: true, job: { jobId: "j1" } } },
       jobs: { code: 200, data: job("succeeded", render) },
     } as Record<string, Envelope>)[routes(call)]!);
-    expect(await ce.applyDeskPath("p1", "B01_S02", "clear", null, { intervalMs: 1 })).toEqual({
-      status: "applied", ok: false, result: render as never, code: "render_failed", message: render.message,
-    });
-    expect(calls[0]!.body).toEqual({ projectId: "p1", shotId: "B01_S02", mode: "previs", clear: true });
+    expect(await ce.applyDeskPath("p1", "B01_S02", "clear", null, { intervalMs: 1 })).toEqual({ ok: false, result: render as never, code: "render_failed" });
+    expect(calls[0]!.body).toEqual({ projectId: "p1", shotId: "B01_S02", action: "clear" });
   });
 });
 
@@ -176,14 +121,14 @@ describe("preparePrevisSnapshot", () => {
 
   test("a job that could not prepare and a refused start throw with the sidecar's message", async () => {
     const unavailable = { ok: false, stage: "snapshot", errorCode: "snapshot_unavailable", exitCode: 16, snapshot: { ok: false, code: "snapshot_unavailable" },
-      message: "没法免费准备调机位：03 预演的缓存不完整，要重新出一次预演（会调用 AI）后才能调机位" };
+      message: "没法免费准备调机位：3D 预演的缓存不完整，要重新出一次预演（会调用 AI）后才能调机位" };
     let polls = 0;
     answerWith(call => routes(call) === "previsSnapshot"
       ? { code: 200, data: { ok: true, job: snapJob("queued", null) } }
       : { code: 200, data: { jobs: ++polls === 1 ? [] : [snapJob("succeeded", unavailable)] } });
     expect((await ce.preparePrevisSnapshot("p1", { intervalMs: 1 }).catch(e => e)).message).toBe(unavailable.message);
 
-    const busy = "03 预演正被别的任务改动，请稍后重试";
+    const busy = "3D 预演正被别的任务改动，请稍后重试";
     answerWith(call => routes(call) === "previsSnapshot"
       ? { code: 409, data: { ok: false, errorCode: "stage03_busy" }, message: busy }
       : { code: 200, data: { jobs: [] } });
@@ -204,9 +149,8 @@ describe("V4 apply refusals", () => {
 
   test("camera_gate_failed shows the sidecar's message, which names the failed check", async () => {
     const gate = { ok: false, stage: "apply", errorCode: "camera_gate_failed", apply: { error_code: "camera_gate_failed" },
-      message: "新机位没通过 03 预演的硬检查（镜头穿墙：B01_S02），没有写入任何文件" };
+      message: "新机位没通过 3D 预演的硬检查（镜头穿墙：B01_S02），没有写入任何文件" };
     answerWith(call => ({
-      fixImpact: { code: 200, data: impact("t1") },
       previsApply: { code: 200, data: { ok: true, job: { jobId: "j1" } } },
       jobs: { code: 200, data: job("succeeded", gate) },
     } as Record<string, Envelope>)[routes(call)]!);

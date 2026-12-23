@@ -1,32 +1,10 @@
 <template>
-  <nodeSkeleton v-bind="nodeProps" :previewReady="true" :topVisible="Boolean(node.selected) && !busy" topWidth="max-content">
-    <template #top>
-      <div class="c2dTopToolbar nodrag nopan" @pointerdown.stop @mousedown.stop @dblclick.stop>
-        <el-button
-          v-if="card.status !== 'disabled' && card.status !== 'deferred'"
-          size="small"
-          class="uiInkButton"
-          :loading="busy"
-          :disabled="readOnly"
-          :title="readOnly ? c2dReadOnlyTip : '计费生成：点击后先估价再确认'"
-          @click.stop="handleDirectReroll">
-          <transition name="uiSwap" mode="out-in"><span :key="String(Boolean(card.mediaUrl))">{{ card.mediaUrl ? "重新生成 $" : "生成试听 $" }}</span></transition>
-        </el-button>
-        <el-button
-          v-if="card.category !== 'master_track' && card.category !== 'room_tone'"
-          size="small"
-          :disabled="readOnly"
-          :title="readOnly ? c2dReadOnlyTip : ''"
-          @click.stop="openTweakDialog">改提示词</el-button>
-        <el-button size="small" :loading="busy" :disabled="readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click.stop="fileInputRef?.click()">上传替换</el-button>
-        <el-button size="small" title="卡片版本" @click.stop="openHistory">版本&nbsp;<span class="count">{{ card.versionCount ?? 0 }}</span></el-button>
-        <el-button size="small" :class="{ lockOn: card.locked }" :disabled="readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click.stop="toggleLock">
-          <transition name="uiSwap" mode="out-in"><span :key="String(Boolean(card.locked))">{{ card.locked ? "解锁" : "锁定" }}</span></transition>
-        </el-button>
-      </div>
-    </template>
-
+  <nodeSkeleton v-bind="nodeProps" :previewReady="true">
     <div class="c2dAudioCard">
+      <transition name="uiRise">
+        <div v-if="card.status === 'needs_attention'" class="attention" role="alert" :title="card.lastError || undefined"><uiStateIcon state="bad" />{{ attentionText }}</div>
+      </transition>
+
       <div class="tagBar">
         <span class="kind" :class="{ master: card.category === 'master_track' }">
           <component :is="kind.icon" class="kindIcon" aria-hidden="true" />{{ kind.label }}
@@ -106,21 +84,9 @@
         </transition>
         <span class="emptyIcon" aria-hidden="true"><component :is="kind.icon" /></span>
         <span class="emptyText">{{ card.status === 'disabled' ? '暂不使用，不参与生成' : card.status === 'deferred' ? '等视频拍完后再取' : '待生成，或上传音频样本（.wav / .mp3）' }}</span>
-        <el-button
-          v-if="card.status !== 'disabled' && card.status !== 'deferred'"
-          size="small"
-          class="uiInkButton nodrag nopan"
-          :loading="busy"
-          :disabled="readOnly"
-          :title="readOnly ? c2dReadOnlyTip : '计费生成：点击后先估价再确认'"
-          @pointerdown.stop
-          @click.stop="runAudioOp('generate_one')">
-          生成试听 $
-        </el-button>
       </div>
 
-      <div class="summaryLine">{{ card.summary || card.subtitle }}</div>
-      <c2dProvenance :provenance="card.provenance" :basePrompt="card.basePrompt" :title="cardName" />
+      <div class="summaryLine">{{ hasChinese(card.summary) ? card.summary : card.subtitle || card.summary }}</div>
 
       <div v-if="card.lyricCues?.length" class="cuesBox nowheel">
         <div class="cuesHeader">歌词和器乐的时间点（点一下试听）</div>
@@ -137,6 +103,27 @@
         </div>
       </div>
 
+      <footer class="footer nodrag nopan" @pointerdown.stop>
+        <el-button
+          size="small"
+          :class="{ uiInkButton: canGenerate }"
+          :loading="busy"
+          :disabled="readOnly"
+          :title="readOnly ? c2dReadOnlyTip : mainAction.tip"
+          @click.stop="mainAction.run">
+          <transition name="uiSwap" mode="out-in"><span :key="mainAction.label">{{ mainAction.label }}</span></transition>
+        </el-button>
+        <el-dropdown trigger="click" placement="bottom-end" :showArrow="false" @command="(run: () => void) => run()">
+          <el-button size="small" text>更多<icon-chevron-down :size="14" aria-hidden="true" /></el-button>
+          <template #dropdown>
+            <el-dropdown-menu>
+              <el-dropdown-item v-for="item in moreActions" :key="item.label" :command="item.run" :disabled="item.writes && (readOnly || busy)" :title="item.tip">{{ item.label }}</el-dropdown-item>
+            </el-dropdown-menu>
+          </template>
+        </el-dropdown>
+      </footer>
+
+      <div ref="provenanceHost" class="provenanceHost"><c2dProvenance :provenance="card.provenance" :basePrompt="card.basePrompt" :title="cardName" /></div>
       <input ref="fileInputRef" type="file" accept="audio/*" class="hiddenFile nodrag nopan" @change="onUploadAudio" />
     </div>
   </nodeSkeleton>
@@ -153,37 +140,37 @@
     </div>
   </el-dialog>
 
-  <el-dialog v-model="tweakVisible" :title="`${isBgmCard ? '编辑配乐提示词' : '编辑声线提示词'} · ${cardName}`" width="540px" appendToBody>
+  <el-dialog v-model="tweakVisible" :title="`改一改 · ${cardName}`" width="540px" appendToBody :closeOnClickModal="false" :beforeClose="closeTweak">
     <div class="audioTweakBody">
       <div class="modeBar">
         <span class="engineMeta" :title="modelKeys">生成模型：{{ modelName }}</span>
         <span class="costHint">计费生成，提交前会先估价确认</span>
       </div>
-      <div class="sectionLabel">{{ card.basePromptLabel || (isBgmCard ? "基础配乐描述（英文）" : "基础声线描述（英文）") }}</div>
-      <div class="basePromptBox">{{ card.basePrompt || card.promptText || (isBgmCard ? "（暂无记录；生成时将按剧本配乐设定自动编写）" : "（暂无记录；生成时将按剧本角色声线设定自动编写）") }}</div>
-      <details v-if="card.provenance?.prompt?.source === 'voice_meta' && card.provenance.prompt.text" class="sentPrompt">
-        <summary>上次实际发送的提示词</summary>
-        <div class="basePromptBox">{{ card.provenance.prompt.text }}</div>
-      </details>
-      <div class="liveNote">{{ isBgmCard ? "重新生成配乐时将应用下方的修改说明。" : "重新生成声线时将应用下方的修改说明。" }}</div>
-      <div v-if="card.promptOverride" class="activeOverrideNote">
-        <strong>当前生效的修改说明（英文）：</strong>{{ stripPromptTag(card.promptOverride) }}
-      </div>
+      <div class="sectionLabel">想怎么改（留空就按原来的描述生成）</div>
       <el-input
         v-model="promptPatch"
         type="textarea"
         :rows="3"
-        :placeholder="isBgmCard ? '填写配乐风格、情绪、配器等调整要求（中英文均可）' : '填写声线、语速、情绪等调整要求（中英文均可，将自动译为英文描述）'" />
+        :placeholder="isBgmCard ? '写清配乐的风格、情绪、乐器要怎么调整，中文英文都行' : '写清声线、语速、情绪要怎么调整，中文英文都行'" />
+      <div v-if="card.promptOverride" class="activeOverrideNote">
+        <strong>现在生效的修改说明（英文）：</strong>{{ stripPromptTag(card.promptOverride) }}
+      </div>
+      <div class="sectionLabel">{{ card.basePromptLabel || (isBgmCard ? "原来的配乐描述（英文）" : "原来的声线描述（英文）") }}</div>
+      <div class="basePromptBox">{{ card.basePrompt || card.promptText || "还没有记录；生成时会按剧本自动写" }}</div>
+      <details v-if="card.provenance?.prompt?.source === 'voice_meta' && card.provenance.prompt.text" class="sentPrompt">
+        <summary>上次实际发送的提示词</summary>
+        <div class="basePromptBox">{{ card.provenance.prompt.text }}</div>
+      </details>
     </div>
     <template #footer>
-      <el-button @click="tweakVisible = false">取消</el-button>
+      <el-button @click="closeTweak">取消</el-button>
       <el-button
         v-if="card.promptOverride || card.promptNote || promptPatch.trim()"
         :loading="busy"
         :disabled="readOnly"
-        @click="confirmTweakReroll(true)">重置并生成</el-button>
+        @click="confirmTweakReroll(true)">去掉说明，按原来的生成 $</el-button>
       <el-button class="uiInkButton" :loading="busy" :disabled="readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click="confirmTweakReroll(false)">
-        按说明生成
+        按说明生成 $
       </el-button>
     </template>
   </el-dialog>
@@ -194,6 +181,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, useTemplateRef, watch, watchEffect } from "vue";
 import {
+  IconChevronDown,
   IconLock,
   IconMicrophone,
   IconMusic,
@@ -204,7 +192,7 @@ import {
   IconVolume,
   IconVolumeOff,
 } from "@tabler/icons-vue";
-import { ElButton, ElDialog, ElInput, ElMessage } from "element-plus";
+import { ElButton, ElDialog, ElDropdown, ElDropdownItem, ElDropdownMenu, ElInput, ElMessage, ElMessageBox } from "element-plus";
 import { nodeSkeleton, nodeTools, useNode, z, type NodeHandle } from "@code2verse/nodes-scaffold/runtime";
 import {
   c2dErrorText,
@@ -220,7 +208,7 @@ import {
 import type { CardSourceChange } from "@code2verse/node-shared/c2dCost";
 import c2dSpendConfirm from "@code2verse/node-shared/c2dSpendConfirm";
 import c2dProvenance, { type C2dProvenance } from "@code2verse/node-shared/c2dProvenance";
-import { cardVersionLabel, enumLabel, hasEnumLabel } from "@code2verse/node-shared/c2dLabels";
+import { cardVersionLabel, enumLabel, hasChinese, hasEnumLabel } from "@code2verse/node-shared/c2dLabels";
 import uiPill from "@code2verse/node-shared/uiPill";
 import uiStateIcon from "@code2verse/node-shared/uiStateIcon";
 
@@ -247,6 +235,7 @@ type AudioCardData = {
   promptNote?: string;
   promptText?: string;
   status?: string;
+  lastError?: string | null;
   mediaUrl?: string | null;
   voiceOnly?: boolean;
   singingVoiceConsistencyAlert?: boolean;
@@ -303,6 +292,33 @@ const kind = computed(() => {
   return { icon: IconMicrophone, label: "角色声线" };
 });
 
+const attentionText = computed(() => {
+  const err = card.value.lastError;
+  return err ? c2dErrorText(new Error(err), "上次生成出错了") : "没通过自动检查";
+});
+type CardAction = { label: string; run: () => void; writes?: boolean; tip?: string };
+const canGenerate = computed(() => card.value.status !== "disabled" && card.value.status !== "deferred");
+// The song master and a room tone have no description to change: there the main action is replacing the file.
+const canTweak = computed(() => card.value.category !== "master_track" && card.value.category !== "room_tone");
+const actions = computed(() => ({
+  generate: { label: card.value.mediaUrl ? "重新生成 $" : "生成试听 $", run: handleDirectReroll, writes: true, tip: "计费生成：点击后先估价再确认" },
+  tweak: { label: "改一改", run: openTweakDialog, writes: true, tip: "" },
+  upload: { label: card.value.mediaUrl ? "上传替换" : "上传一段音频", run: () => fileInputRef.value?.click(), writes: true, tip: "" },
+}));
+const mainAction = computed<CardAction>(() => {
+  const { generate, tweak, upload } = actions.value;
+  return !canGenerate.value ? upload : !card.value.mediaUrl ? generate : canTweak.value ? tweak : upload;
+});
+const moreActions = computed(() => {
+  const c = card.value;
+  const { generate, tweak, upload } = actions.value;
+  const list: CardAction[] = [canGenerate.value && generate, canGenerate.value && canTweak.value && tweak, upload].filter(item => item !== false).filter(item => item.label !== mainAction.value.label);
+  if (c.versionCount) list.push({ label: `版本（${c.versionCount}）`, run: openHistory });
+  list.push({ label: c.locked ? "解锁" : "锁定", run: toggleLock, writes: true, tip: c.locked ? "" : "锁定后，重新跑项目也不会改这段声音" });
+  if (c.provenance?.chip?.length) list.push({ label: "来源", run: openProvenance });
+  return list;
+});
+
 watchEffect(() => {
   const st = typeof node.style === "object" && node.style ? (node.style as Record<string, unknown>) : {};
   if (!st.width) node.style = { ...st, width: "312px" };
@@ -323,6 +339,7 @@ watchEffect(() => {
 
 const audioEl = ref<HTMLAudioElement>();
 const fileInputRef = ref<HTMLInputElement>();
+const provenanceHost = useTemplateRef<HTMLElement>("provenanceHost");
 const busy = ref(false);
 const historyVisible = ref(false);
 const historyVersions = ref<HistoryItem[]>([]);
@@ -485,7 +502,7 @@ async function confirmPaidAudioOp(op: PaidOp, body: Record<string, unknown>, sig
     request: { projectId, kind: "cardOp", params: { cardId, op } },
     lines: [
       `生成模型：${modelName.value}。将生成新卡片版本并自动启用，旧版本可在「版本」中切换。`,
-      "引用本卡的生成段将标记为「条件已变·待人工确认」；后续运行「全流程出片」时会自动重拍。",
+      "用到这段声音的段会进「待办」；之后跑「全流程出片」时会自动重拍。",
     ],
     signal,
     progressText: GENERATING_TEXT,
@@ -528,9 +545,23 @@ function handleDirectReroll() {
   void runAudioOp(card.value.mediaUrl ? "reroll_one" : "generate_one");
 }
 
+// ACT: the shared provenance dialog opens only from its own chip, which stays out of sight here.
+function openProvenance() {
+  provenanceHost.value?.querySelector("button")?.click();
+}
+
+const savedPatch = () => card.value.promptNote || card.value.promptOverride || "";
 function openTweakDialog() {
-  promptPatch.value = card.value.promptNote || card.value.promptOverride || "";
+  promptPatch.value = savedPatch();
   tweakVisible.value = true;
+}
+// Closing asks first when something was typed and not sent.
+async function closeTweak() {
+  const typed = promptPatch.value.trim();
+  if (typed && typed !== savedPatch().trim() && !await ElMessageBox.confirm("写好的修改说明还没提交，关掉就没了。", "放弃这次修改？", {
+    confirmButtonText: "放弃", cancelButtonText: "继续写", type: "warning",
+  }).then(() => true, () => false)) return;
+  tweakVisible.value = false;
 }
 
 async function confirmTweakReroll(clearOverride = false) {
@@ -602,11 +633,15 @@ function localCardOverride(next: AudioCardData) {
 async function openHistory() {
   if (!card.value.projectId || !card.value.cardId) return;
   historyVisible.value = true;
-  const res = await c2dGet<{ versions: HistoryItem[] }>("cardHistory", {
-    projectId: card.value.projectId,
-    cardId: card.value.cardId,
-  });
-  historyVersions.value = res.versions || [];
+  try {
+    const res = await c2dGet<{ versions: HistoryItem[] }>("cardHistory", {
+      projectId: card.value.projectId,
+      cardId: card.value.cardId,
+    });
+    historyVersions.value = res.versions || [];
+  } catch (err) {
+    ElMessage.error(c2dErrorText(err, "读取卡片版本失败"));
+  }
 }
 
 async function revertVersion(versionId: string) {
@@ -669,56 +704,6 @@ nodeTools.register({
 </script>
 
 <style lang="scss" scoped>
-.c2dTopToolbar {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  padding: 4px;
-  border-radius: var(--uiRadiusPill);
-  background: var(--uiCard);
-  border: 1px solid var(--uiLine);
-  box-shadow: var(--uiShadowFloat);
-  animation: toolbarIn var(--uiBase) var(--uiEase);
-
-  :deep(.el-button) {
-    height: 28px;
-    padding-inline: 10px;
-    border-radius: var(--uiRadiusPill);
-    font-weight: 550;
-  }
-
-  :deep(.el-button:not(.uiInkButton)) {
-    --el-button-bg-color: transparent;
-    --el-button-border-color: transparent;
-    --el-button-text-color: var(--el-text-color-regular);
-    --el-button-hover-bg-color: var(--el-fill-color-light);
-    --el-button-hover-border-color: transparent;
-    --el-button-hover-text-color: var(--uiInk);
-    --el-button-active-bg-color: var(--el-fill-color);
-    --el-button-active-border-color: transparent;
-    --el-button-disabled-bg-color: transparent;
-    --el-button-disabled-border-color: transparent;
-  }
-
-  :deep(.el-button + .el-button) {
-    margin-left: 0;
-  }
-
-  :deep(.el-button.lockOn) {
-    --el-button-text-color: var(--uiOk);
-    --el-button-hover-text-color: var(--uiOk);
-  }
-
-  .count {
-    font-family: var(--uiMono);
-    font-variant-numeric: tabular-nums;
-  }
-}
-
-@keyframes toolbarIn {
-  from { opacity: 0; transform: translateY(4px) scale(0.98); filter: blur(3px); }
-}
-
 .c2dAudioCard {
   width: 100%;
   min-width: 0;
@@ -804,30 +789,26 @@ nodeTools.register({
     overflow: hidden;
   }
 
-  // The provenance chain reads as one quiet line of muted text; it is still the button that opens the details.
-  :deep(.c2dProvChip) {
-    margin: 0;
-    padding: 2px 0;
-    border: 0;
-    border-radius: 4px;
-    background: none;
-    color: var(--uiMuted);
-    font-size: 11px;
-    gap: 4px;
-    transition: color var(--uiFast);
+  .attention {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 10px;
+    border-radius: var(--uiRadiusCard);
+    background: color-mix(in srgb, var(--uiBad) 8%, transparent);
+    color: var(--uiBad);
+    font-size: 12px;
+    font-weight: 550;
+    line-height: 1.45;
+  }
 
-    .arrow {
-      color: var(--uiFaint);
-    }
+  .footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
 
-    &:hover {
-      color: var(--uiInk);
-    }
-
-    &:focus-visible {
-      outline: 2px solid var(--uiLive);
-      outline-offset: 2px;
-    }
+    .el-button svg { margin-inline-start: 2px; }
   }
 
   // Player: one round button, a waveform that fills with the primary colour as it plays, and the clock.
@@ -1014,14 +995,6 @@ nodeTools.register({
       min-width: 0;
     }
 
-    .el-button {
-      position: relative;
-      z-index: 1;
-      flex: none;
-      height: 28px;
-      padding-inline: 12px;
-    }
-
     .emptyVeil {
       position: absolute;
       inset: 0;
@@ -1112,6 +1085,7 @@ nodeTools.register({
     }
   }
 
+  .provenanceHost,
   .hiddenFile {
     display: none;
   }
@@ -1193,11 +1167,6 @@ nodeTools.register({
     &[open] .basePromptBox {
       animation: sentIn var(--uiBase) var(--uiEase);
     }
-  }
-
-  .liveNote {
-    color: var(--uiMuted);
-    font-size: 12px;
   }
 }
 

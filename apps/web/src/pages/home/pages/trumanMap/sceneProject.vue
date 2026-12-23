@@ -29,7 +29,8 @@ export type SceneFocus = { cameraId: string; shotId?: string; start?: number };
 // request：首页“生成预演”新建的场景，打开后设好画幅，把描述作为第一条消息发给内置 Agent。
 // focus（C2D Studio 分镜卡「调机位」）：打开后选中这段镜头、打开演绎面板（时间轴和取景窗），播放头放在这段开头。
 // container（C2D Studio 右栏「3D 预演」）：编辑器渲染进这个元素，不全屏弹出；挂载时就要给（插件只在打开时读一次）。
-const props = defineProps<{ directory: string; request?: SceneRequest; focus?: SceneFocus; container?: HTMLElement }>();
+// filmFormat（C2D Studio）：作品的画幅，如 16:9；布局板画幅和它一致时编辑器不显示画幅切换。同样挂载时就要给。
+const props = defineProps<{ directory: string; request?: SceneRequest; focus?: SceneFocus; container?: HTMLElement; filmFormat?: string }>();
 const emit = defineEmits<{ close: [] }>();
 // 项目文件沿用画布格式，场景数据由插件写在同一目录的 assets/节点ID/ 下；同一文件夹也能作为普通项目打开。
 const projectPath = "白模预演.json";
@@ -46,6 +47,8 @@ const nodeTypes = shallowRef<NodeTypesObject>({});
 let files: ReturnType<typeof useWorkspaceFiles> | undefined;
 let directory = "";
 let project: ProjectFile | undefined;
+/** 磁盘上项目文件的内容：没变就不写，只看一眼不改动文件。 */
+let savedText = "";
 const nodeId = shallowRef("");
 const lifetime = new AbortController();
 onBeforeUnmount(() => lifetime.abort());
@@ -77,8 +80,11 @@ function saveProject() {
       ...stripLegacyCanvasMarker(project),
       nodes: project.nodes.map(item => item.id === nodeId.value && data ? { ...item, data } : item),
     };
+    const text = JSON.stringify(nextProject);
+    if (text === savedText) return;
     await retryBusy(() => files!.writeJson(projectPath, nextProject));
     project = nextProject;
+    savedText = text;
   });
   saving = task.catch(() => {});
   return task;
@@ -92,6 +98,7 @@ provide("workspaceDirectory", () => {
   if (!directory) throw new Error("请先选择工作目录");
   return directory;
 });
+provide("projectFilmFormat", props.filmFormat);
 provide("nodePersistence", (): NodePersistenceContext | undefined => directory ? {
   directory,
   canvasPath: projectPath,
@@ -167,6 +174,7 @@ onMounted(async () => {
     files = target;
     directory = listing.directory;
     project = saved;
+    savedText = JSON.stringify(saved);
     nodeId.value = node.id;
     nodeTypes.value = { [nodeType]: markRaw(component) };
     nodes.value = [node];
@@ -196,11 +204,12 @@ async function focusShot(focus: SceneFocus) {
   if (focus.start !== undefined) await call("editorPlayback", { action: "seek", seconds: Math.max(0, focus.start) });
 }
 
-// C2D：宿主要换板、换到运镜台时先经节点函数保存场景，存好了才退出；存不上就提示原因、留在原地（返回 false）。
+// C2D：宿主要换板、换到运镜台时先经节点函数保存场景（finish：没按 K 的机位也记下，和「完成返回」一样），存好了才退出；
+// 存不上就提示原因、留在原地（返回 false）。
 async function requestClose() {
   if (nodeId.value) {
     try {
-      await getNodeTools().call({ nodeId: nodeId.value, name: "node:editorSave", args: {} }, lifetime.signal);
+      await getNodeTools().call({ nodeId: nodeId.value, name: "node:editorSave", args: { finish: true } }, lifetime.signal);
     } catch (error) {
       showError(error);
       return false;
@@ -239,7 +248,8 @@ async function sendRequest(request: SceneRequest, target: ReturnType<typeof useW
   left: 0;
   width: 320px;
   height: 240px;
-  visibility: hidden;
+  z-index: -1;
+  opacity: 0; // Vue Flow 给节点写了行内 visibility: visible，父层只能用透明度藏住它。
   pointer-events: none;
 }
 </style>

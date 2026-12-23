@@ -75,6 +75,8 @@ export function useDirectorThread(project: () => string, activity: () => string,
   const status = ref("");
   const thinking = ref("");
   const partial = ref("");
+  /** What the last answered message was about: the director's proposal repeats its words, not its subject. */
+  const focus = shallowRef<{ turnId: string | null; targets: FocusTarget[] }>();
   let seq = 0;
   let controller: AbortController | undefined;
   let refreshTimer: ReturnType<typeof setTimeout> | undefined;
@@ -123,6 +125,7 @@ export function useDirectorThread(project: () => string, activity: () => string,
     status.value = thinking.value = partial.value = "";
     seq++;
     thread.value = undefined;
+    focus.value = undefined;
     stamps.value = [];
     question.value = error.value = retrying.value = retryResult.value = "";
   }, { flush: "sync" });
@@ -160,6 +163,8 @@ export function useDirectorThread(project: () => string, activity: () => string,
       request.signal.throwIfAborted();
       if (seq !== current) return false;
       adopt(updated);
+      // ACT: kept in memory only; after a reload the proposal is sent as the director wrote it.
+      focus.value = { turnId: updated.turnId, targets: focusTargets ?? [] };
       return true;
     } catch (err) {
       if (seq !== current) return false;
@@ -177,5 +182,5 @@ export function useDirectorThread(project: () => string, activity: () => string,
       if (seq === current) question.value = status.value = thinking.value = partial.value = "";
     }
   }
-  return reactive({ active, data, stamps, question, status, thinking, partial, error, retrying, retryResult, send, refresh, cancel });
+  return reactive({ active, data, stamps, question, status, thinking, partial, focus, error, retrying, retryResult, send, refresh, cancel });
 }

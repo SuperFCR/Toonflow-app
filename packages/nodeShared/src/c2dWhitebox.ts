@@ -143,7 +143,7 @@ type Term = Record<WhiteboxLang, string>;
 
 export const whiteboxTerms = {
   whitebox: { zh: "白模", en: "Blockout" },
-  details: { zh: "白模详情", en: "Blockout details" },
+  details: { zh: "镜头详情", en: "Shot details" },
   segment: { zh: "本镜片段", en: "This shot's segment" },
   still: { zh: "开场静帧", en: "Blockout still (start)" },
   stillEnd: { zh: "收尾静帧", en: "Blockout still (end)" },
@@ -158,44 +158,35 @@ export const whiteboxTerms = {
   issues: { zh: "几何问题", en: "Geometry issues" },
   autoCorrected: { zh: "已自动修正", en: "Auto-corrected" },
   noIssues: { zh: "没有几何问题", en: "No geometry issues" },
-  moreIssues: { zh: "共 {n} 条，详见白模详情", en: "{n} in total, see Blockout details" },
   wholeFile: { zh: "整段", en: "whole clip" },
   approx: { zh: "约", en: "about" },
   seconds: { zh: "秒", en: "s" },
-  // 「调机位」 opens the scene's layout board (TrumanMap) on this shot; the desk stays as 「3D 运镜台（高级）」.
+  // 「调机位」 opens the scene's layout board (TrumanMap) on this shot; the desk stays as 运镜台.
   cameraDesk: { zh: "调机位", en: "Adjust camera" },
-  cameraBoardTip: {
-    zh: "在场景布局板里打开这一场，选中这个镜头（免费，不调用大模型）；关闭布局板时可以把改过的运镜写回预演",
-    en: "Opens this scene's layout board on this shot (free, no LLM); when you close the board you can write changed camera moves back to the previs",
-  },
   cameraBoardMissing: {
-    zh: "03 预演里找不到这个镜头所在的场，打不开场景布局板；可以用「3D 运镜台（高级）」调机位",
-    en: "This shot's scene is not in the 03 previs, so the layout board cannot open; use \"3D camera desk (advanced)\" instead",
+    zh: "预演里找不到这个镜头所在的场，打不开 3D 布局；可以用运镜台调机位",
+    en: "This shot's scene is not in the 03 previs, so the layout board cannot open; use the camera desk instead",
   },
-  cameraDeskTitle: { zh: "3D 运镜台（高级）", en: "3D camera desk (advanced)" },
-  cameraDeskTip: {
-    zh: "逐个关键帧手动设定这一镜的机位路线，应用后重做白模（免费）",
-    en: "Set this shot's camera path keyframe by keyframe; applying redoes the blockout (free)",
-  },
+  cameraDeskTitle: { zh: "运镜台", en: "Camera desk" },
   fixSegment: { zh: "返修本段", en: "Revise segment" },
-  cameraEditUnavailable: { zh: "调机位不可用", en: "Camera edit unavailable" },
+  // A text-controlled shot: its picture only changes through the video prompt (video card's prompt editor).
+  editPrompt: { zh: "改提示词", en: "Edit prompt" },
+  // The video card's button after a camera change; every text that sends the user there names it with these.
+  newCameraReshoot: { zh: "应用新机位重拍", en: "Re-shoot with the new camera" },
+  newCameraShoot: { zh: "应用新机位生成", en: "Shoot with the new camera" },
   // 「准备调机位」 (POST previsSnapshot): a Stage 03 V4 previs needs it once before its cameras can be edited.
   // Button text stays a short verb + object (glossary rule_names); free / no AI is said in the tooltip.
   cameraPrepare: { zh: "准备调机位", en: "Prepare camera edit" },
   cameraPrepareTip: {
-    zh: "从 03 已交付的结果整理出调机位要用的数据：免费，不调用 AI，不重新渲染，只写一个文件",
+    zh: "把做好的预演整理成调机位要用的数据：免费，不调用 AI，也不重做预演",
     en: "Builds the camera-edit data from the delivered 03 result: free, no AI, no re-render, writes one file",
   },
   cameraPrepareRunning: { zh: "正在准备调机位…", en: "Preparing camera editing…" },
   cameraPrepareDone: { zh: "已准备好调机位，可以调 {n} 个镜头", en: "Camera editing is ready for {n} shots" },
   cameraPrepareFailed: { zh: "准备调机位没做成", en: "Preparing camera editing failed" },
   cameraSource: { zh: "机位来源", en: "Camera source" },
-  applyFree: { zh: "应用并更新预演", en: "Apply & update previs" },
+  applyFree: { zh: "写回预演", en: "Write back to previs" },
   clearFree: { zh: "恢复自动机位", en: "Reset to auto camera" },
-  markedCallsHint: {
-    zh: "以下段已有生成视频：{calls}。更新预演后将标为「条件已变·待人工确认」，当前不重拍、不计费。后续运行「全流程出片」会自动重拍，也可通过「返修本段」单独处理。",
-    en: "These segments already have videos: {calls}. After updating the previs they are marked \"conditions changed, awaiting confirmation\"; nothing is re-shot or billed now. \"Full production\" re-shoots them later, or use \"Revise segment\" for one.",
-  },
   draftVideoDropped: {
     zh: "按此轨迹调整后，本段预演视频不送入视频模型（整段仅用参考静帧）",
     en: "With this path the blockout video is not sent to the video model (the whole segment uses stills only)",
@@ -229,21 +220,21 @@ export const cameraEditStateTerms: Record<CameraEditState, Term> = {
 export const cameraEditReasonTerms: Record<CameraEditReason, Term> = {
   not_web: { zh: "暂不支持：当前项目的预演由旧版生成，暂不支持调机位", en: "Not supported: this project's previs was made the older way, so the camera can't be edited" },
   overlay: { zh: "暂不支持：当前为只读存档，不可直接修改", en: "Not supported: this is a read-only archive" },
-  level_l1_l2: { zh: "本镜由文字提示词控制，预演机位不参与视频生成，调整机位无效", en: "This shot is controlled by text only; its previs does not affect video, so camera edit has no effect" },
-  no_stage03: { zh: "尚未生成 03 预演", en: "No 03 previs yet" },
+  level_l1_l2: { zh: "这一镜由提示词控制，调机位不会改变视频；要改镜头，请改视频提示词", en: "This shot is controlled by the prompt: a camera edit does not change the video; edit the video prompt instead" },
+  no_stage03: { zh: "还没有预演", en: "No previs yet" },
   v4_previs: { zh: "暂不支持：当前项目的预演由新版引擎生成，暂不支持调机位", en: "Not supported yet: this project's previs was made by the new engine, whose camera can't be edited yet" },
   v4_snapshot_missing: {
-    zh: "这个项目的 03 是 V4 预演，调机位前要先准备一次（免费，不调用 AI）",
+    zh: "调机位前要先准备一次（免费，不调用 AI）",
     en: "This project's 03 is a V4 previs: prepare it once before editing cameras (free, no AI)",
   },
-  v4_snapshot_stale: { zh: "03 已重新生成，需要重新准备调机位", en: "03 was made again: prepare camera editing again" },
+  v4_snapshot_stale: { zh: "预演重新生成过，要重新准备调机位", en: "03 was made again: prepare camera editing again" },
   v4_snapshot_mismatch: {
-    zh: "这一镜和已交付的 03 结果对不上，暂不能调机位，重跑 03 后可调",
+    zh: "这一镜和已交付的预演对不上，暂不能调机位，重做预演后可调",
     en: "This shot does not match the delivered 03 result, so its camera can't be edited until 03 runs again",
   },
   v4_oner_span: { zh: "这一镜属于一镜到底段，暂不支持调机位", en: "This shot is part of a one-take span; its camera can't be edited" },
   v4_unit_not_cached: {
-    zh: "03 交付时这一段没通过审查、AI 方案没有存下来，要重出这一段的 03 才能调机位",
+    zh: "这一段的预演没通过审查、AI 方案没有存下来，要重做这一段的预演才能调机位",
     en: "This unit did not pass review on 03 delivery so its AI plan was not cached; re-run 03 for this unit to edit its camera",
   },
 };
@@ -255,15 +246,15 @@ const studioPreviewNotWeb: Term = {
 };
 
 export const cameraStaleReasonTerms: Record<string, Term> = {
-  spec_changed: { zh: "02B 分镜已改", en: "The 02B shot changed" },
+  spec_changed: { zh: "分镜已改", en: "The 02B shot changed" },
   scene_changed: { zh: "场景或人物走位已变", en: "The scene or blocking changed" },
   shot_missing: { zh: "镜头已不存在", en: "The shot no longer exists" },
-  level_not_rendered: { zh: "这一镜已改成只用文字控制，白模不再影响视频", en: "The shot is now controlled by text only; its blockout no longer reaches the video" },
+  level_not_rendered: { zh: "这一镜已改成由提示词控制，预演不再影响视频", en: "The shot is now controlled by text only; its blockout no longer reaches the video" },
   invalid: { zh: "记录不合法", en: "Invalid record" },
   // Stage 03 V4 previs (lib/c2d/stage03_previs/v4_camera_common.stale_reason).
-  fov_out_of_range: { zh: "视角超出 03 支持的范围", en: "The field of view is outside what 03 supports" },
+  fov_out_of_range: { zh: "视角超出预演支持的范围", en: "The field of view is outside what 03 supports" },
   v4_oner_span: { zh: "这一镜属于一镜到底段", en: "The shot is part of a one-take span" },
-  ai_repaired: { zh: "03 的自动修复改动了这一镜的机位", en: "03's automatic repair changed this shot's camera" },
+  ai_repaired: { zh: "预演的自动修复改动了这一镜的机位", en: "03's automatic repair changed this shot's camera" },
 };
 
 export const cameraSourceTerms: Record<WhiteboxCameraSource | CameraPatchSource, Term> = {
@@ -273,17 +264,11 @@ export const cameraSourceTerms: Record<WhiteboxCameraSource | CameraPatchSource,
   ai_replan_note: { zh: "AI 重规划", en: "AI re-plan" },
 };
 
-export const rendererTerms: Record<WhiteboxRenderer, Term> = {
-  web: { zh: "Web 预演", en: "Web previs" },
-  blender: { zh: "旧版预演", en: "Legacy previs" },
-  studio_preview: { zh: "旧版示意内容", en: "Legacy sample content" },
-};
-
 export const notRenderedTerms: Record<WhiteboxNotRenderedReason, Term> = {
-  l1_l2: { zh: "本镜由文字提示词控制，无预演画面", en: "Controlled by text only: no previs" },
-  video_suppressed: { zh: "存在几何异常，预演视频已停用", en: "Previs video disabled (geometry issue)" },
+  l1_l2: { zh: "由提示词控制，没有预演画面", en: "Controlled by the prompt: no previs" },
+  video_suppressed: { zh: "预演有几何问题，没有用于拍摄", en: "Previs has geometry issues and is not used for the shoot" },
   missing_files: { zh: "预演文件缺失", en: "Previs files missing" },
-  no_stage03: { zh: "尚未生成 03 预演", en: "No 03 previs yet" },
+  no_stage03: { zh: "还没有预演", en: "No previs yet" },
 };
 
 export const issueStageTerms: Record<WhiteboxIssueStage, Term> = {
@@ -426,10 +411,6 @@ export function measuredShown(text: string, textZh?: string | null, lang: Whiteb
 /** Hover text carrying the English original whenever the Chinese reading is the one shown. */
 export function measuredOriginalTip(text: string, textZh?: string | null, lang: WhiteboxLang = hostLang()) {
   return lang === "zh" && textZh ? whiteboxTerms.measuredOriginal.zh + text : undefined;
-}
-
-export function rendererLabel(renderer: string, lang: WhiteboxLang = hostLang()) {
-  return pick(rendererTerms, renderer, lang);
 }
 
 export function notRenderedLabel(reason: string, lang: WhiteboxLang = hostLang()) {

@@ -4,13 +4,21 @@ import type { DeskInterpolation, DeskIssue, DeskKeyframe } from "./c2dCameraEdit
 import { needsCameraPrepare } from "./c2dWhitebox";
 
 // The free TrumanMap scene board of a 03 location (sidecar monitor/studio_sidecar/trumanmap_bridge.py). The sidecar
-// seeds each version (g1, g2 …) once from 03; the stage bar hosts the editor (c2dStageBar.vue, event c2dOpenTrumanMap).
+// seeds each version (g1, g2 …) once from 03; the 「3D 预演」 tab hosts the editor (previsTab.vue, event c2dOpenTrumanMap).
 // When the board closes, trumanMapPull says which 03 shots it changed; the user picks which camera moves to write
 // back, and each goes through the desk's own apply (applyDeskPath in c2dCameraEdit.ts). Nothing flows back unasked.
 
 /** One 03 location of GET trumanMapStatus, with its latest board (`generation` null: never opened). */
 export type TrumanMapLocation = {
   locationId: string;
+  /** 「第 1 场」, or 「第 1 场 · 第 1–19 镜」 when the scene spans several locations. This and the next two: newer sidecars only. */
+  label?: string;
+  /** In film order; `reason` (Chinese) says why a shot's camera cannot be changed (`editable` false). */
+  shots?: { shotId: string; shotNo: number | null; level: string | null; editable: boolean; reason: string | null }[];
+  /** Every board version that can be opened, newest first, with its shots still waiting to be written back. */
+  versions?: { generation: number; editedShots: number }[];
+  /** Why nothing can be written back right now (Chinese: a run holds the project), else null. */
+  writeBlocked?: string | null;
   /** 02B scene ids of the location's shots. */
   sceneIds: string[];
   shotIds: string[];
@@ -25,7 +33,8 @@ export type TrumanMapLocation = {
   /**
    * Shots the board changed: their seeded camera was changed or deleted, or another camera plays on 成片 over their
    * window. Renaming a camera or picking it on the 成片 row alone is not a change, and neither is a shot where what
-   * the board plays already matches 03's current camera (e.g. written back; newer sidecars, `inSyncShots`).
+   * the board plays already matches 03's current camera (e.g. written back; newer sidecars, `inSyncShots`). Newer
+   * sidecars also leave out shots that cannot be written back and shots whose 03 camera is newer than the board's.
    */
   editedShots: string[];
   approximateShots: string[];
@@ -68,14 +77,21 @@ export type TrumanMapPrepared = {
   nodeId: string;
   created: boolean;
   stale: boolean;
+  /** The project's own picture ratio (「16:9」); the board may have been switched to another one. */
+  filmFormat?: string | null;
+  /** Newer versions whose board files are not in this Studio. */
+  missingVersions?: number[];
   approximate: string[];
   cameras: TrumanMapCamera[];
   dropped: { shotId: string; reason: string | null }[];
 };
 
-/** Free: the latest version of the location's board, a new one the first time or when `newGeneration` is set. */
-export function prepareTrumanMap(projectId: string, locationId: string, newGeneration = false, signal?: AbortSignal) {
-  return c2dPost<TrumanMapPrepared>("trumanMapPrepare", newGeneration ? { projectId, locationId, newGeneration: true } : { projectId, locationId }, signal);
+/**
+ * Free: the latest version of the location's board, a new one the first time or when `newGeneration` is set, or the
+ * older version `generation`.
+ */
+export function prepareTrumanMap(projectId: string, locationId: string, newGeneration = false, generation?: number, signal?: AbortSignal) {
+  return c2dPost<TrumanMapPrepared>("trumanMapPrepare", { projectId, locationId, ...(newGeneration ? { newGeneration } : { generation }) }, signal);
 }
 
 export function getTrumanMapStatus(projectId: string, signal?: AbortSignal) {
@@ -102,6 +118,12 @@ export type TrumanMapPullRow = {
   writable: boolean;
   /** Why this change cannot be written back (Chinese), else null. */
   blockedReason: string | null;
+  /** Tick it by default: false for another camera than the seeded one and when 03's camera is newer (newer sidecars). */
+  suggested?: boolean;
+  /** Name of the camera that plays instead of the seeded one, else null. */
+  otherCamera?: string | null;
+  /** What the write-back would overwrite or show differently (Chinese). */
+  warnings_zh?: string[];
   /** exact: the board's pinned shot 1:1; approx: a fitted desk path (see residual). */
   mode: "exact" | "approx" | null;
   /** The board times this shot differently (`boardWindow`); only the camera move is written back, never the timing. */
@@ -138,19 +160,26 @@ export type TrumanMapPull = {
   specStaleShots: string[];
   cameraStaleShots: string[];
   filmFormat: string | null;
+  /** People moved or removed on the board: that stays on the board. null: a board seeded before this was recorded. */
+  movedPeople?: { id: string; name: string; dx: number; dz: number; removed?: boolean }[] | null;
+  /** Why nothing can be written back right now (Chinese), else null. */
+  writeBlocked?: string | null;
   tolerance: TrumanMapResidual | null;
   rows: TrumanMapPullRow[];
   changedShots: string[];
 };
 
-/** Read only and free: what the latest board of the location would write back (desk checks run for changed shots). */
-export function getTrumanMapPull(projectId: string, locationId: string, signal?: AbortSignal) {
-  return c2dGet<TrumanMapPull>("trumanMapPull", { projectId, locationId }, signal);
+/**
+ * Read only and free: what the location's latest board (or its version `generation`) would write back (desk checks run
+ * for changed shots).
+ */
+export function getTrumanMapPull(projectId: string, locationId: string, generation?: number, signal?: AbortSignal) {
+  return c2dGet<TrumanMapPull>("trumanMapPull", { projectId, locationId, generation: generation === undefined ? undefined : String(generation) }, signal);
 }
 
 // ---- One status per project, shared by every story frame (and every plugin bundle: kept on window) ----
 
-export const NO_STAGE03_ZH = "先生成 03 预演";
+export const NO_STAGE03_ZH = "先生成 3D 预演";
 const STATUS_LOADING_ZH = "正在读取场景布局板状态";
 const STATUS_FAILED_ZH = "场景布局板状态读取失败，请刷新重试";
 

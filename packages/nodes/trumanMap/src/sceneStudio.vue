@@ -1,5 +1,5 @@
 <template>
-  <div ref="studioRoot" class="sceneStudio" :class="{ splitLayout: timelineVisible, filmPreview, cameraView: cameraViewActive, inspectorBeside: !!editorPanel && editorPanel !== 'life' }" :style="{ '--performanceBottom': timelineVisible ? (timelineCollapsed ? '68px' : `${timelineHeight + 24}px`) : '0px', '--chatHeight': `${chatHeight}px` }" tabindex="-1" @keydown.stop="handleKeyDown">
+  <div ref="studioRoot" class="sceneStudio" :class="{ splitLayout: timelineVisible, filmPreview, cameraView: cameraViewActive, inspectorBeside: !!editorPanel && editorPanel !== 'life', chatless: studioProject }" :style="{ '--performanceBottom': timelineVisible ? (timelineCollapsed ? '68px' : `${timelineHeight + 24}px`) : '0px', '--chatHeight': `${chatHeight}px` }" tabindex="-1" @keydown.stop="handleKeyDown">
     <main class="worldCanvas" :class="{ dragOver, trackPicking }" @dragover.prevent.stop @drop.prevent.stop @pointerdown.capture="cancelTrackPick">
       <canvas ref="canvas" tabindex="0" aria-label="3D 场景，左键拖动框选，中键平移，按住右键环视，WASD 移动，Q 下降，E 上升，滚轮放大缩小；触屏单指框选，双指拖动环视、捏合推拉" @contextmenu.prevent />
       <div v-if="filmPreview && filmAspectValue < 1" class="filmSafeFrame" aria-hidden="true"><i /></div>
@@ -15,10 +15,10 @@
       </div>
       <div class="worldActions">
         <span v-if="busy || aiController" class="saveStatus" role="status">{{ busy || 'AI 正在创作' }}</span>
-        <button type="button" class="saveAction" :class="{ dirty: !!dirty && !saving, saved: !dirty && !saving }" :disabled="locked || !!performanceDraft" aria-label="保存场景" title="保存场景（Ctrl+S）" @click="requestSave">
+        <button type="button" class="saveAction" :class="{ dirty: !!dirty && !saving, saved: !dirty && !saving }" :disabled="locked || !!performanceDraft" :aria-label="studioProject ? '保存草稿' : '保存场景'" :title="studioProject ? '存下布局板（Ctrl+S）；机位要写回预演，片子里才会用到' : '保存场景（Ctrl+S）'" @click="requestSave">
           <icon-device-floppy v-if="dirty || saving" :size="15" />
           <icon-check v-else :size="15" />
-          <span>{{ saving ? '保存中…' : dirty ? '保存' : (statusMessage || '已保存') }}</span>
+          <span>{{ saving ? '保存中…' : !dirty ? (statusMessage || '已保存') : studioProject ? '保存草稿' : '保存' }}</span>
         </button>
         <button type="button" :disabled="locked || (performanceDraft ? performanceDraft.points.length < 2 : !history.length)" aria-label="撤销" title="撤销 Ctrl+Z" @click="undo"><icon-arrow-back-up :size="18" /></button>
         <button type="button" class="redoAction" :disabled="locked || !!performanceDraft || !redoHistory.length" aria-label="重做" title="重做 Ctrl+Shift+Z" @click="redo"><icon-arrow-forward-up :size="18" /></button>
@@ -91,19 +91,22 @@
     </transition>
 
     <nav class="worldDock" aria-label="场景工具">
-      <button type="button" :class="{ active: editorPanel === 'view' }" :aria-expanded="editorPanel === 'view'" :disabled="locked" aria-label="世界设置" title="世界" @click="toggleView"><icon-world :size="23" stroke="1.4" /><span>世界</span></button>
-      <button type="button" :class="{ active: assetsOpen }" :aria-expanded="assetsOpen" title="素材库" @click="toggleAssets"><icon-package :size="23" stroke="1.4" /><span>素材</span></button>
-      <button type="button" :class="{ active: brushPanelOpen }" :aria-expanded="brushPanelOpen" :disabled="locked" aria-label="画笔，地形与物件绘制" title="画笔" @click="toggleBrushPanel"><icon-brush :size="23" stroke="1.4" /><span>画笔</span></button>
+      <!-- C2D：Studio 只取机位，世界、素材、画笔的结果进不了片子，不显示。 -->
+      <template v-if="!studioProject">
+        <button type="button" :class="{ active: editorPanel === 'view' }" :aria-expanded="editorPanel === 'view'" :disabled="locked" aria-label="世界设置" title="世界" @click="toggleView"><icon-world :size="23" stroke="1.4" /><span>世界</span></button>
+        <button type="button" :class="{ active: assetsOpen }" :aria-expanded="assetsOpen" title="素材库" @click="toggleAssets"><icon-package :size="23" stroke="1.4" /><span>素材</span></button>
+        <button type="button" :class="{ active: brushPanelOpen }" :aria-expanded="brushPanelOpen" :disabled="locked" aria-label="画笔，地形与物件绘制" title="画笔" @click="toggleBrushPanel"><icon-brush :size="23" stroke="1.4" /><span>画笔</span></button>
+      </template>
       <button type="button" :class="{ active: editorPanel === 'life', hinting: performanceHint && editorPanel !== 'life' }" :aria-expanded="editorPanel === 'life'" :disabled="locked" aria-label="场景演绎" :title="performanceHint ? '演绎：播放、一键分镜、导出镜头表' : '演绎'" @click="toggleLife"><icon-heartbeat :size="23" stroke="1.4" /><span>演绎</span></button>
     </nav>
     <transition v-bind="panelTransition">
-      <cameraViewfinder v-if="viewfinderVisible && monitorCamera" class="cameraViewfinder" :aspect="filmAspectValue" :name="monitorCamera.name" :color="cameraColor(monitorCamera.id)" :focalLength="viewfinderFocalLength" :rangeLabel="monitorRangeLabel" :recording="timelineRunning" :disabled="cameraLocked"
+      <cameraViewfinder v-if="viewfinderVisible && monitorCamera" class="cameraViewfinder" :aspect="filmAspectValue" :format="filmFormat" :formats="narrow ? filmFormatChoices : []" @format="setFilmFormatChoice" :name="monitorCamera.name" :color="cameraColor(monitorCamera.id)" :focalLength="viewfinderFocalLength" :rangeLabel="monitorRangeLabel" :recording="timelineRunning" :disabled="cameraLocked"
         @cameraMove="applyCameraMove" @shotSize="applyShotSize" @cameraAngle="applyCameraAngle" :hasPath="!!editTake?.path" :roll="monitorFraming?.roll ?? 0" :tracking="activeTrack?.mode ?? ''" :trackName="trackName" :trackPicking="trackPicking" :drawingPath="cameraPathDrawing" :trackSmooth="activeTrack?.smooth ?? trackingDefaults.smooth" :trackDeadzone="activeTrack?.deadzone ?? trackingDefaults.deadzone" :trackLimit="activeTrack?.limit ?? trackingDefaults.limit" :trackStabilize="activeTrack?.stabilize ?? trackingDefaults.stabilize" @trackSettings="setTrackingSettings" :shake="editTake?.shake ?? 0" :shakeRate="editTake?.shakeRate ?? 1" :hasShot="!!editTake" :keyActive="!!selectedShotKey && selectedShotKey.cameraId === monitorCamera.id" :easeInOut="editTake?.easing !== 'linear'" :pinned="editPinned" @shotFeel="setShotFeel"
         @canvas="setViewfinderCanvas" @gestureStart="beginCameraGesture" @gesture="moveCameraGesture" @gestureEnd="finishCameraGesture" @gestureCancel="cancelCameraGesture" @expand="setFilmPreview(true)" @cameraView="setCameraView(true)"
         @track="toggleCameraTracking" @trackMode="setTrackingMode" @drawPath="toggleCameraPathDrawing" @addKey="addShotKeyAtPlayhead" @clearPath="clearCameraPath" />
     </transition>
     <transition v-bind="panelTransition">
-      <cameraViewfinder v-if="viewfinderVisible" monitor storageKey="trumanMap.monitor.v2" :defaultRight="monitorDefault.right" :defaultTop="monitorDefault.top" :name="programLabel" :aspect="filmAspectValue" :format="filmFormat" :formats="filmFormatItems" @format="setFilmFormatChoice" :color="programCamera ? cameraColor(programCamera.id) : '#8d9399'" :focalLength="programFraming?.focalLength ?? 35" :rangeLabel="filmClockLabel" :recording="timelineRunning" :caption="programCaption" @canvas="setMonitorCanvas" @expand="setFilmPreview(true)" />
+      <cameraViewfinder v-if="viewfinderVisible && !(narrow && monitorCamera)" monitor storageKey="trumanMap.monitor.v2" :defaultRight="monitorDefault.right" :defaultTop="monitorDefault.top" :name="programLabel" :aspect="filmAspectValue" :format="filmFormat" :formats="filmFormatChoices" @format="setFilmFormatChoice" :color="programCamera ? cameraColor(programCamera.id) : '#8d9399'" :focalLength="programFraming?.focalLength ?? 35" :rangeLabel="filmClockLabel" :recording="timelineRunning" :caption="programCaption" @canvas="setMonitorCanvas" @expand="setFilmPreview(true)" />
     </transition>
     <transition v-bind="panelTransition">
       <cameraAnchorEditor v-if="anchorEditor" :key="anchorEditor.key" :style="anchorEditorStyle" :name="anchorEditor.name" :color="anchorEditor.color" :index="anchorEditor.index" :total="anchorEditor.total" :height="anchorEditor.height" :disabled="cameraLocked"
@@ -139,17 +142,17 @@
         </label>
         <button type="button" :disabled="locked" title="编辑此物体的演绎动线（E）" aria-keyshortcuts="E" @click="editObjectPerformance">动线<kbd>E</kbd></button>
         <span class="toolbarDivider" />
-        <button type="button" :disabled="locked" aria-label="交给助手" title="交给助手，围绕这个物体继续修改" @click="handToAssistant"><icon-sparkles :size="17" /></button>
+        <button v-if="!studioProject" type="button" :disabled="locked" aria-label="交给助手" title="交给助手，围绕这个物体继续修改" @click="handToAssistant"><icon-sparkles :size="17" /></button>
         <button type="button" :disabled="locked" :aria-label="selectedObject.visible ? '隐藏物体' : '显示物体'" :aria-pressed="selectedObject.visible" :title="selectedObject.visible ? '隐藏物体（眼睛）' : '显示物体（眼睛）'" @click="toggleObjectVisibility"><component :is="selectedObject.visible ? IconEye : IconEyeOff" :size="17" /></button>
         <button type="button" :disabled="locked" aria-label="聚焦选中物体" title="聚焦 F" @click="viewport?.focus(subjectId)"><icon-focus-centered :size="17" /></button>
         <button v-if="selectedObject.asset.shape === 'person'" type="button" :disabled="locked" aria-label="换成骨骼人物" title="设为主角：换成骨骼人物，能做肢体动作；位置、朝向、动线和机位跟拍都保留" @click="promoteToRigged"><icon-user-star :size="17" /></button>
-        <button type="button" :disabled="locked" :class="{ active: !!replaceTargets.length }" aria-label="替换素材" title="替换素材：再去素材库点一件，换掉这件；位置、朝向、缩放、动线都保留" @click="beginReplace([subjectId])"><icon-replace :size="17" /></button>
+        <button v-if="!studioProject" type="button" :disabled="locked" :class="{ active: !!replaceTargets.length }" aria-label="替换素材" title="替换素材：再去素材库点一件，换掉这件；位置、朝向、缩放、动线都保留" @click="beginReplace([subjectId])"><icon-replace :size="17" /></button>
         <button type="button" :disabled="locked" aria-label="复制物体" title="复制 Ctrl+D" @click="duplicateObject"><icon-copy :size="17" /></button>
         <button type="button" :disabled="locked" aria-label="移除场景物体" title="移除 Delete" @click="removeObject"><icon-trash :size="17" /></button>
       </div>
     </transition>
     <transition v-bind="panelTransition">
-      <div v-if="selectedObjectIds.length > 1 && objectAnchor" class="selectionToolbar floatingPanel" :ref="measureToolbar" :style="toolbarStyle" aria-label="多选物体操作"><span>已选 {{ selectedObjectIds.length }} 件</span><button v-if="selectedObjectGroup" type="button" :disabled="locked" title="编辑整组演绎动线" @click="editObjectPerformance">动线</button><button type="button" :disabled="locked" title="聚焦 F" @click="viewport?.focusObjects(selectedObjectIds)"><icon-focus-centered :size="16" />聚焦</button><button type="button" :disabled="locked" title="打组 Ctrl+G" @click="groupSelectedObjects"><icon-package :size="16" />打组</button><button type="button" :disabled="locked" :class="{ active: !!replaceTargets.length }" title="替换素材：再去素材库点一件，所选全部换成它" @click="beginReplace(selectedObjectIds)"><icon-replace :size="16" />替换</button><button type="button" :disabled="locked" title="复制 Ctrl+D" @click="duplicateObjects"><icon-copy :size="16" />复制</button><button type="button" :disabled="locked" title="删除 Delete" @click="removeObjects(selectedObjectIds)"><icon-trash :size="16" />删除</button></div>
+      <div v-if="selectedObjectIds.length > 1 && objectAnchor" class="selectionToolbar floatingPanel" :ref="measureToolbar" :style="toolbarStyle" aria-label="多选物体操作"><span>已选 {{ selectedObjectIds.length }} 件</span><button v-if="selectedObjectGroup" type="button" :disabled="locked" title="编辑整组演绎动线" @click="editObjectPerformance">动线</button><button type="button" :disabled="locked" title="聚焦 F" @click="viewport?.focusObjects(selectedObjectIds)"><icon-focus-centered :size="16" />聚焦</button><button type="button" :disabled="locked" title="打组 Ctrl+G" @click="groupSelectedObjects"><icon-package :size="16" />打组</button><button v-if="!studioProject" type="button" :disabled="locked" :class="{ active: !!replaceTargets.length }" title="替换素材：再去素材库点一件，所选全部换成它" @click="beginReplace(selectedObjectIds)"><icon-replace :size="16" />替换</button><button type="button" :disabled="locked" title="复制 Ctrl+D" @click="duplicateObjects"><icon-copy :size="16" />复制</button><button type="button" :disabled="locked" title="删除 Delete" @click="removeObjects(selectedObjectIds)"><icon-trash :size="16" />删除</button></div>
       <div v-else-if="selectedTerrainTree !== null && objectAnchor && !(editorPanel === 'terrain' && terrainPainting) && !(editorPanel === 'brush' && sceneBrushPainting)" class="selectionToolbar floatingPanel" :ref="measureToolbar" :style="toolbarStyle" aria-label="选中森林树木操作">
         <strong>森林树木</strong><span class="toolbarDivider" />
         <button type="button" :disabled="locked" aria-label="聚焦选中树木" title="聚焦 F" @click="focusTerrainTree"><icon-focus-centered :size="17" /></button>
@@ -304,7 +307,7 @@
     </transition>
 
     <transition v-bind="panelTransition">
-      <form v-show="!filmPreview && !cameraViewActive" ref="chatBox" class="quickCreation" :class="{ draggingFiles }" @submit.prevent="submitPrompt()" @paste="pastePromptFiles" @dragenter="dragPromptFiles" @dragover="dragPromptFiles" @dragleave="leavePromptFiles" @drop="dropPromptFiles">
+      <form v-show="!studioProject && !filmPreview && !cameraViewActive" ref="chatBox" class="quickCreation" :class="{ draggingFiles }" @submit.prevent="submitPrompt()" @paste="pastePromptFiles" @dragenter="dragPromptFiles" @dragover="dragPromptFiles" @dragleave="leavePromptFiles" @drop="dropPromptFiles">
         <div v-if="draggingFiles" class="fileDropHint" role="status"><icon-paperclip :size="18" /><span>松开添加附件</span><small>图片或文本文档</small></div>
         <transition v-bind="panelTransition">
           <section v-if="chatOpen && (messages.length || aiController || historySessions.length)" class="assistantConversation" aria-label="Agent 对话">
@@ -356,7 +359,7 @@
     </transition>
 
     <transition v-bind="panelTransition">
-      <performanceTimeline v-if="timelineVisible" :folders="modelValue.timeline?.folders ?? []" :snapping="timelineSnapping" :cameraView="cameraViewActive" @update:folders="updateTimelineFolders" @update:snapping="setTimelineSnapping" :cameras="studioCameras" :selectedCameraId="selectedCameraId" :selectedShotId="selectedShotId" :clock="timelineClock" @addCamera="addCamera" @toggleCameraView="toggleCameraView" @autoCoverage="(script, pace) => coverScript(script, pace)" @fixLineTiming="fixLineTiming" :canExportFrames="!!exportCanvas" :exportHint="exportHint" :upstreamScript="upstreamText ?? ''" @selectCamera="selectCamera" @createShot="createCameraShot" @changeShot="changeCameraShot" @removeShot="removeCameraShot" @removeCamera="removeCamera" @pickProgram="pickProgramCamera" @splitShot="splitCameraShotAt" @splitClip="splitPerformanceClipAt" @moveItems="moveTimelineItems" :selectedShotKey="selectedShotKey?.keyId ?? ''" @addShotKey="addShotKey" @selectShotKey="selectShotKey" @moveShotKey="moveShotKey" @removeShotKey="removeShotKey" @removeItems="removeTimelineItems" @renameCamera="renameCamera" @toggleCamera="toggleCameraEnabled" @duplicateItems="duplicateTimelineItems" :height="timelineHeight" @update:height="setTimelineHeight" v-model:collapsed="timelineCollapsed" class="timelinePanel floatingPanel" :tracks="timelineTracks" :objects="aiPreviewDocument?.objects ?? modelValue.objects" :groups="aiPreviewDocument?.objectGroups ?? modelValue.objectGroups" :worldSeconds="timelineWorldSeconds" :starts="timelineStarts" :range="lifeStatus.playbackRange" :selectedTrackId="selectedTrackId" :selectedPoint="selectedPerformancePoint" :selectedClipId="selectedPerformanceClipId" :disabled="locked || !!performanceDraft" :running="timelineRunning" :completed="timelineCompleted" @change="changeTimelineTrack" @selectClip="selectPerformanceClip" @removeClip="removePerformanceClip" @remove="removePerformanceTrack" @select="selectPerformance" @togglePlayback="toggleTimelinePlayback" @seek="seekTimeline" />
+      <performanceTimeline v-if="timelineVisible" :hideCoverage="studioProject" :folders="modelValue.timeline?.folders ?? []" :snapping="timelineSnapping" :cameraView="cameraViewActive" @update:folders="updateTimelineFolders" @update:snapping="setTimelineSnapping" :cameras="studioCameras" :selectedCameraId="selectedCameraId" :selectedShotId="selectedShotId" :clock="timelineClock" @addCamera="addCamera" @toggleCameraView="toggleCameraView" @autoCoverage="(script, pace) => coverScript(script, pace)" @fixLineTiming="fixLineTiming" :canExportFrames="!!exportCanvas" :exportHint="exportHint" :upstreamScript="upstreamText ?? ''" @selectCamera="selectCamera" @createShot="createCameraShot" @changeShot="changeCameraShot" @removeShot="removeCameraShot" @removeCamera="removeCamera" @pickProgram="pickProgramCamera" @splitShot="splitCameraShotAt" @splitClip="splitPerformanceClipAt" @moveItems="moveTimelineItems" :selectedShotKey="selectedShotKey?.keyId ?? ''" @addShotKey="addShotKey" @selectShotKey="selectShotKey" @moveShotKey="moveShotKey" @removeShotKey="removeShotKey" @removeItems="removeTimelineItems" @renameCamera="renameCamera" @toggleCamera="toggleCameraEnabled" @duplicateItems="duplicateTimelineItems" :height="timelineHeight" @update:height="setTimelineHeight" v-model:collapsed="timelineCollapsed" class="timelinePanel floatingPanel" :tracks="timelineTracks" :objects="aiPreviewDocument?.objects ?? modelValue.objects" :groups="aiPreviewDocument?.objectGroups ?? modelValue.objectGroups" :worldSeconds="timelineWorldSeconds" :starts="timelineStarts" :range="lifeStatus.playbackRange" :selectedTrackId="selectedTrackId" :selectedPoint="selectedPerformancePoint" :selectedClipId="selectedPerformanceClipId" :disabled="locked || !!performanceDraft" :running="timelineRunning" :completed="timelineCompleted" @change="changeTimelineTrack" @selectClip="selectPerformanceClip" @removeClip="removePerformanceClip" @remove="removePerformanceTrack" @select="selectPerformance" @togglePlayback="toggleTimelinePlayback" @seek="seekTimeline" />
     </transition>
     <transition v-bind="panelTransition">
       <div v-if="stageError" class="stageProblem floatingPanel" role="alert">{{ stageError }}</div>
@@ -438,7 +441,7 @@ const props = defineProps<{
   loadModel: (asset: SceneAsset) => Promise<ArrayBuffer>;
   prepareAsset: (asset: SceneAsset, signal: AbortSignal) => Promise<SceneAsset>;
   importModel: (file: File, signal: AbortSignal) => Promise<SceneAsset>;
-  saving?: boolean; dirty?: boolean; studioProject?: boolean; statusMessage?: string; error?: string;
+  saving?: boolean; dirty?: boolean; studioProject?: boolean; /** 作品的画幅（宿主知道时给）。 */ projectFilmFormat?: string; statusMessage?: string; error?: string;
   aiModels?: AiModel[]; modelsLoading?: boolean;
   canSnapshotRuntime?: () => boolean;
   /**
@@ -461,7 +464,7 @@ const props = defineProps<{
   /** 对话存取（画布里存在节点素材目录）；load 在还没有存过时返回 null。 */
   conversationStore?: { load: (signal: AbortSignal) => Promise<unknown>; save: (value: StoredAgentSessions) => Promise<void> };
 }>();
-const emit = defineEmits<{ "update:modelValue": [value: SceneDocument]; save: []; close: []; clearError: []; loadModels: []; }>();
+const emit = defineEmits<{ /** lookOnly：只转了视角、播放过或物体自己落稳，不是用户的改动。 */ "update:modelValue": [value: SceneDocument, lookOnly?: boolean]; save: []; close: []; clearError: []; loadModels: []; }>();
 const canvas = ref<HTMLCanvasElement>();
 const panelTransition = { enterActiveClass: "panelEnterActive", enterFromClass: "panelEnterFrom", enterToClass: "panelEnterTo", leaveActiveClass: "panelLeaveActive", leaveFromClass: "panelLeaveFrom", leaveToClass: "panelLeaveTo" };
 const studioRoot = ref<HTMLElement>();
@@ -562,6 +565,9 @@ const programCamera = computed(() => getProgramCamera(studioCameras.value, filmT
 const filmFormat = computed<FilmFormat>(() => props.modelValue.film?.format ?? "16:9");
 const filmAspectValue = computed(() => filmFormats[filmFormat.value]);
 const filmFormatItems = (Object.keys(filmFormats) as FilmFormat[]).map(key => ({ key, name: filmFormatNames[key], aspect: filmFormats[key] }));
+// C2D：Studio 里画幅跟作品走；布局板存成了别的画幅才露出切换，只给“改回去”这一项（不知道作品画幅时照旧全列）。
+const filmFormatChoices = computed(() => !props.studioProject || !props.projectFilmFormat ? filmFormatItems
+  : filmFormatItems.filter(item => item.key === props.projectFilmFormat && item.key !== filmFormat.value));
 function setFilmFormatChoice(key: string) {
   if (locked.value || !(key in filmFormats) || key === filmFormat.value) return;
   const format = key as FilmFormat;
@@ -977,6 +983,8 @@ const prompt = ref("");
 const chatBox = ref<HTMLFormElement>();
 const chatHeight = ref(0);
 let chatObserver: ResizeObserver | undefined;
+/** 编辑器（不是浏览器窗口）窄到放不下两个画面窗：只留取景窗。 */
+const narrow = ref(false);
 const promptInput = ref<HTMLTextAreaElement>();
 const imagePicker = ref<HTMLInputElement>();
 const promptImages = shallowRef<PromptImage[]>([]);
@@ -3317,7 +3325,7 @@ function commitPlayback(time: SceneTime, remember: boolean) {
   const scene = latestScene();
   const life = scene.life;
   if (life?.enabled && life.running !== false) commitPresentation({ time }, remember);
-  else commit({ ...scene, time, life: { ...getSceneLife(life), enabled: true, running: true } }, remember);
+  else commit({ ...scene, time, life: { ...getSceneLife(life), enabled: true, running: true } }, remember, true);
 }
 function seekTimeline(seconds: number, phase: "start" | "move" | "end" | "cancel", play = false) {
   if (!viewport) return;
@@ -3820,11 +3828,11 @@ function sceneChangedSince(scene: SceneDocument, base: SceneDocument) {
   return (!sharesSceneContent(scene, base) || scene.time !== base.time) && !sameSceneContent(scene, base);
 }
 
-function commit(value: SceneDocument, remember = true) {
+function commit(value: SceneDocument, remember = true, lookOnly = false) {
   const next = parseSceneDocument(value);
   const current = latestScene();
   if (sameJson(next, current)) return;
-  publishScene(next, remember);
+  publishScene(next, remember, lookOnly);
 }
 // 同一拍里连着改两次（例如加关键点后马上跳播放头）时宿主还没把新文档传回来；
 // 后一笔基于刚发出的文档继续改，不会拿旧文档把前一笔盖掉。宿主一传回新文档就恢复以它为准。
@@ -3836,16 +3844,16 @@ function commitPresentation(patch: Partial<Pick<SceneDocument, "view" | "time">>
   const time = patch.time ? sceneTimeSchema.parse(patch.time) : scene.time;
   if (JSON.stringify([view, time]) === JSON.stringify([scene.view, scene.time])) return;
   // 只替换已校验的镜头/时刻。场景导入、AI 提案与物体编辑仍校验整份文档。
-  publishScene({ ...scene, view, time }, remember);
+  publishScene({ ...scene, view, time }, remember, true);
 }
-function publishScene(next: SceneDocument, remember: boolean) {
+function publishScene(next: SceneDocument, remember: boolean, lookOnly = false) {
   if (remember) {
     const timeChanged = JSON.stringify(next.time) !== JSON.stringify(props.modelValue.time);
     history.value = [...history.value.slice(-19), historySnapshot(timeChanged, next.life?.seed !== props.modelValue.life?.seed)];
     redoHistory.value = [];
   }
   published = { base: props.modelValue, next };
-  emit("update:modelValue", next);
+  emit("update:modelValue", next, lookOnly);
 }
 function historySnapshot(timeChanged: boolean, lifeTimeChanged: boolean): SceneHistory {
   // 节点和编辑器都按整份文档替换。快照可共享旧模型和地形，只复制需要冻结的运行时钟。
@@ -5284,7 +5292,7 @@ function saveObjectPlacements(placements: (ObjectTransform & { id: string })[]) 
   if (!updated) return;
   const version = ++gravityCommitVersion;
   gravityCommitPending = true;
-  try { commit({ ...props.modelValue, objects }, false); }
+  try { commit({ ...props.modelValue, objects }, false, true); }
   catch (error) { fail(error); }
   void nextTick(() => { if (version === gravityCommitVersion) gravityCommitPending = false; });
 }
@@ -5298,12 +5306,21 @@ function flushView() {
   const placements = new Map((!snapshotRuntime || locked.value ? [] : viewport.getObjectPlacements()).map(placement => [placement.id, placement]));
   const objects = props.modelValue.objects.map(object => ({ ...object, ...placements.get(object.id) }));
   const time = snapshotRuntime ? viewport.getWorldTime() : props.modelValue.time;
-  commit({ ...props.modelValue, objects, time, atmosphere: atmosphereValue, view: viewport.getView(), ...(life && snapshotRuntime ? { life: { ...life, time: Math.min(86400, viewport.getLifeTime()) } } : {}) }, atmosphereChanged);
+  commit({ ...props.modelValue, objects, time, atmosphere: atmosphereValue, view: viewport.getView(), ...(life && snapshotRuntime ? { life: { ...life, time: Math.min(86400, viewport.getLifeTime()) } } : {}) }, atmosphereChanged, !atmosphereChanged);
 }
-async function requestSave() {
+/** C2D：相机视角里还没按 K 的机位草稿，保存、离开或宿主换镜头前记成关键点。 */
+function keepCameraDraft() {
   finishCameraGesture();
   if (cameraViewDraft.value) stampCameraViewKey();
-  if (performanceDraft.value) { notice.value = translate("请先完成或取消正在绘制的路线，再保存场景。"); return; }
+}
+/** 保存或离开前收好没落定的调整；路线画了一半就提示并返回 false。 */
+function finishEdits() {
+  keepCameraDraft();
+  if (performanceDraft.value) notice.value = translate("请先完成或取消正在绘制的路线，再保存场景。");
+  return !performanceDraft.value;
+}
+async function requestSave() {
+  if (!finishEdits()) return;
   if (terrainColorDraft.value && !applyTerrainColor(terrainColorDraft.value)) return;
   if (viewport?.finishTerrainStroke() === false) return;
   await nextTick();
@@ -5311,9 +5328,7 @@ async function requestSave() {
 }
 async function requestClose() {
   if (props.saving) return;
-  // 先提交未落盘的相机视角手势与草稿，再保存并退出，避免关掉窗口丢改动。
-  finishCameraGesture();
-  if (cameraViewDraft.value) stampCameraViewKey();
+  if (!finishEdits()) return;
   if (terrainColorDraft.value) applyTerrainColor(terrainColorDraft.value);
   viewport?.finishTerrainStroke();
   cancelTerrainColor();
@@ -5535,7 +5550,7 @@ watch(reasoningLevels, levels => { if (thinkingLevel.value && !levels.includes(t
 // 手柄在拖动中被收起（锁定、换面板、取消选中）：元素一卸载就收不到松手事件，这里把拖动收干净，不留半截草稿和悬着的角标。
 watch(showObjectHandles, shown => { if (!shown) abortObjectHandleDrag(); });
 watch(locked, disabled => { if (disabled) finishVoiceInput(); });
-onMounted(() => { void loadSessions(); mountViewport(); if (chatBox.value) { const element = chatBox.value; chatObserver = new ResizeObserver(() => { chatHeight.value = Math.ceil(element.offsetHeight); }); chatObserver.observe(element); }assetDragWindow = canvas.value?.ownerDocument.defaultView ?? null; window.document.addEventListener("visibilitychange", handleVoiceVisibility); emit("loadModels"); });
+onMounted(() => { void loadSessions(); mountViewport(); if (chatBox.value && studioRoot.value) { const element = chatBox.value, root = studioRoot.value; chatObserver = new ResizeObserver(() => { chatHeight.value = Math.ceil(element.offsetHeight); if (root.offsetWidth) narrow.value = root.offsetWidth <= 700; }); chatObserver.observe(element); chatObserver.observe(root); }assetDragWindow = canvas.value?.ownerDocument.defaultView ?? null; window.document.addEventListener("visibilitychange", handleVoiceVisibility); emit("loadModels"); });
 onBeforeUnmount(() => { if (aiController.value) saveSessions(); compactionController.value?.abort(); toolbarObserver?.disconnect(); chatObserver?.disconnect();finishVoiceInput(); clearAiTimers(); pendingAiProgress.clear(); window.document.removeEventListener("visibilitychange", handleVoiceVisibility); disposed = true; assetDropVersion++; sceneBrushVersion++; cancelAssetPlacement(); operationController.abort(); aiController.value?.abort(); viewport?.dispose(); });
 // ===== 外部总Agent事件桥 =====
 // 画布上的总Agent通过节点函数（index.vue 按 editorEvents.ts 逐个注册成 nodeTools）操作编辑器：每个界面操作一个入口，
@@ -5761,10 +5776,12 @@ async function hostSelect(args: StudioEventInput<"editorSelect">) {
   if (args.shot !== undefined) { const found = hostProgramShot(args.shot); selectCamera(found.camera.id, found.shot.id); }
   else if (args.camera) {
     // C2D: camera + shotId 选中这台机位上的这一段镜头（不管成片上是不是它），播放头放到这段开头；Studio 分镜卡打开布局板时用。
+    if (args.shotId) { keepCameraDraft(); await nextTick(); }
     const camera = hostFindCamera(args.camera);
     const shot = args.shotId ? getCameraShot(camera, args.shotId) : undefined;
     selectCamera(camera.id, shot?.id);
-    if (shot && selectedShotId.value === shot.id) seekFilm(shot.start);
+    // 往后挪一点点：正好停在切点上时，监看还在放上一段的最后一格。
+    if (shot && selectedShotId.value === shot.id) seekFilm(shot.start + Math.min(0.01, (shot.end - shot.start) * 0.01));
   }
   else if (args.focus && !args.objects?.length && subjectId.value) viewport!.focus(subjectId.value);
   await nextTick();
@@ -6243,7 +6260,7 @@ function hostStatus() {
 }
 
 // 导演工具（Agent stageAct/stageShots）用视口里已载入的真实模型（含导入的GLB）量占地、找座面、查视线。
-defineExpose({ flushView, stageProbe: () => viewport?.createStageProbe(), hostReady, hostStatus, runHostEvent, hostClose: requestClose });
+defineExpose({ flushView, finishEdits, stageProbe: () => viewport?.createStageProbe(), hostReady, hostStatus, runHostEvent, hostClose: requestClose });
 </script>
 
 <style scoped lang="scss">
@@ -6259,6 +6276,7 @@ defineExpose({ flushView, stageProbe: () => viewport?.createStageProbe(), hostRe
   --studioBorderColor: var(--el-border-color-light);
   --studioShadow: none;
 
+  container: sceneStudio / inline-size; // 面板按编辑器自己的宽度摆放（可能只是宿主页面的一栏），不看浏览器窗口。
   position: relative; width: 100%; height: 100%; min-height: 360px; overflow: hidden; color: var(--el-text-color-primary); background: var(--el-bg-color); font: inherit; font-size: 12px; line-height: 1.5;
   * { box-sizing: border-box; }
   h1, h2, h3, p { margin: 0; }
@@ -6526,14 +6544,14 @@ defineExpose({ flushView, stageProbe: () => viewport?.createStageProbe(), hostRe
 .sceneStudio { --chatWidth: max(320px, calc(30% - 16px)); }
 .sceneStudio.inspectorBeside { --agentConversationMax: min(420px, max(120px, calc(50dvh - 220px))); }
 // 演绎时间轴打开时与对话框左右并排（7:3），时间轴收到对话框左侧、底边对齐；窄屏时间轴占满宽，对话框叠在它上方。
-@media (min-width: 901px) { .sceneStudio.splitLayout {
-  .timelinePanel { right: calc(var(--chatWidth) + 24px); }
+@container sceneStudio (min-width: 901px) { .sceneStudio.splitLayout {
+  &:not(.chatless) .timelinePanel { right: calc(var(--chatWidth) + 24px); }
   &.cameraView .timelinePanel { right: 16px; }
   .quickCreation { --performanceBottom: 0px; }
 } }
 @keyframes worldContentEnter { from { opacity: 0; translate: 0 4px; } to { opacity: 1; translate: 0 0; } }
-@media (max-width: 1100px) { .sceneStudio .worldHeader .worldActions .saveStatus { display: none; } }
-@media (max-width: 700px) { .sceneStudio {
+@container sceneStudio (max-width: 1100px) { .sceneStudio .worldHeader .worldActions .saveStatus { display: none; } }
+@container sceneStudio (max-width: 700px) { .sceneStudio {
   .worldHeader { inset: 12px 10px auto; gap: 8px; .worldInfo { font-size: 12px; } .worldActions { gap: 0; padding-inline: 4px; > button { width: 29px; padding: 5px; }   } }
 
   .worldDock { left: 8px; width: 48px; padding-inline: 3px; > button { width: 42px; min-height: 46px; padding-block: 6px; } }
@@ -6543,7 +6561,7 @@ defineExpose({ flushView, stageProbe: () => viewport?.createStageProbe(), hostRe
 
   .quickCreation { bottom: calc(18px + var(--performanceBottom)); left: calc(50% + 22px); transform: translateX(-50%); width: 390px; max-width: calc(100% - 86px); padding: 10px; .promptToolbar { gap: 4px; } }
 } }
-@media (max-width: 390px) { .sceneStudio .worldHeader .worldActions .redoAction { display: none; } }
+@container sceneStudio (max-width: 390px) { .sceneStudio .worldHeader .worldActions .redoAction { display: none; } }
 @media (hover: hover) and (pointer: fine) { .sceneStudio {
   .selectionToolbar > button, .editPanel .editTools > button, .editPanel .objectDragModes > button {
     &:hover:not(:disabled):not(:active) { translate: 0 -1px; }

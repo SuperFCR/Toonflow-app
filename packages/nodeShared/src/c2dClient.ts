@@ -201,9 +201,9 @@ export function useC2dRunState(projectId: MaybeRefOrGetter<string | null | undef
   };
 }
 
-/** A sidecar refusal because the project is running (423 project_running). */
+/** A sidecar refusal because the project is running (423 project_running); not one short save meeting another. */
 export function isProjectRunningError(err: unknown) {
-  return err instanceof C2dApiError && (err.status === 423 || err.errorCode === "project_running");
+  return err instanceof C2dApiError && err.errorCode !== "project_busy" && (err.status === 423 || err.errorCode === "project_running");
 }
 
 // ---- D7 window events between the stage bar and the cards ----
@@ -221,17 +221,13 @@ export function emitC2dOpenRunDialog(detail: C2dOpenRunDialogDetail) {
 }
 
 /**
- * 「白模预演」 on a story frame: the stage bar opens the free TrumanMap board of this 03 location (c2dTrumanMap.ts).
+ * 「白模预演」 on a story frame: the 「3D 预演」 tab opens the free TrumanMap board of this 03 location (c2dTrumanMap.ts).
  * A storyboard card's 「调机位」 also sends `shotId`: the board opens on that 03 shot (its camera shot selected, the
  * timeline and viewfinder open, the playhead at its start). Closing it offers the same write-back sheet.
  */
 export type C2dOpenTrumanMapDetail = {
   projectId: string;
   locationId: string;
-  /** The 02B scene of the button, for the stage bar's wording. */
-  sceneId?: string;
-  /** Why the latest board cannot be read (trumanMapStatus boardIssue): the stage bar offers a new version first. */
-  boardIssue?: string | null;
   /** The 03 shot to open the board on (storyboard card). */
   shotId?: string;
 };
@@ -240,38 +236,19 @@ export function emitC2dOpenTrumanMap(detail: C2dOpenTrumanMapDetail) {
   window.dispatchEvent(new CustomEvent("c2dOpenTrumanMap", { detail }));
 }
 
-/**
- * 「哪里不满意」 for one segment. The cut panel sends `{projectId, callId}`; the stage bar moves the canvas to the
- * segment's first shot and sends it again with `routedShotId`, and only that shot's card opens the dialog.
- */
+/** The repair dialog of one segment. The stage bar shows it, so it opens from any tab and any card, on the canvas or not. */
 export type C2dOpenReviseDetail = {
   projectId: string;
   callId: string;
+  /** The shot the user was looking at; else the segment's first one. */
+  shotId?: string;
   source?: "cut_panel" | "fix_segment";
-  routedShotId?: string;
+  /** records: the list of earlier repairs. */
+  startAt?: "ask" | "records";
 };
 
 export function emitC2dOpenRevise(detail: C2dOpenReviseDetail) {
   window.dispatchEvent(new CustomEvent("c2dOpenRevise", { detail }));
-}
-
-// A routed request also waits on window for a few seconds: the card may only mount after its section was revealed.
-const pendingReviseKey = Symbol.for("c2d.pendingRevise");
-type PendingRevise = C2dOpenReviseDetail & { at: number };
-
-export function setC2dPendingRevise(detail: C2dOpenReviseDetail) {
-  (window as unknown as Record<symbol, PendingRevise | undefined>)[pendingReviseKey] = { ...detail, at: Date.now() };
-}
-
-/** The routed revise request for this shot, taken once (so only one card opens it). */
-export function takeC2dPendingRevise(projectId: string | undefined, shotId: string | undefined, maxAgeMs = 15000): C2dOpenReviseDetail | null {
-  const host = window as unknown as Record<symbol, PendingRevise | undefined>;
-  const pending = host[pendingReviseKey];
-  if (!pending || !projectId || !shotId) return null;
-  if (pending.projectId !== projectId || pending.routedShotId !== shotId || Date.now() - pending.at > maxAgeMs) return null;
-  host[pendingReviseKey] = undefined;
-  const { at: _at, ...detail } = pending;
-  return detail;
 }
 
 /**
@@ -284,7 +261,7 @@ export function emitC2dOpenCameraDesk(detail: C2dOpenCameraDeskDetail) {
   window.dispatchEvent(new CustomEvent("c2dOpenCameraDesk", { detail }));
 }
 
-/** 「▶ 本场粗剪」 on a story frame: the 「成片与剪辑」 tab plays the film over this scene's seconds and stops at the end. */
+/** 「▶ 播放本场」 on a story frame: the 「成片与剪辑」 tab plays the film over this scene's seconds and stops at the end. */
 export type C2dPlayFilmRangeDetail = { projectId: string; startSec: number; endSec: number; label?: string };
 
 export function emitC2dPlayFilmRange(detail: C2dPlayFilmRangeDetail) {
@@ -305,7 +282,32 @@ export function useC2dCanvasNav(): C2dCanvasNav | null {
   return inject<C2dCanvasNav | null>("c2dCanvasNav", null);
 }
 
-/** Ask the owner of the cut panel / the rollout card (another plugin) to open it for this segment. */
-export function emitC2dOpenPeerCard(kind: "cutPanel" | "rollout", detail: { projectId: string; callId: string }) {
-  window.dispatchEvent(new CustomEvent(kind === "cutPanel" ? "c2dOpenCutPanel" : "c2dOpenRollout", { detail }));
+type C2dPeerCard = "cutPanel" | "rollout";
+type C2dPeerDetail = { projectId: string; callId: string };
+const peerEvents = { cutPanel: "c2dOpenCutPanel", rollout: "c2dOpenRollout" } as const;
+// Every plugin bundles its own copy of this module: a request that waits for its card lives on the window.
+type PeerWindow = Window & { c2dWaitingPeer?: { kind: C2dPeerCard; detail: C2dPeerDetail; until: number } };
+
+/**
+ * Ask the owner of the cut panel / the rollout card (another plugin) to open it for this segment. A card that is not
+ * on the canvas yet (its plugin is loading, its section just opened) opens it when it gets there, within half a
+ * minute; the answer is whether it opened at once.
+ */
+export function emitC2dOpenPeerCard(kind: C2dPeerCard, detail: C2dPeerDetail) {
+  const host = window as PeerWindow;
+  host.c2dWaitingPeer = { kind, detail, until: Date.now() + 30_000 };
+  window.dispatchEvent(new CustomEvent(peerEvents[kind], { detail }));
+  return !host.c2dWaitingPeer;
+}
+
+/** The card's side: `open` answers whether the request was for this card. Call once it is mounted; returns the stop. */
+export function onC2dOpenPeerCard(kind: C2dPeerCard, open: (detail: C2dPeerDetail) => boolean) {
+  const host = window as PeerWindow;
+  const take = () => {
+    const waiting = host.c2dWaitingPeer;
+    if (waiting?.kind === kind && Date.now() < waiting.until && open(waiting.detail)) delete host.c2dWaitingPeer;
+  };
+  window.addEventListener(peerEvents[kind], take);
+  take();
+  return () => window.removeEventListener(peerEvents[kind], take);
 }

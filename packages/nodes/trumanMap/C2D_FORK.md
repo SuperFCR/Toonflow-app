@@ -83,3 +83,10 @@
   - 测试 `tests/cameraDocument.pinned.test.ts`：新增 `stampPinnedKey` 5 组单测。
 - 2026-12-21：布局板嵌进 Studio 右栏「3D 预演」标签页，总监看默认不再压住取景窗。`src/index.vue`：宿主给了 `nodeProject.container`（`packages/nodeScaffold/src/nodeDocument.ts` 新增）就把 `sceneStudio` 经 `<teleport>` 渲染进这个容器，不再全屏弹对话框；没给时（画布、首页）照旧全屏对话框；编辑器属性合成一个 `studioProps` 两处共用。`src/sceneStudio.vue`：总监看默认位置按成片画幅算在取景窗下方（竖屏摆在取景窗左边），本机记的位置键改成 `trumanMap.monitor.v2`（旧的错位位置作废）。宿主一侧：`apps/web/src/pages/home/pages/trumanMap/sceneProject.vue` 新增 `container` 属性与 `requestClose` / `focus`，`apps/web/src/pages/shell/previsTab.vue` 承载布局板。
 - 2026-12-21：布局板藏在宿主看不见的标签页里时不再抢页面按键；总监看默认位置跟着取景窗本机记的位置和大小。`src/studioKeys.ts`（新增）`studioHidden`：编辑器不在页面上或看不见（`checkVisibility({ visibilityProperty: true })`，宿主的 `visibility: hidden` / `display: none`）。挂在 window / document 上的 keydown 处理都先问它：`src/performanceTimeline.vue` 的 `editKey`（Ctrl+B / Ctrl+D / Delete / 方向键）、`cancelInteractionKey`、`onProgramMenuKey`，`src/cameraViewfinder.vue` 与 `src/cameraViewOverlay.vue` 的 `onWindowKeyDown`，`src/sceneViewport.ts` 的 `clearNavigationOnModifier` 与 `objectDragKey`（只管 keydown），`src/assetShelf.vue` 的 `escapeAssetDrag`；keyup 只松开它自己按下的键，不拦。`src/sceneStudio.vue`：`monitorDefault` 按 `trumanMap.viewfinder` 记的位置和画面长边算（贴左边放时用默认），每次打开演绎重算。没有新增界面文案。
+- 2026-12-23：Studio 右栏里的布局板（宿主给 `nodeProject`，即 `studioProject`）只留机位要用的东西，布局跟着右栏宽度走，存盘不再盖掉别处的修改。画布里的全屏编辑器行为不变。
+  - `src/sceneStudio.vue`：`studioProject` 时不显示内置 AI 对话框（`v-show`，高度观察照旧）、「交给助手」「替换素材」和世界 / 素材 / 画笔，时间轴占满宽度；「保存」改叫「保存草稿」。
+  - `src/performanceTimeline.vue`：新属性 `hideCoverage`，不显示「分镜」和「按对白分镜」（分镜由作品的故事板定）。
+  - 画幅切换：新注入 `projectFilmFormat`（宿主 `sceneProject.vue` 的 `filmFormat`，`src/index.vue` 转给编辑器）；布局板画幅和作品一致时不显示，不一致时只给改回去这一项；宿主没给时照旧全列。
+  - 布局：根元素是名为 `sceneStudio` 的尺寸容器，按宽度排面板的 `@media` 改成 `@container`；编辑器窄于 700px 时只显示取景窗，不显示总监看（画幅切换随之移到取景窗）。
+  - 没按 K 的机位草稿：`src/editorEvents.ts` 的 `editorSave` 新增可选参数 `finish`（宿主退出前用），先收好草稿再存；`editorSelect` 带 `shotId` 换镜头前也先收好。路线画了一半时「完成返回」和宿主退出都会提示并留在原地。
+  - `src/index.vue`：场景文件带版本号读写（`readTextSnapshot` / `writeTextSnapshot`），别处先存过时停下自动保存，问「载入最新」还是「用我的覆盖」；独立项目里只转视角、播放、物体自己落稳不算改动，不写盘（`update:modelValue` 新增第二个参数 `lookOnly`）。

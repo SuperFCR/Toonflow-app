@@ -8,16 +8,16 @@
   </nodeSkeleton>
   <!-- C2D：宿主给了页内容器（Studio 右栏「3D 预演」）就渲染进容器，不全屏弹出；画布和首页照旧全屏对话框。 -->
   <teleport v-if="project?.container && editing" :to="project.container">
-    <sceneStudio ref="editor" v-model="document" v-bind="studioProps" @loadModels="loadModels" @save="saveScene" @clearError="errorMessage = ''" @close="closeProject" />
+    <sceneStudio ref="editor" :modelValue="document" v-bind="studioProps" @update:modelValue="updateScene" @loadModels="loadModels" @save="saveScene" @clearError="errorMessage = ''" @close="closeProject" />
   </teleport>
   <el-dialog v-else-if="!project?.container && (editing || closing)" :modelValue="editing" class="trumanMapDialog" fullscreen appendToBody :destroyOnClose="true" :showClose="false" :closeOnClickModal="false" :closeOnPressEscape="false" :beforeClose="closeEditor" @closed="closing = false">
-    <sceneStudio ref="editor" v-model="document" v-bind="studioProps" @loadModels="loadModels" @save="saveScene" @clearError="errorMessage = ''" @close="project ? closeProject() : closeEditor()" />
+    <sceneStudio ref="editor" :modelValue="document" v-bind="studioProps" @update:modelValue="updateScene" @loadModels="loadModels" @save="saveScene" @clearError="errorMessage = ''" @close="project ? closeProject() : closeEditor()" />
   </el-dialog>
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, toRaw, watch } from "vue";
-import { ElDialog } from "element-plus";
+import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, toRaw, watch } from "vue";
+import { ElDialog, ElMessageBox } from "element-plus";
 import { translate } from "@code2verse/i18n/vue";
 import { useVueFlow } from "@vue-flow/core";
 import { IconCube3dSphere } from "@tabler/icons-vue";
@@ -52,6 +52,8 @@ const { id, node, nodeProps, files, nodeEvent, nodeTools, ai } = useNode({ label
 const getPersistence = useNodePersistence();
 // 白模预演把本节点当独立项目全屏打开：没有画布，导出存进全局素材库，关闭即退出项目。
 const project = useNodeProject();
+// C2D：作品自己的画幅（宿主知道时给），监看窗据此决定还要不要显示画幅切换。
+const projectFilmFormat = inject<string | undefined>("projectFilmFormat", undefined);
 // 导出包交付到画布（导出面板“导出到画布”、总Agent的editorExport）：本节点右侧找一块空地，左边一列放整场的（场景微缩图、分镜总览、
 // 分镜脚本文本、预演小样视频），右边每镜一行：分镜图、四视图（图片节点 outputs.image）、白模视频（视频节点 outputs.video），可直接连到图生图、图生视频、视频参考节点。
 const flow = useVueFlow();
@@ -146,13 +148,17 @@ const data = computed(() => node.data as typeof node.data & {
 });
 const document = computed({
   get: () => currentDocument.value,
-  set: (value: SceneDocument) => {
-    currentDocument.value = value;
-    sceneLoaded = true;
-    scheduleSceneWrite();
-    statusMessage.value = "";
-  },
+  set: (value: SceneDocument) => updateScene(value),
 });
+/** lookOnly：只转了视角、播放过或物体自己落稳。C2D：独立项目里这不算改动，不写盘，看一眼不会盖掉别处刚存的修改。 */
+function updateScene(value: SceneDocument, lookOnly = false) {
+  currentDocument.value = value;
+  sceneLoaded = true;
+  if (lookOnly && project) return;
+  editCount.value++;
+  scheduleSceneWrite();
+  statusMessage.value = "";
+}
 
 function readableErrorMessage(error: unknown, fallback = "操作失败，请重试"): string {
   const responseMsg = (error as { response?: { data?: { message?: unknown } } } | null)?.response?.data?.message;
@@ -183,9 +189,10 @@ function reportError(error: unknown) { if (!disposed) errorMessage.value = reada
 const sceneLoading = ref(false);
 let sceneLoaded = false;
 let sceneLoad: Promise<SceneDocument> | undefined;
-/** 已写进本节点场景文件的那一份（同一对象即无需再写）。 */
-const storedScene = shallowRef<SceneDocument | undefined>(undefined);
-const dirty = computed(() => sceneLoaded && currentDocument.value !== storedScene.value);
+/** 改动序号，和已写进场景文件的那一次；两者相同即无需再写。 */
+const editCount = ref(0);
+const storedCount = ref(0);
+const dirty = computed(() => editCount.value !== storedCount.value);
 let sceneWriteTimer: ReturnType<typeof setTimeout> | undefined;
 let sceneWrites: Promise<void> = Promise.resolve();
 // 多次写盘共用开始时的工作区，切换项目后不会写进另一个目录。
@@ -210,50 +217,83 @@ async function retryBusy<T>(operation: () => Promise<T>) {
     }
   }
 }
-let sceneDirectoryReady = false;
+type SceneSnapshot = Awaited<ReturnType<WorkspaceFiles["readTextSnapshot"]>>;
+/** 本页读到或写下的那一版场景文件；写盘时带上，磁盘上已经是别的版本时服务端拒绝（409 ESTALE），不会盖掉别处的修改。 */
+let sceneVersion: Pick<SceneSnapshot, "revision" | "encoding"> | undefined;
+/** 用户关掉了冲突提示：先不自动保存，等他自己点保存时再问。 */
+let autosavePaused = false;
 /** 写盘排队：后一次接在前一次后面，失败不影响后面的排队。 */
 function queueSceneWrite(task: () => Promise<void>) {
   const next = sceneWrites.then(task);
   sceneWrites = next.catch(() => {});
   return next;
 }
-/** 写本节点场景文件；写成后画布里只留路径。 */
-async function writeSceneText(text: string) {
+/** 写本节点场景文件，写成后画布里只留路径；返回磁盘上现在的那份（别处先存过、用户选了载入最新时不是传入的这份）。 */
+async function writeScene(scene: SceneDocument): Promise<SceneDocument> {
   const targetFiles = getSceneFiles();
   const path = sceneFilePath();
-  const prepareDirectory = async () => {
+  const text = JSON.stringify(scene);
+  const create = async () => {
     for (const directory of ["assets", `assets/${id}`]) {
       await retryBusy(() => targetFiles.mkdir(directory)).catch((error: { response?: { data?: { data?: { code?: string } } } }) => {
         if (error.response?.data?.data?.code !== "EEXIST") throw error;
       });
     }
-    sceneDirectoryReady = true;
-  };
-  if (!sceneDirectoryReady) await prepareDirectory();
-  try { await retryBusy(() => targetFiles.write(path, text)); }
-  catch (error) {
-    // 目录被删过（例如删除节点后撤销）：重建后再写一次。
-    if (!isMissingFile(error)) throw error;
-    await prepareDirectory();
     await retryBusy(() => targetFiles.write(path, text));
+    sceneVersion = await retryBusy(() => targetFiles.readTextSnapshot(path));
+  };
+  const overwrite = async (version: NonNullable<typeof sceneVersion>) => {
+    sceneVersion = { encoding: version.encoding, revision: await retryBusy(() => targetFiles.writeTextSnapshot(path, text, version)) };
+  };
+  let stored = scene;
+  if (!sceneVersion) await create();
+  else {
+    try { await overwrite(sceneVersion); }
+    catch (error) {
+      if ((error as { response?: { data?: { data?: { code?: string } } } }).response?.data?.data?.code !== "ESTALE") throw error;
+      const disk = await retryBusy(() => targetFiles.readTextSnapshot(path)).catch(missing => { if (isMissingFile(missing)) return undefined; throw missing; });
+      // 目录被删过（例如删除节点后撤销）：重建后再写一次。
+      if (!disk) await create();
+      else if (disk.text === text) sceneVersion = disk;
+      else if (await askConflict() === "mine") await overwrite(disk);
+      else {
+        stored = parseSceneDocument(JSON.parse(disk.text));
+        sceneVersion = disk;
+      }
+    }
   }
   if (data.value.trumanMapPath !== path) data.value.trumanMapPath = path;
   if (data.value.trumanMapSnapshot) delete data.value.trumanMapSnapshot;
+  return stored;
+}
+/** 同一个场景在别的窗口或被别人改过：由用户选留哪一份；关掉提示就先都不动。 */
+async function askConflict(): Promise<"latest" | "mine"> {
+  const unsaved = () => new Error(translate("场景在别处改过，这里的改动还没存上"));
+  if (disposed) throw unsaved();
+  autosavePaused = true;
+  const choice = await ElMessageBox.confirm(translate("这个场景刚在别的窗口里改过，或者被别人改过。载入最新：放弃你在这里还没存上的改动。用我的覆盖：盖掉对方的改动。"), translate("场景在别处改过"), {
+    confirmButtonText: translate("载入最新"), cancelButtonText: translate("用我的覆盖"), type: "warning", distinguishCancelAndClose: true, closeOnClickModal: false,
+  }).then(() => "latest" as const, action => action === "cancel" ? "mine" as const : undefined);
+  if (!choice) throw unsaved();
+  autosavePaused = false;
+  return choice;
 }
 function flushSceneWrite() {
   clearTimeout(sceneWriteTimer);
   sceneWriteTimer = undefined;
-  if (!sceneLoaded || currentDocument.value === storedScene.value) return sceneWrites;
+  if (!dirty.value) return sceneWrites;
   return queueSceneWrite(async () => {
-    const scene = currentDocument.value;
-    if (scene === storedScene.value) return;
-    await writeSceneText(JSON.stringify(scene));
-    storedScene.value = scene;
+    if (!dirty.value) return;
+    const scene = currentDocument.value, count = editCount.value;
+    const stored = await writeScene(scene);
+    storedCount.value = count;
+    if (stored !== scene) { currentDocument.value = stored; storedCount.value = editCount.value; }
     if (!disposed && errorMessage.value.startsWith("场景保存失败")) errorMessage.value = "";
   });
 }
 function scheduleSceneWrite() {
   clearTimeout(sceneWriteTimer);
+  if (autosavePaused) return;
   sceneWriteTimer = setTimeout(() => {
     flushSceneWrite().catch(error => reportError(new Error(`场景保存失败：${readableErrorMessage(error, "无法写入场景文件")}`)));
   }, 500);
@@ -270,17 +310,18 @@ function loadScene(): Promise<SceneDocument> {
       if (snapshot) scene = parseSceneDocument(toRaw(snapshot));
       else if (path !== undefined) {
         if (path !== sceneFilePath()) throw new Error("场景文件路径无效");
-        let text: string;
-        try { text = await retryBusy(() => getSceneFiles().readText(path)); }
+        let disk: SceneSnapshot;
+        try { disk = await retryBusy(() => getSceneFiles().readTextSnapshot(path)); }
         catch (error) {
           if (isMissingFile(error)) throw new Error(`找不到场景文件 ${path}，请检查工作目录里的素材是否被删除或移动`);
           throw error;
         }
-        scene = parseSceneDocument(JSON.parse(text));
+        scene = parseSceneDocument(JSON.parse(disk.text));
+        sceneVersion = { revision: disk.revision, encoding: disk.encoding };
       }
       if (!disposed && !sceneLoaded) {
         currentDocument.value = scene;
-        storedScene.value = snapshot || path === undefined ? undefined : scene;
+        if (snapshot || path === undefined) editCount.value++; // 还没有自己的场景文件
         sceneLoaded = true;
       }
       return currentDocument.value;
@@ -840,6 +881,11 @@ async function runEditorEvent(name: EditorEventName, args: Record<string, unknow
   }
   if (name === "editorSave") {
     if (editing.value) {
+      // C2D：宿主退出前存盘时先收好没落定的调整，和「完成返回」一样；Agent 平时存盘不替用户记关键点。
+      if ((args as EditorEventArgs<"editorSave">).finish) {
+        if (editor.value?.finishEdits() === false) throw new Error(translate("请先完成或取消正在绘制的路线，再保存场景。"));
+        await nextTick();
+      }
       if (!await saveScene()) throw new Error(errorMessage.value || "场景保存失败");
       return { saved: true };
     }
@@ -917,6 +963,7 @@ async function saveAi() {
 function saveScene(): Promise<boolean> {
   if (saving.value) return sceneSave ?? Promise.resolve(false);
   saveAfterClose = false;
+  autosavePaused = false;
   saving.value = true;
   errorMessage.value = "";
   sceneSave = (async () => {
@@ -983,7 +1030,7 @@ nodeEvent.on("input:in", (values: { dataType: string | string[]; value: unknown 
 });
 // 场景编辑器的属性：全屏对话框和宿主页内容器两处共用。
 const studioProps = computed(() => ({
-  loadModel, prepareAsset, importModel, saving: saving.value, dirty: dirty.value, studioProject: !!project, statusMessage: statusMessage.value,
+  loadModel, prepareAsset, importModel, saving: saving.value, dirty: dirty.value, studioProject: !!project, projectFilmFormat, statusMessage: statusMessage.value,
   error: errorMessage.value, aiModels: aiModels.value, modelsLoading: modelsLoading.value, generateAi, saveAi, generateText, listSkills, conversationStore,
   canSnapshotRuntime, exportCanvas: project ? undefined : exportCanvas, exportAssets: project?.saveAssets, chooseAssetFolder: project?.chooseAssetFolder, upstreamText: upstreamText.value,
 }));

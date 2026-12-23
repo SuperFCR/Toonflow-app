@@ -2,7 +2,8 @@
   <div class="messageInput" :class="{ draggingAttachments, voiceActive }" @dragenter.capture="dragEnterAttachments" @dragover.capture="dragOverAttachments" @dragleave.capture="dragLeaveAttachments" @drop.capture="dropAttachments">
     <uiFold :open="selectedFocus.length > 0">
       <div class="focusInfo" :title="selectedFocus.map(item => item.title || item.id).join(' · ')">
-        画布关联 {{ selectedFocus.length }} 项 · {{ selectedFocus[0]?.title || selectedFocus[0]?.id }}
+        <template v-if="previsFocus">正在看 {{ studioRunStore.previsView?.label }}（3D）</template>
+        <template v-else>画布关联 {{ selectedFocus.length }} 项 · {{ selectedFocus[0]?.title || selectedFocus[0]?.id }}</template>
       </div>
     </uiFold>
     <transition name="uiSwap">
@@ -53,26 +54,31 @@
     <teleport v-for="target in draftMentionTargets" :key="target.key" :to="target.element"><mentionThumbnail v-bind="mentionThumbnailProps(target.mention)" :directory="directory"><icon-photo :size="14" /></mentionThumbnail></teleport>
     <mentionContent ref="draftMentionPreview" :mentions="draftMentions" :directory="directory" removable @remove="removeDraftMention" />
     <div class="senderActions">
-      <uiFold :open="!studioRunStore.pendingApproval && (!talkingToDirector || (showOptions && !productionRunning))">
+      <uiFold :open="c2d && !studioRunStore.pendingApproval && (!talkingToDirector || (showOptions && !productionRunning))">
         <div class="launchControls" role="group" aria-label="运行方式与花钱档位">
           <launchOptions />
           <el-button
             size="small"
             class="launchRunBtn uiInkButton"
             :disabled="studioRunStore.projectReadOnly || !!studioRunStore.director.question || !!studioRunStore.director.retrying"
-            :title="studioRunStore.projectReadOnly ? '项目正在运行（只读）' : talkingToDirector ? '沿用当前剧本，聊天草稿不会覆盖原文' : '估价并确认后发起运行'"
+            :title="studioRunStore.projectReadOnly ? '项目正在运行（只读）' : scriptChanged ? '剧本改过了：从剧本这一步重新做' : '估价并确认后发起运行'"
             @click="triggerButtonLaunch">
             <transition name="uiSwap" mode="out-in">
-              <span :key="studioRunStore.projectReadOnly ? 'readOnly' : talkingToDirector ? 'current' : 'start'">{{ studioRunStore.projectReadOnly ? "运行中（只读）" : talkingToDirector ? "按当前剧本制作" : "开始制作" }}</span>
+              <span :key="launchLabel">{{ launchLabel }}</span>
             </transition>
           </el-button>
         </div>
       </uiFold>
-      <span v-if="progressOnly" class="noModelNotice">制作中仅查询进度，不会提交修改或开始新任务。</span>
+      <span v-if="commanding" class="noModelNotice"><span class="uiShimmer">正在 3D 预演里处理…</span></span>
+      <span v-else-if="progressOnly" class="noModelNotice">制作中仅查询进度，不会提交修改或开始新任务。</span>
+      <span v-else-if="recordPending" class="noModelNotice"><span class="uiShimmer">正在读取项目记录…</span></span>
+      <span v-else-if="noDirector && !(studioRunStore.previsCommand && studioRunStore.previsView)" class="noModelNotice">
+        {{ noDirector }}<el-button text size="small" @click="studioRunStore.locateOnCanvas({ source: 'upstream_01' })">打开剧本卡</el-button>
+      </span>
       <span v-else-if="replying && !talkingToDirector" class="noModelNotice">回车提交给导演，确认估价后继续制作。</span>
       <modelPopover v-else-if="!c2d" v-model="selectedModel" v-model:reasoningEffort="reasoningEffort" :class="{ compactPopover: !hasChatModel }" :active="active" :disabled="disabled || running || submitting || voiceActive" />
       <span v-if="!c2d && !hasChatModel" class="noModelNotice" role="note">
-        未配置聊天模型，仍可制作短片和回应导演提案。
+        还没有配置聊天模型，暂时不能对话。
       </span>
       <div class="senderButtons">
         <el-button v-if="talkingToDirector && productionRunning" class="modeButton" text size="small" :disabled="locked" @click="localProgress = !localProgress">
@@ -91,10 +97,10 @@
         <el-button class="voiceButton" :class="{ voiceActive }" text circle :disabled="!voiceSupported || (!voiceActive && locked)" :aria-label="voiceButtonLabel" :aria-pressed="voiceActive" :title="voiceButtonLabel" @click="voiceActive ? cancelVoiceInput() : startVoiceInput()"><icon-microphone :size="17" stroke="1.75" /></el-button>
         <contextUsagePopover v-if="!c2d" v-model:visible="contextMenuVisible" :usage="contextUsage" :stats="stats" :contextWindow="contextWindow" :disabled="voiceActive" />
         <transition name="uiSwap" mode="out-in">
-          <el-button v-if="c2d && studioRunStore.director.question" key="directorStop" class="stopButton" circle aria-label="停止导演回复" title="停止导演回复" @click="studioRunStore.director.cancel()"><icon-player-stop-filled :size="13" /></el-button>
+          <el-button v-if="c2d && studioRunStore.director.question" key="directorStop" class="modeButton" text size="small" title="只停这条回复，不影响正在进行的制作" @click="studioRunStore.director.cancel()"><icon-player-stop-filled :size="11" aria-hidden="true" />停止回复</el-button>
           <el-button v-else-if="running" key="runStop" class="stopButton" circle :disabled="stopping" aria-label="停止生成" title="停止生成" @click="emit('stop')"><icon-player-stop-filled :size="13" /></el-button>
         </transition>
-        <el-button class="sendButton" circle :disabled="locked || pendingPastes > 0 || (running && !!editingId)" :aria-label="sendLabel" :title="sendTitle" @click="submitDraft()">
+        <el-button class="sendButton" circle :disabled="locked || commanding || pendingPastes > 0 || (running && !!editingId) || (!!noDirector && !studioRunStore.previsCommand)" :aria-label="sendLabel" :title="sendTitle" @click="submitDraft()">
           <transition name="uiSwap" mode="out-in">
             <icon-playlist-add v-if="running && !replying" key="queue" :size="16" />
             <icon-arrow-up v-else key="send" :size="17" />
@@ -118,14 +124,15 @@ import modelPopover from "@/components/modelPopover.vue";
 import { getClipboardFiles } from "@/lib/clipboard";
 import skillMenu from "../skillMenu.vue";
 import { modelChoices } from "@/stores/settings";
-import { useStudioRunStore } from "@/stores/studioRun";
+import { readDraft, saveDraft, useStudioRunStore } from "@/stores/studioRun";
 import launchOptions from "@/components/launchOptions.vue";
 import uiFold from "@code2verse/node-shared/uiFold";
 import mentionMenu from "../mentionMenu.vue";
 import mentionContent from "../mentionContent.vue";
 import mentionThumbnail from "../mentionThumbnail.vue";
 import { directorFocus, type DirectorCanvas } from "@/stores/directorFocus";
-import { cleanFocusTitle } from "@code2verse/server/directorStream";
+import { c2dErrorText } from "@code2verse/node-shared/c2dClient";
+import { cleanFocusTitle, type FocusTarget } from "@code2verse/server/directorStream";
 import { mentionName, mentionParts, mentionThumbnailProps } from "../mentionText";
 import attachmentList from "../attachmentList.vue";
 import { createPastedTextFile, readTextAttachment } from "../textAttachments";
@@ -136,8 +143,8 @@ import { askProgress } from "./progressReply";
 import xSender, { type AnyTagProps } from "x-sender";
 import "x-sender/lib/XSender.css";
 
-// `c2d`: the short-film project's director pane. Only there does the input talk to the director, answer progress
-// questions, reply to proposals and launch runs; it has no chat model, skills, attachments or context meter.
+// `c2d`: the short-film project's director pane. Only there does the input talk to the director and the 3D tab, answer
+// progress questions, reply to proposals and launch runs; it has no chat model, skills, attachments or context meter.
 const props = withDefaults(defineProps<{ active: boolean; disabled?: boolean; busy?: boolean; remoteRunning?: boolean; stopping?: boolean; submitting?: boolean; deletingId?: string; directory?: string; contextUsage?: AgentContext; stats?: AgentStats; contextWindow?: number; planActive?: boolean; commandsEnabled?: boolean; c2d?: boolean }>(), { commandsEnabled: true, contextWindow: 0 });
 const emit = defineEmits<{ submit: [mode?: "steer" | "followUp"]; stop: []; exitPlan: []; compact: [tokenToClear?: string]; automations: [timer: boolean, tokenToClear?: string, prompt?: string] }>();
 const selectedModel = defineModel<string>("selectedModel", { default: "" });
@@ -170,6 +177,8 @@ const senderHeight = ref(44);
 const senderMaxHeight = ref(Math.max(44, window.innerHeight / 2));
 let senderResize: { pointerId: number; y: number; height: number } | undefined;
 const studioRunStore = useStudioRunStore();
+/** The director pane is rebuilt per project, so the project open now is this draft's own. */
+const draftKey = props.c2d ? studioRunStore.activeProjectId : "";
 const hasChatModel = computed(() => modelChoices.value.length > 0);
 const contextMenuVisible = ref(false);
 const showOptions = ref(false);
@@ -180,49 +189,77 @@ const locked = computed(() => (talkingToDirector.value && (!!studioRunStore.dire
 const replying = computed(() => talkingToDirector.value || (props.c2d && studioRunStore.canSendDirective && !editingId.value));
 const productionRunning = computed(() => studioRunStore.runSummary?.state === "running");
 const localProgress = ref(false);
+/** The 3D tab is carrying out the last message. */
+const commanding = ref(false);
 watch([productionRunning, () => studioRunStore.activeProjectId], () => { localProgress.value = false; });
 const progressOnly = computed(() => props.c2d && productionRunning.value && !editingId.value && (!talkingToDirector.value || localProgress.value));
-const selectedFocus = computed(() => props.active && (talkingToDirector.value || progressOnly.value)
-  ? createCanvasContext?.()?.getDirectorFocus?.([]) ?? [] : []);
+/** While the 3D tab is in view, 「这个镜头」 is the one it shows, not whatever is selected on the canvas behind it. */
+const previsFocus = computed<FocusTarget | undefined>(() => {
+  const view = props.c2d ? studioRunStore.previsView : null;
+  const id = view?.shotId ?? view?.locationId;
+  if (!view || !id) return;
+  return { kind: view.shotId ? "shot" : "scene", id, stage: "sync_03_01", title: cleanFocusTitle([view.label, view.summary].filter(Boolean).join(" · ")) };
+});
+type FocusReference = Extract<AgentMention["source"], { kind: "canvas" }>;
+function focusTargets(refs: FocusReference[]) {
+  const read = (list: FocusReference[]) => createCanvasContext?.()?.getDirectorFocus?.(list) ?? directorFocus("", [], () => undefined, list);
+  const shown = previsFocus.value;
+  if (!shown) return studioRunStore.previsView ? refs.flatMap(ref => read([ref]).slice(0, 1)) : read(refs);
+  // Named one by one, so that the canvas selection, which follows the references, stays out.
+  return [shown, ...refs.flatMap(ref => read([ref]).slice(0, 1)).filter(item => item.id !== shown.id)].slice(0, 16);
+}
+const selectedFocus = computed(() => {
+  if (!props.active) return [];
+  if (previsFocus.value) return [previsFocus.value];
+  return !studioRunStore.previsView && (talkingToDirector.value || progressOnly.value) ? createCanvasContext?.()?.getDirectorFocus?.([]) ?? [] : [];
+});
+/** Nobody to talk to yet, and the script or run record that would say why is still loading. */
+const recordPending = computed(() => props.c2d && !talkingToDirector.value && !progressOnly.value && !studioRunStore.pendingApproval && studioRunStore.needsScript === undefined);
+const noDirector = computed(() => {
+  if (!props.c2d || talkingToDirector.value || progressOnly.value || studioRunStore.pendingApproval || studioRunStore.needsScript !== false) return "";
+  return studioRunStore.runSummary?.runMode ? translate("这个项目没有接入总导演，暂时不能对话。改剧本请到剧本卡。") : translate("开始制作后才能和总导演对话。改剧本请到剧本卡。");
+});
+/** A new script was saved after the last run: going on would still use the old one. */
+const scriptChanged = computed(() => props.c2d && !!studioRunStore.scriptSummary?.scriptPending && !!studioRunStore.runSummary?.runMode);
+const launchLabel = computed(() => {
+  if (studioRunStore.projectReadOnly) return translate("运行中（只读）");
+  if (scriptChanged.value) return translate("按新剧本从头做");
+  return talkingToDirector.value ? translate("按当前剧本制作") : translate("开始制作");
+});
 const sendLabel = computed(() => {
   if (progressOnly.value) return translate("查询制作进度");
   if (replying.value) return translate("提交给导演");
   if (running.value) return translate("排队发送");
   if (editingId.value) return translate("重发消息");
-  return props.c2d || studioRunStore.launchRunMode !== "default" ? translate("开始制作") : translate("发送消息");
+  if (noDirector.value) return translate("发送消息");
+  return props.c2d ? translate("开始制作") : translate("发送消息");
 });
 const sendTitle = computed(() => running.value && !replying.value ? "排队发送，本轮完成后处理（Enter）；Ctrl/Cmd + Enter 引导当前任务" : `${sendLabel.value}（Enter）`);
 const placeholder = computed(() => {
   if (progressOnly.value) return translate("查询当前进度，例如「图片生成了吗？」");
+  if (props.c2d && studioRunStore.canSendDirective && studioRunStore.pendingApproval?.kind === "clarification") return translate("补充剧情或制作要求…");
   if (talkingToDirector.value) return translate("和总导演聊进度、修改建议或重试范围，付费前会请你确认…");
   if (awaitingChoice.value) return studioRunStore.approvalStale
     ? translate("画布内容已更新，请在提案卡中继续。")
     : translate("请在提案卡中选择方案。");
-  if (replying.value) return studioRunStore.pendingApproval?.kind === "clarification"
-    ? translate("补充剧情或制作要求…")
-    : translate("输入导演修改指令…");
+  if (replying.value) return translate("输入导演修改指令…");
+  if (recordPending.value) return translate("正在读取项目记录…");
+  if (noDirector.value) return studioRunStore.previsCommand && studioRunStore.previsView
+    ? translate("用一句话说怎么改 3D 里的机位…") : translate("现在还没有人接收消息");
   if (running.value) return translate("输入文字，Enter 排队，Ctrl/Cmd + Enter 引导…");
-  if (studioRunStore.launchRunMode === "ask") return studioRunStore.launchAskPolicy === "every_stage"
+  if (props.c2d && studioRunStore.launchRunMode === "ask") return studioRunStore.launchAskPolicy === "every_stage"
     ? translate("输入故事或剧本，每个阶段都会请你确认…")
     : translate("输入故事或剧本，付费生成和返修前会请你确认…");
-  if (studioRunStore.launchRunMode === "auto") return translate("输入故事或剧本，确认估价后自动制作…");
-  if (props.c2d) return translate("输入故事或剧本，确认后逐步制作…");
+  if (props.c2d && studioRunStore.launchRunMode === "auto") return translate("输入故事或剧本，确认估价后自动制作…");
+  if (props.c2d) return translate("输入故事或剧本，确认估价后一次做完…");
   if (props.commandsEnabled && props.planActive) return translate("描述任务以生成计划…");
   return voiceSupported ? translate("输入消息，长按语音输入，@ 提及节点输出或全局素材…") : translate("输入消息，@ 提及节点输出或全局素材…");
 });
 
 function triggerButtonLaunch() {
-  const draftText = talkingToDirector.value ? "" : getDraft().prompt.trim();
-  studioRunStore.requestCenterLaunch(
-    draftText
-      ? {
-          prompt: draftText,
-          onAccepted: () => {
-            void clearDraft();
-          },
-        }
-      : undefined,
-  );
+  if (scriptChanged.value) return studioRunStore.requestCenterLaunch({ fromStage: "upstream_01" });
+  const { draft, text } = readMessage();
+  studioRunStore.requestCenterLaunch(studioRunStore.needsScript && text ? { prompt: text, onAccepted: () => clearSent(draft) } : undefined);
 }
 const { voiceSupported, voiceState, voiceText, voiceActive, voiceButtonLabel, voiceLevel, armVoiceInput, startVoiceInput, clearVoicePress, cancelVoiceInput } = useVoiceInput({
   getSender: () => sender,
@@ -264,34 +301,8 @@ watch(running, value => {
 
 function submitDraft(mode: "steer" | "followUp" = "followUp") {
   if (locked.value || pendingPastes.value || !props.active || (running.value && editingId.value)) return;
+  if (props.c2d) return void submitToProject();
   const draft = getDraftContent();
-  if (talkingToDirector.value || progressOnly.value || (props.c2d && !replying.value)) {
-    const mentions = draftMentions.value.filter(item => draft.includes(`{{mention:${item.id}}}`));
-    if (draftAttachments.value.length || mentions.some(m => m.source.kind !== "canvas")) {
-      return ElMessage.warning("总导演和进度问答仅支持文字与画布节点引用。");
-    }
-    const refs = mentions.flatMap(m => m.source.kind === "canvas" ? [m.source] : []);
-    const targets = createCanvasContext?.()?.getDirectorFocus?.(refs) ?? directorFocus("", [], () => undefined, refs);
-    const text = mentionParts(draft, mentions).map(part => part.mention ? `@${cleanFocusTitle(mentionName(part.mention)) ?? ""}` : part.text).join("").trim();
-    if (progressOnly.value) {
-      askProgress(text || translate("查询制作进度"), targets);
-      void clearDraft();
-    } else if (talkingToDirector.value) {
-      void studioRunStore.director.send(text, undefined, targets).then(sent => {
-        if (sent && getDraftContent() === draft) void clearDraft();
-      });
-    } else if (!text) {
-      ElMessage.warning("请输入一句话需求后再发送，或直接点「开始制作」续跑当前项目");
-    } else {
-      studioRunStore.requestCenterLaunch({ prompt: text, onAccepted: () => void clearDraft() });
-    }
-    return;
-  }
-  if (replying.value) {
-    if (draftAttachments.value.length || sender?.getTagData().mention.length) return ElMessage.warning("导演指令仅支持文字，请先移除附件和提及。");
-    studioRunStore.respondToApproval({ directive: draft }, () => void clearCommandText(draft));
-    return;
-  }
   const automation = props.commandsEnabled && !editingId.value && draft.trim().match(/^\/(automations|timer)(?:\s+([\s\S]+))?$/);
   if (automation) {
     if (sender?.getTagData().mention.length) return ElMessage.warning("此命令仅支持文字");
@@ -303,6 +314,61 @@ function submitDraft(mode: "steer" | "followUp" = "followUp") {
   }
   if (running.value) emit("submit", mode);
   else emit("submit");
+}
+
+/** The draft as it is, and as the plain text a director reads (`@name` for a reference). */
+function readMessage() {
+  const draft = getDraftContent();
+  const mentions = draftMentions.value.filter(item => draft.includes(`{{mention:${item.id}}}`));
+  const text = mentionParts(draft, mentions).map(part => part.mention ? `@${cleanFocusTitle(mentionName(part.mention)) ?? ""}` : part.text).join("");
+  return { draft, mentions, text: text.trim() };
+}
+
+function clearSent(draft: string) {
+  if (getDraftContent() === draft) void clearDraft();
+}
+
+async function submitToProject() {
+  const run = studioRunStore;
+  const projectId = run.activeProjectId;
+  if (commanding.value) return;
+  const { draft, mentions, text } = readMessage();
+  if (draftAttachments.value.length || mentions.some(m => m.source.kind !== "canvas")) {
+    return ElMessage.warning("总导演和进度问答仅支持文字与画布节点引用。");
+  }
+  const targets = focusTargets(mentions.flatMap(m => m.source.kind === "canvas" ? [m.source] : []));
+  if (text && run.previsCommand) {
+    commanding.value = true;
+    try {
+      const { handled, reply } = await run.previsCommand(text);
+      if (projectId !== run.activeProjectId) return;
+      if (handled) {
+        run.progressLog = [...run.progressLog, { at: run.serverNow(), question: text, answer: reply || translate("已在 3D 预演里完成。"), by: "previs" }];
+        return clearSent(draft);
+      }
+    } catch (error) {
+      return ElMessage.error(c2dErrorText(error, translate("3D 预演没能完成这个操作，请稍后再试。")));
+    } finally {
+      commanding.value = false;
+    }
+  }
+  if (progressOnly.value) {
+    askProgress(text || translate("查询制作进度"), targets);
+    clearSent(draft);
+  } else if (talkingToDirector.value) {
+    if (await run.director.send(text, undefined, targets)) clearSent(draft);
+  } else if (recordPending.value) {
+    if (!run.runSummaryLoading) void run.loadRunSummary(projectId);
+  } else if (noDirector.value) {
+    ElMessage.warning(noDirector.value);
+  } else if (!text) {
+    ElMessage.warning("请先写下要说的话。");
+  } else if (run.canSendDirective) {
+    if (mentions.length) return ElMessage.warning("导演指令仅支持文字，请先移除附件和提及。");
+    run.respondToApproval({ directive: text }, () => clearSent(draft));
+  } else {
+    run.requestCenterLaunch({ prompt: text, onAccepted: () => clearSent(draft) });
+  }
 }
 
 function getDraftContent() {
@@ -640,6 +706,7 @@ watch(senderElement, (element, _previous, onCleanup) => {
       targets.push({ key: draftMentionTargets.value.find(target => target.element === element)?.key ?? Symbol(), element, mention });
     }
     draftMentionTargets.value = targets;
+    if (draftKey) saveDraft(draftKey, readMessage().text);
     void instance.nextTick(() => { if (sender === instance) updateMentionQuery(); });
   });
   instance.bus.on("agentConversation", xSender.EventSet.EVENT_COMMON_TAG_CLICK, (tag: { type: string; id?: string }) => {
@@ -664,6 +731,8 @@ watch(senderElement, (element, _previous, onCleanup) => {
   const updateCursor = (event: Event) => { if (!(event instanceof KeyboardEvent) || event.key !== "Escape") updateMentionQuery(); };
   editor.addEventListener("keyup", updateCursor);
   editor.addEventListener("compositionend", updateCursor);
+  const kept = draftKey && readDraft(draftKey);
+  if (kept) void instance.reset({ clearHistory: false, chatNode: kept.split("\n").map(text => [{ type: "Write", text }]) });
   onCleanup(() => {
     cancelVoiceInput();
     draftMentionTargets.value = [];
@@ -692,6 +761,7 @@ function getDraft() {
 }
 
 async function clearDraft() {
+  if (draftKey) saveDraft(draftKey, "");
   draftAttachments.value = [];
   draftMentions.value = [];
   await sender?.reset();
@@ -952,6 +1022,8 @@ defineExpose({ getDraft, clearDraft, clearCommandText, fillPrompt, fillQueuedMes
         font-size: 12px;
         line-height: 1.4;
         color: var(--uiMuted);
+
+        .el-button { height: 24px; padding: 0 8px; color: var(--uiLive); font-size: 12px; }
       }
 
       .senderButtons {
@@ -987,6 +1059,7 @@ defineExpose({ getDraft, clearDraft, clearCommandText, fillPrompt, fillQueuedMes
           font-size: 12px;
 
           &:not(.is-disabled):hover { color: var(--uiInk); }
+          > span { gap: 4px; }
         }
 
         .planButton {

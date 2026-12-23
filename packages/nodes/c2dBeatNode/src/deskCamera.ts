@@ -107,6 +107,96 @@ export function zoomCamera(framing: Framing, factor: number, aspect: number, v4 
   return { ...framing, fov: clamp(fovFromFocal(focal, aspect, v4), lo, hi) };
 }
 
+// ---- Whole-shot changes: the same change on every keyframe, so the shot keeps its own move ----
+
+export type Lens = { aspect: number; v4: boolean };
+
+const headingOf = (forward: Vec3) => Math.atan2(forward[0], forward[2]);
+const pitchOf = (forward: Vec3) => Math.asin(clamp(forward[1], -1, 1));
+
+/** `pose` changed the way `from` became `to`: the same shift in the room, turn, zoom, roll and distance. */
+export function carryFraming(pose: Framing, from: Framing, to: Framing, lens: Lens): Framing {
+  const a = cameraBasis(from), b = cameraBasis(to);
+  const turned = lookCamera(pose, headingOf(a.forward) - headingOf(b.forward), pitchOf(b.forward) - pitchOf(a.forward));
+  const { forward, distance } = cameraBasis(turned);
+  const position = add(pose.position, sub(to.position, from.position));
+  const zoom = focalFromFov(to.fov, lens.aspect, lens.v4) / focalFromFov(from.fov, lens.aspect, lens.v4);
+  const next = { position, target: add(position, scale(forward, distance * b.distance / a.distance)), fov: pose.fov, roll: pose.roll };
+  return rollCamera(Math.abs(zoom - 1) > 1e-6 ? zoomCamera(next, zoom, lens.aspect, lens.v4) : next, to.roll - from.roll);
+}
+
+/** One spoken or clicked change. `sign`: up, closer, right, longer lens = 1. `gradual`: grows over the shot from none. */
+export type CameraEdit = {
+  kind: "raise" | "closer" | "right" | "pan" | "tilt" | "roll" | "orbit" | "zoom" | "level" | "size" | "lens" | "still";
+  sign?: 1 | -1;
+  /** Metres, degrees, times or millimetres; without it a step that suits the distance to the subject. */
+  amount?: number;
+  /** Scales that step: 0.5 a touch, 2.2 a lot. */
+  strength?: number;
+  gradual?: boolean;
+};
+
+/** The size of a change in its own unit: metres, degrees, times, or (level, size, lens) the value to reach. */
+export function editAmount(edit: CameraEdit, pose: Framing) {
+  const { distance } = cameraBasis(pose);
+  // The floor and the subject end a move early; what is said (and done) is what is left of it.
+  if (edit.kind === "raise" && edit.sign === -1) return Math.min(edit.amount ?? Math.min(editStep(edit, distance), pose.position[1] / 2), Math.max(0, pose.position[1] - 0.1));
+  if (edit.kind === "closer" && edit.sign !== -1) return Math.min(edit.amount ?? editStep(edit, distance), Math.max(0, distance - 0.5));
+  return edit.amount ?? editStep(edit, distance);
+}
+
+function editStep(edit: CameraEdit, distance: number) {
+  const k = edit.strength ?? 1;
+  switch (edit.kind) {
+    case "raise": return clamp(distance * 0.12, 0.15, 0.6) * k;
+    case "closer": return clamp(distance * (edit.gradual ? 0.16 : 0.2), 0.3, 2) * k;
+    case "right": return clamp(distance * 0.12, 0.2, 1) * k;
+    case "orbit": return (edit.gradual ? 30 : 20) * k;
+    case "zoom": return 1 + 0.25 * k;
+    case "roll": return 8 * k;
+    default: return 6 * k;
+  }
+}
+
+/** One framing with `share` (0–1) of the change. Height keeps looking at the subject; closer stops half a metre away. */
+function editFraming(pose: Framing, edit: CameraEdit, amount: number, share: number, lens: Lens): Framing {
+  const by = (edit.sign ?? 1) * amount * share;
+  const { forward, distance } = cameraBasis(pose);
+  const rad = by * Math.PI / 180;
+  switch (edit.kind) {
+    case "raise": return { ...pose, position: [pose.position[0], Math.max(0.1, pose.position[1] + by), pose.position[2]] };
+    case "level": return { ...pose, position: [pose.position[0], Math.max(0.2, pose.target[1] + amount), pose.position[2]] };
+    case "closer": {
+      const step = Math.min(by, Math.max(0, distance - 0.5));
+      return Math.abs(forward[1]) > 0.7 ? moveCamera(pose, 0, 0, step) : flyCamera(pose, step, 0, 0);
+    }
+    case "right": return flyCamera(pose, 0, by, 0);
+    case "pan": return lookCamera(pose, rad, 0);
+    case "tilt": return lookCamera(pose, 0, rad);
+    case "roll": return rollCamera(pose, by);
+    case "orbit": {
+      const [x, , z] = sub(pose.position, pose.target);
+      const c = Math.cos(rad), s = Math.sin(rad);
+      return { ...pose, position: [pose.target[0] + x * c + z * s, pose.position[1], pose.target[2] - x * s + z * c] };
+    }
+    case "zoom": return zoomCamera(pose, amount ** ((edit.sign ?? 1) * share), lens.aspect, lens.v4);
+    case "lens": return zoomCamera(pose, amount / focalFromFov(pose.fov, lens.aspect, lens.v4), lens.aspect, lens.v4);
+    case "size": return { ...pose, position: sub(pose.target, scale(forward, Math.max(0.5, amount / (2 * Math.tan(pose.fov * Math.PI / 360))))) };
+    case "still": return pose;
+  }
+}
+
+/** The change on every pose of a path; `share` runs from 0 at t0 to 1 at t1 for a gradual one. */
+export function editPath<T extends { t: number }>(rows: readonly T[], read: (row: T) => Framing, edit: CameraEdit, amount: number, span: { t0: number; t1: number }, lens: Lens) {
+  return rows.map(row => ({ t: row.t, framing: editFraming(read(row), edit, amount, edit.gradual ? clamp((row.t - span.t0) / Math.max(1e-6, span.t1 - span.t0), 0, 1) : 1, lens) }));
+}
+
+export function mixFraming(a: Framing, b: Framing, u: number): Framing {
+  const mix = (x: number, y: number) => x + (y - x) * u;
+  const vec = (x: Vec3, y: Vec3): Vec3 => [mix(x[0], y[0]), mix(x[1], y[1]), mix(x[2], y[2])];
+  return { position: vec(a.position, b.position), target: vec(a.target, b.target), fov: mix(a.fov, b.fov), roll: mix(a.roll, b.roll) };
+}
+
 // ---- Keyframes (always kept sorted by t) ----
 
 export function keyframeIndexAt(keyframes: readonly DeskKeyframe[], t: number, tolerance: number) {
@@ -152,12 +242,17 @@ export function checkKeyframes(keyframes: readonly DeskKeyframe[], tMin: number,
   return errors;
 }
 
-/** One keyframe per whole second from t0 plus the last time, picked from cameras on `times` (no smoothing). */
+/**
+ * One keyframe per whole second from t0 plus the last time, picked from cameras on `times` (no smoothing). A camera that
+ * never moves is one keyframe, and a whole second right before the end is left out: both would only get in the way.
+ */
 export function seedKeyframesFrom(times: readonly number[], cameras: readonly DeskCamera[]) {
   if (!times.length || cameras.length !== times.length) return [];
+  const first = keyframeOf(times[0]!, framingOfCamera(cameras[0]!));
+  if (cameras.every(camera => sameKeyframes([keyframeOf(first.t, framingOfCamera(camera))], [first]))) return [first];
   const t0 = times[0]!;
   const picks = new Set<number>([0, times.length - 1]);
-  for (let second = 1; t0 + second < times[times.length - 1]!; second++) {
+  for (let second = 1; t0 + second < times[times.length - 1]! - 0.3; second++) {
     let best = 0;
     for (let i = 1; i < times.length; i++) if (Math.abs(times[i]! - t0 - second) < Math.abs(times[best]! - t0 - second)) best = i;
     picks.add(best);

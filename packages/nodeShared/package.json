@@ -46,7 +46,9 @@
     "./uiPill": "./src/components/uiPill.vue",
     "./uiStateIcon": "./src/components/uiStateIcon.vue",
     "./uiFold": "./src/components/uiFold.vue",
-    "./uiNumber": "./src/components/uiNumber.vue"
+    "./uiNumber": "./src/components/uiNumber.vue",
+    "./uiMotion": "./src/uiMotion.ts",
+    "./c2dTodo": "./src/c2dTodo.ts"
   },
   "scripts": {
     "typecheck": "vue-tsc --noEmit"

@@ -36,18 +36,3 @@ describe("run state", () => {
     expect(client.isProjectRunningError(new client.C2dApiError("x", 409, { errorCode: "estimate_changed" }))).toBe(false);
   });
 });
-
-describe("routed revise request", () => {
-  test("only the routed shot takes it, once", () => {
-    client.setC2dPendingRevise({ projectId: "p1", callId: "C03", source: "cut_panel", routedShotId: "S05" });
-    expect(client.takeC2dPendingRevise("p1", "S04")).toBeNull();
-    expect(client.takeC2dPendingRevise("p2", "S05")).toBeNull();
-    expect(client.takeC2dPendingRevise("p1", "S05")).toEqual({ projectId: "p1", callId: "C03", source: "cut_panel", routedShotId: "S05" });
-    expect(client.takeC2dPendingRevise("p1", "S05")).toBeNull();
-  });
-
-  test("an old request expires", () => {
-    client.setC2dPendingRevise({ projectId: "p1", callId: "C03", routedShotId: "S05" });
-    expect(client.takeC2dPendingRevise("p1", "S05", -1)).toBeNull();
-  });
-});

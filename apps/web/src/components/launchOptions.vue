@@ -1,7 +1,7 @@
 <template>
   <label class="launchOption">
     运行方式
-    <el-select :modelValue="run.launchRunMode" size="small" @update:modelValue="run.setLaunchRunMode">
+    <el-select :modelValue="run.launchRunMode" size="small" :class="{ wideSelect: run.launchRunMode === 'default' }" @update:modelValue="run.setLaunchRunMode">
       <el-option v-for="(label, mode) in run.runModeLabels" :key="mode" :value="mode" :label="label" />
     </el-select>
   </label>
@@ -44,6 +44,7 @@ const openSettingsPanel = inject<(id: string) => void>("openSettingsPanel");
   white-space: nowrap;
 
   .el-select { width: 104px; }
+  .wideSelect { width: 176px; }
   .policySelect { width: 128px; }
   .tierSelect { width: 166px; }
 

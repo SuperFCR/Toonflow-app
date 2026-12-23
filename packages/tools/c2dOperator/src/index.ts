@@ -15,7 +15,7 @@ class SidecarError extends Error {
   readonly data: unknown;
   constructor(message: string, status: number, data: unknown) {
     const code = (data as { errorCode?: string } | null)?.errorCode;
-    const hint = status === 423 || code === "project_running" ? "项目正在运行，只用 c2dGetContext 查询进度，解锁后重新估价。"
+    const hint = code === "project_running" || (status === 423 && code !== "project_busy") ? "项目正在运行，只用 c2dGetContext 查询进度，解锁后重新估价。"
       : code === "estimate_changed" ? "重新获取估价并请用户确认，不能复用旧签名。"
       : code === "no_question_channel" || code === "confirm_spend_required" ? "请用户在 Studio 画布确认费用，停止自动重试。"
       : status === 409 ? "用 c2dGetContext 刷新项目状态，再按最新提案操作。" : "";
@@ -222,22 +222,38 @@ export function ledgerSummary(ledger: Ledger = {}) {
 }
 
 type Summary = {
-  state?: string; stoppedReason_zh?: string;
+  state?: string; stoppedReason_zh?: string; activeJob?: { title_zh?: string } | null; notDone_zh?: string[];
   pendingApproval?: { approval_id: string; kind: string; stage: string; title_zh: string;
     director_diagnosis_zh?: string; options?: { id: string; label_zh?: string }[] };
-  unfinished?: { affecting?: { where_zh?: string; msg_zh?: string; level?: string; fixHint_zh?: string }[] };
 };
 
-function compactSummary({ state, stoppedReason_zh, pendingApproval: pending, unfinished }: Summary) {
+function compactSummary({ state, stoppedReason_zh, activeJob, notDone_zh, pendingApproval: pending }: Summary) {
   return {
-    state, stoppedReason_zh: stoppedReason_zh?.slice(0, 500) ?? null,
+    state, stoppedReason_zh: stoppedReason_zh?.slice(0, 500) ?? null, runningNow_zh: activeJob?.title_zh ?? null, notDone_zh,
     pendingApproval: pending ? {
       approval_id: pending.approval_id, kind: pending.kind, stage: pending.stage, title_zh: pending.title_zh,
       director_diagnosis_zh: pending.director_diagnosis_zh?.slice(0, 400),
       options: pending.options?.map(({ id, label_zh }) => ({ id, label_zh })),
     } : null,
-    unfinished: { affecting: unfinished?.affecting?.slice(0, 5).map(({ level, where_zh, msg_zh, fixHint_zh }) =>
-      ({ level, where_zh, msg_zh: msg_zh?.slice(0, 240), fixHint_zh: fixHint_zh?.slice(0, 160) })) ?? [] },
+  };
+}
+
+type Graph = Record<string, unknown> & {
+  storyline?: { todo?: {
+    counts?: { must?: number; decide?: number; open?: number };
+    items?: { class?: string; state?: string; title?: string; reason?: string; seconds?: number | null; callId?: string | null }[];
+  } | null } | null;
+  finalCut05?: { missingClipsCount?: number; missingSec?: number; filmDurationSec?: number | null; filmVerdict?: { text?: string } | null } | null;
+};
+
+/** The to-do list the user sees, with the same totals. It comes sorted: segments without a picture first. */
+function todoSummary({ storyline, finalCut05: film }: Graph) {
+  const { counts, items = [] } = storyline?.todo ?? {};
+  return {
+    open: counts?.open ?? 0, must: counts?.must ?? 0, decide: counts?.decide ?? 0,
+    film: { missingSegments: film?.missingClipsCount ?? 0, missingSec: film?.missingSec ?? 0, durationSec: film?.filmDurationSec ?? null, verdict_zh: film?.filmVerdict?.text ?? null },
+    items: items.filter(item => item.state === "open" && item.class !== "info").slice(0, 20)
+      .map(({ class: level, title, reason, seconds, callId }) => ({ level, title, reason: reason?.slice(0, 240), seconds, callId })),
   };
 }
 
@@ -249,9 +265,9 @@ const getContextSchema = z.object({
 
 const runStartSchema = z.object({
   projectId: z.string().max(128).optional(),
-  target: z.enum(["full", "previs", "continue"]).describe("full=一键出片（一路到成片）；previs=先出预演（01→03 白模，停下，不拍视频）；continue=预演之后开始出片"),
+  target: z.enum(["full", "previs", "continue"]).describe("full=一键出片（一路到成片）；previs=先出预演（01→03 白模，停下，不拍视频）；continue=预演之后开始出片（只配 runMode=default；auto 和 ask 停下后或预演后都用 full 接着做）"),
   fromStage: z.literal("upstream_01").optional().describe("从 01 剧本开始重跑（剧本改过之后）"),
-  runMode: z.enum(["auto", "ask", "default"]).optional().describe("auto 全自动，ask 交互确认，default 逐步手动"),
+  runMode: z.enum(["auto", "ask", "default"]).optional().describe("auto 全自动，ask 交互确认，default 一次跑完（不带导演）"),
   askPolicy: z.enum(["spend_and_repairs", "every_stage"]).optional().describe("交互确认时，在付费和返修前或每个阶段暂停"),
   onClarification: z.enum(["ask", "assume"]).optional().describe("缺少信息时向用户提问或按已有材料补全"),
   approve: z.string().startsWith("appr_").optional().describe("批准推荐方案，传 approval_id"),
@@ -297,7 +313,7 @@ const editTimelineSchema = z.object({
   reassemble: z.boolean().optional().describe("为 true 时保存后按当前选片和切点导出成片（免费，纯程序出片，会替换当前成片）"),
 });
 
-const runModeLabels = { auto: "全自动", ask: "交互确认", default: "逐步手动" } as const;
+const runModeLabels = { auto: "全自动", ask: "交互确认", default: "一次跑完（不带导演）" } as const;
 const runTitles = { full: "一键出片", previs: "先出预演", continue: "开始出片" } as const;
 
 const plugin: ToolPlugin = {
@@ -310,7 +326,7 @@ const plugin: ToolPlugin = {
       {
         name: "c2dGetContext",
         label: "读取 Code2Verse 画布上下文与账单",
-        description: "只读获取当前项目的 Stage 01-05 状态、运行状态（运行中时项目只读）、画布选中节点、02A 资产摘要、02B 分镜、04 Takes、05 成片与已花金额。",
+        description: "只读获取当前项目的 Stage 01-05 状态、运行状态（运行中时项目只读）、画布选中节点、待办（todo 与用户看到的待办一致：open 总数、must 成片里没有画面、decide 等用户决定）、02A 资产摘要、02B 分镜、04 Takes、05 成片与已花金额。",
         promptSnippet: "读取当前 Code2Verse 项目全景状态、选中节点血缘和已花金额（只读，免费）。",
         parameters: z.toJSONSchema(getContextSchema, { io: "input", target: "draft-07" }),
         executionMode: "parallel",
@@ -320,7 +336,7 @@ const plugin: ToolPlugin = {
           const query = { projectId: projectId || undefined };
           const timeout = AbortSignal.timeout(4000);
           const [graph, runSummary] = await Promise.all([
-            callSidecar(cfg.sidecarOrigin, "graph", { query, signal }) as Promise<Record<string, unknown>>,
+            callSidecar(cfg.sidecarOrigin, "graph", { query, signal }) as Promise<Graph>,
             callSidecar(cfg.sidecarOrigin, "runSummary", { query, signal: signal ? AbortSignal.any([signal, timeout]) : timeout })
               .then(data => compactSummary(data as Summary)).catch(() => {
                 signal?.throwIfAborted();
@@ -340,6 +356,7 @@ const plugin: ToolPlugin = {
             stages: graph.stages,
             ledger: ledgerSummary((graph.ledger ?? {}) as Ledger),
             runSummary,
+            todo: todoSummary(graph),
             stage02aMeta: graph.stage02aMeta,
             selectedCanvasNodes: selectedNodes,
             cards02aSummary: Array.isArray(graph.cards02a)
@@ -383,7 +400,7 @@ const plugin: ToolPlugin = {
             question,
             toolCallId: id,
             projectId,
-            request: { kind: "run", target: req.target, fromStage: req.fromStage },
+            request: { kind: "run", target: req.target, fromStage: req.fromStage, params: { runMode: req.runMode ?? "default" } },
             title: `确认${title}`,
             action: title,
             lines: [

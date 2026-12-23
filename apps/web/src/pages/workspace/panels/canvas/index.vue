@@ -81,7 +81,10 @@
         @create="createEmptyNode" />
       <canvasViewportHint v-if="active && !settingsVisible && project?.directory && canvasReady" :key="canvasId" />
       <transition name="uiRise">
-        <el-button v-if="returnPoint" class="c2dBack" size="small" :style="{ top: `${returnPoint.top}px` }" @click="jumpBack">↩ 返回刚才位置</el-button>
+        <el-button v-if="canvasSaveError" class="floatNote saveFailed" size="small" :title="canvasSaveError" @click="retryCanvasSave()">画布没存上 · 重试</el-button>
+      </transition>
+      <transition name="uiRise">
+        <el-button v-if="returnPoint" class="floatNote c2dBack" size="small" :style="{ top: `${returnPoint.top}px` }" @click="jumpBack">↩ 返回刚才位置</el-button>
       </transition>
       <canvasMenu ref="canvasMenuRef" v-model:canvasId="canvasId" :directory="project?.directory" :initialCanvasId="initialCanvasId" :activateCanvas="activateCanvas" :flushSave="flushCanvases ?? flushCanvasSave" :getSnapshot="mediaResults.getSnapshot">
         <assetLibrary ref="assetLibraryRef" v-model="assetsVisible" :directory="project?.directory" />
@@ -213,6 +216,7 @@ import { useNodeEvent } from "@code2verse/nodes-scaffold/nodeEvent";
 import type { NodeDocumentContext, NodeDocumentState } from "@code2verse/nodes-scaffold/nodeDocument";
 import { useNodeToolsContext } from "@code2verse/nodes-scaffold/nodeTools";
 import type { C2dCanvasNav } from "@code2verse/node-shared/c2dClient";
+import { flyTo, lockOn } from "@code2verse/node-shared/uiMotion";
 import { useWorkspaceStore } from "@/stores/workspace";
 import { useStudioRunStore } from "@/stores/studioRun";
 import { generalSettings, settingsStorage } from "@/stores/settings";
@@ -566,6 +570,9 @@ provide("nodePersistence", () => {
     },
   };
 });
+// The story layout places every card and puts a dragged one back on the next refresh, so those cards do not pretend to
+// be movable; only the script, the final cut and the user's own nodes keep a place set by hand.
+const placedByLayout = (id: string) => id.startsWith("c2d_") && id !== "c2d_script_01" && id !== "c2d_cut_05";
 function applyExternalCanvas(payload?: { nodes?: Node[]; edges?: Edge[]; resetPositions?: boolean }) {
   if (!payload || !Array.isArray(payload.nodes) || !Array.isArray(payload.edges)) return;
   const existingById = new Map(flow.getNodes.value.map(n => [n.id, n]));
@@ -575,8 +582,10 @@ function applyExternalCanvas(payload?: { nodes?: Node[]; edges?: Edge[]; resetPo
   const addedNodes: Node[] = [];
   let moved = false;
   for (const nextNode of payload.nodes) {
+    if (placedByLayout(nextNode.id)) nextNode.draggable = false;
     const live = existingById.get(nextNode.id);
     if (live) {
+      live.draggable = nextNode.draggable;
       live.data = { ...(live.data ?? {}), ...(nextNode.data ?? {}) };
       if (nextNode.style && typeof nextNode.style === "object") {
         live.style = {
@@ -780,7 +789,7 @@ const spotlightCss = computed(() => {
     `${scope}:not(.vue-flow__node-remote-c2dStorylineNode){opacity:.25}`,
     `${[spot.id, ...spot.upNodes, ...spot.downNodes].map(node).join(",")}{opacity:1}`,
     shot.length ? `${shot.join(",")}{outline:2px solid var(--uiWarn);outline-offset:4px;border-radius:var(--uiRadiusCard)}` : "",
-    shot.length ? `${shot.map(selector => `${selector}::after`).join(",")}{content:${JSON.stringify(translate("已拍视频受波及"))};`
+    shot.length ? `${shot.map(selector => `${selector}::after`).join(",")}{content:${JSON.stringify(translate("改了会影响它"))};`
       + "position:absolute;inset-inline-end:0;bottom:100%;margin-bottom:8px;padding:1px 8px;border-radius:var(--uiRadiusPill);"
       + "background:color-mix(in srgb,var(--uiWarn) 14%,var(--uiCard));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--uiWarn) 32%,transparent);"
       + "color:var(--uiWarn);font-size:12px;font-weight:550;line-height:18px;white-space:nowrap;pointer-events:none;"
@@ -863,11 +872,14 @@ function jumpTo(id: string, options: { spotlight?: boolean } = {}) {
   const { width, height } = node.dimensions;
   returnPoint.value = { viewport: { x: current.x, y: current.y, zoom: current.zoom }, top };
   // Short cards are centred in the space below the reserve; a tall card shows its top part.
-  void flow.setCenter(
+  const moved = flow.setCenter(
     node.computedPosition.x + width / 2,
     node.computedPosition.y + Math.min(height / 2 - reserve / 2 / zoom, (flow.dimensions.value.height / 2 - reserve) / zoom),
     { zoom, duration: 400 },
   );
+  // The signal and the viewfinder only when the canvas is in view: a repair opened from another tab moves it unseen.
+  const card = canvasElement.value?.querySelector<HTMLElement>(`.vue-flow__node[data-id="${CSS.escape(id)}"]`);
+  if (card && getComputedStyle(card).visibility === "visible") void Promise.all([moved, flyTo(card)]).then(() => lockOn(card));
   if (options.spotlight) spotlightLater(id);
   return true;
 }
@@ -1172,20 +1184,28 @@ const saveCanvas = debounce((directory: string, fileName: string) => {
       await files.writeJson(fileName, { code2verseCanvas: true, ...layout, nodes: flow.nodes, edges: flow.edges, viewport: flow.viewport });
       saveError = undefined;
       canvasSaveError.value = "";
+      saveRetryWait = 2000;
       if (revision === saveRevision) canvasDirty.value = false;
     } catch (err) {
       saveError = err;
       canvasSaveError.value = axios.isAxiosError<{ message?: string }>(err) ? err.response?.data.message || err.message : err instanceof Error ? err.message : "画布保存失败";
-      ElMessage.error(
-        axios.isAxiosError<{ message?: string }>(err)
-          ? err.response?.data.message || "画布保存失败"
-          : err instanceof Error
-          ? err.message
-          : "画布保存失败"
-      );
+      clearTimeout(saveRetryTimer);
+      saveRetryTimer = setTimeout(retryCanvasSave, saveRetryWait);
+      saveRetryWait = Math.min(saveRetryWait * 2, 60_000);
     }
   });
 }, 500);
+
+// A failed save is tried again by itself with growing waits; the canvas says so until one goes through.
+let saveRetryWait = 2000;
+let saveRetryTimer: ReturnType<typeof setTimeout> | undefined;
+function retryCanvasSave() {
+  clearTimeout(saveRetryTimer);
+  if (!saveError || saveCancelled || savePaused || !project.value?.directory || !canvasId.value) return;
+  saveCanvas(project.value.directory, canvasId.value);
+  saveCanvas.flush();
+}
+onScopeDispose(() => clearTimeout(saveRetryTimer));
 
 function scheduleCanvasSave() {
   if (saveCancelled) return;
@@ -2049,10 +2069,18 @@ const defaultEdgeOptions = markRaw({
       }
     }
 
-    // 「返回刚才位置」：浮在舞台条下方的小胶囊，出现时浮起。
-    .c2dBack.el-button {
+    // 「返回刚才位置」浮在舞台条下方；保存失败的提示停在底部正中，存上才消失。
+    .c2dBack { inset-inline-start: 15px; }
+
+    .saveFailed.el-button {
+      bottom: 76px;
+      left: 50%;
+      translate: -50% 0;
+      color: var(--uiBad);
+    }
+
+    .floatNote.el-button {
       position: absolute;
-      inset-inline-start: 15px;
       z-index: 6;
       height: 28px;
       padding: 0 12px;

@@ -28,7 +28,10 @@ export const editorEvents = {
   },
   editorSave: {
     description: "把编辑器当前场景（含当前视角、物体落地位置、演绎时刻）保存到画布。编辑器没打开时保存节点里已有的场景。",
-    parameters: z.strictObject({}),
+    parameters: z.strictObject({
+      // C2D: 宿主（Studio 右栏）退出布局板前用，等同界面上的「完成返回」。
+      finish: z.boolean().optional().describe("true=先把相机视角里还没按 K 的机位记成关键点再存（只在关闭编辑器前用）"),
+    }),
   },
   editorState: {
     description: "读编辑器现状：忙不忙、提示、打开的面板、选中项、物体清单（名字/id/位置）、分组、时间天气、成片（画幅、时长、播放头、第N镜列表）、机位、演绎人物、撤销步数、内置Agent（是否在回复、可选模型、最近回复）、后台任务。操作前先读一次。",

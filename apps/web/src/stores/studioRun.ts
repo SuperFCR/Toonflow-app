@@ -1,11 +1,14 @@
 import { defineStore } from "pinia";
 import { computed, ref, shallowRef } from "vue";
-import { toRelativeApiUrl, type C2dRunTarget } from "@code2verse/node-shared/c2dClient";
-import { callLabel } from "@code2verse/node-shared/c2dLabels";
+import { ElMessage, ElMessageBox } from "element-plus";
+import { C2dApiError, c2dErrorText, c2dPost, emitC2dRefresh, toRelativeApiUrl, type C2dRunTarget } from "@code2verse/node-shared/c2dClient";
+import { callLabel, rememberFilmNumbers } from "@code2verse/node-shared/c2dLabels";
 import type { CutMarkClip } from "@code2verse/node-shared/c2dCutMarks";
+import type { C2dTodo } from "@code2verse/node-shared/c2dTodo";
+import { cameraEditReasonLabel, type BeatWhitebox } from "@code2verse/node-shared/c2dWhitebox";
 import { t, translate } from "@code2verse/i18n/vue";
 import http from "@/lib/http";
-import { serverStamp, summaryLoader } from "./runActivity";
+import { approvalPrice, serverStamp, summaryLoader } from "./runActivity";
 import { useDirectorThread } from "./directorThread";
 import { useWorkspaceStore } from "./workspace";
 
@@ -17,16 +20,22 @@ export type PrevisTarget = {
   projectId: string;
   mode: "board" | "desk";
   locationId?: string;
-  sceneId?: string;
   shotId?: string;
-  boardIssue?: string | null;
   nonce: number;
 };
+/** What the 「3D 预演」 tab shows right now: the subject of 「这个镜头」 in the chat while the tab is in view. */
+export type PrevisView = { mode: "overview" | "board" | "desk"; shotId?: string; locationId?: string; label: string; summary?: string };
+/** Tries a chat message as a command to the 3D tab; not handled = the message goes on to the director. */
+export type PrevisCommand = (text: string) => Promise<{ handled: boolean; reply?: string }>;
 export type CenterSectionId = "chat" | "projects" | "assets";
 export type DirectorRunMode = "auto" | "ask";
 export type LaunchRunMode = DirectorRunMode | "default";
 export type LaunchAskPolicy = "spend_and_repairs" | "every_stage";
 export type LaunchSpendTier = "full" | "previs";
+/** How a project was last run (runSummary.launch): the options its next run starts from. */
+export type RunLaunch = { runMode: LaunchRunMode; askPolicy: LaunchAskPolicy | null; target: LaunchSpendTier; maxBudgetUsd: number | null };
+/** Whole-film review in plain words. */
+export type FilmVerdict = { level: "ok" | "warn" | "bad"; text: string };
 export type RunStopKind = "needs_clarification" | "awaiting_approval" | "input_invalid" | "tool_unconfigured" | "limit" | "step_failed";
 
 export type ApprovalCost = {
@@ -141,6 +150,9 @@ export type PastRunEntry = {
   stopKind: RunStopKind | null;
   stopKind_zh: string | null;
   delivered: boolean;
+  /** The stage the run reached (`until` is only its goal). */
+  lastStage_zh: string | null;
+  ended: "delivered" | "stopped" | "interrupted" | "running";
 };
 
 export type RunLedgerEntry = {
@@ -198,6 +210,8 @@ export type RunSummaryPayload = {
   stopKind: RunStopKind | null;
   stopKind_zh: string | null;
   stoppedReason_zh: string | null;
+  /** The engine's own words behind it, shown folded. */
+  stoppedDetail?: string | null;
   terminated: boolean;
   delivered: boolean;
   plan: RunSummaryPlan | null;
@@ -205,8 +219,21 @@ export type RunSummaryPayload = {
   current: string[];
   current_zh: string[];
   sentBack: RunSummarySentBack[];
+  /** How this project was last run; null when it never ran. */
+  launch: RunLaunch | null;
+  /** The job holding the project now; `state` is "running" only for a real run. */
+  activeJob: { kind: "run" | "shoot" | "export" | "fix" | "card" | "other"; title_zh: string } | null;
+  /** A stopped run: the last finished step, and the steps it did not reach. */
+  lastDone_zh: string | null;
+  notDone_zh: string[];
   delivery: {
     filmUrl: string | null;
+    /** False while a segment is missing. */
+    deliveryReady: boolean;
+    missingCount: number;
+    missingSec: number;
+    filmSec: number | null;
+    verdict: FilmVerdict | null;
     unfinished: number;
     reminders: number;
     summary: {
@@ -234,7 +261,8 @@ export type CanvasLocateTarget = {
   fixLayer?: string | null;
 };
 
-type ApprovalAction = { option: ApprovalOption } | { grantExtraTake: string } | { directive: string };
+/** `shown`: the directive as the confirmation prints it, when the text sent also carries ids. */
+type ApprovalAction = { option: ApprovalOption } | { grantExtraTake: string } | { directive: string; shown?: string };
 type ApprovalDecision = { approve: string } | { choose: string } | { grantExtraTake: string } | { directive: string };
 
 export type CenterLaunchRequest = {
@@ -242,12 +270,17 @@ export type CenterLaunchRequest = {
   runMode: LaunchRunMode;
   askPolicy: LaunchAskPolicy;
   target: C2dRunTarget;
+  /** Goes on from where the project's last run ended: 「继续制作」 instead of 「开始制作」. */
+  resume?: boolean;
+  /** Chat text to become the script; refused for a project that has one. */
   prompt?: string;
   fromStage?: "upstream_01";
   approval?: {
     id: string;
     stale: boolean;
     label: string;
+    /** What the approved step itself costs; null when the decision has no price of its own. */
+    price: string | null;
     response: ApprovalDecision & { approvalEstimateToken: string };
   };
   onAccepted?: () => void;
@@ -258,19 +291,42 @@ export type ScriptSummary = {
   linesCount: number;
   dialogueCount: number;
   scenesCount: number;
+  /** A saved script no run has used yet. */
   scriptPending?: boolean;
+  /** The project has a source text or a screenplay. */
+  hasScript?: boolean;
 };
 
 /** A frozen answer to a progress question asked while the run was going; `at` is in the server's epoch milliseconds. */
-export type ProgressAnswer = { at: number; question: string; answer: string };
+export type ProgressAnswer = { at: number; question: string; answer: string; by?: "previs" };
 
 /** A 05 clip as the 「成片与剪辑」 tab marks it on the film (speech bands, $0 clip edits; see node-shared c2dCutMarks). */
-export type FilmClip = CutMarkClip & { callId: string; filmTakeKept?: boolean };
+export type FilmClip = CutMarkClip & { callId: string; filmTakeKept?: boolean; missing?: boolean };
 /** A shot in film order with its scene, so shot names match the storyboard cards (「第 4 场第 3 镜」). */
-export type ShotRef = { shotId: string; sceneId?: string | null };
+export type ShotRef = {
+  shotId: string;
+  sceneId?: string | null;
+  /** 1-based film order. */
+  shotNo: number;
+  /** What happens in it, in Chinese. */
+  title: string;
+  poster: string | null;
+  callId: string | null;
+  /** Whether a camera change in 3D reaches the video; if not, `cameraReason` says why. */
+  cameraEditable: boolean;
+  cameraReason: string | null;
+};
+/** Who holds the project, and whether the run can be stopped from here. */
+export type RunLockInfo = { held: boolean; stoppable: boolean; holderZh: string | null };
 
 type GraphFilmSource = {
-  stage01?: ScriptSummary;
+  stage01?: ScriptSummary & { sourceText?: string };
+  storyline?: { frames?: unknown; todo?: C2dTodo | null } | null;
+  calls04?: { callId: string; segmentNo?: number | null }[] | null;
+  beats02b?: {
+    shotId: string; sceneId?: string | null; shotNo?: number | null; actionZh?: string | null;
+    whitebox?: Pick<BeatWhitebox, "callId" | "renderer" | "still" | "plate" | "cameraEdit"> | null;
+  }[] | null;
   project?: {
     title?: string | null;
     hasFinalMp4?: boolean | null;
@@ -281,6 +337,10 @@ type GraphFilmSource = {
     totalTimelineSec?: number | null;
     readyClipsCount?: number | null;
     totalClipsCount?: number | null;
+    missingClipsCount?: number | null;
+    missingSec?: number | null;
+    filmDurationSec?: number | null;
+    filmVerdict?: FilmVerdict | null;
     clips?: FilmClip[];
   } | null;
 };
@@ -314,13 +374,17 @@ function readStoredNumber(field: string, fallback: number): number {
   return fallback;
 }
 
-function readStoredChoice<T extends string>(field: string, choices: [T, ...T[]]): T {
+function readStored(field: string): string | null {
   try {
-    const raw = localStorage.getItem(storageKey(field));
-    return choices.find(choice => choice === raw) ?? choices[0];
+    return localStorage.getItem(storageKey(field));
   } catch {
-    return choices[0];
+    return null;
   }
+}
+
+function readStoredChoice<T extends string>(field: string, choices: [T, ...T[]]): T {
+  const raw = readStored(field);
+  return choices.find(choice => choice === raw) ?? choices[0];
 }
 
 function writeStored(field: string, value: string): void {
@@ -330,6 +394,40 @@ function writeStored(field: string, value: string): void {
     // storage disabled
   }
 }
+
+/** The plain text of an unsent message (per project) or of a new project, kept in this tab across a reload. */
+export function readDraft(key: string): string {
+  try {
+    return sessionStorage.getItem(storageKey(`draft:${key}`)) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+export function saveDraft(key: string, text: string): void {
+  try {
+    if (text.trim()) sessionStorage.setItem(storageKey(`draft:${key}`), text);
+    else sessionStorage.removeItem(storageKey(`draft:${key}`));
+  } catch {
+    // Storage full or blocked: the draft lives only in the input.
+  }
+}
+
+/** The browser-wide launch options, for projects that never ran. */
+function storedLaunchOptions() {
+  // 「逐步手动」 was the old name of "default", which never paused: whoever picked it wanted the pauses. Moved once.
+  if (readStored("launchMode") === null && readStored("launchRunMode") === "default") {
+    writeStored("launchMode", "ask");
+    writeStored("launchAskPolicy", "every_stage");
+  }
+  const oldMode = readStoredChoice<LaunchRunMode>("launchRunMode", ["auto", "ask"]);
+  return {
+    runMode: readStored("launchMode") === null ? oldMode : readStoredChoice<LaunchRunMode>("launchMode", ["auto", "ask", "default"]),
+    askPolicy: readStoredChoice<LaunchAskPolicy>("launchAskPolicy", ["spend_and_repairs", "every_stage"]),
+    target: readStoredChoice<LaunchSpendTier>("launchSpendTier", ["full", "previs"]),
+  };
+}
+type LaunchOptions = ReturnType<typeof storedLaunchOptions>;
 
 export const useStudioRunStore = defineStore("studioRun", () => {
   const leftCollapsed = ref(readStoredBool("leftCollapsed", false));
@@ -343,7 +441,7 @@ export const useStudioRunStore = defineStore("studioRun", () => {
   const runModeLabels = computed(() => ({
     auto: translate("全自动"),
     ask: translate("交互确认"),
-    default: translate("逐步手动"),
+    default: translate("一次跑完（不带导演）"),
   }));
   const billingModeLabels = computed<Record<string, string>>(() => ({
     subscription: translate("订阅额度"), cli: translate("命令行 · 计费待核实"),
@@ -354,10 +452,6 @@ export const useStudioRunStore = defineStore("studioRun", () => {
     spend_and_repairs: translate("付费与返修前"),
     every_stage: translate("每阶段确认"),
   }));
-  const launchRunMode = ref<LaunchRunMode>(readStoredChoice("launchRunMode", ["auto", "ask", "default"]));
-  const launchAskPolicy = ref<LaunchAskPolicy>(readStoredChoice("launchAskPolicy", ["spend_and_repairs", "every_stage"]));
-  const launchSpendTier = ref<LaunchSpendTier>(readStoredChoice("launchSpendTier", ["full", "previs"]));
-
   const activeProjectId = ref("");
   /** Every C2D project id leftNav listed on its last load. */
   const c2dProjectIds = shallowRef<string[]>([]);
@@ -368,14 +462,22 @@ export const useStudioRunStore = defineStore("studioRun", () => {
     return !!tail && (c2dProjectIds.value.includes(tail) || tail === activeProjectId.value);
   });
   const projectTitle = ref("");
+  /** The title of the project being opened, from the click until its page is there. */
+  const openingTitle = ref("");
   const finalMp4Url = ref<string | null>(null);
   const cleanMp4Url = ref<string | null>(null);
   const hasFinalMp4 = ref(false);
   const totalTimelineSec = ref<number | null>(null);
   const readyClipsCount = ref(0);
   const totalClipsCount = ref(0);
+  /** The film as the graph's 05 panel describes it; until it is loaded the run summary answers. */
+  const filmFacts = shallowRef<GraphFilmSource["finalCut05"]>(null);
   const filmClips = shallowRef<FilmClip[]>([]);
+  /** The one to-do list of the project (graph.storyline.todo); every count on the page reads its `counts.open`. */
+  const todo = shallowRef<C2dTodo | null>(null);
   const loadedFilmFor = ref("");
+  /** The graph the page read last: the stage bar starts from it instead of waiting for its own. */
+  const readGraph = shallowRef<{ projectId: string; graph: GraphFilmSource } | null>(null);
 
   const scriptSummary = shallowRef<ScriptSummary>();
   const scriptResultsVisible = ref(false);
@@ -395,9 +497,10 @@ export const useStudioRunStore = defineStore("studioRun", () => {
     return serverClock.value ? serverClock.value + performance.now() : Date.now();
   }
   const director = useDirectorThread(
+    // The director reads the run record, so it answers once a project has run at all, in any mode.
     () => {
       const s = runSummary.value;
-      return s?.projectId === activeProjectId.value && (s.runMode === "ask" || s.runMode === "auto") ? s.projectId : "";
+      return s?.projectId === activeProjectId.value && s.runMode ? s.projectId : "";
     },
     () => [runSummary.value?.state, runSummary.value?.pendingApproval?.approval_id, runSummary.value?.approvalStale,
       runSummary.value?.stopKind, failedCardIds.value].join("|"),
@@ -413,8 +516,44 @@ export const useStudioRunStore = defineStore("studioRun", () => {
   const summaryUpdatedAt = ref(0);
   const runSummaryLoading = ref(false);
   const projectReadOnly = ref(false);
+  const freeLock: RunLockInfo = { held: false, stoppable: false, holderZh: null };
+  const runLock = shallowRef<RunLockInfo>(freeLock);
+  const stopping = ref(false);
+  const canStop = computed(() => runLock.value.stoppable && !stopping.value);
   const projectCallOrder = ref<string[]>([]);
   const shotRefs = shallowRef<ShotRef[]>([]);
+  const shownPrevis = shallowRef<PrevisView | null>(null);
+  /** Null unless the 3D tab is really in view. */
+  const previsView = computed(() => activeTab.value === "previs" && !rightCollapsed.value ? shownPrevis.value : null);
+  const previsCommand = shallowRef<PrevisCommand | null>(null);
+  const ownSummary = computed(() => runSummary.value?.projectId === activeProjectId.value ? runSummary.value : null);
+  /** No script and no run yet: only then may chat text become the script. Undefined while that is not known. */
+  const needsScript = computed(() => {
+    if (!ownSummary.value || !scriptSummary.value) return undefined;
+    return !ownSummary.value.runMode && !scriptSummary.value.hasScript;
+  });
+  const missingCount = computed(() => filmFacts.value?.missingClipsCount ?? ownSummary.value?.delivery?.missingCount ?? 0);
+  const missingSec = computed(() => filmFacts.value?.missingSec ?? ownSummary.value?.delivery?.missingSec ?? 0);
+  const filmDurationSec = computed(() => filmFacts.value?.filmDurationSec ?? ownSummary.value?.delivery?.filmSec ?? null);
+  const filmVerdict = computed(() => filmFacts.value?.filmVerdict ?? ownSummary.value?.delivery?.verdict ?? null);
+
+  // Launch options: what was picked by hand since the project opened, else how the project itself last ran, else (it
+  // never ran, or a new project is being written) this browser's last choice. Only the last case is remembered.
+  const newProjectOpen = ref(false);
+  const browserLaunch = shallowRef<LaunchOptions>(storedLaunchOptions());
+  const pickedLaunch = shallowRef<Partial<LaunchOptions>>({});
+  const ownLaunch = computed<Partial<LaunchOptions> | null>(() => {
+    const s = newProjectOpen.value ? null : ownSummary.value;
+    if (!s?.runMode) return null;
+    const wasPrevis = (s.launch?.target ?? (["previs", "shot_package"].includes(s.plan?.until ?? "") ? "previs" : "full")) === "previs";
+    // After a finished previs the next run films; only one that broke off is finished first.
+    const target = wasPrevis && ["stopped", "failed"].includes(s.state ?? "") ? "previs" : "full";
+    return { runMode: s.launch?.runMode ?? s.runMode, target, ...(s.launch?.askPolicy && { askPolicy: s.launch.askPolicy }) };
+  });
+  const launchOptions = computed<LaunchOptions>(() => ({ ...browserLaunch.value, ...ownLaunch.value, ...pickedLaunch.value }));
+  const launchRunMode = computed(() => launchOptions.value.runMode);
+  const launchAskPolicy = computed(() => launchOptions.value.askPolicy);
+  const launchSpendTier = computed(() => launchOptions.value.target);
   const pendingApproval = computed(() => {
     const summary = runSummary.value;
     if (summary?.projectId !== activeProjectId.value || summary.state === "running") return null;
@@ -469,37 +608,82 @@ export const useStudioRunStore = defineStore("studioRun", () => {
     centerSection.value = section;
   }
 
-  function setLaunchRunMode(next: LaunchRunMode) {
-    launchRunMode.value = next;
-    writeStored("launchRunMode", next);
+  function pickLaunch(pick: Partial<LaunchOptions>) {
+    pickedLaunch.value = { ...pickedLaunch.value, ...pick };
+    if (ownLaunch.value) return;
+    browserLaunch.value = { ...browserLaunch.value, ...pick };
+    writeStored("launchMode", browserLaunch.value.runMode);
+    writeStored("launchAskPolicy", browserLaunch.value.askPolicy);
+    writeStored("launchSpendTier", browserLaunch.value.target);
+  }
+  const setLaunchRunMode = (runMode: LaunchRunMode) => pickLaunch({ runMode });
+  const setLaunchAskPolicy = (askPolicy: LaunchAskPolicy) => pickLaunch({ askPolicy });
+  const setLaunchSpendTier = (target: LaunchSpendTier) => pickLaunch({ target });
+
+  /** The new-project page is open: the launch options belong to the project being written, not to the last one open. */
+  function setNewProjectOpen(open: boolean) {
+    newProjectOpen.value = open;
+    pickedLaunch.value = {};
   }
 
-  function setLaunchAskPolicy(next: LaunchAskPolicy) {
-    launchAskPolicy.value = next;
-    writeStored("launchAskPolicy", next);
-  }
-
-  function setLaunchSpendTier(next: LaunchSpendTier) {
-    launchSpendTier.value = next;
-    writeStored("launchSpendTier", next);
-  }
-
-  function setProjectRuntimeMeta(projectId: string, meta: { readOnly?: boolean; callOrder?: string[]; shotRefs?: ShotRef[] }) {
+  function setProjectRuntimeMeta(projectId: string, meta: { readOnly: boolean; runLock: RunLockInfo }) {
     if (activeProjectId.value && activeProjectId.value !== projectId) return;
-    if (typeof meta.readOnly === "boolean") projectReadOnly.value = meta.readOnly;
-    if (Array.isArray(meta.callOrder)) projectCallOrder.value = [...meta.callOrder];
-    if (Array.isArray(meta.shotRefs)) shotRefs.value = meta.shotRefs.map(({ shotId, sceneId }) => ({ shotId, sceneId }));
+    projectReadOnly.value = meta.readOnly;
+    runLock.value = meta.runLock;
+  }
+
+  /** Published by the 3D tab; null when it shows nothing. */
+  function setPrevisView(view: PrevisView | null) {
+    shownPrevis.value = view;
+  }
+
+  /** Ask first, then end the run Studio started; steps already done are kept. */
+  async function stopRun() {
+    const projectId = activeProjectId.value;
+    if (!projectId || stopping.value) return;
+    const ok = await ElMessageBox.confirm(
+      translate("现在就停。已经交给视频服务的片段仍会计费，结果可能拿不回来；做完的步骤都保留，之后可以接着做。"),
+      translate("停止制作"),
+      { confirmButtonText: translate("立即停止"), cancelButtonText: translate("继续制作"), type: "warning" },
+    ).then(() => true, () => false);
+    if (!ok || projectId !== activeProjectId.value) return;
+    stopping.value = true;
+    try {
+      const res = await c2dPost<{ message_zh?: string }>("runStop", { projectId });
+      ElMessage.info(res?.message_zh || translate("正在停止，停下后就能修改。"));
+    } catch (err) {
+      if (err instanceof C2dApiError && err.errorCode === "not_studio_run") ElMessage.warning(translate("这次运行是从命令行开始的，请在那里停。"));
+      else ElMessage.error(c2dErrorText(err, translate("没能停下来，请稍后再试。")));
+    } finally {
+      stopping.value = false;
+      if (projectId === activeProjectId.value) {
+        emitC2dRefresh(projectId);
+        void loadRunSummary(projectId, { incremental: true });
+      }
+    }
   }
 
   function applyGraphFilm(projectId: string, graph?: GraphFilmSource | null) {
     if (!projectId) return;
     activeProjectId.value = projectId;
     if (!graph) return;
+    readGraph.value = { projectId, graph };
     if (graph.project?.title) projectTitle.value = graph.project.title;
     if (graph.stage01) {
-      const { scriptTitle, linesCount, dialogueCount, scenesCount, scriptPending } = graph.stage01;
-      scriptSummary.value = { scriptTitle, linesCount, dialogueCount, scenesCount, scriptPending };
+      const { scriptTitle, linesCount, dialogueCount, scenesCount, scriptPending, sourceText } = graph.stage01;
+      scriptSummary.value = { scriptTitle, linesCount, dialogueCount, scenesCount, scriptPending, hasScript: !!(sourceText?.trim() || linesCount) };
     }
+    if (graph.storyline) todo.value = graph.storyline.todo ?? null;
+    // Dialogs and messages that only have an id then name the segment or shot as the cards do.
+    rememberFilmNumbers(projectId, [...(graph.calls04 ?? []).map(call => [call.callId, call.segmentNo] as const), ...(graph.beats02b ?? []).map(beat => [beat.shotId, beat.shotNo] as const)]);
+    if (graph.calls04) projectCallOrder.value = graph.calls04.map(call => call.callId);
+    if (graph.beats02b) shotRefs.value = graph.beats02b.map(({ whitebox, ...beat }, index) => ({
+      shotId: beat.shotId, sceneId: beat.sceneId, shotNo: beat.shotNo ?? index + 1, title: beat.actionZh ?? "",
+      poster: toRelativeApiUrl(whitebox?.still?.url ?? whitebox?.plate?.url ?? null),
+      callId: whitebox?.callId ?? null,
+      cameraEditable: !!whitebox?.cameraEdit?.supported,
+      cameraReason: whitebox?.cameraEdit?.reason ? cameraEditReasonLabel(whitebox.cameraEdit.reason, whitebox.renderer) : null,
+    }));
     const cut = graph.finalCut05;
     if (cut !== undefined) {
       const nextFinal = toRelativeApiUrl(cut?.finalMp4Url ?? null);
@@ -510,6 +694,7 @@ export const useStudioRunStore = defineStore("studioRun", () => {
       totalTimelineSec.value = typeof cut?.totalTimelineSec === "number" ? cut.totalTimelineSec : null;
       readyClipsCount.value = typeof cut?.readyClipsCount === "number" ? cut.readyClipsCount : 0;
       totalClipsCount.value = typeof cut?.totalClipsCount === "number" ? cut.totalClipsCount : 0;
+      filmFacts.value = cut;
       filmClips.value = cut?.clips ?? [];
       loadedFilmFor.value = projectId;
     } else if (typeof graph.project?.hasFinalMp4 === "boolean") {
@@ -664,6 +849,11 @@ export const useStudioRunStore = defineStore("studioRun", () => {
   }
 
   function resetProjectFilm(projectId = "") {
+    // The stage bar may have read this project first; what it published stays true.
+    if (projectId !== activeProjectId.value) {
+      projectReadOnly.value = false;
+      runLock.value = freeLock;
+    }
     cancelSummary();
     progressLog.value = [];
     directorRoute.value = undefined;
@@ -678,9 +868,12 @@ export const useStudioRunStore = defineStore("studioRun", () => {
     totalTimelineSec.value = null;
     readyClipsCount.value = 0;
     totalClipsCount.value = 0;
+    filmFacts.value = null;
     filmClips.value = [];
+    todo.value = null;
     loadedFilmFor.value = "";
     launchRequest.value = null;
+    pickedLaunch.value = {};
     scriptSummary.value = undefined;
     scriptResultsVisible.value = false;
     runSummary.value = null;
@@ -692,10 +885,10 @@ export const useStudioRunStore = defineStore("studioRun", () => {
     summaryUpdatedAt.value = 0;
     runCursor.value = 0;
     runSummaryLoading.value = false;
-    projectReadOnly.value = false;
     projectCallOrder.value = [];
     shotRefs.value = [];
     previsTarget.value = null;
+    shownPrevis.value = null;
   }
 
   function locateOnCanvas(target: CanvasLocateTarget) {
@@ -713,10 +906,16 @@ export const useStudioRunStore = defineStore("studioRun", () => {
   }
 
   function launchDefaults(projectId: string) {
-    return { projectId, runMode: launchRunMode.value, askPolicy: launchAskPolicy.value, target: launchSpendTier.value };
+    return { projectId, ...launchOptions.value };
   }
 
   function requestCenterLaunch(options: Partial<CenterLaunchRequest> = {}) {
+    // Before the run record is read, the project's own mode is unknown: never offer another one in its place.
+    if (activeProjectId.value && !ownSummary.value && !options.runMode) {
+      ElMessage.info(translate("正在读取项目记录，请稍后再试。"));
+      void loadRunSummary(activeProjectId.value);
+      return;
+    }
     launchRequest.value = { ...launchDefaults(activeProjectId.value), ...options };
   }
 
@@ -729,10 +928,12 @@ export const useStudioRunStore = defineStore("studioRun", () => {
     if (stale && (!("option" in action) || action.option.id !== pending.options[0].id)) return;
     let decision: ApprovalDecision;
     let label: string;
+    let price: string | null = null;
     if ("option" in action) {
       const option = action.option;
       decision = option.id === pending.options[0].id ? { approve: id } : { choose: `${id}:${option.id}` };
-      label = stale ? translate("按最新画布继续") : option.label_zh || option.id;
+      label = stale ? translate("按最新画布继续") : option.label_zh || translate("按推荐方案继续");
+      if (!stale && pending.kind !== "clarification") price = approvalPrice(pending, option);
     } else if ("grantExtraTake" in action) {
       decision = action;
       label = t`特批 ${callLabel(action.grantExtraTake, projectCallOrder.value)} 重拍 +1 条`;
@@ -740,13 +941,13 @@ export const useStudioRunStore = defineStore("studioRun", () => {
       const directive = action.directive.trim();
       if (!canSendDirective.value || !directive) return;
       decision = { directive };
-      label = directive;
+      label = action.shown?.trim() || directive;
     }
     requestCenterLaunch({
       projectId: summary.projectId,
       runMode: pending.kind === "clarification" && summary.runMode === "auto" ? "auto" : "ask",
       target: summary.plan?.until === "shot_package" ? "previs" : "full",
-      approval: { id, stale, label, response: { ...decision, approvalEstimateToken: pending.estimate.estimate_token } },
+      approval: { id, stale, label, price, response: { ...decision, approvalEstimateToken: pending.estimate.estimate_token } },
       onAccepted,
     });
   }
@@ -781,6 +982,7 @@ export const useStudioRunStore = defineStore("studioRun", () => {
     c2dProjectIds,
     c2dFolder,
     projectTitle,
+    openingTitle,
     finalMp4Url,
     cleanMp4Url,
     hasFinalMp4,
@@ -788,8 +990,14 @@ export const useStudioRunStore = defineStore("studioRun", () => {
     readyClipsCount,
     totalClipsCount,
     filmClips,
+    todo,
+    missingCount,
+    missingSec,
+    filmDurationSec,
+    filmVerdict,
     loadedFilmFor,
     scriptSummary,
+    needsScript,
     scriptResultsVisible,
     runSummary,
     runEvents,
@@ -809,8 +1017,15 @@ export const useStudioRunStore = defineStore("studioRun", () => {
     runCursor,
     runSummaryLoading,
     projectReadOnly,
+    runLock,
+    canStop,
+    stopping,
+    stopRun,
     projectCallOrder,
     shotRefs,
+    previsView,
+    setPrevisView,
+    previsCommand,
     pendingApproval,
     approvalStale,
     canSendDirective,
@@ -827,8 +1042,11 @@ export const useStudioRunStore = defineStore("studioRun", () => {
     setLaunchRunMode,
     setLaunchAskPolicy,
     setLaunchSpendTier,
+    setNewProjectOpen,
+    launchDefaults,
     setProjectRuntimeMeta,
     applyGraphFilm,
+    readGraph,
     applyFallbackFilmUrl,
     loadRunSummary,
     resetProjectFilm,

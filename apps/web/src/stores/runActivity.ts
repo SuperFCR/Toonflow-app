@@ -1,4 +1,6 @@
-import type { RunSummaryEvent, RunSummaryPayload } from "./studioRun";
+import { formatUsdAmount } from "@code2verse/node-shared/c2dCost";
+import { t, translate } from "@code2verse/i18n/vue";
+import type { ApprovalOption, PendingApprovalPayload, RunSummaryEvent, RunSummaryPayload } from "./studioRun";
 
 export function summaryLoader(load: (id: string, incremental: boolean, signal: AbortSignal) => Promise<RunSummaryPayload | null>) {
   type Flight = { id: string; controller: AbortController; trailing?: boolean; result: Promise<RunSummaryPayload | null> };
@@ -55,4 +57,15 @@ export function eventOffsets(events: RunSummaryEvent[], first: number, startedAt
     if (!event.text_zh || event.text_zh === recent[index - 1]?.text_zh) return [];
     return [{ id: `event-${event.index}`, order: offset, sequence: event.index, text: event.text_zh }];
   });
+}
+
+/** What one option of a proposal costs, as the card and the confirmation both print it. */
+export function approvalPrice({ options, estimate }: PendingApprovalPayload, option: ApprovalOption) {
+  const amount = option.estimated_usd ?? option.known_usd;
+  const proposed = option.id === options[0].id ? estimate : null;
+  const known = amount ?? proposed?.known_usd;
+  if (known == null) return translate("费用待定");
+  const unknown = (amount == null ? proposed?.unknown_items : option.unknown_items)?.length ?? 0;
+  if (!unknown) return formatUsdAmount(known);
+  return known ? t`${formatUsdAmount(known)}，另有 ${unknown} 项待定` : translate("费用待定");
 }

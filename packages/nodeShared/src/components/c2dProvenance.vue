@@ -194,7 +194,7 @@ const writebackIds = computed(() => [made.value.shotId, made.value.producerCall]
 // Some review ledgers count attempts from 0; people count from 1.
 const attemptBase = computed(() => ((props.provenance?.review ?? []).some(r => r.attempt === 0) ? 1 : 0));
 
-const STAGE_NAMES: Record<string, string> = { "01": "01 剧本", "02A": "02A 资产", "02B": "02B 分镜", "03": "03 白模", "04": "04 视频", "05": "05 终剪" };
+const STAGE_NAMES: Record<string, string> = { "01": "剧本", "02A": "资产", "02B": "分镜", "03": "3D 预演", "04": "视频", "05": "终剪" };
 const stageName = (stage?: string) => (stage && STAGE_NAMES[stage.toUpperCase()]) || stage || "";
 
 /** Script line id L31 → 「剧本第 31 行」; other shapes stay in the row's title only. */

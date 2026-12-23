@@ -1,6 +1,7 @@
 // Cut desk data shapes (from the sidecar's finalCut05) and the wording shared by the card and the cut desk.
 import { callLabel, enumLabel, hasChinese, hasEnumLabel, regenCauseLabel, takeLabel } from "@code2verse/node-shared/c2dLabels";
 import type { ClipEdits, ClipSpeech } from "@code2verse/node-shared/c2dCutMarks";
+import { openTodo, type C2dTodo, type C2dTodoItem } from "@code2verse/node-shared/c2dTodo";
 
 export type ClipTake = {
   takeId: string;
@@ -45,6 +46,8 @@ export type TimelineClip = {
   // Why 05 asks for a re-shoot: "scene_editor_note:<layer>" from the scene editor, else the editor's own words.
   regenReason?: string | null;
   callId: string;
+  // The current film shows a stand-in (or nothing) for this segment.
+  missing?: boolean;
   selectedTakeId?: string | null;
   takes?: ClipTake[];
   inSec: number;
@@ -126,6 +129,12 @@ export type FinalCutData = {
   edlFile?: string | null;
   readyClipsCount?: number;
   totalClipsCount?: number;
+  missingClipsCount?: number;
+  missingSec?: number;
+  // The whole-film review in one plain sentence.
+  filmVerdict?: { level: "ok" | "warn" | "bad"; text: string } | null;
+  // The project's to-do list (graph.storyline.todo); a sidecar that does not put it on this card sends none.
+  todo?: C2dTodo | null;
   versions?: FinalVersion[];
   clips?: TimelineClip[];
   tracks?: {
@@ -148,6 +157,8 @@ export type FinalCutData = {
     audioCheckUrl?: string | null;
     lufs?: number | null;
     avDeltaSec?: number | null;
+    // The review's own words about the film, only for 「技术详情」.
+    summary?: string | null;
   };
 };
 
@@ -168,22 +179,16 @@ const DIMENSION_LABELS: Record<string, string> = {
   facial_acting_eyeline: "表演与视线",
   edit_rhythm_audio_continuity: "剪辑节奏与声音连贯",
 };
-const VERDICT_LABELS: Record<string, string> = { warn: "提醒", warning: "提醒", fail: "未通过", failed: "未通过" };
-
 /** 「建议重拍」, with the cause when 05 gives one: the scene editor's root-cause layer, else the editor's Chinese words. */
 export function regenText(cl: TimelineClip) {
   const cause = regenCauseLabel(cl.regenReason, "zh");
   return cause ? `建议重拍（重拍归因：${cause}）` : "建议重拍";
 }
 
-export function issueClip(issue: QcIssue, clips: TimelineClip[]) {
-  if (typeof issue === "string" || !issue.call_id) return null;
-  return clips.find(c => c.callId === issue.call_id) ?? null;
-}
-
 // Technical-check findings come as "<code>:<details>" (Code2Verse editing_agent / final_cut_verify), e.g.
 // offscreen_vo_missing_in_render:('C_B14_S06__B14_S07', 'B14_S06', 'char_low_male_voice', '周念死后…', 0.0).
 const ISSUE_CODE_TEXT: Record<string, string> = {
+  unrepaired_stage04_defect: "画面里的问题剪不掉",
   offscreen_vo_missing_in_render: "画外音{line}没有混进成片",
   speech_missing_in_render: "台词{line}在成片里听不到",
   speech_text_missing_in_render: "台词{line}在成片里没识别出来",
@@ -211,60 +216,88 @@ function shortLine(text: string) {
   return t.length > 24 ? `${t.slice(0, 24)}…` : t;
 }
 
-/** "<code>:<details>" in words, or null when the text is not such a finding. */
-function codedIssueText(text: string, clips: TimelineClip[]): string | null {
+/** "<code>:<details>" in words with the segment it names, or null when the text is not such a finding. */
+function codedFinding(text: string) {
   const m = CODED_ISSUE_RE.exec(text.trim());
   if (!m) return null;
   const [, code, rest] = m;
   const callId = CALL_ID_RE.exec(rest)?.[0] ?? null;
   const tail = callId ? rest.slice(rest.indexOf(callId) + callId.length).replace(/^[:@\s]+/, "") : "";
   const line = QUOTED_HAN_RE.exec(rest)?.[1] ?? (hasChinese(tail) ? tail : "");
-  const what = (ISSUE_CODE_TEXT[code] ?? "技术检查发现一个问题").replace("{line}", line ? `「${shortLine(line)}」` : "");
-  const who = callId ? clipName(callId, clips) : "";
-  return who ? `${who}：${what}` : what;
+  return { callId, text: (ISSUE_CODE_TEXT[code] ?? "技术检查发现一个问题").replace("{line}", line ? `「${shortLine(line)}」` : "") };
 }
 
-/** The raw finding, for a tooltip (support); "" when the shown text already is the whole of it. */
-export function issueRaw(issue: QcIssue) {
-  if (typeof issue === "string") return CODED_ISSUE_RE.test(issue.trim()) ? issue : "";
-  return typeof issue.issue === "string" ? issue.issue : "";
+/**
+ * What the film's checks found, in plain words: per segment, and for the whole film under the key "". The engine's
+ * own sentences are never used here (see `rawFindings`).
+ */
+export function checkFindings(cut: FinalCutData) {
+  const found = new Map<string, { text: string[]; failed: boolean }>();
+  const add = (callId: unknown, text: string, failed: boolean) => {
+    const key = typeof callId === "string" ? callId : "";
+    const row = found.get(key) ?? { text: [], failed: false };
+    if (!row.text.includes(text)) row.text.push(text);
+    found.set(key, { text: row.text, failed: row.failed || failed });
+  };
+  const rows = [...(cut.qc?.issues ?? []), ...(cut.qc?.reworkRecommendations ?? [])];
+  // The review's rows come first: they say that a segment failed, the coded ones say why.
+  for (const row of rows) {
+    if (typeof row === "string" || !row.call_id) continue;
+    const dims = Array.isArray(row.failed_dimensions) ? row.failed_dimensions : row.dimension ? [row.dimension] : [];
+    const what = [...new Set(dims.map(d => DIMENSION_LABELS[String(d)] || "其他方面"))].join("、");
+    const warned = ["warn", "warning"].includes(String(row.verdict || "").toLowerCase());
+    add(row.call_id, `成片审片${warned ? "有提醒" : "没有通过"}${what ? `：${what}` : ""}`, !warned);
+  }
+  for (const row of rows) {
+    const text = typeof row === "string" ? row : typeof row.issue === "string" ? row.issue : "";
+    const coded = codedFinding(text);
+    if (coded) add(typeof row === "string" ? coded.callId : row.call_id ?? coded.callId, coded.text, false);
+  }
+  return found;
 }
 
-export function issueText(issue: QcIssue, clips: TimelineClip[]) {
-  if (typeof issue === "string") return codedIssueText(issue, clips) ?? issue;
-  const coded = typeof issue.issue === "string" ? codedIssueText(issue.issue, clips) : null;
-  if (coded) return coded;
-  const raw = issue.notes || issue.message || issue.reason;
-  const body = raw ? String(raw) : "（没有说明）";
-  const dim = issue.dimension ? DIMENSION_LABELS[String(issue.dimension)] || "其他方面" : "";
-  const verdict = VERDICT_LABELS[String(issue.verdict || "").toLowerCase()] || "";
-  // A call row gets a "定位 <call>" button; name the call in the text only when no clip matches it.
-  const who = issue.call_id ? (issueClip(issue, clips) ? "" : clipName(String(issue.call_id), clips)) : dim;
-  const head = [who, verdict].filter(Boolean).join(" · ");
-  return head ? `${head}：${body}` : body;
+/** Every finding as the engine wrote it, once each, for 「技术详情」. */
+export function rawFindings(cut: FinalCutData) {
+  const lines = (cut.qc?.issues ?? []).map(issue => typeof issue === "string" ? issue
+    : [issue.call_id, issue.issue || issue.notes || issue.message || issue.reason].filter(Boolean).join("："));
+  return [...new Set([...lines, cut.qc?.summary ?? "", ...(cut.qc?.checks ?? []).map(ck => ck.summary ?? "")])].filter(Boolean);
 }
 
-// Final review rework suggestions ({ call_id, failed_dimensions, reason }): one line each, never JSON. The judge's
-// reason is shown when it is in Chinese; the raw row goes into the tooltip.
-export function reworkText(rec: Record<string, unknown>, clips: TimelineClip[]) {
-  const who = rec.call_id ? clipName(String(rec.call_id), clips) : "";
-  const dims = Array.isArray(rec.failed_dimensions)
-    ? [...new Set(rec.failed_dimensions.map(d => DIMENSION_LABELS[String(d)] || "其他方面"))]
-    : [];
-  const reason = hasChinese(rec.reason) ? `：${String(rec.reason)}` : "";
-  return `${who ? `${who}：` : ""}建议重拍${dims.length ? `（没通过：${dims.join("、")}）` : ""}${reason}`;
+export type ProblemRow = { callId: string; name: string; text: string; tone: "bad" | "warn"; item?: C2dTodoItem };
+
+/**
+ * One row per segment that still needs something, in film order. The project's to-do list decides when the graph
+ * sends it, so the card and 「待办」 never disagree; without it the rows come from the film report.
+ */
+export function problemRows(cut: FinalCutData): ProblemRow[] {
+  const clips = cut.clips ?? [];
+  const items = cut.todo ? new Map(openTodo(cut.todo).map(item => [item.callId, item])) : null;
+  const findings = checkFindings(cut);
+  return clips.flatMap((cl): ProblemRow[] => {
+    const filler = !cl.missing ? "" : cl.inFilm ? `成片里补位 ${fmtSec(Math.round(tickLength(cl) * 10) / 10)} 秒` : "成片里没有这一段";
+    const row = { callId: cl.callId, name: clipName(cl.callId, clips), tone: cl.missing ? "bad" as const : "warn" as const };
+    if (items) {
+      const item = items.get(cl.callId);
+      return item ? [{ ...row, tone: item.class === "must" ? "bad" : "warn", text: [item.reason, filler].filter(Boolean).join(" · "), item }] : [];
+    }
+    const text = cl.missing ? `没拍成，${filler}` : findings.get(cl.callId)?.text.join("；") || (cl.flaggedForRegen ? regenText(cl) : "");
+    return text ? [{ ...row, text }] : [];
+  });
 }
 
-export function reworkTitle(rec: Record<string, unknown>) {
-  return [rec.call_id, rec.reason].filter(v => typeof v === "string" && v).join(" · ");
+/** Seconds a segment takes in the film, else what is planned. */
+export function tickLength(cl: TimelineClip) {
+  if (cl.filmStartSec != null && cl.filmEndSec != null) return cl.filmEndSec - cl.filmStartSec;
+  return cl.durationSec || 2;
 }
 
-const clock = (sec: number) => {
+/** 110.8 → 「1:51」 */
+export const clock = (sec: number) => {
   const s = Math.max(0, Math.round(sec));
-  return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 };
 
-// Post-production music cues ({ movie_t0, movie_t1, instrument, ... }): 「第 1 处：00:09–00:21」.
+// Post-production music cues ({ movie_t0, movie_t1, instrument, ... }): 「第 1 处：0:09–0:21」.
 export function postAudioCueText(cue: Record<string, unknown>, idx: number) {
   const t0 = typeof cue.movie_t0 === "number" ? cue.movie_t0 : null;
   const t1 = typeof cue.movie_t1 === "number" ? cue.movie_t1 : null;
@@ -331,7 +364,6 @@ export function checkTitle(ck: QcCheck) {
   if (ck.status === "needs_confirmation") parts.push(ck.key === "g6_physical" ? "有测量没拿到结果，需要人工确认" : "判官没有给出可用结论，需要人工确认");
   if (ck.matchesFilm === true) parts.push("核的就是当前成片");
   if (ck.matchesFilm == null && ck.key === "final_cut_verify" && ck.status !== "not_run") parts.push("无法确认核的是不是当前成片");
-  if (ck.summary) parts.push(ck.summary);
   return parts.join(" · ");
 }
 

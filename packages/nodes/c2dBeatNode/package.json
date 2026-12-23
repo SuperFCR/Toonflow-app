@@ -4,7 +4,10 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./cameraDesk": "./src/cameraDesk.vue"
+    "./cameraDesk": "./src/cameraDesk.vue",
+    "./cameraWords": "./src/cameraWords.ts",
+    "./reviseDialog": "./src/reviseDialog.vue",
+    "./sceneOverview": "./src/sceneOverview.vue"
   },
   "scripts": {
     "build": "vite build",

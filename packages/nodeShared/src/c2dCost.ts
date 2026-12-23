@@ -66,6 +66,8 @@ export type C2dEstimate = {
   target?: string | null;
   currency?: string;
   costClass: C2dCostClass;
+  /** What does not stop the action but has to be said before it (Chinese). */
+  warnings_zh?: string[];
   total: C2dCostRange & { unknown_parts: number };
   stages?: C2dEstimateStage[];
   calls?: C2dEstimateCall[];

@@ -1,7 +1,8 @@
 import { markMessages, t, translate } from "@code2verse/i18n/vue";
 import type { FocusTarget } from "@code2verse/server/directorStream";
 import { sceneLabel } from "@code2verse/node-shared/c2dLabels";
-import { useStudioRunStore, type AssetProgress, type RunOperation, type RunSpend, type RunSummaryPayload, type ScriptSummary } from "@/stores/studioRun";
+import { openTodo, type C2dTodo } from "@code2verse/node-shared/c2dTodo";
+import { useStudioRunStore, type AssetProgress, type PastRunEntry, type RunOperation, type RunSpend, type RunStopKind, type RunSummaryPayload, type ScriptSummary } from "@/stores/studioRun";
 
 // Run summaries carry the server's Chinese stage names, including custom labels.
 markMessages(["收件", "剧本", "资产", "分镜", "预演", "预演 · 检查首帧构图", "预演 · 准备拍摄", "视频", "视频 · 退回上游修",
@@ -19,7 +20,8 @@ type Progress = {
   operations: RunOperation[];
   assets?: AssetProgress;
   script?: ScriptSummary;
-  unfinished?: RunSummaryPayload["unfinished"];
+  todo: C2dTodo | null;
+  missing: { count: number; seconds: number };
   spend?: RunSpend;
   focus?: FocusTarget[];
 };
@@ -35,6 +37,56 @@ export function duration(ms: number) {
 export function visibleSteps(summary?: RunSummaryPayload | null) {
   const current = new Set(summary?.current ?? []);
   return (summary?.steps ?? []).filter(step => !step.optional || step.outcome || step.status || current.has(step.name));
+}
+
+export type StatusLine = { tone: "live" | "ok" | "warn" | "bad" | "plain"; text: string };
+
+export function waitingText(kind?: RunStopKind | null) {
+  if (kind === "needs_clarification") return translate("等待补充信息");
+  return kind === "awaiting_approval" ? translate("等待确认方案") : "";
+}
+/** The sidecar's words for a stop may already say so (「工具出错，已停下」). */
+export function stoppedText(kind?: string | null) {
+  if (!kind) return translate("已停下");
+  return kind.includes("已停下") ? translate(kind) : t`已停下：${translate(kind)}`;
+}
+
+/** Where the open project stands. The header, the run card and the project list all print this line. */
+export function projectStatus(): StatusLine {
+  const run = useStudioRunStore();
+  const s = run.runSummary;
+  if (!s) return { tone: "plain", text: translate("暂无运行") };
+  if (s.state === "running") {
+    const where = s.current_zh.map(label => translate(label)).join(" / ") || (s.stage_zh ? translate(s.stage_zh) : "");
+    return { tone: "live", text: where ? t`正在跑：${where}` : translate("正在运行") };
+  }
+  const waiting = waitingText(s.stopKind);
+  if (waiting) return { tone: "warn", text: waiting };
+  // Stopped by hand, cut off or at the spending limit: nothing is broken, it only has to go on.
+  if (s.state === "stopped" && (!s.stopKind || s.stopKind === "limit")) return { tone: "warn", text: stoppedText(s.stopKind_zh) };
+  if (s.stopKind || s.state === "stopped" || s.state === "failed") return { tone: "bad", text: stoppedText(s.stopKind_zh) };
+  if (run.hasFinalMp4) {
+    if (run.missingCount) return { tone: "warn", text: t`成片缺 ${run.missingCount} 段` };
+    if (openTodo(run.todo).some(item => item.key === "film:final")) return { tone: "warn", text: translate("成片等你看一遍") };
+    return { tone: "ok", text: s.delivered ? translate("已交片") : translate("已出成片") };
+  }
+  return s.lastDone_zh ? { tone: "ok", text: t`已完成到 ${translate(s.lastDone_zh)}` } : { tone: "plain", text: translate("尚未运行") };
+}
+
+/** How an earlier run ended. What it asked or delivered then is history, so neither is coloured as a call to act. */
+export function pastRunEnding(entry: PastRunEntry): StatusLine {
+  if (entry.ended === "running") return { tone: "live", text: translate("进行中") };
+  if (entry.delivered) return { tone: "plain", text: translate("出过一版成片") };
+  const waiting = waitingText(entry.stopKind);
+  if (waiting) return { tone: "plain", text: waiting };
+  if (entry.stopKind) return { tone: entry.stopKind === "limit" ? "plain" : "bad", text: stoppedText(entry.stopKind_zh) };
+  return { tone: "plain", text: entry.ended === "interrupted" ? translate("中途中断") : translate("已结束") };
+}
+
+/** 「目标：终剪」: what a run was asked to reach, never what it reached. */
+export function runGoal(until?: string | null) {
+  const name = useStudioRunStore().runSummary?.steps.find(step => step.name === until)?.name_zh;
+  return name ? t`目标：${translate(name)}` : "";
 }
 
 export function stageName() {
@@ -109,13 +161,13 @@ export function askProgress(question: string, focus: FocusTarget[]) {
     stage: stageName(),
     active: activeOperations().map(op => ({ label: operationLabel(op), model: op.model, wait: op.start == null ? undefined : duration(now - op.start) })),
     operations: run.runOperations, assets: run.assetProgress, script: run.scriptSummary, spend: run.runSpend,
-    unfinished: run.runSummary?.unfinished, focus,
+    todo: run.todo, missing: { count: run.missingCount, seconds: run.missingSec }, focus,
   });
   run.progressLog = [...run.progressLog, { at: run.serverNow(), question, answer }];
 }
 
 function progressReply(question: string, state: Progress) {
-  const { stage, active, operations, assets, script, unfinished, spend, focus } = state;
+  const { stage, active, operations, assets, script, todo, missing, spend, focus } = state;
   const sections: string[] = [];
   const costs = /花|费|钱|价格|成本|账单|预算|余额|cost|spen[dt]|budget|price|bill|\$/i.test(question);
   const media = /资产|图片|出图|配音|音频|角色|素材|image|asset|audio|voice/i.test(question);
@@ -133,15 +185,15 @@ function progressReply(question: string, state: Progress) {
     } else sections.push(translate("尚未收到账单，无法确定费用。"));
   }
   if (tasks || faults) {
-    const issues = unfinished?.affecting ?? [];
-    const reminders = unfinished?.reminders ?? [];
-    const first = issues[0] ?? reminders[0];
-    if (unfinished) sections.push(t`影响成片的待办有 ${issues.length} 项，另有 ${reminders.length} 条提醒。`);
-    if (first?.msg_zh) sections.push([first.where_zh, first.msg_zh, first.fixHint_zh].filter(Boolean).join(" · "));
+    if (missing.count) sections.push(t`成片缺 ${missing.count} 段，共 ${missing.seconds.toFixed(1)} 秒没有画面。`);
+    // The list comes with the missing pictures first.
+    const open = openTodo(todo);
+    if (todo) sections.push(open.length ? t`待办 ${todo.counts.open} 处：要补 ${todo.counts.must} 处，要你定 ${todo.counts.decide} 处。` : translate("现在没有待办。"));
+    sections.push(...open.slice(0, 3).map(item => `${item.title}：${item.reason}`));
   }
   if (media || faults || costs) {
-    if (assets?.quota) sections.push(translate("图片 API 额度耗尽，已停止出图。其他任务仍可独立运行。"));
-    if (operations.some(o => o.billingError)) sections.push(translate("本轮出现过 HTTP 402，请核对对应服务的账单和额度。"));
+    if (assets?.quota) sections.push(translate("出图额度用完了，已停止出图。其他任务不受影响。"));
+    if (operations.some(o => o.billingError)) sections.push(translate("本轮有付费服务拒绝了请求，多半是余额不足，请核对账单和额度。"));
     if (operations.some(o => o.flowTimeout)) sections.push(translate("本轮有 Flow 请求等待新建项目按钮超时。"));
   }
   if (faults) {

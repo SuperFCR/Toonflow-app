@@ -8,7 +8,6 @@
       </router-view>
       <generationCostDialog v-if="costPrompt" :key="costPrompt.key" :modelValue="true" v-bind="costPrompt.props"
         @update:modelValue="costPrompt.setVisible" @confirm="costPrompt.confirm" />
-      <loadingPage v-model:visible="workspaceStore.projectLoadingVisible" v-model:drawn="workspaceStore.projectLoadingDrawn" :active="workspaceStore.projectLoading" />
       <ffmpegRequired />
     </config-provider>
   </el-config-provider>
@@ -29,8 +28,6 @@ import tdesignAr from "tdesign-vue-next/es/locale/ar_KW";
 import { locale } from "@code2verse/i18n/vue";
 import { chatLocale } from "@/lib/i18n";
 import { registerAppearance } from "@/lib/appearance";
-import { useWorkspaceStore } from "@/stores/workspace";
-import loadingPage from "@/components/loadingPage.vue";
 import generationCostDialog from "@/components/generationCostDialog.vue";
 import { useMediaCostReminder } from "@/lib/mediaCostReminder";
 import { useMcpControl } from "@/lib/mcpControl";
@@ -38,7 +35,6 @@ import ffmpegRequired from "@/components/settings/ffmpegRequired.vue";
 import "element-plus/theme-chalk/dark/css-vars.css";
 
 useMcpControl();
-const workspaceStore = useWorkspaceStore();
 const costPrompt = useMediaCostReminder();
 
 // TDesign 缺少的语言使用英语基底，聊天控件由应用字典补齐。
