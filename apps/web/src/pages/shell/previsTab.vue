@@ -11,7 +11,6 @@
         v-if="mode === 'board'"
         :modelValue="locationId"
         size="small"
-        class="locationSelect"
         :placeholder="stageBarLabel('previsPickLocation')"
         :disabled="locked || !locationOptions.length"
         @change="(id: string) => openBoard({ locationId: id })">
@@ -21,50 +20,60 @@
         :modelValue="shotId"
         size="small"
         filterable
-        class="shotSelect"
         :placeholder="stageBarLabel('previsPickShot')"
         :disabled="locked || !shotOptions.length"
         @change="pickShot">
         <el-option v-for="id in shotOptions" :key="id" :label="shotName(id)" :value="id" />
       </el-select>
-      <el-button
-        v-if="mode === 'board' && !board && locationId"
-        size="small"
-        type="primary"
-        :loading="busy"
-        :disabled="sheetRunning"
-        @click="openBoard({ locationId, shotId: shotId || undefined })">{{ stageBarLabel("trumanMapNoticeOk") }}</el-button>
     </header>
 
-    <p v-if="mode === 'board' && unavailableText" class="previsNotice">
-      <span>{{ unavailableText }}</span>
-      <el-button
-        v-if="needsPrepare"
-        size="small"
-        type="primary"
-        plain
-        :disabled="studioRunStore.projectReadOnly"
-        @click="emitC2dPrepareCameraEdit(projectId)">{{ stageBarLabel("previsPrepare") }}</el-button>
-    </p>
-    <p v-else-if="editedCount" class="previsNotice">
-      <span>{{ stageBarLabel("previsEdited", { n: editedCount }) }}</span>
-      <el-button size="small" type="primary" plain @click="writeBackSelected">{{ stageBarLabel("previsWriteBack") }}</el-button>
-    </p>
+    <uiFold :open="!!notice">
+      <p v-if="notice" class="previsNotice">
+        <span>{{ notice.text }}</span>
+        <el-button v-if="notice.action" size="small" round :disabled="notice.disabled" @click="notice.run">{{ notice.action }}</el-button>
+      </p>
+    </uiFold>
 
     <div class="previsBody">
       <!-- The board's editor renders in here (the plugin teleports into nodeProject.container). -->
       <div v-show="mode === 'board'" ref="boardHost" class="boardHost" />
-      <div v-if="mode === 'desk' && deskShot" class="deskHost">
-        <cameraDesk
-          :key="`${projectId}:${deskShot}:${deskNonce}`"
-          ref="deskRef"
-          embedded
-          :modelValue="true"
-          :projectId="projectId"
-          :shotId="deskShot"
-          @update:modelValue="leaveToCanvas"
-          @applied="emitC2dTrumanMapChanged(projectId)" />
-      </div>
+      <transition name="uiRise">
+        <div v-if="mode === 'desk' && deskShot" class="deskHost">
+          <cameraDesk
+            :key="`${projectId}:${deskShot}:${deskNonce}`"
+            ref="deskRef"
+            embedded
+            :modelValue="true"
+            :projectId="projectId"
+            :shotId="deskShot"
+            @update:modelValue="leaveToCanvas"
+            @applied="emitC2dTrumanMapChanged(projectId)" />
+        </div>
+      </transition>
+      <transition name="uiRise">
+        <div v-if="mode === 'board' ? !board : !deskShot" class="previsEmpty">
+          <span class="emptyIcon"><icon-cube3d-sphere :size="20" stroke="1.75" aria-hidden="true" /></span>
+          <transition name="uiSwap" mode="out-in">
+            <p :key="emptyText">{{ emptyText }}</p>
+          </transition>
+          <div v-if="mode === 'board' && (prepareAction || locationId)" class="emptyActions">
+            <el-button
+              v-if="prepareAction"
+              class="uiInkButton"
+              size="small"
+              :disabled="prepareAction.disabled"
+              @click="prepareAction.run">{{ prepareAction.action }}</el-button>
+            <el-button
+              v-if="locationId"
+              :class="{ uiInkButton: !prepareAction && !writeBack }"
+              size="small"
+              round
+              :loading="busy"
+              :disabled="sheetRunning"
+              @click="openBoard({ locationId, shotId: shotId || undefined })">{{ stageBarLabel("trumanMapNoticeOk") }}</el-button>
+          </div>
+        </div>
+      </transition>
     </div>
     <!-- 白模预演: upstream's TrumanMap project page on a board folder the sidecar seeded; never given a `request`. -->
     <sceneProject
@@ -78,25 +87,27 @@
 
     <!-- After a board closed with changed 03 shots: pick which camera moves go back to 03 (free, one by one). A fresh
          sheet per pull: a write-back still running can never touch another pull's sheet. -->
-    <c2dWriteBackSheet
-      v-if="writeBack"
-      :key="writeBack.key"
-      class="writeBack"
-      :projectId="writeBack.projectId"
-      :pull="writeBack.pull"
-      :sceneName="writeBack.sceneName"
-      :shotName="shotName"
-      :callName="(id: string) => callLabel(id, studioRunStore.projectCallOrder)"
-      @openDesk="openDeskFromSheet"
-      @reopenBoard="reopenBoard"
-      @applied="onWriteBackApplied"
-      @running="(running: boolean) => (sheetRunning = running)"
-      @close="writeBack = null" />
+    <transition name="uiRow" mode="out-in">
+      <div v-if="writeBack" :key="writeBack.key" class="uiRow writeBack">
+        <c2dWriteBackSheet
+          :projectId="writeBack.projectId"
+          :pull="writeBack.pull"
+          :sceneName="writeBack.sceneName"
+          :shotName="shotName"
+          :callName="(id: string) => callLabel(id, studioRunStore.projectCallOrder)"
+          @openDesk="openDeskFromSheet"
+          @reopenBoard="reopenBoard"
+          @applied="onWriteBackApplied"
+          @running="(running: boolean) => (sheetRunning = running)"
+          @close="writeBack = null" />
+      </div>
+    </transition>
   </section>
 </template>
 
 <script setup lang="ts">
 import { computed, defineAsyncComponent, h, onMounted, onUnmounted, ref, shallowRef, useTemplateRef, watch } from "vue";
+import { IconCube3dSphere } from "@tabler/icons-vue";
 import { ElButton, ElMessage, ElMessageBox, ElOption, ElSegmented, ElSelect } from "element-plus";
 import type { C2dOpenCameraDeskDetail, C2dOpenTrumanMapDetail } from "@code2verse/node-shared/c2dClient";
 import {
@@ -112,6 +123,7 @@ import {
   type TrumanMapPull,
 } from "@code2verse/node-shared/c2dTrumanMap";
 import { needsCameraPrepare } from "@code2verse/node-shared/c2dWhitebox";
+import uiFold from "@code2verse/node-shared/uiFold";
 import type { SceneFocus } from "@/pages/home/pages/trumanMap/sceneProject.vue";
 import { installAiFence } from "@/pages/workspace/components/c2dAiFence";
 import {
@@ -217,10 +229,23 @@ const unavailableText = computed(() => {
   if (!entry?.status) return entry?.error ?? "";
   return entry.status.unavailableReason || (entry.status.locations.length ? "" : NO_STAGE03_ZH);
 });
-const needsPrepare = computed(() => needsCameraPrepare(status.value?.status?.unavailableCode));
+const prepareAction = computed(() => needsCameraPrepare(status.value?.status?.unavailableCode)
+  ? { action: stageBarLabel("previsPrepare"), disabled: studioRunStore.projectReadOnly, run: () => emitC2dPrepareCameraEdit(projectId.value) }
+  : null);
 
 // The selected location's board changed shots that were not written back (the sheet was skipped): offer it again.
 const editedCount = computed(() => (mode.value === "board" && !board.value && !writeBack.value ? selectedLocation.value?.editedShots.length ?? 0 : 0));
+
+// The strip above an open board that became unavailable, or above the empty tab when changes still wait.
+const notice = computed(() => {
+  if (mode.value === "board" && board.value && unavailableText.value) return { text: unavailableText.value, ...prepareAction.value };
+  if (!editedCount.value || unavailableText.value) return null;
+  return { text: stageBarLabel("previsEdited", { n: editedCount.value }), action: stageBarLabel("previsWriteBack"), disabled: false, run: writeBackSelected };
+});
+const emptyText = computed(() => {
+  if (mode.value === "desk") return stageBarLabel("previsPickShot");
+  return unavailableText.value || locationOptions.value.find(item => item.value === locationId.value)?.label || stageBarLabel("previsPickLocation");
+});
 
 function dropAiFence() {
   liftAiFence?.();
@@ -535,26 +560,64 @@ onUnmounted(() => {
   flex-direction: column;
   height: 100%;
   min-height: 0;
+  overflow: hidden;
+  background: var(--uiPage);
 
   .previsHeader {
     display: flex;
+    flex: none;
     flex-wrap: wrap;
     align-items: center;
-    gap: 6px;
-    padding: 8px 10px;
-    border-bottom: 1px solid var(--el-border-color-lighter);
-    flex-shrink: 0;
+    gap: 8px;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--uiLine);
 
-    .locationSelect {
-      width: 170px;
+    // 分段控件：浅色凹槽里滑动一张浮起的卡片。
+    .el-segmented {
+      --el-segmented-padding: 2px;
+      --el-segmented-color: var(--uiMuted);
+      --el-segmented-bg-color: var(--uiShell);
+      --el-segmented-item-hover-color: var(--uiInk);
+      --el-segmented-item-hover-bg-color: transparent;
+      --el-segmented-item-active-bg-color: transparent;
+      --el-segmented-item-selected-color: var(--uiInk);
+      --el-segmented-item-selected-bg-color: var(--uiCard);
+      --el-segmented-item-selected-disabled-bg-color: var(--uiCard);
+
+      max-width: 100%;
+      min-height: 30px;
+      border-radius: var(--ui-radius);
+      font-size: 12px;
+      font-weight: 550;
+      box-shadow: inset 0 0 0 1px var(--uiLine);
+
+      :deep(.el-segmented__item) {
+        padding: 0 10px;
+        transition: color var(--uiBase);
+      }
+
+      :deep(.el-segmented__item-selected) {
+        box-shadow: 0 0 0 1px var(--uiLine), var(--uiShadow);
+        transition: transform var(--uiSlow) var(--uiEase), width var(--uiSlow) var(--uiEase);
+
+        &.is-focus-visible::before { outline-color: var(--uiLive); }
+      }
     }
 
-    .shotSelect {
-      width: 170px;
-    }
+    .el-select {
+      flex: 0 1 150px;
+      min-width: 110px;
 
-    .el-button {
-      margin-left: 0;
+      :deep(.el-select__wrapper) {
+        min-height: 30px;
+        background: transparent;
+        box-shadow: inset 0 0 0 1px var(--uiLine);
+        font-size: 12px;
+        transition: background-color var(--uiFast), box-shadow var(--uiFast);
+
+        &:hover:not(.is-disabled) { background: var(--el-fill-color-light); }
+        &.is-focused { box-shadow: inset 0 0 0 1.5px var(--uiLive); }
+      }
     }
   }
 
@@ -562,14 +625,17 @@ onUnmounted(() => {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 8px;
+    gap: 4px 10px;
     margin: 0;
-    padding: 6px 10px;
-    border-bottom: 1px solid var(--el-border-color-lighter);
-    background: var(--el-fill-color-lighter);
-    color: var(--el-text-color-secondary);
+    padding: 6px 12px;
+    border-bottom: 1px solid var(--uiLine);
     font-size: 12px;
-    flex-shrink: 0;
+    line-height: 18px;
+    color: var(--el-text-color-regular);
+
+    span { flex: 1 1 200px; }
+
+    .el-button { --el-button-size: 26px; margin: 0; }
   }
 
   .previsBody {
@@ -579,7 +645,8 @@ onUnmounted(() => {
     overflow: hidden;
 
     .boardHost,
-    .deskHost {
+    .deskHost,
+    .previsEmpty {
       position: absolute;
       inset: 0;
     }
@@ -588,10 +655,44 @@ onUnmounted(() => {
     .deskHost {
       overflow-y: auto;
     }
+
+    .previsEmpty {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      padding: 24px;
+      font-size: 13px;
+      line-height: 20px;
+      text-align: center;
+      color: var(--uiMuted);
+
+      .emptyIcon {
+        display: grid;
+        place-items: center;
+        width: 40px;
+        height: 40px;
+        border: 1px solid var(--uiLine);
+        border-radius: var(--ui-radius-large);
+        background: var(--uiShell);
+      }
+
+      p { max-width: 360px; margin: 0; }
+
+      .emptyActions {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 8px;
+
+        .el-button { --el-button-size: 28px; margin: 0; }
+      }
+    }
   }
 
   .writeBack {
-    flex: 0 1 auto;
+    flex: none;
     max-height: 45%;
   }
 }

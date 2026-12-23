@@ -17,62 +17,65 @@
           @keydown.ctrl.enter.prevent="submitNewProject(true)"
           @keydown.meta.enter.prevent="submitNewProject(true)" />
 
-        <div class="launchSelectorsRow" aria-label="运行方式与花钱档位">
-          <launchOptions />
-          <span v-if="!hasChatModel" class="noModelHint">
-            未配置聊天模型，仍可制作短片和回应导演提案。
-          </span>
+        <div class="composerOptions">
+          <el-input
+            v-model="form.title"
+            size="small"
+            placeholder="项目名称（可选）"
+            :maxlength="120"
+            class="titleInput" />
+          <el-segmented v-model="form.aspectRatio" size="small" :options="ratioOptions" ariaLabel="画幅">
+            <template #default="{ item }">
+              <span class="ratioLabel"><i :class="{ upright: item.value === '9:16' }" aria-hidden="true" />{{ item.label }}</span>
+            </template>
+          </el-segmented>
+          <input
+            ref="fileInputRef"
+            type="file"
+            accept=".txt,.md,.json"
+            class="hiddenFile"
+            @change="onPickScriptFile" />
+          <el-button size="small" text round class="importButton" @click="fileInputRef?.click()">
+            <icon-paperclip :size="15" stroke="1.75" aria-hidden="true" />
+            <span>导入剧本文本</span>
+          </el-button>
         </div>
 
-        <div class="composerFooter">
-          <div class="composerOptions">
-            <el-input
-              v-model="form.title"
-              size="small"
-              placeholder="项目名称（可选）"
-              :maxlength="120"
-              class="titleInput" />
-            <el-select v-model="form.aspectRatio" size="small" class="ratioSelect">
-              <el-option label="16:9 横屏" value="16:9" />
-              <el-option label="9:16 竖屏" value="9:16" />
-            </el-select>
-            <input
-              ref="fileInputRef"
-              type="file"
-              accept=".txt,.md,.json"
-              class="hiddenFile"
-              @change="onPickScriptFile" />
-            <el-button size="small" text @click="fileInputRef?.click()">
-              <icon-paperclip :size="15" aria-hidden="true" />
-              <span>导入剧本文本</span>
-            </el-button>
-          </div>
+        <div class="launchSelectors" aria-label="运行方式与花钱档位">
+          <div class="launchSelectorsRow"><launchOptions /></div>
+          <uiFold :open="!hasChatModel">
+            <p class="noModelHint">未配置聊天模型，仍可制作短片和回应导演提案。</p>
+          </uiFold>
+        </div>
 
-          <div class="composerActions">
+        <div class="composerActions">
+          <transition name="uiRise">
             <el-button
               v-if="sampleAvailable"
-              size="small"
+              text
+              round
+              class="sampleButton"
               :loading="sampleOpening"
               :disabled="creating"
               @click="openSample">
               体验示例项目
             </el-button>
-            <el-button
-              size="small"
-              :loading="creating && !launchingAfterCreate"
-              :disabled="!form.scriptText.trim() || creating || sampleOpening"
-              @click="submitNewProject(false)">
-              仅保存项目
-            </el-button>
-            <el-button
-              type="primary"
-              size="small"
-              :loading="creating && launchingAfterCreate"
-              :disabled="!form.scriptText.trim() || creating || sampleOpening"
-              @click="submitNewProject(true)">
-              开始制作
-            </el-button>
-          </div>
+          </transition>
+          <el-button
+            round
+            class="saveButton"
+            :loading="creating && !launchingAfterCreate"
+            :disabled="!form.scriptText.trim() || creating || sampleOpening"
+            @click="submitNewProject(false)">
+            仅保存项目
+          </el-button>
+          <el-button
+            class="uiInkButton"
+            :loading="creating && launchingAfterCreate"
+            :disabled="!form.scriptText.trim() || creating || sampleOpening"
+            @click="submitNewProject(true)">
+            开始制作
+          </el-button>
         </div>
       </div>
     </div>
@@ -83,6 +86,8 @@
 import { computed, onMounted, reactive, ref } from "vue";
 import { ElMessage } from "element-plus";
 import { IconPaperclip } from "@tabler/icons-vue";
+import { translate } from "@code2verse/i18n/vue";
+import uiFold from "@code2verse/node-shared/uiFold";
 import http from "@/lib/http";
 import { modelChoices } from "@/stores/settings";
 import { useStudioRunStore } from "@/stores/studioRun";
@@ -100,6 +105,11 @@ const sampleOpening = ref(false);
 const sampleAvailable = ref(false);
 
 const hasChatModel = computed(() => modelChoices.value.length > 0);
+
+const ratioOptions = computed(() => [
+  { label: translate("16:9 横屏"), value: "16:9" },
+  { label: translate("9:16 竖屏"), value: "9:16" },
+]);
 
 const form = reactive({
   title: "",
@@ -184,115 +194,200 @@ onMounted(async () => {
 <style scoped lang="scss">
 .newProjectChat {
   display: flex;
-  align-items: center;
-  justify-content: center;
   width: 100%;
   height: 100%;
   min-height: 0;
-  padding: 32px 24px;
+  padding: 48px clamp(12px, 4%, 24px);
   box-sizing: border-box;
+  container-type: inline-size;
   overflow-y: auto;
-  background: var(--el-bg-color);
+  background: var(--uiPage);
 
   .composerStage {
     display: flex;
     flex-direction: column;
-    gap: 22px;
+    gap: 32px;
     width: 100%;
-    max-width: 740px;
+    max-width: 720px;
+    margin: auto;
   }
 
   .heroBlock {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    align-items: center;
+    gap: 12px;
+    text-align: center;
 
     .heroTitle {
       margin: 0;
-      font-size: 26px;
+      font-size: 28px;
       font-weight: 600;
-      letter-spacing: -0.4px;
-      color: var(--el-text-color-primary);
+      line-height: 1.25;
+      letter-spacing: -0.02em;
+      color: var(--uiInk);
+      text-wrap: balance;
     }
 
     .heroSubtitle {
+      max-width: 520px;
       margin: 0;
       font-size: 14px;
-      line-height: 1.65;
-      color: var(--el-text-color-secondary);
+      line-height: 1.7;
+      color: var(--uiMuted);
+      text-wrap: pretty;
     }
   }
 
+  // 唯一的卡面：写内容、项目信息、运行方式、动作，自上而下，只靠一条细线分开。
   .composerCard {
     display: flex;
     flex-direction: column;
-    gap: 12px;
-    padding: 16px;
-    border-radius: 14px;
-    border: 1px solid var(--el-border-color);
-    background: var(--el-bg-color-overlay);
-    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.05);
+    gap: 16px;
+    padding: 20px;
+    border: 1px solid var(--uiLine);
+    border-radius: var(--uiRadiusShell);
+    background: var(--uiCard);
+    box-shadow: var(--uiShadow);
+    transition: border-color var(--uiBase);
 
-    .promptArea {
-      :deep(.el-textarea__inner) {
-        padding: 8px 4px;
-        border: 0;
-        box-shadow: none;
-        background: transparent;
-        font-size: 14px;
-        line-height: 1.65;
-      }
+    &:hover { border-color: var(--uiLineStrong); }
+    &:has(textarea:focus) { border-color: color-mix(in srgb, var(--uiLive) 55%, transparent); }
+
+    .promptArea :deep(.el-textarea__inner) {
+      padding: 4px;
+      box-shadow: none;
+      background: transparent;
+      font-size: 14px;
+      line-height: 1.75;
+      color: var(--uiInk);
+
+      &::placeholder { color: var(--uiFaint); }
     }
 
-    .launchSelectorsRow {
-      display: flex;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 12px;
-      padding: 8px 10px;
-      border-radius: 9px;
-      background: var(--el-fill-color-lighter);
-
-      .noModelHint {
-        font-size: 12px;
-        color: var(--el-text-color-secondary);
-      }
-    }
-
-    .composerFooter {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 10px;
-      padding-top: 10px;
-      border-top: 1px solid var(--el-border-color-lighter);
-    }
-
-    .composerOptions {
+    .composerOptions,
+    .launchSelectorsRow,
+    .composerActions {
       display: flex;
       align-items: center;
       flex-wrap: wrap;
       gap: 8px;
+    }
 
+    .el-button { margin: 0; }
+
+    .composerOptions {
       .titleInput {
-        width: 170px;
+        --el-input-border-color: transparent;
+        --el-input-hover-border-color: var(--uiLineStrong);
+        --el-input-bg-color: var(--el-fill-color-light);
+
+        flex: 1 1 160px;
+        max-width: 220px;
+        height: 30px;
       }
 
-      .ratioSelect {
-        width: 108px;
+      // 画幅：浅色凹槽里滑动一张卡片。
+      .el-segmented {
+        --el-segmented-color: var(--uiMuted);
+        --el-segmented-bg-color: var(--uiShell);
+        --el-segmented-item-hover-color: var(--uiInk);
+        --el-segmented-item-hover-bg-color: transparent;
+        --el-segmented-item-active-bg-color: transparent;
+        --el-segmented-item-selected-color: var(--uiInk);
+        --el-segmented-item-selected-bg-color: var(--uiCard);
+
+        min-height: 30px;
+        font-size: 12px;
+        font-weight: 550;
+        box-shadow: inset 0 0 0 1px var(--uiLine);
+
+        :deep(.el-segmented__item) {
+          padding: 0 10px;
+          transition: color var(--uiBase);
+        }
+
+        :deep(.el-segmented__item-selected) {
+          box-shadow: 0 0 0 1px var(--uiLine), var(--uiShadow);
+          transition: transform var(--uiSlow) var(--uiEase), width var(--uiSlow) var(--uiEase);
+
+          &.is-focus-visible::before { outline-color: var(--uiLive); }
+        }
+
+        .ratioLabel {
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+
+          i {
+            width: 13px;
+            height: 8px;
+            border: 1.5px solid currentColor;
+            border-radius: 2px;
+
+            &.upright { width: 8px; height: 13px; }
+          }
+        }
       }
 
-      .hiddenFile {
-        display: none;
+      .importButton {
+        --el-button-size: 30px;
+        --el-button-text-color: var(--uiMuted);
+
+        margin-inline-start: auto;
+      }
+
+      .hiddenFile { display: none; }
+    }
+
+    .launchSelectors {
+      --el-border-color: var(--uiLine);
+
+      padding-top: 16px;
+      border-top: 1px solid var(--uiLine);
+
+      .launchSelectorsRow {
+        gap: 10px 16px;
+
+        :deep(.el-select__wrapper) { min-height: 30px; }
+        :deep(.el-button) { --el-button-size: 30px; --el-button-text-color: var(--uiMuted); }
+      }
+
+      .noModelHint {
+        margin: 0;
+        padding-top: 10px;
+        font-size: 12px;
+        line-height: 18px;
+        color: var(--uiMuted);
       }
     }
 
     .composerActions {
-      display: flex;
-      align-items: center;
-      gap: 8px;
+      padding-top: 4px;
+
+      .sampleButton { --el-button-text-color: var(--uiMuted); }
+      .saveButton { margin-inline-start: auto; }
     }
   }
+
+  // 标题、说明、卡面依次浮现。
+  .heroTitle, .heroSubtitle, .composerCard { animation: partRise var(--uiSlow) var(--uiEase) backwards; }
+  .heroSubtitle { animation-delay: 30ms; }
+  .composerCard { animation-delay: 60ms; }
+
+  @container (max-width: 560px) {
+    .composerStage { gap: 24px; }
+    .heroBlock .heroTitle { font-size: 22px; }
+
+    .composerCard {
+      padding: 14px;
+
+      .composerActions .uiInkButton { flex: 1; }
+    }
+  }
+}
+
+@keyframes partRise {
+  from { opacity: 0; transform: translateY(12px); filter: blur(4px); }
 }
 </style>

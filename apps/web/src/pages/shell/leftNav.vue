@@ -6,7 +6,7 @@
     aria-label="主导航与项目列表">
     <div class="navHeader">
       <div class="brandBox">
-        <el-image class="brandLogo" :src="logoUrl" fit="contain" alt="Code2Verse Studio" />
+        <svg class="brandMark" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5" /><path class="play" d="M9.5 8v8l6.5-4z" /></svg>
         <span class="brandTitle">Code2Verse Studio</span>
       </div>
       <button
@@ -17,8 +17,10 @@
         :aria-expanded="!studioRunStore.leftCollapsed"
         aria-controls="studioLeftNav"
         @click="studioRunStore.setLeftCollapsed(!studioRunStore.leftCollapsed)">
-        <icon-layout-sidebar-left-expand v-if="studioRunStore.leftCollapsed" :size="18" aria-hidden="true" />
-        <icon-layout-sidebar-left-collapse v-else :size="18" aria-hidden="true" />
+        <transition name="uiSwap" mode="out-in">
+          <icon-layout-sidebar-left-expand v-if="studioRunStore.leftCollapsed" :size="18" aria-hidden="true" />
+          <icon-layout-sidebar-left-collapse v-else :size="18" aria-hidden="true" />
+        </transition>
       </button>
     </div>
 
@@ -29,78 +31,92 @@
         :class="{ active: !projectOpen && studioRunStore.centerSection === 'chat' }"
         title="新建项目"
         @click="goNewProject">
-        <icon-plus :size="17" aria-hidden="true" />
+        <icon-plus :size="18" aria-hidden="true" />
         <span class="navItemText">新建项目</span>
       </button>
     </div>
 
-    <div v-show="!studioRunStore.leftCollapsed" class="projectsSection">
-      <div class="sectionTitleRow">
-        <span class="sectionTitle">项目列表 ({{ allGroupCount }})</span>
-        <button
-          v-if="runningGroupCount > 0"
-          type="button"
-          class="runningFilterChip"
-          :class="{ active: onlyRunning }"
-          @click="onlyRunning = !onlyRunning">
-          运行中 {{ runningGroupCount }}
-        </button>
-      </div>
-      <el-input
-        v-if="baseGroups.length > 3"
-        v-model="searchQuery"
-        size="small"
-        clearable
-        placeholder="搜索项目"
-        class="projectSearch" />
-
-      <div class="projectListScroll">
-        <div
-          v-for="group in workGroups"
-          :key="group.key"
-          class="projectGroup">
-          <button
-            type="button"
-            class="projectRow"
-            :class="{
-              active: isGroupActive(group),
-              loading: openingId === group.rep.projectId,
-            }"
-            :data-project-id="group.rep.projectId"
-            :disabled="openingId !== ''"
-            @click="openC2dProject(group.rep.projectId)">
-            <div class="rowTop">
-              <span class="rowTitle" :title="group.rep.projectId">{{ group.rep.title }}</span>
-              <span v-if="group.runs.length > 1" class="runsCountBadge" :title="`共 ${group.runs.length} 条同源记录`">
-                {{ group.runs.length }}
-              </span>
-            </div>
-            <div v-if="runningRunOf(group)" class="rowRunBadge">
-              {{ runLabel(runningRunOf(group)!) }}
-            </div>
-            <div class="rowSub">
-              <span :class="statusToneClass(group.rep)">{{ statusText(group.rep) }}</span>
-              <span>· {{ spendText(group.rep) }}</span>
-            </div>
-          </button>
-
-          <div
-            v-if="isGroupActive(group) && displayRunsOf(group.rep).length"
-            class="pastRunsBox"
-            aria-label="历次运行">
-            <div class="pastRunsTitle">历次运行</div>
-            <div
-              v-for="(runRow, rIdx) in displayRunsOf(group.rep)"
-              :key="`r-${rIdx}-${runRow.timeLabel}`"
-              class="pastRunItem">
-              <span class="pastRunTime">{{ runRow.timeLabel }}</span>
-              <span class="pastRunOutcome" :class="runRow.tone">{{ runRow.outcomeLabel }}</span>
-            </div>
-          </div>
+    <transition name="navFade">
+      <div v-show="!studioRunStore.leftCollapsed" class="projectsSection">
+        <div class="sectionTitleRow">
+          <span class="sectionTitle">项目列表 ({{ allGroupCount }})</span>
+          <transition name="uiRise">
+            <button
+              v-if="runningGroupCount > 0"
+              type="button"
+              class="runningFilterChip"
+              :class="{ active: onlyRunning }"
+              :aria-pressed="onlyRunning"
+              @click="onlyRunning = !onlyRunning">
+              运行中 {{ runningGroupCount }}
+            </button>
+          </transition>
         </div>
-        <div v-if="loaded && !workGroups.length" class="emptyProjects">暂无匹配项目</div>
+        <el-input
+          v-if="baseGroups.length > 3"
+          v-model="searchQuery"
+          size="small"
+          clearable
+          placeholder="搜索项目"
+          class="projectSearch" />
+
+        <transition-group name="uiRow" tag="ul" class="projectListScroll">
+          <li
+            v-for="group in workGroups"
+            :key="group.key"
+            class="uiRow projectGroup">
+            <div>
+              <button
+                type="button"
+                class="projectRow"
+                :class="[statusToneClass(group.rep), {
+                  active: isGroupActive(group),
+                  loading: openingId === group.rep.projectId,
+                }]"
+                :data-project-id="group.rep.projectId"
+                :disabled="openingId !== ''"
+                @click="openC2dProject(group.rep.projectId)">
+                <span class="rowTop">
+                  <span class="statusDot" aria-hidden="true" />
+                  <span
+                    class="rowTitle"
+                    :class="{ uiShimmer: openingId === group.rep.projectId }"
+                    :title="group.rep.projectId">{{ group.rep.title }}</span>
+                  <span v-if="group.runs.length > 1" class="runsCountBadge" :title="`共 ${group.runs.length} 条同源记录`">
+                    {{ group.runs.length }}
+                  </span>
+                </span>
+                <uiFold :open="Boolean(runningRunOf(group))">
+                  <span class="rowRunBadge uiShimmer">{{ runLabel(runningRunOf(group)!) }}</span>
+                </uiFold>
+                <span class="rowSub">
+                  <transition name="uiSwap" mode="out-in">
+                    <span :key="statusText(group.rep)" class="rowStatus">{{ statusText(group.rep) }}</span>
+                  </transition>
+                  <span class="rowCost">{{ spendText(group.rep) }}</span>
+                </span>
+              </button>
+
+              <uiFold :open="isGroupActive(group) && displayRunsOf(group.rep).length > 0">
+                <div class="pastRunsBox" aria-label="历次运行">
+                  <div class="pastRunsTitle">历次运行</div>
+                  <div
+                    v-for="(runRow, rIdx) in displayRunsOf(group.rep)"
+                    :key="`r-${rIdx}-${runRow.timeLabel}`"
+                    class="pastRunItem">
+                    <span class="pastRunTime">{{ runRow.timeLabel }}</span>
+                    <span class="pastRunOutcome" :class="runRow.tone">{{ runRow.outcomeLabel }}</span>
+                  </div>
+                </div>
+              </uiFold>
+            </div>
+          </li>
+          <li v-if="loaded && !workGroups.length" key="empty" class="uiRow">
+            <div class="emptyProjects">暂无匹配项目</div>
+          </li>
+        </transition-group>
       </div>
-    </div>
+    </transition>
 
     <nav class="secondaryNav" aria-label="辅助栏目">
       <button
@@ -151,9 +167,9 @@ import {
   IconPlus,
   IconSettings,
 } from "@tabler/icons-vue";
-import logoUrl from "@code2verse/assets/logo.svg";
 import { translate } from "@code2verse/i18n/vue";
 import { formatSpent } from "@code2verse/node-shared/c2dCost";
+import uiFold from "@code2verse/node-shared/uiFold";
 import http from "@/lib/http";
 import { useStudioRunStore, type CenterSectionId, type DirectorRunMode, type PastRunEntry, type RunStopKind } from "@/stores/studioRun";
 import { useWorkspaceStore } from "@/stores/workspace";
@@ -547,75 +563,100 @@ onUnmounted(() => {
 
 <style scoped lang="scss">
 .leftNav {
-  --navWidth: 248px;
+  // 收起后图标正好落在窄栏中线：栏内边距 10px + 按钮内边距 11px + 图标 18px 的一半 = 30px。
+  --navOpenWidth: 248px;
+  --navWidth: var(--navOpenWidth);
+  --navPad: 10px;
+  --itemPad: 11px;
+  --rowTint: color-mix(in srgb, var(--uiInk) 5%, transparent);
   display: flex;
   flex-direction: column;
   flex: 0 0 var(--navWidth);
   width: var(--navWidth);
   height: 100%;
   min-height: 0;
-  padding: 14px 10px 12px;
+  padding: 14px var(--navPad) 10px;
   box-sizing: border-box;
-  border-inline-end: 1px solid var(--el-border-color-lighter);
-  background: color-mix(in srgb, var(--el-bg-color) 96%, var(--el-text-color-primary));
-  transition: width 180ms ease, flex-basis 180ms ease;
+  overflow: hidden;
+  border-inline-end: 1px solid var(--uiLine);
+  background: var(--uiShell);
+  color: var(--el-text-color-regular);
+  font-size: 13px;
+  transition: width var(--uiSlow) var(--uiEase), flex-basis var(--uiSlow) var(--uiEase);
 
-  &.collapsed {
-    --navWidth: 68px;
+  button {
+    font: inherit;
+    -webkit-tap-highlight-color: transparent;
 
-    .navHeader {
-      justify-content: center;
-      padding: 0 2px;
-
-      .brandBox {
-        display: none;
-      }
-    }
-
-    .newProjectBtn,
-    .navItem {
-      justify-content: center;
-      padding-inline: 0;
-
-      .navItemText {
-        display: none;
-      }
+    &:focus-visible {
+      outline: 2px solid var(--uiLive);
+      outline-offset: 1px;
     }
   }
 
+  .navItemText {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: clip;
+    transition: opacity var(--uiBase) var(--uiEase) 90ms;
+  }
+
+  &.collapsed {
+    --navWidth: 60px;
+
+    .navHeader {
+      padding-inline: 6px;
+
+      .brandBox {
+        opacity: 0;
+        transition-delay: 0ms;
+      }
+    }
+
+    .navItemText {
+      opacity: 0;
+      transition-duration: var(--uiFast);
+      transition-delay: 0ms;
+    }
+  }
+
+  // 品牌区随栏宽收窄而裁切、淡出，折叠按钮跟着栏的边缘滑到中线。
   .navHeader {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 6px;
     height: 32px;
-    margin-bottom: 12px;
-    padding: 0 6px;
+    margin-bottom: 14px;
+    padding-inline: 6px 2px;
     flex-shrink: 0;
+    transition: padding var(--uiSlow) var(--uiEase);
 
     .brandBox {
       display: flex;
       align-items: center;
       gap: 8px;
       min-width: 0;
+      overflow: hidden;
+      transition: opacity var(--uiBase) var(--uiEase) 90ms;
 
-      .brandLogo {
-        width: 24px;
-        height: 24px;
-        flex-shrink: 0;
+      .brandMark {
+        flex: none;
+        width: 20px;
+        height: 20px;
+        fill: none;
+        stroke: var(--uiInk);
+        stroke-width: 2;
 
-        .dark & {
-          filter: invert(1);
-        }
+        .play { fill: var(--uiLive); stroke: none; }
       }
 
       .brandTitle {
-        font-size: 15px;
+        color: var(--uiInk);
+        font-size: 14px;
         font-weight: 600;
-        letter-spacing: -0.2px;
+        letter-spacing: -0.01em;
         white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
       }
     }
 
@@ -628,302 +669,419 @@ onUnmounted(() => {
       border: 0;
       border-radius: var(--ui-radius);
       background: transparent;
-      color: var(--el-text-color-secondary);
+      color: var(--uiMuted);
       cursor: pointer;
       flex-shrink: 0;
+      transition: background-color var(--uiFast), color var(--uiFast), transform var(--uiFast) var(--uiEase);
 
       &:hover {
-        background: var(--el-fill-color);
-        color: var(--el-text-color-primary);
+        background: var(--rowTint);
+        color: var(--uiInk);
       }
+
+      &:active {
+        transform: scale(0.97);
+      }
+
+      svg {
+        stroke-width: 1.75;
+      }
+    }
+  }
+
+  // 导航按钮共用一种安静的行：无边框，悬停浅染底色，选中换成内卡底色并带一圈细线。
+  .newProjectBtn,
+  .navItem {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 32px;
+    padding: 6px var(--itemPad);
+    overflow: hidden;
+    border: 0;
+    border-radius: var(--ui-radius);
+    background: transparent;
+    color: var(--el-text-color-regular);
+    font-size: 13px;
+    text-align: start;
+    cursor: pointer;
+    transition:
+      background-color var(--uiFast) var(--uiEase),
+      box-shadow var(--uiFast) var(--uiEase),
+      color var(--uiFast),
+      transform var(--uiFast) var(--uiEase);
+
+    svg {
+      flex: none;
+      stroke-width: 1.75;
+    }
+
+    &:hover {
+      background: var(--rowTint);
+      color: var(--uiInk);
+    }
+
+    &:active {
+      transform: scale(0.97);
+    }
+
+    &.active {
+      background: var(--uiCard);
+      box-shadow: 0 0 0 1px var(--uiLine), 0 1px 2px var(--uiLine);
+      color: var(--uiInk);
+      font-weight: 550;
     }
   }
 
   .primaryActionRow {
-    margin-bottom: 12px;
+    margin-bottom: 14px;
     flex-shrink: 0;
 
     .newProjectBtn {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      width: 100%;
-      min-height: 38px;
-      padding: 8px 12px;
-      border: 1px solid var(--el-border-color);
-      border-radius: var(--ui-radius);
-      background: var(--el-bg-color);
-      color: var(--el-text-color-primary);
-      font: inherit;
-      font-size: 13px;
-      font-weight: 600;
-      cursor: pointer;
-
-      &:hover {
-        border-color: var(--el-color-primary-light-5);
-        background: var(--el-fill-color-light);
-      }
-
-      &.active {
-        border-color: var(--el-color-primary);
-        background: color-mix(in srgb, var(--el-color-primary) 12%, var(--el-bg-color));
-        color: var(--el-color-primary);
-      }
+      color: var(--uiInk);
+      font-weight: 550;
     }
   }
+
+  // 收起时项目区先淡出，展开时等栏宽大半展开后再浮现。
+  .navFade-enter-active { transition: opacity var(--uiBase) var(--uiEase) 120ms, filter var(--uiBase) var(--uiEase) 120ms; }
+  .navFade-leave-active { transition: opacity var(--uiFast), filter var(--uiFast); }
+  .navFade-enter-from,
+  .navFade-leave-to { opacity: 0; filter: blur(3px); }
 
   .projectsSection {
     display: flex;
     flex-direction: column;
     flex: 1;
     min-height: 0;
+    // 收放过程中保持展开宽度，被外层裁切而不是逐帧重排。
+    min-width: calc(var(--navOpenWidth) - 2 * var(--navPad));
     gap: 8px;
-    margin-bottom: 10px;
+    margin-bottom: 8px;
 
     .sectionTitleRow {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 0 6px;
+      gap: 8px;
+      min-height: 22px;
+      padding-inline: var(--itemPad) 4px;
 
       .sectionTitle {
-        font-size: 11px;
-        font-weight: 600;
-        color: var(--el-text-color-secondary);
+        color: var(--uiMuted);
+        font-size: 12px;
+        font-weight: 550;
+        white-space: nowrap;
+        font-variant-numeric: tabular-nums;
       }
 
       .runningFilterChip {
-        padding: 1px 7px;
-        border-radius: 999px;
-        border: 1px solid var(--el-color-primary-light-5);
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        height: 22px;
+        padding: 0 9px;
+        border: 0;
+        border-radius: var(--uiRadiusPill);
         background: transparent;
-        color: var(--el-color-primary);
-        font-size: 11px;
+        color: var(--uiMuted);
+        font-size: 12px;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
         cursor: pointer;
+        transition:
+          background-color var(--uiFast) var(--uiEase),
+          color var(--uiFast),
+          transform var(--uiFast) var(--uiEase);
+
+        // 运行中是真实进行的工作，圆点可以持续呼吸。
+        &::before {
+          content: "";
+          width: 6px;
+          height: 6px;
+          border-radius: 50%;
+          background: var(--uiLive);
+          animation: navPulse 1.6s ease-in-out infinite;
+        }
+
+        &:hover {
+          background: var(--rowTint);
+          color: var(--uiInk);
+        }
+
+        &:active {
+          transform: scale(0.97);
+        }
 
         &.active {
-          background: var(--el-color-primary);
-          color: #fff;
+          background: color-mix(in srgb, var(--uiLive) 12%, transparent);
+          color: var(--uiLive);
+          font-weight: 550;
         }
       }
     }
 
     .projectSearch {
       flex-shrink: 0;
+
+      :deep(.el-input__wrapper) {
+        border-radius: var(--ui-radius);
+        background: color-mix(in srgb, var(--uiCard) 70%, transparent);
+        box-shadow: 0 0 0 1px var(--uiLine) inset;
+        transition: background-color var(--uiFast), box-shadow var(--uiFast);
+
+        &:hover {
+          box-shadow: 0 0 0 1px var(--uiLineStrong) inset;
+        }
+
+        &.is-focus {
+          background: var(--uiCard);
+          box-shadow: 0 0 0 1px var(--uiLive) inset;
+        }
+      }
     }
 
     .projectListScroll {
       flex: 1;
       min-height: 0;
+      margin: 0;
+      padding: 0;
+      padding-inline-end: 2px;
       overflow-y: auto;
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-      padding-right: 2px;
+      list-style: none;
+      scrollbar-width: thin;
+      scrollbar-color: var(--uiLine) transparent;
     }
 
+    // 行内只有一处颜色：标题前的状态圆点。文字靠墨色与灰度分层，花费用等宽数字靠行尾。
     .projectRow {
+      --dotTone: var(--uiFaint);
       display: flex;
       flex-direction: column;
       align-items: stretch;
-      gap: 3px;
+      gap: 2px;
       width: 100%;
-      padding: 8px 10px;
-      border: 1px solid transparent;
-      border-radius: 8px;
+      // 间距放在按钮外边距上，行收拢到 0 高度时不会残留一截内边距。
+      margin-block: 1px;
+      padding: 7px var(--itemPad) 8px;
+      border: 0;
+      border-radius: var(--uiRadiusCard);
       background: transparent;
-      color: var(--el-text-color-primary);
-      font: inherit;
+      color: var(--el-text-color-regular);
       text-align: start;
       cursor: pointer;
+      transition:
+        background-color var(--uiBase) var(--uiEase),
+        box-shadow var(--uiBase) var(--uiEase),
+        opacity var(--uiBase),
+        transform var(--uiFast) var(--uiEase);
 
       &:hover:not(:disabled) {
-        background: var(--el-fill-color-light);
+        background: var(--rowTint);
+      }
+
+      &:active:not(:disabled) {
+        transform: scale(0.985);
+      }
+
+      // 列表是滚动容器，焦点环向内收，免得被裁掉。
+      &:focus-visible {
+        outline-offset: -2px;
       }
 
       &.active {
-        border-color: var(--el-border-color);
-        background: var(--el-fill-color-darker);
+        background: var(--uiCard);
+        box-shadow: 0 0 0 1px var(--uiLine), var(--uiShadow);
+
+        .rowTop .rowTitle {
+          font-weight: 600;
+        }
       }
 
       &:disabled {
-        opacity: 0.7;
         cursor: wait;
+
+        &:not(.loading) {
+          opacity: 0.55;
+        }
       }
 
+      &.toneRunning { --dotTone: var(--uiLive); }
+      &.toneWaiting { --dotTone: var(--uiWarn); }
+      &.toneStopped { --dotTone: var(--uiBad); }
+      &.toneOk { --dotTone: var(--uiOk); }
+
+      // 墨色放在 rowTop 上让标题继承，打开中的标题加 uiShimmer 时才能改成扫光。
       .rowTop {
         display: flex;
         align-items: center;
-        justify-content: space-between;
-        gap: 6px;
+        gap: 8px;
         min-width: 0;
+        color: var(--uiInk);
+
+        .statusDot {
+          flex: none;
+          width: 6px;
+          height: 6px;
+          border-radius: 50%;
+          background: var(--dotTone);
+          transition: background-color var(--uiSlow) var(--uiEase);
+        }
 
         .rowTitle {
-          font-size: 13px;
-          font-weight: 500;
+          flex: 1 1 auto;
+          min-width: 0;
           overflow: hidden;
+          font-size: 13px;
+          font-weight: 550;
+          line-height: 20px;
           text-overflow: ellipsis;
           white-space: nowrap;
         }
 
         .runsCountBadge {
-          flex-shrink: 0;
-          padding: 0 6px;
-          border-radius: 999px;
-          background: var(--el-fill-color);
-          color: var(--el-text-color-secondary);
+          flex: none;
+          color: var(--uiFaint);
+          font-family: var(--uiMono);
           font-size: 11px;
+          font-variant-numeric: tabular-nums;
         }
       }
 
+      &.toneRunning .rowTop .statusDot {
+        animation: navPulse 1.6s ease-in-out infinite;
+      }
+
+      .rowRunBadge,
+      .rowSub {
+        padding-inline-start: 14px;
+        font-size: 12px;
+        line-height: 18px;
+      }
+
       .rowRunBadge {
-        align-self: flex-start;
-        padding: 1px 6px;
-        border-radius: 4px;
-        background: color-mix(in srgb, var(--el-color-warning) 18%, transparent);
-        color: var(--el-color-warning-dark-2, #d97706);
-        font-size: 11px;
-        font-weight: 500;
+        display: block;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
       }
 
       .rowSub {
         display: flex;
-        align-items: center;
-        gap: 4px;
-        font-size: 11px;
-        color: var(--el-text-color-secondary);
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
+        align-items: baseline;
+        gap: 8px;
+        min-width: 0;
+        color: var(--uiMuted);
 
-        .toneOk {
-          color: #10b981;
-          font-weight: 500;
+        .rowStatus {
+          flex: 0 1 auto;
+          min-width: 3em;
+          max-width: 64%;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
         }
 
-        .toneWaiting {
-          color: var(--el-color-warning-dark-2, #d97706);
-          font-weight: 500;
-        }
-
-        .toneStopped {
-          color: var(--el-color-danger);
-          font-weight: 500;
+        .rowCost {
+          flex: 1 1 0;
+          min-width: 0;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          color: var(--uiFaint);
+          font-family: var(--uiMono);
+          font-size: 11px;
+          font-variant-numeric: tabular-nums;
+          white-space: nowrap;
         }
       }
     }
 
-    .projectGroup {
-      display: flex;
-      flex-direction: column;
-      gap: 3px;
-    }
-
+    // 历次运行挂在选中行下面：一条细线串起时间列，结果靠行尾并按色调着色。
     .pastRunsBox {
-      margin: 0 4px 4px 12px;
-      padding: 6px 8px;
-      border-inline-start: 2px solid var(--el-border-color);
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-      font-size: 11px;
+      display: grid;
+      grid-template-columns: max-content minmax(0, 1fr);
+      column-gap: 12px;
+      row-gap: 2px;
+      margin-block: 4px 6px;
+      margin-inline: calc(var(--itemPad) + 2px) 4px;
+      padding-block: 2px;
+      padding-inline: 11px 0;
+      border-inline-start: 1px solid var(--uiLine);
+      font-size: 12px;
+      line-height: 20px;
 
       .pastRunsTitle {
-        font-size: 10px;
-        font-weight: 600;
-        color: var(--el-text-color-secondary);
+        grid-column: 1 / -1;
+        color: var(--uiFaint);
+        font-size: 11px;
+        font-weight: 550;
       }
 
       .pastRunItem {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 6px;
+        display: contents;
 
         .pastRunTime {
-          color: var(--el-text-color-secondary);
+          color: var(--uiMuted);
+          font-family: var(--uiMono);
+          font-size: 11px;
+          font-variant-numeric: tabular-nums;
           white-space: nowrap;
         }
 
         .pastRunOutcome {
-          text-align: end;
+          min-width: 0;
           overflow: hidden;
+          color: var(--uiMuted);
+          text-align: end;
           text-overflow: ellipsis;
           white-space: nowrap;
+          transition: color var(--uiSlow) var(--uiEase);
 
-          &.toneOk {
-            color: #10b981;
-          }
-
-          &.toneWaiting {
-            color: var(--el-color-warning-dark-2, #d97706);
-          }
-
-          &.toneStopped {
-            color: var(--el-color-danger);
-          }
-
-          &.toneRunning {
-            color: var(--el-color-primary);
-            font-weight: 500;
-          }
-
-          &.toneMuted {
-            color: var(--el-text-color-regular);
-          }
+          &.toneOk { color: var(--uiOk); }
+          &.toneWaiting { color: var(--uiWarn); }
+          &.toneStopped { color: var(--uiBad); }
+          &.toneRunning { color: var(--uiLive); font-weight: 550; }
+          &.toneMuted { color: var(--uiMuted); }
         }
       }
     }
 
     .emptyProjects {
-      padding: 16px 8px;
-      text-align: center;
+      padding: 20px 8px;
+      color: var(--uiFaint);
       font-size: 12px;
-      color: var(--el-text-color-secondary);
+      text-align: center;
     }
   }
 
+  // 底部链接收成紧凑的一组：一条细线隔开，行高 32px，文字退为次要灰。
   .secondaryNav {
     display: flex;
     flex-direction: column;
-    gap: 3px;
+    gap: 2px;
+    margin-top: auto;
     padding-top: 8px;
-    border-top: 1px solid var(--el-border-color-lighter);
+    border-top: 1px solid var(--uiLine);
     flex-shrink: 0;
 
     .navItem {
-      display: flex;
-      align-items: center;
-      gap: 9px;
-      width: 100%;
-      min-height: 36px;
-      padding: 7px 10px;
-      border: 0;
-      border-radius: var(--ui-radius);
-      background: transparent;
-      color: var(--el-text-color-regular);
-      font: inherit;
-      font-size: 13px;
-      text-align: start;
-      cursor: pointer;
+      color: var(--uiMuted);
 
-      &:hover {
-        background: var(--el-fill-color);
-        color: var(--el-text-color-primary);
-      }
-
+      &:hover,
       &.active {
-        background: var(--el-fill-color-darker);
-        color: var(--el-text-color-primary);
-        font-weight: 500;
+        color: var(--uiInk);
       }
     }
   }
 
   .navFooter {
-    margin-top: auto;
-    padding-top: 8px;
+    padding-top: 2px;
     flex-shrink: 0;
   }
+}
+
+@keyframes navPulse {
+  50% { opacity: 0.35; }
 }
 </style>

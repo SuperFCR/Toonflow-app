@@ -26,7 +26,9 @@ type Progress = {
 
 export function duration(ms: number) {
   const seconds = Math.max(0, Math.floor(ms / 1000));
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+  const pad = (value: number) => String(value).padStart(2, "0");
+  const minutes = Math.floor(seconds / 60);
+  return minutes < 60 ? `${minutes}:${pad(seconds % 60)}` : `${Math.floor(minutes / 60)}:${pad(minutes % 60)}:${pad(seconds % 60)}`;
 }
 
 /** Summary steps worth showing: every required step, optional ones once they ran. */
@@ -40,17 +42,17 @@ export function stageName() {
   return summary?.current_zh.map(label => translate(label)).join(" / ") || translate(summary?.stage_zh || "正在制作");
 }
 
+/** The running step a model call belongs to; the director's own calls sit under the first one. */
+export function stepOfOperation(op: RunOperation) {
+  const current = useStudioRunStore().runSummary?.current ?? [];
+  if (op.stage === "director") return current[0];
+  const owners = op.stage.startsWith("assets_v2_") ? ["assets_02a"] : op.stage.startsWith("02B.") ? ["storyboard_02b"] : ownerSteps[op.stage] ?? [op.stage];
+  return current.find(step => owners.includes(step));
+}
+
 /** Model calls still waiting in a step the summary reports as running. */
 export function activeOperations() {
-  const run = useStudioRunStore();
-  const stages = run.runSummary?.current ?? [];
-  return run.runOperations.filter(op => {
-    if (op.end != null) return false;
-    if (op.stage.startsWith("assets_v2_")) return stages.includes("assets_02a");
-    if (op.stage.startsWith("02B.")) return stages.includes("storyboard_02b");
-    const owners = ownerSteps[op.stage];
-    return owners ? owners.some(step => stages.includes(step)) : op.stage === "director" || stages.includes(op.stage);
-  });
+  return useStudioRunStore().runOperations.filter(op => op.end == null && (op.stage === "director" || stepOfOperation(op)));
 }
 
 // Scene groups are `<location>__<beat>__<call>`; the location's card title is the readable part.

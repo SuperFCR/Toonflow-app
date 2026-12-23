@@ -1,6 +1,6 @@
 <template>
-  <header class="c2dStageBar" role="region" :aria-label="stageBarLabel('barAria')">
-    <div v-if="!embedded" class="leftCluster">
+  <header class="c2dStageBar" :class="{ compact }" role="region" :aria-label="stageBarLabel('barAria')">
+    <div v-if="!embedded" class="cluster">
       <el-select
         :modelValue="activeProjectId"
         :placeholder="stageBarLabel('pickProject')"
@@ -19,181 +19,178 @@
           </span>
         </el-option>
       </el-select>
-      <el-button size="small" type="primary" @click="createVisible = true">{{ stageBarLabel("newScript") }}</el-button>
+      <el-button text class="tool" :icon="IconPlus" @click="createVisible = true">{{ stageBarLabel("newScript") }}</el-button>
     </div>
 
-    <div class="stagesCluster">
-      <div class="stagePillsGroup">
-        <button
-          v-for="st in stages"
-          :key="st.id"
-          type="button"
-          class="stagePill"
-          :class="[st.status, { active: activeStageId === st.id }]"
-          :title="stageBarLabel('stageTip')"
-          @click="navigateStage(st.id)">
-          <span class="dot" />
-          <span>{{ stageName(st.id) }}</span>
-        </button>
+    <div class="cluster">
+      <!-- The film's progress as one line: a finished stage fills the link to the next; the selection slides between stages. -->
+      <div ref="stageLine" class="stageLine">
+        <span v-if="stageThumb" class="thumb" :style="stageThumb" aria-hidden="true" />
+        <template v-for="(st, index) in stages" :key="st.id">
+          <i v-if="index" class="link" :class="{ filled: stages[index - 1].status === 'done' }" aria-hidden="true" />
+          <button
+            type="button"
+            class="stage"
+            :class="[st.status, { active: activeStageId === st.id }]"
+            :title="stageBarLabel('stageTip')"
+            @click="navigateStage(st.id)">
+            <uiStateIcon :state="stageIconStates[st.status] ?? 'idle'" />
+            <span :class="{ uiShimmer: st.status === 'running' }">{{ stageName(st.id) }}</span>
+          </button>
+        </template>
       </div>
 
       <template v-if="storyline">
-        <span class="barDivider" aria-hidden="true" />
-        <div class="pendingGroup" role="group" :aria-label="stageBarLabel('pendingAria')">
+        <div class="cluster" role="group" :aria-label="stageBarLabel('pendingAria')">
           <!-- Each chip opens its list: every item can be located on the canvas; a 「等你决定」 item that only needs a
                look can be accepted as it is (free), and an accepted one undone. -->
-          <el-popover
-            v-for="lv in pendingChips"
-            :key="lv.level"
-            trigger="click"
-            placement="bottom-start"
-            :width="420"
-            :showArrow="false">
-            <template #reference>
-              <button type="button" class="pendingChip" :class="lv.level" :title="stageBarLabel('pendingOpen', { label: lv.label })">{{ lv.label }} {{ lv.count }} ▾</button>
-            </template>
-            <div class="pendingPopover">
-              <p class="pendingHint">{{ stageBarLabel(lv.level === "accepted" ? "acceptedHint" : lv.level === "decide" ? "decideHint" : "pendingHint") }}</p>
-              <div v-for="item in pendingItemsOf(lv.level)" :key="item.key || `${item.stage}:${item.id}`" class="pendingRow">
-                <div class="pendingText">
-                  <b>{{ pendingSubject(item) || stageName(item.stage) }}</b>
-                  <span>{{ item.reason }}</span>
+          <transition-group name="uiRise">
+            <span v-for="lv in pendingChips" :key="lv.level">
+              <el-popover trigger="click" placement="bottom-start" width="min(420px, calc(100vw - 24px))" :showArrow="false" :popperStyle="popoverStyle">
+                <template #reference>
+                  <button type="button" class="chip" :class="lv.level" :title="stageBarLabel('pendingOpen', { label: lv.label })">
+                    {{ lv.label }} <uiNumber :value="lv.count" /><IconChevronDown :size="14" aria-hidden="true" />
+                  </button>
+                </template>
+                <div class="pendingPopover">
+                  <p>{{ stageBarLabel(lv.level === "accepted" ? "acceptedHint" : lv.level === "decide" ? "decideHint" : "pendingHint") }}</p>
+                  <transition-group name="uiRow" tag="ul">
+                    <li v-for="item in pendingItemsOf(lv.level)" :key="item.key || `${item.stage}:${item.id}`" class="uiRow">
+                      <div>
+                        <div class="item">
+                          <span class="what"><b>{{ pendingSubject(item) || stageName(item.stage) }}</b>{{ item.reason }}</span>
+                          <el-button size="small" text @click="locatePending(item)">{{ stageBarLabel("locate") }}</el-button>
+                          <el-button
+                            v-if="item.level === 'decide' && item.acceptable"
+                            size="small"
+                            round
+                            :loading="decidingKey === item.key"
+                            :disabled="!!decidingKey"
+                            @click="decidePending(item, 'accept')">{{ stageBarLabel("acceptAsIs") }}</el-button>
+                          <el-button
+                            v-if="item.level === 'accepted'"
+                            size="small"
+                            text
+                            :loading="decidingKey === item.key"
+                            :disabled="!!decidingKey"
+                            @click="decidePending(item, 'undo')">{{ stageBarLabel("undoAccept") }}</el-button>
+                        </div>
+                      </div>
+                    </li>
+                  </transition-group>
                 </div>
-                <div class="pendingActions">
-                  <el-button size="small" text @click="locatePending(item)">{{ stageBarLabel("locate") }}</el-button>
-                  <el-button
-                    v-if="item.level === 'decide' && item.acceptable"
-                    size="small"
-                    type="primary"
-                    plain
-                    :loading="decidingKey === item.key"
-                    :disabled="!!decidingKey"
-                    @click="decidePending(item, 'accept')">{{ stageBarLabel("acceptAsIs") }}</el-button>
-                  <el-button
-                    v-if="item.level === 'accepted'"
-                    size="small"
-                    text
-                    type="warning"
-                    :loading="decidingKey === item.key"
-                    :disabled="!!decidingKey"
-                    @click="decidePending(item, 'undo')">{{ stageBarLabel("undoAccept") }}</el-button>
-                </div>
-              </div>
-            </div>
-          </el-popover>
-          <span v-if="storyline.pending.counts.running" class="runningText">{{ stageBarLabel("running") }} {{ storyline.pending.counts.running }}</span>
-          <span v-if="!pendingChips.length" class="noPending">{{ stageBarLabel("noPending") }}</span>
+              </el-popover>
+            </span>
+            <span v-if="storyline.pending.counts.running" key="running" class="fact live">{{ stageBarLabel("running") }} <uiNumber :value="storyline.pending.counts.running" /></span>
+            <span v-if="!pendingChips.length" key="none" class="fact">{{ stageBarLabel("noPending") }}</span>
+          </transition-group>
         </div>
       </template>
     </div>
 
-    <!-- Right zone: canvas view tools + divider + run status, spend and actions. -->
-    <div class="actionsZone">
-      <div class="viewCluster">
-        <el-button-group>
-          <template v-if="storyline">
-            <el-button size="small" :disabled="busy" :title="stageBarLabel('collapseAllTip')" @click="queueViewOp({ op: 'collapseAll' })">{{ stageBarLabel("collapseAll") }}</el-button>
+    <!-- Canvas view tools: icons for the layout, the line mode, the animatic. -->
+    <div class="cluster">
+      <template v-if="storyline">
+        <el-button text class="tool" :icon="IconFold" :disabled="busy" :title="stageBarLabel('collapseAllTip')" :aria-label="stageBarLabel('collapseAll')" @click="queueViewOp({ op: 'collapseAll' })" />
+        <el-button
+          text
+          class="tool"
+          :icon="IconArrowsMaximize"
+          :disabled="busy || !storyline.expandAllAllowed"
+          :title="storyline.expandAllAllowed ? stageBarLabel('expandAllTip') : stageBarLabel('expandAllTooMany')"
+          :aria-label="stageBarLabel('expandAll')"
+          @click="queueViewOp({ op: 'expandAll' })" />
+      </template>
+      <el-button text class="tool" :icon="IconLayoutDistributeHorizontal" :title="stageBarLabel('relayoutTip')" :aria-label="stageBarLabel('relayout')" :loading="busy" @click="resetCanvasLayout" />
+      <el-segmented
+        :modelValue="studioRunStore.c2dEdgeMode"
+        size="small"
+        class="edgeSwitch"
+        :options="edgeModeOptions"
+        :title="stageBarLabel('edgeModeTip')"
+        :aria-label="stageBarLabel('edgeModeTip')"
+        @change="(mode: C2dEdgeMode) => studioRunStore.setC2dEdgeMode(mode)" />
+      <el-button v-if="beats02b.length" text class="tool" :icon="IconPlayerPlay" :title="stageBarLabel('animaticTip')" :aria-label="stageBarLabel('animatic')" @click="openAnimatic()">
+        <template v-if="!compact" #default>{{ stageBarLabel("animatic") }}</template>
+      </el-button>
+    </div>
+
+    <!-- Run status, spend and actions. -->
+    <div class="cluster run">
+      <transition name="uiRise" mode="out-in">
+        <div v-if="readOnly" key="running" class="cluster">
+          <!-- A narrow hover card, not a screen-wide tooltip: what runs and for how long, the rule, an old failure in
+               grey; the run's command only behind a copy button (never shown inline). -->
+          <el-popover trigger="hover" placement="bottom" width="min(340px, calc(100vw - 24px))" :showArrow="false" :popperStyle="popoverStyle" @show="nowMs = Date.now()">
+            <template #reference>
+              <span class="runTag"><IconLock :size="14" aria-hidden="true" /><uiPill tone="live" :text="runTagText" /></span>
+            </template>
+            <div class="runPopover">
+              <p class="runNow">{{ runNowLine }}</p>
+              <p>{{ stageBarLabel("runRule") }}</p>
+              <p v-if="runLastError">{{ runLastError }}</p>
+              <el-button v-if="runCommand" size="small" round @click="copyRunCommand">{{ stageBarLabel("copyRunCommand") }}</el-button>
+            </div>
+          </el-popover>
+          <el-button v-if="canStopRun" text class="tool stop" :icon="IconPlayerStop" :loading="stopping" @click="stopRun">{{ stageBarLabel("stop") }}</el-button>
+        </div>
+        <div v-else-if="run?.state === 'previs_ready'" key="previs" class="cluster">
+          <el-tooltip :content="stageBarLabel('previsReadyTip')" placement="bottom" :showArrow="false">
+            <uiPill tone="ok" :text="stageBarLabel('previsReady')" />
+          </el-tooltip>
+          <el-button v-if="!embedded" size="small" class="uiInkButton" @click="openRunDialog({ target: 'continue' })">{{ stageBarLabel("startFilm") }}</el-button>
+        </div>
+        <div v-else-if="(run?.state === 'stopped' || run?.state === 'failed') && run.stoppedReason_zh" key="ended" class="cluster">
+          <el-tooltip :content="run.stoppedReason_zh" placement="bottom" :showArrow="false">
+            <uiPill :tone="run.state === 'failed' ? 'bad' : 'plain'" :text="stageBarLabel('runEnded', { state: stageBarLabel(run.state === 'stopped' ? 'runStopped' : 'runFailed') })" />
+          </el-tooltip>
+        </div>
+      </transition>
+      <transition name="uiRise">
+        <div v-if="compileIssues.length || offlineData?.found" class="cluster">
+          <el-tooltip v-if="compileIssues.length" :content="compileIssuesTip" placement="bottom" :showArrow="false">
+            <uiPill tone="bad" :text="stageBarLabel('compileIssues', { n: compileIssues.length })" />
+          </el-tooltip>
+          <template v-if="offlineData?.found">
+            <el-tooltip :content="offlineTip" placement="bottom" :showArrow="false">
+              <uiPill tone="warn" :text="stageBarLabel('offlineFound')" />
+            </el-tooltip>
             <el-button
-              size="small"
-              :disabled="busy || !storyline.expandAllAllowed"
-              :title="storyline.expandAllAllowed ? stageBarLabel('expandAllTip') : stageBarLabel('expandAllTooMany')"
-              @click="queueViewOp({ op: 'expandAll' })">{{ stageBarLabel("expandAll") }}</el-button>
+              v-if="offlineData.cleanup?.available"
+              text
+              class="tool"
+              :disabled="readOnly"
+              :loading="cleaningOffline"
+              :title="readOnly ? readOnlyTip : offlineData.cleanup?.desc_zh || ''"
+              @click="cleanOfflineData">{{ offlineData.cleanup?.label_zh || stageBarLabel("offlineCleanup") }}</el-button>
           </template>
-          <el-button size="small" :title="stageBarLabel('relayoutTip')" :loading="busy" @click="resetCanvasLayout">⟳ {{ stageBarLabel("relayout") }}</el-button>
-        </el-button-group>
-        <el-segmented
-          :modelValue="studioRunStore.c2dEdgeMode"
-          size="small"
-          :options="edgeModeOptions"
-          :title="stageBarLabel('edgeModeTip')"
-          :aria-label="stageBarLabel('edgeModeTip')"
-          @change="(mode: C2dEdgeMode) => studioRunStore.setC2dEdgeMode(mode)" />
-        <el-button
-          v-if="beats02b.length"
-          size="small"
-          :title="stageBarLabel('animaticTip')"
-          @click="openAnimatic()">▶ {{ stageBarLabel("animatic") }}</el-button>
-      </div>
-
-      <span class="barDivider" aria-hidden="true" />
-
-      <div class="rightCluster">
-      <template v-if="readOnly">
-        <!-- A narrow hover card, not a screen-wide tooltip: what runs and for how long, the rule, an old failure in
-             grey; the run's command only behind a copy button (never shown inline). -->
-        <el-popover
-          trigger="hover"
-          placement="bottom"
-          :width="360"
-          :showArrow="false"
-          @show="nowMs = Date.now()">
-          <template #reference>
-            <el-tag size="small" type="warning" effect="dark" class="runLockTag">🔒 {{ runTagText }}</el-tag>
-          </template>
-          <div class="runPopover">
-            <p class="runNow">{{ runNowLine }}</p>
-            <p class="runRule">{{ stageBarLabel("runRule") }}</p>
-            <p v-if="runLastError" class="runError">{{ runLastError }}</p>
-            <el-button v-if="runCommand" size="small" type="primary" text class="copyCommand" @click="copyRunCommand">{{ stageBarLabel("copyRunCommand") }}</el-button>
-          </div>
-        </el-popover>
-        <el-button v-if="canStopRun" size="small" type="danger" plain :loading="stopping" @click="stopRun">{{ stageBarLabel("stop") }}</el-button>
-      </template>
-      <template v-else-if="run?.state === 'previs_ready'">
-        <el-tooltip :content="stageBarLabel('previsReadyTip')" placement="bottom" :showArrow="false">
-          <el-tag size="small" type="success" effect="plain">{{ stageBarLabel("previsReady") }}</el-tag>
-        </el-tooltip>
-        <el-button v-if="!embedded" size="small" type="success" @click="openRunDialog({ target: 'continue' })">{{ stageBarLabel("startFilm") }}</el-button>
-      </template>
-      <el-tooltip
-        v-else-if="(run?.state === 'stopped' || run?.state === 'failed') && run.stoppedReason_zh"
-        :content="run.stoppedReason_zh"
-        placement="bottom"
-        :showArrow="false">
-        <el-tag size="small" type="info" effect="plain">{{ stageBarLabel("runEnded", { state: stageBarLabel(run.state === "stopped" ? "runStopped" : "runFailed") }) }}</el-tag>
-      </el-tooltip>
-      <el-tooltip v-if="compileIssues.length" :content="compileIssuesTip" placement="bottom" :showArrow="false">
-        <el-tag size="small" type="danger" effect="plain" class="runLockTag">
-          {{ stageBarLabel("compileIssues", { n: compileIssues.length }) }}
-        </el-tag>
-      </el-tooltip>
-      <template v-if="offlineData?.found">
-        <el-tooltip :content="offlineTip" placement="bottom" :showArrow="false">
-          <el-tag size="small" type="warning" effect="plain" class="runLockTag">⚠ {{ stageBarLabel("offlineFound") }}</el-tag>
-        </el-tooltip>
-        <el-button
-          v-if="offlineData.cleanup?.available"
-          size="small"
-          type="warning"
-          plain
-          :disabled="readOnly"
-          :loading="cleaningOffline"
-          :title="readOnly ? readOnlyTip : offlineData.cleanup?.desc_zh || ''"
-          @click="cleanOfflineData">{{ offlineData.cleanup?.label_zh || stageBarLabel("offlineCleanup") }}</el-button>
-      </template>
-      <el-tag v-if="runningJobTitle && !readOnly" size="small" type="primary" effect="dark">
-        ⏳ {{ runningJobTitle }} ({{ runningJobPct }}%)
-      </el-tag>
+        </div>
+      </transition>
+      <transition name="uiRise">
+        <span v-if="runningJobTitle && !readOnly" class="fact live"><span class="uiShimmer">{{ runningJobTitle }}</span> <uiNumber :value="runningJobPct" :format="percent" /></span>
+      </transition>
 
       <el-tooltip :content="spendFullTip" placement="bottom" :showArrow="false">
-        <span class="ledgerBadge">{{ spendShortLabel }}</span>
+        <span class="spend">
+          <transition name="uiSwap" mode="out-in"><span :key="spendShortLabel">{{ spendShortLabel }}</span></transition>
+        </span>
       </el-tooltip>
 
       <el-button
         v-if="!embedded"
         size="small"
-        type="success"
-        plain
+        round
+        :class="{ uiInkButton: readOnly || run?.state !== 'previs_ready' }"
         :disabled="readOnly || !activeProjectId"
         :title="readOnly ? readOnlyTip : stageBarLabel('runButtonTip')"
         @click="openRunDialog({})">{{ stageBarLabel("runButton") }}</el-button>
       <el-button
         v-if="!hideAssistantToggle"
-        size="small"
-        :type="agentVisible ? 'primary' : 'default'"
-        plain
+        text
+        class="tool"
+        :class="{ selected: agentVisible }"
+        :icon="IconMessageCircle"
         @click="agentVisible = !agentVisible">{{ stageBarLabel("assistant") }}</el-button>
-      </div>
     </div>
   </header>
 
@@ -211,9 +208,9 @@
           <el-option label="9:16 竖屏短剧" value="9:16" />
         </el-select>
       </div>
-      <div class="uploadRow">
+      <div>
         <input ref="scriptFileRef" type="file" accept=".txt,.md,.json" class="hiddenInput" @change="loadScriptFile" />
-        <el-button size="small" @click="scriptFileRef?.click()">导入本地剧本 (.txt / .md)</el-button>
+        <el-button :icon="IconUpload" round @click="scriptFileRef?.click()">导入本地剧本 (.txt / .md)</el-button>
       </div>
       <el-input
         v-model="newForm.scriptText"
@@ -222,8 +219,8 @@
         placeholder="可粘贴创意梗概、小说章节或完整剧本。完整剧本的对白将原样保留，场景头行会自动清理。" />
     </div>
     <template #footer>
-      <el-button @click="createVisible = false">取消</el-button>
-      <el-button type="primary" :loading="busy" @click="submitCreate">创建项目</el-button>
+      <el-button text round @click="createVisible = false">取消</el-button>
+      <el-button class="uiInkButton" :loading="busy" @click="submitCreate">创建项目</el-button>
     </template>
   </el-dialog>
 
@@ -256,8 +253,8 @@
         <img v-else-if="animaticPlateUrl" :src="animaticPlateUrl" :alt="wbTerm('plate')" class="animaticImg plate" />
         <div v-else class="animaticSlate">
           <div class="slateTop">
-            <span class="badge" :title="currentAnimaticBeat.shotId">{{ animaticShotLabel(currentAnimaticBeat) }}</span>
-            <span v-if="animaticFraming(currentAnimaticBeat)" class="badge" :title="[currentAnimaticBeat.shotSize, currentAnimaticBeat.cameraMotion].filter(Boolean).join(' · ')">{{ animaticFraming(currentAnimaticBeat) }}</span>
+            <span :title="currentAnimaticBeat.shotId">{{ animaticShotLabel(currentAnimaticBeat) }}</span>
+            <span v-if="animaticFraming(currentAnimaticBeat)" :title="[currentAnimaticBeat.shotSize, currentAnimaticBeat.cameraMotion].filter(Boolean).join(' · ')">{{ animaticFraming(currentAnimaticBeat) }}</span>
           </div>
           <p class="slateGoal">{{ currentAnimaticBeat.goal }}</p>
         </div>
@@ -279,10 +276,10 @@
         </div>
       </div>
       <div class="animaticControls">
-        <el-button size="small" :disabled="animaticIdx <= 0" @click="stepAnimatic(-1)">◀ {{ stageBarLabel("prevShot") }}</el-button>
-        <el-button size="small" type="primary" @click="toggleAnimaticPlay">{{ animaticPlaying ? `⏸ ${stageBarLabel("pause")}` : `▶ ${stageBarLabel("play")}` }}</el-button>
-        <el-button size="small" :disabled="animaticIdx >= beats02b.length - 1" @click="stepAnimatic(1)">{{ stageBarLabel("nextShot") }} ▶</el-button>
-        <span class="animaticGoalInline">{{ currentAnimaticBeat.goal }}</span>
+        <el-button text class="tool" :icon="IconPlayerSkipBack" :disabled="animaticIdx <= 0" :title="stageBarLabel('prevShot')" :aria-label="stageBarLabel('prevShot')" @click="stepAnimatic(-1)" />
+        <el-button class="uiInkButton" :icon="animaticPlaying ? IconPlayerPauseFilled : IconPlayerPlayFilled" @click="toggleAnimaticPlay">{{ stageBarLabel(animaticPlaying ? "pause" : "play") }}</el-button>
+        <el-button text class="tool" :icon="IconPlayerSkipForward" :disabled="animaticIdx >= beats02b.length - 1" :title="stageBarLabel('nextShot')" :aria-label="stageBarLabel('nextShot')" @click="stepAnimatic(1)" />
+        <transition name="uiSwap" mode="out-in"><span :key="currentAnimaticBeat.shotId" class="goal">{{ currentAnimaticBeat.goal }}</span></transition>
       </div>
       <div class="animaticStrip">
         <button
@@ -331,6 +328,9 @@ import {
   type BeatMediaFields,
 } from "@code2verse/node-shared/c2dWhitebox";
 import { useVideoSegment } from "@code2verse/node-shared/useVideoSegment";
+import uiNumber from "@code2verse/node-shared/uiNumber";
+import uiPill from "@code2verse/node-shared/uiPill";
+import uiStateIcon from "@code2verse/node-shared/uiStateIcon";
 import {
   callLabel,
   cameraMoveLabel,
@@ -359,9 +359,24 @@ import {
   ElPopover,
   ElSegmented,
   ElSelect,
-  ElTag,
   ElTooltip,
 } from "element-plus";
+import {
+  IconChevronDown,
+  IconFold,
+  IconLayoutDistributeHorizontal,
+  IconLock,
+  IconMessageCircle,
+  IconPlayerPauseFilled,
+  IconPlayerPlay,
+  IconPlayerPlayFilled,
+  IconPlayerSkipBack,
+  IconPlayerSkipForward,
+  IconPlayerStop,
+  IconPlus,
+  IconUpload,
+  IconArrowsMaximize,
+} from "@tabler/icons-vue";
 
 type ProjectSummary = {
   projectId: string;
@@ -510,6 +525,17 @@ const stages = ref<StageItem[]>([
   { id: "05", label: "终剪", status: "pending" },
 ]);
 const activeStageId = ref("02A");
+const stageIconStates: Record<string, "running" | "ok" | "warn" | "bad"> = { done: "ok", running: "running", paused: "warn", warning: "warn", failed: "bad" };
+// One selection mark for the whole stage line: it follows the active stage. `compact`: a narrow pane, the bar keeps to two rows.
+const stageLine = useTemplateRef<HTMLElement>("stageLine");
+const stageThumb = ref<{ width: string; transform: string }>();
+const compact = ref(false);
+const percent = (value: number) => `${Math.round(value)}%`;
+const popoverStyle = { padding: "12px 14px", background: "var(--uiCard)", borderColor: "var(--uiLine)", borderRadius: "var(--uiRadiusCard)", boxShadow: "var(--uiShadowFloat)" };
+function placeStageThumb() {
+  const active = stageLine.value?.querySelector<HTMLElement>(".stage.active");
+  stageThumb.value = active ? { width: `${active.offsetWidth}px`, transform: `translateX(${active.offsetLeft}px)` } : undefined;
+}
 const ledger = reactive({ knownUsd: 0, cashUsd: 0, subscriptionEquivalentUsd: 0, subscriptionCount: 0, unknownCount: 0 });
 const spend = ref<C2dSpend | null>(null);
 const run = ref<RunInfo | null>(null);
@@ -1558,7 +1584,15 @@ watch(activeProjectId, (pid) => {
   }
 });
 
+const barPane = () => stageLine.value?.closest(".c2dStageBar")?.parentElement;
+const barResize = new ResizeObserver(() => {
+  compact.value = (barPane()?.clientWidth ?? Infinity) < 900;
+  placeStageThumb();
+});
+watch([activeStageId, compact], placeStageThumb, { flush: "post" });
+
 onMounted(() => {
+  for (const el of [stageLine.value, barPane()]) if (el) barResize.observe(el);
   window.addEventListener("c2dRefresh", handleCustomRefresh);
   window.addEventListener("c2dOpenAnimatic", handleOpenAnimaticEvent);
   window.addEventListener("c2dStorylineView", handleStorylineView);
@@ -1576,6 +1610,7 @@ onMounted(() => {
 });
 
 onScopeDispose(() => {
+  barResize.disconnect();
   window.removeEventListener("c2dRefresh", handleCustomRefresh);
   window.removeEventListener("c2dOpenAnimatic", handleOpenAnimaticEvent);
   window.removeEventListener("c2dStorylineView", handleStorylineView);
@@ -1608,211 +1643,265 @@ onScopeDispose(() => {
   // As wide as its content (no empty stretch on wide screens), never wider than the canvas container.
   max-width: calc(100% - 30px);
   z-index: 6;
-  min-height: 38px;
-  height: auto;
   display: flex;
-  align-items: center;
-  justify-content: flex-start;
   flex-wrap: wrap;
-  row-gap: 6px;
-  column-gap: 8px;
-  padding: 5px 10px;
+  align-items: center;
+  gap: 4px 14px;
+  padding: 5px 10px 5px 6px;
   box-sizing: border-box;
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--el-bg-color-overlay) 92%, transparent);
-  backdrop-filter: blur(10px);
-  border: 1px solid var(--el-border-color-light);
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
+  border: 1px solid var(--uiLine);
+  border-radius: var(--uiRadiusCard);
+  background: var(--uiCard);
+  box-shadow: var(--uiShadowFloat);
+  color: var(--el-text-color-regular);
+  font-size: 12px;
   pointer-events: auto;
 
-  // Three balanced zones: project picker (left), stage pills + pending (center), view tools + actions (right).
-  .leftCluster,
-  .stagesCluster,
-  .stagePillsGroup,
-  .actionsZone,
-  .viewCluster,
-  .rightCluster {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    flex-wrap: wrap;
-    min-width: 0;
+  button:focus-visible {
+    outline: 2px solid var(--uiLive);
+    outline-offset: -2px;
+  }
 
-    > .el-button + .el-button {
-      margin-left: 0;
+  .cluster {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 6px;
+    min-width: 0;
+  }
+
+  // On a second row the status and spend keep to the far end.
+  .run {
+    margin-inline-start: auto;
+
+    .el-button {
+      flex: none;
+      height: 28px;
+      margin: 0;
     }
   }
 
-  .stagePillsGroup {
-    gap: 5px;
-  }
-
-  .actionsZone {
-    gap: 8px;
-  }
-
-  .barDivider {
-    width: 1px;
-    height: 16px;
-    background: var(--el-border-color);
-    opacity: 0.7;
-    flex-shrink: 0;
-    margin: 0 2px;
-  }
-
+  // The project name reads as a title: no field frame inside the bar until hovered.
   .projectSelect {
     width: 186px;
+
+    :deep(.el-select__wrapper) {
+      min-height: 28px;
+      background: none;
+      box-shadow: none;
+      font-weight: 600;
+      transition: background-color var(--uiFast);
+
+      &:hover, &.is-focused { background: var(--el-fill-color-light); }
+      &.is-focused { box-shadow: inset 0 0 0 1px var(--uiLive); }
+    }
+
+    :deep(.el-select__placeholder:not(.is-transparent)) { color: var(--uiInk); }
   }
 
-  .pendingGroup {
-    display: inline-flex;
+  .stageLine {
+    position: relative;
+    display: flex;
     align-items: center;
-    gap: 5px;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
 
-    .pendingChip {
-      display: inline-flex;
-      align-items: center;
-      height: 24px;
-      padding: 0 8px;
+    .thumb {
+      position: absolute;
+      inset-block: 0;
+      left: 0;
+      border-radius: var(--ui-radius);
+      background: color-mix(in srgb, var(--uiLive) 13%, transparent);
+      transition: transform var(--uiSlow) var(--uiEase), width var(--uiSlow) var(--uiEase);
+    }
+
+    .link {
+      position: relative;
+      flex: 0 1 16px;
+      min-width: 4px;
+      height: 1.5px;
       border-radius: 999px;
-      border: 1px solid currentColor;
-      background: var(--el-fill-color-blank);
-      font-size: 11px;
-      line-height: 1;
-      font-variant-numeric: tabular-nums;
-      white-space: nowrap;
-      cursor: pointer;
-      transition: background-color 120ms ease;
+      background: var(--uiLineStrong);
 
-      &:hover {
-        background: color-mix(in srgb, currentColor 12%, var(--el-fill-color-blank));
+      &::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        border-radius: inherit;
+        background: var(--uiOk);
+        transform: scaleX(0);
+        transform-origin: left;
+        transition: transform var(--uiSlow) var(--uiEase);
       }
 
-      &.blocked {
-        color: #e5484d;
-      }
-
-      &.decide {
-        color: #d97706;
-      }
-
-      &.stale {
-        color: #8e4ec6;
-      }
-
-      &.accepted {
-        color: #16a34a;
-      }
-    }
-
-    .runningText,
-    .noPending {
-      font-size: 11px;
-      white-space: nowrap;
-      color: var(--el-text-color-secondary);
-    }
-
-    .runningText {
-      color: #3b82f6;
+      &:dir(rtl)::after { transform-origin: right; }
+      &.filled::after { transform: none; }
     }
   }
 
-  .runLockTag {
-    max-width: 240px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .stagePill {
+  .stage {
+    position: relative;
     display: inline-flex;
+    flex: none;
     align-items: center;
     gap: 5px;
-    height: 24px;
-    padding: 0 8px;
-    border-radius: 999px;
-    border: 1px solid var(--el-border-color);
-    background: var(--el-fill-color-blank);
-    color: var(--el-text-color-regular);
-    font-size: 11px;
-    line-height: 1;
+    height: 28px;
+    padding: 0 7px;
+    border: 0;
+    border-radius: var(--ui-radius);
+    background: none;
+    color: var(--uiMuted);
+    font: 550 12px/1 var(--uiFont);
     white-space: nowrap;
     cursor: pointer;
-    transition: border-color 120ms ease, background-color 120ms ease, color 120ms ease;
+    transition: color var(--uiFast), background-color var(--uiFast), transform var(--uiFast) var(--uiEase);
 
-    &:hover {
-      border-color: var(--el-border-color-hover);
-      color: var(--el-text-color-primary);
-    }
+    &:not(.active):hover { background: var(--el-fill-color-light); }
+    &:active { transform: scale(0.97); }
+    &:is(.done, .running, .paused, .warning, .failed) { color: var(--el-text-color-regular); }
+    &.active { color: var(--uiInk); }
 
-    &.active {
-      border-color: var(--el-color-primary);
-      background: color-mix(in srgb, var(--el-color-primary) 12%, var(--el-fill-color-blank));
-      color: var(--el-color-primary);
-      font-weight: 600;
-    }
-
-    .dot {
-      width: 6px;
-      height: 6px;
-      border-radius: 50%;
-      background: #94a3b8;
-    }
-
-    &.done .dot {
-      background: #10b981;
-    }
-
-    &.paused {
-      border-color: #f59e0b;
-
-      .dot {
-        background: #f59e0b;
-      }
-    }
-
-    &.running {
-      border-color: #3b82f6;
-
-      .dot {
-        background: #3b82f6;
-      }
-    }
-
-    &.warning {
-      color: var(--el-color-warning);
-      border-color: var(--el-color-warning);
-    }
-
-    &.failed {
-      border-color: #ef4444;
-
-      .dot {
-        background: #ef4444;
-      }
-    }
+    .uiStateIcon { width: 14px; height: 14px; }
   }
 
-  .ledgerBadge {
+  .chip {
+    --chipTone: var(--uiMuted);
+
     display: inline-flex;
     align-items: center;
-    height: 24px;
-    font-size: 11px;
-    line-height: 1;
+    gap: 5px;
+    height: 28px;
+    padding: 0 7px 0 10px;
+    border: 0;
+    border-radius: var(--uiRadiusPill);
+    background: color-mix(in srgb, var(--chipTone) 11%, transparent);
+    color: var(--chipTone);
+    font: 550 12px/1 var(--uiFont);
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color var(--uiFast), transform var(--uiFast) var(--uiEase);
+
+    &:hover { background: color-mix(in srgb, var(--chipTone) 19%, transparent); }
+    &:active { transform: scale(0.97); }
+
+    &.blocked { --chipTone: var(--uiBad); }
+    &.decide { --chipTone: var(--uiWarn); }
+    &.accepted { --chipTone: var(--uiOk); }
+
+    svg { transition: transform var(--uiBase) var(--uiEase); }
+    &[aria-expanded="true"] svg { transform: rotate(180deg); }
+  }
+
+  .fact {
+    padding-inline: 4px;
+    white-space: nowrap;
+    color: var(--uiMuted);
+
+    &.live { color: var(--uiLive); }
+  }
+
+  .uiNumber,
+  .spend { font-family: var(--uiMono); }
+
+  // The line mode: a track with one sliding thumb.
+  .edgeSwitch {
+    --el-segmented-padding: 2px;
+    --el-segmented-bg-color: var(--uiShell);
+    --el-segmented-color: var(--uiMuted);
+    --el-segmented-item-selected-bg-color: var(--uiCard);
+    --el-segmented-item-selected-color: var(--uiInk);
+    --el-segmented-item-hover-color: var(--uiInk);
+    --el-segmented-item-hover-bg-color: transparent;
+    --el-segmented-item-active-bg-color: transparent;
+
+    min-height: 28px;
+    border-radius: var(--ui-radius);
+    box-shadow: inset 0 0 0 1px var(--uiLine);
+    font-size: 12px;
+    font-weight: 550;
+
+    :deep(.el-segmented__item-selected) {
+      box-shadow: 0 0 0 1px var(--uiLineStrong), var(--uiShadow);
+      transition: transform var(--uiSlow) var(--uiEase), width var(--uiSlow) var(--uiEase);
+
+      &.is-focus-visible::before { outline-color: var(--uiLive); }
+    }
+  }
+
+  .runTag {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+    height: 28px;
+    color: var(--uiFaint);
+    cursor: default;
+  }
+
+  .uiPill { max-width: 200px; }
+
+  .spend {
+    max-width: 190px;
+    padding-inline: 4px;
+    overflow: hidden;
+    color: var(--uiMuted);
     font-variant-numeric: tabular-nums;
-    padding: 0 8px;
-    border-radius: 6px;
-    border: 1px solid var(--el-border-color-lighter);
-    background: var(--el-fill-color-light);
-    color: var(--el-text-color-regular);
+    text-overflow: ellipsis;
     white-space: nowrap;
   }
+
+  // Narrow pane: stages and pending on one row, tools and run on the next; long status texts give way (full on hover).
+  &.compact {
+    .projectSelect { width: 140px; }
+    .link { flex-basis: 6px; }
+    .stage { padding: 0 5px; }
+    .uiPill { min-width: 56px; }
+
+    .chip {
+      padding-inline: 10px;
+
+      svg { display: none; }
+    }
+
+    .run {
+      flex: 1 1 300px;
+      justify-content: flex-end;
+
+      &, .cluster { flex-wrap: nowrap; }
+    }
+  }
+}
+
+// A quiet button: no frame until hovered (the bar and the animatic's controls).
+.tool.el-button {
+  --el-button-text-color: var(--uiMuted);
+  --el-button-hover-text-color: var(--uiInk);
+  --el-button-active-text-color: var(--uiInk);
+
+  min-width: 28px;
+  height: 28px;
+  margin: 0;
+  padding: 0 7px;
+  font-size: 12px;
+  font-weight: 550;
+
+  :deep(.el-icon) { font-size: 16px; }
+  :deep(.el-icon svg) { stroke-width: 1.75; }
+
+  &.selected {
+    background: color-mix(in srgb, var(--uiLive) 13%, transparent);
+    color: var(--uiInk);
+  }
+
+  &.stop { --el-button-hover-text-color: var(--uiBad); }
 }
 
 .projectOption {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 12px;
   width: 100%;
 
   .projectOptionTitle {
@@ -1823,223 +1912,191 @@ onScopeDispose(() => {
 
   .projectOptionBadge {
     flex-shrink: 0;
-    padding: 0 5px;
-    border-radius: 4px;
-    background: var(--el-fill-color);
-    color: var(--el-text-color-secondary);
-    font-size: 11px;
-    line-height: 18px;
+    color: var(--uiMuted);
+    font-size: 12px;
   }
 }
 
-// The running tag's hover card (teleported to body; scoped styles still reach it).
+// Popover contents are teleported to body; scoped styles still reach them.
 .pendingPopover {
   max-height: 360px;
   overflow-y: auto;
+  font-size: 13px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
 
-  .pendingHint {
+  p {
     margin: 0 0 6px;
     font-size: 12px;
-    color: var(--el-text-color-secondary);
+    line-height: 18px;
+    color: var(--uiMuted);
   }
 
-  .pendingRow {
-    padding: 6px 0;
-    border-top: 1px solid var(--el-border-color-lighter);
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
   }
 
-  .pendingText {
-    font-size: 12px;
-    line-height: 1.5;
+  .item {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 7px 0;
+    border-top: 1px solid var(--uiLine);
+
+    .el-button { flex: none; margin: 0; }
+  }
+
+  .what {
+    flex: 1;
+    min-width: 0;
+    color: var(--el-text-color-regular);
 
     b {
-      margin-right: 6px;
+      margin-inline-end: 8px;
+      font-weight: 600;
+      color: var(--uiInk);
     }
-  }
-
-  .pendingActions {
-    display: flex;
-    justify-content: flex-end;
-    gap: 4px;
-    margin-top: 2px;
   }
 }
 
 .runPopover {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
+  display: grid;
+  justify-items: start;
   gap: 6px;
   font-size: 12px;
-  line-height: 1.55;
-  white-space: normal;
-  word-break: break-word;
+  line-height: 18px;
+  color: var(--uiMuted);
+  overflow-wrap: anywhere;
 
-  p {
-    margin: 0;
-  }
+  p { margin: 0; }
 
   .runNow {
+    font-size: 13px;
     font-weight: 600;
-    color: var(--el-text-color-primary);
-  }
-
-  .runRule {
-    color: var(--el-text-color-regular);
-  }
-
-  .runError {
-    font-size: 11px;
-    color: var(--el-text-color-secondary);
-  }
-
-  .copyCommand {
-    padding: 0;
-    height: auto;
+    color: var(--uiInk);
   }
 }
 
 .createForm {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+  display: grid;
+  gap: 16px;
 
   .createHint {
     margin: 0;
-    font-size: 12px;
-    line-height: 1.5;
-    color: var(--el-text-color-secondary);
+    line-height: 20px;
+    color: var(--uiMuted);
   }
 
   .formRow {
     display: flex;
     align-items: center;
-    gap: 10px;
-    font-size: 13px;
-  }
+    gap: 12px;
 
-  .uploadRow {
-    display: flex;
-    align-items: center;
-
-    .hiddenInput {
-      display: none;
+    > span:first-child {
+      flex: none;
+      font-weight: 550;
+      color: var(--uiInk);
     }
   }
+
+  .hiddenInput { display: none; }
 }
 
 .animaticBody {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
 
+  // A screen: dark in both themes, so are the texts on it.
   .animaticStage {
     position: relative;
-    border-radius: 10px;
-    overflow: hidden;
-    background: #0f172a;
+    display: grid;
+    place-items: center;
     aspect-ratio: 16 / 9;
-    display: flex;
-    align-items: center;
-    justify-content: center;
+    overflow: hidden;
+    border-radius: var(--uiRadiusCard);
+    background: #0c0d0e;
+    color: #f3f4f6;
   }
 
   .animaticImg {
+    position: absolute;
+    inset: 0;
     width: 100%;
     height: 100%;
     object-fit: contain;
 
-    &.plate {
-      opacity: 0.7;
-    }
+    &.plate { opacity: 0.7; }
   }
 
   .animaticSlate {
-    padding: 24px;
-    color: #e2e8f0;
-    display: flex;
-    flex-direction: column;
+    display: grid;
     gap: 12px;
     max-width: 90%;
+    padding: 24px;
 
     .slateTop {
       display: flex;
-      gap: 6px;
       flex-wrap: wrap;
-    }
-
-    .badge {
-      font-size: 11px;
-      padding: 2px 8px;
-      border-radius: 999px;
-      background: rgba(56, 189, 248, 0.16);
-      border: 1px solid rgba(56, 189, 248, 0.35);
-      color: #7dd3fc;
+      gap: 12px;
+      font-size: 12px;
+      opacity: 0.65;
     }
 
     .slateGoal {
       margin: 0;
       font-size: 14px;
-      line-height: 1.5;
+      line-height: 22px;
     }
   }
 
   // Top edge, so it never covers the video controls.
   .animaticHud {
     position: absolute;
-    left: 10px;
-    right: 10px;
-    top: 10px;
-    display: flex;
-    flex-direction: column;
+    inset: 10px 10px auto;
+    display: grid;
     gap: 3px;
-    padding: 5px 10px;
-    border-radius: 6px;
-    background: rgba(15, 23, 42, 0.82);
-    color: #f8fafc;
+    padding: 6px 12px;
+    border-radius: var(--ui-radius);
+    background: rgb(12 13 14 / 72%);
+    backdrop-filter: blur(8px);
     font-size: 12px;
 
     .hudRow {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 12px;
       min-width: 0;
       white-space: nowrap;
+      font-variant-numeric: tabular-nums;
     }
 
     .hudPrims {
       min-width: 0;
       overflow: hidden;
       text-overflow: ellipsis;
-      color: #cbd5e1;
+      opacity: 0.75;
     }
 
-    .hudError {
-      color: #fca5a5;
-    }
-
-    .hudWarn {
-      color: #fcd34d;
-    }
-
-    .lcutChip {
-      margin-left: auto;
-      padding: 1px 6px;
-      border-radius: 4px;
-      background: rgba(245, 158, 11, 0.25);
-      color: #fcd34d;
-    }
+    .hudError { color: color-mix(in srgb, var(--uiBad) 60%, #fff); }
+    .hudWarn, .lcutChip { color: color-mix(in srgb, var(--uiWarn) 60%, #fff); }
+    .lcutChip { margin-inline-start: auto; }
   }
 
   .animaticControls {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 6px;
 
-    .animaticGoalInline {
-      font-size: 12px;
-      color: var(--el-text-color-secondary);
+    .el-button { margin: 0; }
+
+    .goal {
+      min-width: 0;
+      margin-inline-start: 6px;
       overflow: hidden;
+      color: var(--uiMuted);
       text-overflow: ellipsis;
       white-space: nowrap;
     }
@@ -2047,31 +2104,39 @@ onScopeDispose(() => {
 
   .animaticStrip {
     display: flex;
-    gap: 6px;
-    overflow-x: auto;
+    gap: 4px;
     padding-bottom: 4px;
+    overflow-x: auto;
 
     .stripChip {
-      flex-shrink: 0;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
+      display: grid;
+      flex: none;
+      justify-items: center;
       gap: 2px;
-      padding: 4px 8px;
-      border-radius: 6px;
-      border: 1px solid var(--el-border-color);
-      background: var(--el-fill-color-blank);
-      font-size: 11px;
+      padding: 6px 10px;
+      border: 0;
+      border-radius: var(--ui-radius);
+      background: none;
+      color: var(--uiMuted);
+      font: 550 12px/16px var(--uiFont);
       cursor: pointer;
+      transition: color var(--uiBase), background-color var(--uiBase), transform var(--uiFast) var(--uiEase);
+
+      &:hover { background: var(--el-fill-color-light); }
+      &:active { transform: scale(0.97); }
+
+      &:focus-visible {
+        outline: 2px solid var(--uiLive);
+        outline-offset: -2px;
+      }
 
       &.current {
-        border-color: var(--el-color-primary);
-        background: color-mix(in srgb, var(--el-color-primary) 12%, transparent);
-        color: var(--el-color-primary);
+        background: color-mix(in srgb, var(--uiLive) 13%, transparent);
+        color: var(--uiInk);
       }
 
       small {
-        font-size: 10px;
+        font: 11px/14px var(--uiMono);
         opacity: 0.75;
       }
     }

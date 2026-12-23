@@ -2,71 +2,96 @@
   <el-dialog
     :modelValue="modelValue"
     :title="dialogTitle"
-    width="780px"
+    class="c2dRunDialog"
+    width="min(780px, calc(100vw - 24px))"
     appendToBody
     :closeOnClickModal="false"
     @update:modelValue="(value: boolean) => emit('update:modelValue', value)">
     <div class="runDialog">
       <p v-if="fromStage === 'upstream_01'" class="noticeText">剧本已保存。本次将从「剧本」开始重新生成，后续阶段将按新剧本重建；此前已产生的费用不会退回。</p>
-      <p v-if="readOnly" class="dangerText">项目正在运行（只读），停止后可发起新的运行。</p>
-      <div class="cardGrid" :class="{ single: cards.length === 1 }">
-        <section v-for="card in cards" :key="card.target" class="runCard">
+      <uiFold :open="Boolean(readOnly)">
+        <p class="noticeText warn">项目正在运行（只读），停止后可发起新的运行。</p>
+      </uiFold>
+      <div class="cardGrid" :class="{ single: cards.length === 1 }" :style="{ '--activeCard': activeCard }">
+        <section
+          v-for="(card, index) in cards"
+          :key="card.target"
+          class="runCard"
+          :class="{ active: index === activeCard }"
+          @pointerenter="activeCard = index"
+          @focusin="activeCard = index">
           <h4>{{ card.title }}</h4>
-          <p v-for="(line, i) in card.lines" :key="`d${i}`" class="descText">{{ line }}</p>
+          <div class="descText">
+            <p v-for="(line, i) in card.lines" :key="`d${i}`">{{ line }}</p>
+          </div>
 
-          <div v-if="card.loading" class="mutedText">正在估算费用（不花钱）…</div>
-          <template v-else-if="card.error">
-            <div class="dangerText">费用暂时估不出来，先不能开始。请稍后点「重新估价」。</div>
-            <details class="techDetails">
-              <summary>技术详情</summary>
-              <span>{{ card.error }}</span>
-            </details>
-            <el-button size="small" text type="primary" @click="loadCard(card)">重新估价</el-button>
-          </template>
-          <template v-else-if="card.estimate">
-            <div class="costLine">
-              <el-tag size="small" :type="classTag(card.estimate.estimate.costClass)" effect="plain">{{ costClassLabel(card.estimate.estimate.costClass) }}</el-tag>
-              <strong>{{ cardCostText(card) }}</strong>
-              <span v-if="card.estimate.estimate.total.approximate" class="mutedText">（近似估算）</span>
-            </div>
-            <button type="button" class="detailToggle" @click="card.detailOpen = !card.detailOpen">{{ card.detailOpen ? "收起明细" : "展开明细" }}</button>
-            <div v-if="card.detailOpen" class="detailBox">
-              <table class="stageTable">
-                <tbody>
-                  <tr v-for="stage in card.estimate.estimate.stages ?? []" :key="stage.stage" :class="{ idle: !stage.will_run }">
-                    <td>{{ stageRowLabel(stage.stage, stage.title_zh) }}</td>
-                    <td>{{ stage.reason_zh || (stage.will_run ? "要做" : "已是最新") }}</td>
-                    <td class="num">{{ formatStageCost(stage) }}</td>
-                  </tr>
-                </tbody>
-              </table>
-              <div class="mutedText">{{ formatEstimateSpent(card.estimate.estimate.spent) }}</div>
-              <div class="mutedText">{{ formatBudget(card.estimate.estimate.budget) }}</div>
-            </div>
-            <ul v-if="card.estimate.estimate.notes_zh?.length" class="noteList">
-              <li v-for="(line, i) in card.estimate.estimate.notes_zh" :key="`n${i}`">{{ line }}</li>
-            </ul>
-            <div
-              v-for="(blocker, i) in card.estimate.estimate.blockers ?? []"
-              :key="`b${i}`"
-              class="dangerText"
-              :title="[blocker.call_id, blocker.code].filter(Boolean).join(' · ')">
-              {{ blockerText(blocker) }}
-            </div>
-          </template>
+          <div class="cost">
+            <transition name="uiSwap" mode="out-in">
+              <div v-if="card.loading" key="loading" class="costLine">
+                <uiStateIcon state="running" /><span class="uiShimmer">正在估算费用（不花钱）…</span>
+              </div>
+              <div v-else-if="card.error" key="error" class="costLine dangerText">费用暂时估不出来，先不能开始。请稍后点「重新估价」。</div>
+              <div v-else-if="card.estimate" key="estimate" class="costLine">
+                <strong>{{ costParts(card)[0] }}</strong>
+                <uiPill :tone="classTone(card.estimate.estimate.costClass)" :text="costClassLabel(card.estimate.estimate.costClass)" />
+                <span v-if="costParts(card)[1]" class="mutedText">{{ costParts(card)[1] }}</span>
+                <span v-if="card.estimate.estimate.total.approximate" class="mutedText">（近似估算）</span>
+              </div>
+            </transition>
+            <uiFold :open="!card.loading && Boolean(card.error)">
+              <details class="techDetails">
+                <summary>技术详情</summary>
+                <span>{{ card.error }}</span>
+              </details>
+              <el-button size="small" round @click="loadCard(card)">重新估价</el-button>
+            </uiFold>
+            <uiFold :open="!card.loading && Boolean(card.estimate)">
+              <template v-if="card.estimate">
+                <button type="button" class="detailToggle" :class="{ open: card.detailOpen }" :aria-expanded="card.detailOpen" @click="card.detailOpen = !card.detailOpen">
+                  {{ card.detailOpen ? "收起明细" : "展开明细" }}<icon-chevron-down :size="14" stroke="1.75" aria-hidden="true" />
+                </button>
+                <uiFold :open="card.detailOpen">
+                  <table class="stageTable">
+                    <tbody>
+                      <tr v-for="stage in card.estimate.estimate.stages ?? []" :key="stage.stage" :class="{ idle: !stage.will_run }">
+                        <td>{{ stageRowLabel(stage.stage, stage.title_zh) }}</td>
+                        <td>{{ stage.reason_zh || (stage.will_run ? "要做" : "已是最新") }}</td>
+                        <td class="num">{{ formatStageCost(stage) }}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                  <p class="mutedText">{{ formatEstimateSpent(card.estimate.estimate.spent) }}</p>
+                  <p class="mutedText">{{ formatBudget(card.estimate.estimate.budget) }}</p>
+                </uiFold>
+                <ul v-if="card.estimate.estimate.notes_zh?.length" class="noteList">
+                  <li v-for="(line, i) in card.estimate.estimate.notes_zh" :key="`n${i}`">{{ line }}</li>
+                </ul>
+                <p
+                  v-for="(blocker, i) in card.estimate.estimate.blockers ?? []"
+                  :key="`b${i}`"
+                  class="noticeText bad"
+                  :title="[blocker.call_id, blocker.code].filter(Boolean).join(' · ')">
+                  {{ blockerText(blocker) }}
+                </p>
+              </template>
+            </uiFold>
+          </div>
 
           <el-button
-            type="primary"
+            round
             class="startBtn"
+            :class="{ uiInkButton: index === activeCard }"
             :disabled="!canStart(card)"
             :title="readOnly ? c2dReadOnlyTip : ''"
             @click="start(card)">{{ card.button }}</el-button>
         </section>
       </div>
-      <p class="mutedText">点击后将弹出费用确认框；所有计费操作均需手动确认，不设自动批准。</p>
     </div>
     <template #footer>
-      <el-button @click="emit('update:modelValue', false)">关闭</el-button>
+      <div class="runFooter">
+        <p>点击后将弹出费用确认框；所有计费操作均需手动确认，不设自动批准。</p>
+        <el-button round @click="emit('update:modelValue', false)">关闭</el-button>
+      </div>
     </template>
   </el-dialog>
 
@@ -74,8 +99,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, useTemplateRef, watch } from "vue";
-import { ElButton, ElDialog, ElMessage, ElTag } from "element-plus";
+import { computed, reactive, ref, useTemplateRef, watch } from "vue";
+import { ElButton, ElDialog, ElMessage } from "element-plus";
+import { IconChevronDown } from "@tabler/icons-vue";
 import { c2dPost, c2dReadOnlyTip, type C2dRunTarget } from "@code2verse/node-shared/c2dClient";
 import {
   costClassLabel,
@@ -91,6 +117,9 @@ import {
 } from "@code2verse/node-shared/c2dCost";
 import type { C2dJob } from "@code2verse/node-shared/c2dCameraEdit";
 import c2dSpendConfirm from "@code2verse/node-shared/c2dSpendConfirm";
+import uiFold from "@code2verse/node-shared/uiFold";
+import uiPill from "@code2verse/node-shared/uiPill";
+import uiStateIcon from "@code2verse/node-shared/uiStateIcon";
 import { callLabel, errorMessage, hasChinese } from "./c2dStageBarLabels";
 
 // D7 A1: the only two ways to run (一键出片 / 先出预演给我看), or 开始出片 after a previs. Both call
@@ -126,6 +155,8 @@ const emit = defineEmits<{
 
 const spendConfirm = useTemplateRef<InstanceType<typeof c2dSpendConfirm>>("spendConfirm");
 const cards = reactive<RunCard[]>([]);
+/** The card under the pointer or focus: the selection ring slides to it and its button turns ink. */
+const activeCard = ref(0);
 let loadSerial = 0;
 
 const dialogTitle = computed(() => (props.target === "continue" ? "继续拍片" : "开始制作"));
@@ -195,6 +226,7 @@ watch(() => [props.modelValue, props.projectId, props.target, props.fromStage] a
   if (!open || !props.projectId) return;
   loadSerial++;
   const targets: C2dRunTarget[] = props.target === "continue" ? ["continue"] : ["full", "previs"];
+  activeCard.value = 0;
   cards.splice(0, cards.length, ...targets.map(makeCard));
   for (const card of cards) void loadCard(card);
 }, { immediate: true });
@@ -220,8 +252,8 @@ function blockerText(blocker: C2dBlocker) {
   return hasChinese(blocker.message_zh) ? `不能开始${where}：${blocker.message_zh}` : `不能开始${where}，请联系技术支持`;
 }
 
-function classTag(value: C2dCostClass) {
-  return ({ free: "success", llm: "warning", paid: "danger" } as const)[value] ?? "danger";
+function classTone(value: C2dCostClass) {
+  return ({ free: "ok", llm: "plain", paid: "warn" } as const)[value] ?? "warn";
 }
 
 function cardCostText(card: RunCard) {
@@ -229,6 +261,12 @@ function cardCostText(card: RunCard) {
   if (!estimate) return "";
   if (card.target === "full" && estimateNothingToRun(estimate)) return "各阶段都是最新的，无需花费";
   return formatCost(estimate.total);
+}
+
+/** The amount, and what follows its first comma (unknown parts, subscription) as a quieter remark. */
+function costParts(card: RunCard) {
+  const [amount = "", ...rest] = cardCostText(card).split("，");
+  return [amount, rest.join("，")] as const;
 }
 
 function canStart(card: RunCard) {
@@ -266,124 +304,230 @@ async function start(card: RunCard) {
 .runDialog {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   font-size: 13px;
+  line-height: 20px;
+  color: var(--el-text-color-regular);
 
+  p { margin: 0; }
+
+  .mutedText {
+    font-size: 12px;
+    line-height: 18px;
+    color: var(--uiMuted);
+  }
+
+  .dangerText { color: var(--uiBad); }
+
+  .noticeText {
+    --noticeTone: var(--uiLive);
+
+    padding: 8px 12px;
+    border-radius: var(--ui-radius);
+    background: color-mix(in srgb, var(--noticeTone) 9%, transparent);
+    color: var(--uiInk);
+
+    &.warn { --noticeTone: var(--uiWarn); }
+    &.bad { --noticeTone: var(--uiBad); }
+  }
+
+  // 两张卡共用四行：标题、说明、费用、按钮各自对齐；选中框在两卡之间滑动。
   .cardGrid {
+    position: relative;
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px;
+    grid-template-rows: auto auto 1fr auto;
+    column-gap: 8px;
+
+    &::before {
+      content: "";
+      position: absolute;
+      z-index: 1;
+      inset-block: 0;
+      inset-inline-start: 0;
+      width: calc(50% - 4px);
+      border: 1.5px solid var(--uiLive);
+      border-radius: var(--uiRadiusCard);
+      pointer-events: none;
+      transform: translateX(calc(var(--activeCard) * (100% + 8px)));
+      transition: transform var(--uiSlow) var(--uiEase);
+    }
+
+    &:dir(rtl)::before { transform: translateX(calc(var(--activeCard) * (-100% - 8px))); }
 
     &.single {
       grid-template-columns: minmax(0, 1fr);
+
+      &::before { display: none; }
     }
   }
 
   .runCard {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    padding: 12px;
-    border: 1px solid var(--el-border-color);
-    border-radius: 8px;
+    display: grid;
+    grid-row: span 4;
+    grid-template-rows: subgrid;
+    padding: 16px;
+    border: 1px solid var(--uiLine);
+    border-radius: var(--uiRadiusCard);
+    background: var(--uiCard);
 
     h4 {
       margin: 0;
       font-size: 14px;
+      font-weight: 600;
+      color: var(--uiInk);
     }
 
     .descText {
-      margin: 0;
+      padding-block: 6px 14px;
       font-size: 12px;
-      line-height: 1.5;
-      color: var(--el-text-color-regular);
+      line-height: 19px;
+      color: var(--uiMuted);
+
+      p + p { margin-top: 6px; }
+    }
+
+    .cost {
+      min-width: 0;
+      padding-top: 12px;
+      border-top: 1px solid var(--uiLine);
+
+      .el-button { margin-top: 8px; }
     }
 
     .costLine {
       display: flex;
-      align-items: center;
-      gap: 6px;
       flex-wrap: wrap;
+      align-items: center;
+      gap: 2px 8px;
+      min-height: 28px;
+
+      strong {
+        font: 600 16px/24px var(--uiMono);
+        font-variant-numeric: tabular-nums;
+        color: var(--uiInk);
+      }
     }
 
     .detailToggle {
-      align-self: flex-start;
-      padding: 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      height: 28px;
+      margin-inline-start: -8px;
+      padding: 0 8px;
       border: 0;
-      background: none;
-      color: var(--el-color-primary);
+      border-radius: var(--uiRadiusPill);
+      background: transparent;
+      color: var(--uiMuted);
+      font: inherit;
       font-size: 12px;
       cursor: pointer;
-    }
+      transition: background-color var(--uiFast), color var(--uiFast);
 
-    .detailBox {
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-      padding: 8px;
-      border-radius: 6px;
-      background: var(--el-fill-color-lighter);
+      svg { transition: transform var(--uiBase) var(--uiEase); }
+      &.open svg { transform: rotate(180deg); }
+      &:hover { background: var(--el-fill-color); color: var(--uiInk); }
+      &:focus-visible { outline: 2px solid var(--uiLive); outline-offset: -2px; }
     }
 
     .stageTable {
       width: 100%;
+      margin-block: 4px 8px;
       border-collapse: collapse;
       font-size: 12px;
+      line-height: 18px;
 
       td {
-        padding: 3px 4px;
-        border-bottom: 1px solid var(--el-border-color-lighter);
+        padding: 6px 0;
+        padding-inline-end: 12px;
+        border-bottom: 1px solid var(--uiLine);
         vertical-align: top;
+        color: var(--uiMuted);
+
+        &:first-child { color: var(--uiInk); }
       }
 
       .num {
+        padding-inline-end: 0;
+        font-family: var(--uiMono);
+        font-variant-numeric: tabular-nums;
+        text-align: end;
         white-space: nowrap;
-        text-align: right;
+        color: var(--uiInk);
       }
 
-      .idle {
-        color: var(--el-text-color-secondary);
-      }
+      .idle td { color: var(--uiFaint); }
     }
 
     .noteList {
-      margin: 0;
-      padding-left: 18px;
+      margin: 6px 0 0;
+      padding-inline-start: 16px;
       font-size: 12px;
+      line-height: 18px;
+      color: var(--uiMuted);
     }
 
-    .startBtn {
-      margin-top: auto;
-      align-self: flex-start;
-    }
-  }
+    .noticeText { margin-top: 8px; font-size: 12px; line-height: 18px; }
 
-  .noticeText {
-    margin: 0;
-    color: var(--el-color-primary);
-  }
+    .techDetails {
+      font-size: 12px;
+      color: var(--uiMuted);
 
-  .mutedText {
-    margin: 0;
-    font-size: 12px;
-    color: var(--el-text-color-secondary);
-  }
-
-  .dangerText {
-    margin: 0;
-    color: var(--el-color-danger);
-  }
-
-  .techDetails {
-    font-size: 12px;
-    color: var(--el-text-color-secondary);
-
-    summary {
-      cursor: pointer;
+      summary { cursor: pointer; }
+      span { word-break: break-all; }
     }
 
-    span {
-      word-break: break-all;
+    .startBtn { margin-top: 16px; }
+  }
+
+  // 窄屏上下排列：滑动框让位给卡片自己的描边。
+  @media (max-width: 640px) {
+    .cardGrid {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+
+      &::before { display: none; }
+    }
+
+    .runCard {
+      display: flex;
+      flex-direction: column;
+      transition: border-color var(--uiBase);
+
+      &.active { border-color: var(--uiLive); }
+    }
+  }
+}
+</style>
+
+<style lang="scss">
+.c2dRunDialog.el-dialog {
+  --el-dialog-bg-color: var(--uiShell);
+  --el-dialog-border-radius: var(--uiRadiusShell);
+  --el-dialog-padding-primary: 8px;
+  --el-dialog-box-shadow: var(--uiShadowFloat);
+
+  border: 1px solid var(--uiLine);
+
+  .el-dialog__header { padding: 8px 48px 10px 10px; }
+  .el-dialog__headerbtn { width: 40px; height: 40px; }
+  .el-dialog__title { font-size: 14px; font-weight: 600; line-height: 20px; color: var(--uiInk); }
+
+  .runFooter {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-inline-start: 10px;
+
+    p {
+      margin: 0;
+      font-size: 12px;
+      line-height: 18px;
+      text-align: start;
+      color: var(--uiMuted);
     }
   }
 }

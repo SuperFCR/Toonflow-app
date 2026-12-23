@@ -1,18 +1,27 @@
 <template>
   <teleport to="body">
-    <div v-if="visible" class="loadingPage" role="status" aria-label="正在加载项目">
-      <div class="logoWrap" :class="{ drawn, filling }" aria-hidden="true">
-        <div class="logoOutline" @animationend="finishDrawing">
-          <div ref="logoElement" class="logoPulse" v-html="logoSvg" />
+    <transition name="loadingPage">
+      <div v-if="visible" class="loadingPage" role="status" aria-label="正在加载项目">
+        <div class="loadingMark" :class="{ drawn, filling }" aria-hidden="true">
+          <div class="logoWrap">
+            <div class="logoOutline" @animationend="finishDrawing">
+              <div ref="logoElement" class="logoPulse" v-html="logoSvg" />
+            </div>
+            <img class="logoFill" :src="logoUrl" alt="" @animationend="finishFilling" />
+          </div>
+          <div class="loadingStatus">
+            <uiStateIcon :state="filling ? 'ok' : 'running'" />
+            <span class="loadingLine" />
+          </div>
         </div>
-        <img class="logoFill" :src="logoUrl" alt="" @animationend="finishFilling" />
       </div>
-    </div>
+    </transition>
   </teleport>
 </template>
 
 <script setup lang="ts">
 import { onBeforeUnmount, ref, watch } from "vue";
+import uiStateIcon from "@code2verse/node-shared/uiStateIcon";
 import logoRaw from "@code2verse/assets/logo.svg?raw";
 import logoUrl from "@code2verse/assets/logo.svg";
 
@@ -75,28 +84,73 @@ function finishFilling() {
   position: fixed;
   inset: 0;
   z-index: 1100;
-  background: var(--el-bg-color);
+  display: grid;
+  place-items: center;
+  background: var(--uiPage);
 
-  // 网格单独成层，用 transform 从中心缩小入场，不逐帧重绘背景尺寸。
+  // 网格单独成层，用 transform 从中心缩小入场，不逐帧重绘背景尺寸；四周渐隐，只在标志周围可见。
   &::before {
     content: "";
     position: absolute;
     inset: 0;
-    background-image: radial-gradient(var(--el-border-color) 1px, transparent 1px);
+    background-image: radial-gradient(var(--uiLineStrong) 1px, transparent 1px);
     background-position: center;
     background-size: 20px 20px;
-    animation: gridZoom 1.2s cubic-bezier(0.33, 1, 0.68, 1) both;
+    mask-image: radial-gradient(closest-side, #000 20%, transparent 100%);
+    animation: gridZoom 1.2s var(--uiEase) both;
 
     @media (prefers-reduced-motion: reduce) { animation: none; }
   }
 
+  // 标志、状态环与进度线组成一个整体，入场一起浮起，收尾一起散焦淡出。
+  .loadingMark {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    animation: markRise var(--uiSlow) var(--uiEase) backwards;
+  }
+
+  .loadingStatus {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    animation: markRise var(--uiSlow) var(--uiEase) 120ms backwards;
+  }
+
+  // 细线上一道主色高光往复扫过；完成时高光淡去，整条线染成完成色。
+  .loadingLine {
+    position: relative;
+    width: 72px;
+    height: 2px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: var(--uiLine);
+    transition: background-color var(--uiBase) var(--uiEase);
+
+    &::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      background: linear-gradient(90deg, transparent, var(--uiLive) 50%, transparent);
+      transform: translateX(-100%);
+      animation: lineSweep 1.4s var(--uiEase) infinite;
+      transition: opacity var(--uiFast);
+    }
+  }
+
+  .loadingMark.filling .loadingLine {
+    background: var(--uiOk);
+
+    &::after { opacity: 0; }
+  }
+
   .logoWrap {
-    position: absolute;
-    top: 50dvh;
-    left: 50vw;
-    width: 96px;
+    position: relative;
+    width: 112px;
     aspect-ratio: 1;
-    transform: translate(-50%, -50%);
 
     // 先沿轮廓投出黑色阴影再整体反相，暗色主题下即为亮色边缘辉光；描边与填充共用。
     .dark & { filter: drop-shadow(0 0 3px rgb(0 0 0 / 60%)) invert(1); }
@@ -132,26 +186,56 @@ function finishFilling() {
       will-change: opacity;
     }
 
-    &.drawn .logoOutline :deep(path) { animation: none; stroke-dashoffset: 0; }
-    &.drawn .logoPulse { animation: logoPulse 0.9s ease-in-out infinite; will-change: opacity; }
-    &.filling {
-      .logoOutline { animation: logoOutlineOut 0.25s ease both; }
-      .logoPulse { animation-play-state: paused; }
-      .logoFill { animation: logoFill 0.25s ease both; }
-    }
-
     @media (prefers-reduced-motion: reduce) {
       .logoOutline { opacity: 0; animation: none; }
       .logoOutline :deep(path) { animation: none; }
-      &.drawn .logoPulse { animation: none; }
       .logoFill { opacity: 1; }
     }
   }
+
+  // 描完后轮廓缓慢呼吸，直到加载结束；结束时轮廓让位给实心填充。
+  .loadingMark.drawn {
+    .logoOutline :deep(path) { animation: none; stroke-dashoffset: 0; }
+    .logoPulse { animation: logoPulse 1.8s ease-in-out infinite; will-change: opacity; }
+  }
+
+  .loadingMark.filling {
+    .logoOutline { animation: logoOutlineOut var(--uiSlow) var(--uiEase) both; }
+    .logoPulse { animation-play-state: paused; }
+    .logoFill { animation: logoFill var(--uiSlow) var(--uiEase) both; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .loadingMark.drawn .logoPulse { animation: none; }
+  }
+}
+
+// 退场：整层淡出，标志略微放大并散焦。
+.loadingPage-leave-active {
+  pointer-events: none;
+  transition: opacity var(--uiBase) var(--uiEase) 80ms;
+
+  .loadingMark { transition: transform var(--uiBase) var(--uiEase) 80ms, filter var(--uiBase) 80ms; }
+}
+
+.loadingPage-leave-to {
+  opacity: 0;
+
+  .loadingMark { transform: scale(1.03); filter: blur(4px); }
 }
 
 @keyframes gridZoom {
   from { opacity: 0; transform: scale(1.2); }
   to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes markRise {
+  from { opacity: 0; transform: translateY(8px); filter: blur(4px); }
+}
+
+@keyframes lineSweep {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(100%); }
 }
 
 @keyframes logoFocus {
@@ -176,6 +260,6 @@ function finishFilling() {
 
 @keyframes logoPulse {
   0%, 100% { opacity: 1; }
-  50% { opacity: 0.45; }
+  50% { opacity: 0.55; }
 }
 </style>

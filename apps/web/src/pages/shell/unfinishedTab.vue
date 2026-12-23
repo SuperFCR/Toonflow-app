@@ -7,60 +7,101 @@
       </div>
     </header>
 
-    <div v-if="!affectingRows.length && !reminderRows.length" class="emptyBox">
-      <icon-circle-check v-if="isAutoProject" class="emptyIcon okIcon" :size="28" aria-hidden="true" />
-      <icon-list-check v-else class="emptyIcon" :size="28" aria-hidden="true" />
-      <strong class="emptyTitle">{{ isAutoProject ? "当前没有待办" : "该项目还没有待办记录" }}</strong>
-      <p class="emptyDesc">
-        {{ isAutoProject ? "本次全自动运行的各个环节均已通过，无需保底顶替。" : "使用「全自动」方式运行项目后，需要处理或拍板的镜头都会列在这里。" }}
-      </p>
-    </div>
-
-    <div v-else class="listScroll">
-      <div v-if="affectingRows.length" class="groupBlock">
-        <button
-          v-for="(row, idx) in affectingRows"
-          :key="`aff-${idx}-${row.callId || row.shot || row.sceneId || row.rule || idx}`"
-          type="button"
-          class="unfinishedRow"
-          :data-locate-where="rowWhere(row)"
-          @click="locateRow(row)">
-          <div class="rowTop">
-            <span class="whereBadge">{{ rowWhere(row) }}</span>
-            <span class="fallbackBadge">保底：{{ row.fallback_zh || "保留当前可用结果" }}</span>
-            <span class="rowActions">
-              <span class="locateLink">在故事板定位 →</span>
-            </span>
-          </div>
-          <p class="reasonLine">{{ row.msg_zh || "这一处需要人工复核" }}</p>
-        </button>
+    <transition name="uiSwap" mode="out-in">
+      <div v-if="!affectingRows.length && !reminderRows.length" class="emptyBox">
+        <icon-circle-check v-if="isAutoProject" class="emptyIcon okIcon" :size="24" aria-hidden="true" />
+        <icon-list-check v-else class="emptyIcon" :size="24" aria-hidden="true" />
+        <strong class="emptyTitle">{{ isAutoProject ? "当前没有待办" : "该项目还没有待办记录" }}</strong>
+        <p class="emptyDesc">
+          {{ isAutoProject ? "本次全自动运行的各个环节均已通过，无需保底顶替。" : "使用「全自动」方式运行项目后，需要处理或拍板的镜头都会列在这里。" }}
+        </p>
       </div>
 
-      <div v-if="reminderRows.length" class="groupBlock reminderBlock">
-        <div class="groupTitle">自动处理与参考件提醒（{{ reminderRows.length }} 条）</div>
-        <button
-          v-for="(row, idx) in reminderRows"
-          :key="`rem-${idx}-${row.rule || idx}`"
-          type="button"
-          class="unfinishedRow reminderRow"
-          @click="locateRow(row)">
-          <div class="rowTop">
-            <span class="whereBadge subtleBadge">{{ rowWhere(row) }}</span>
-            <span v-if="row.fallback_zh" class="fallbackBadge">处理：{{ row.fallback_zh }}</span>
-            <span class="rowActions">
-              <span class="locateLink">在故事板查看 →</span>
-            </span>
-          </div>
-          <p class="reasonLine">{{ row.msg_zh || "已自动处理" }}</p>
-        </button>
+      <div v-else ref="listRef" class="listScroll">
+        <transition-group v-if="affectingRows.length" name="uiRow" tag="ul" class="sheet">
+          <li v-for="group in affectingGroups" :key="group.where" class="uiRow rowGroup">
+            <div class="groupInner">
+              <h4 class="groupHeader">
+                <span>{{ group.where }}</span>
+                <span v-if="group.rows.length > 1" class="groupCount">{{ group.rows.length }}</span>
+              </h4>
+              <transition-group name="uiRow" tag="ul" class="rowList">
+                <li v-for="item in group.rows" :key="item.key" class="uiRow todoRow">
+                  <div class="rowInner">
+                    <button type="button" class="rowMain" :data-locate-where="item.where" @click="locateRow(item.row)">
+                      <span class="msgFold" :class="{ long: longKeys.has(item.key), open: openKeys.has(item.key) }">
+                        <span :ref="(el) => trackMessage(item.key, el)" class="msgText">{{ item.row.msg_zh || "这一处需要人工复核" }}</span>
+                      </span>
+                      <span class="rowMeta">
+                        <span class="fallbackText">保底：{{ item.row.fallback_zh || "保留当前可用结果" }}</span>
+                        <span class="locateLink">在故事板定位 →</span>
+                      </span>
+                    </button>
+                    <button
+                      v-if="longKeys.has(item.key)"
+                      type="button"
+                      class="expandToggle"
+                      :class="{ open: openKeys.has(item.key) }"
+                      :aria-expanded="openKeys.has(item.key)"
+                      :aria-label="openKeys.has(item.key) ? '收起全文' : '展开全文'"
+                      :title="openKeys.has(item.key) ? '收起全文' : '展开全文'"
+                      @click="toggleMessage(item.key)">
+                      <icon-chevron-down :size="15" aria-hidden="true" />
+                    </button>
+                  </div>
+                </li>
+              </transition-group>
+            </div>
+          </li>
+        </transition-group>
+
+        <section v-if="reminderRows.length" class="reminderBlock">
+          <h4 class="sectionTitle">自动处理与参考件提醒（{{ reminderRows.length }} 条）</h4>
+          <transition-group name="uiRow" tag="ul" class="sheet">
+            <li v-for="group in reminderGroups" :key="group.where" class="uiRow rowGroup">
+              <div class="groupInner">
+                <h4 class="groupHeader">
+                  <span>{{ group.where }}</span>
+                  <span v-if="group.rows.length > 1" class="groupCount">{{ group.rows.length }}</span>
+                </h4>
+                <transition-group name="uiRow" tag="ul" class="rowList">
+                  <li v-for="item in group.rows" :key="item.key" class="uiRow todoRow reminderRow">
+                    <div class="rowInner">
+                      <button type="button" class="rowMain" @click="locateRow(item.row)">
+                        <span class="msgFold" :class="{ long: longKeys.has(item.key), open: openKeys.has(item.key) }">
+                          <span :ref="(el) => trackMessage(item.key, el)" class="msgText">{{ item.row.msg_zh || "已自动处理" }}</span>
+                        </span>
+                        <span class="rowMeta">
+                          <span v-if="item.row.fallback_zh" class="fallbackText">处理：{{ item.row.fallback_zh }}</span>
+                          <span class="locateLink">在故事板查看 →</span>
+                        </span>
+                      </button>
+                      <button
+                        v-if="longKeys.has(item.key)"
+                        type="button"
+                        class="expandToggle"
+                        :class="{ open: openKeys.has(item.key) }"
+                        :aria-expanded="openKeys.has(item.key)"
+                        :aria-label="openKeys.has(item.key) ? '收起全文' : '展开全文'"
+                        :title="openKeys.has(item.key) ? '收起全文' : '展开全文'"
+                        @click="toggleMessage(item.key)">
+                        <icon-chevron-down :size="15" aria-hidden="true" />
+                      </button>
+                    </div>
+                  </li>
+                </transition-group>
+              </div>
+            </li>
+          </transition-group>
+        </section>
       </div>
-    </div>
+    </transition>
   </section>
 </template>
 
 <script setup lang="ts">
-import { computed, inject } from "vue";
-import { IconCircleCheck, IconListCheck } from "@tabler/icons-vue";
+import { computed, inject, onBeforeUnmount, reactive, shallowRef, watch } from "vue";
+import { IconChevronDown, IconCircleCheck, IconListCheck } from "@tabler/icons-vue";
 import { useStudioRunStore, type UnfinishedRow } from "@/stores/studioRun";
 
 const studioRunStore = useStudioRunStore();
@@ -72,6 +113,65 @@ const isAutoProject = computed(() => {
 });
 const affectingRows = computed(() => studioRunStore.runSummary?.unfinished?.affecting ?? []);
 const reminderRows = computed(() => studioRunStore.runSummary?.unfinished?.reminders ?? []);
+
+type KeyedRow = { key: string; where: string; row: UnfinishedRow };
+
+// Rows grouped under where they are, in first-seen order. Keys come from the row itself (not its index), so a row
+// that goes away folds closed alone instead of re-keying every row after it.
+function groupRows(rows: UnfinishedRow[], prefix: string): { where: string; rows: KeyedRow[] }[] {
+  const groups = new Map<string, KeyedRow[]>();
+  const seen = new Map<string, number>();
+  for (const row of rows) {
+    const where = rowWhere(row);
+    const base = [prefix, where, row.callId, row.shot, row.sceneId, row.rule, row.msg_zh].map((part) => part ?? "").join("|");
+    const repeat = seen.get(base) ?? 0;
+    seen.set(base, repeat + 1);
+    const list = groups.get(where) ?? [];
+    list.push({ key: repeat ? `${base}#${repeat}` : base, where, row });
+    groups.set(where, list);
+  }
+  return [...groups].map(([where, list]) => ({ where, rows: list }));
+}
+
+const affectingGroups = computed(() => groupRows(affectingRows.value, "aff"));
+const reminderGroups = computed(() => groupRows(reminderRows.value, "rem"));
+
+// Messages longer than two lines fold at two lines with a toggle; measured again when the list width changes.
+const openKeys = reactive(new Set<string>());
+const longKeys = shallowRef(new Set<string>());
+const messageEls = new Map<string, HTMLElement>();
+const listRef = shallowRef<HTMLElement>();
+let listObserver: ResizeObserver | undefined;
+
+function trackMessage(key: string, el: unknown) {
+  if (el instanceof HTMLElement) messageEls.set(key, el);
+  else messageEls.delete(key);
+}
+
+function measureMessages() {
+  const next = new Set<string>();
+  for (const [key, el] of messageEls) {
+    if (!el.isConnected) continue;
+    const lineHeight = Number.parseFloat(getComputedStyle(el).lineHeight) || 21;
+    if (el.scrollHeight > lineHeight * 2 + 2) next.add(key);
+  }
+  const current = longKeys.value;
+  if (next.size !== current.size || [...next].some((key) => !current.has(key))) longKeys.value = next;
+}
+
+function toggleMessage(key: string) {
+  if (openKeys.has(key)) openKeys.delete(key);
+  else openKeys.add(key);
+}
+
+watch(listRef, (el) => {
+  listObserver?.disconnect();
+  if (!el || typeof ResizeObserver === "undefined") return;
+  listObserver ??= new ResizeObserver(() => measureMessages());
+  listObserver.observe(el);
+}, { flush: "post" });
+watch([affectingGroups, reminderGroups], measureMessages, { flush: "post" });
+onBeforeUnmount(() => listObserver?.disconnect());
 
 function rowWhere(row: UnfinishedRow): string {
   if (row.where_zh) return row.where_zh;
@@ -106,57 +206,61 @@ async function locateRow(row: UnfinishedRow) {
   width: 100%;
   height: 100%;
   min-height: 0;
-  background: var(--el-bg-color);
+  background: var(--uiPage);
 
   .tabHeader {
-    padding: 14px 18px 12px;
-    border-bottom: 1px solid var(--el-border-color-lighter);
+    padding: 16px 16px 12px;
     flex-shrink: 0;
 
     .headerTitle {
       margin: 0 0 4px;
-      font-size: 15px;
+      color: var(--uiInk);
+      font-size: 14px;
       font-weight: 600;
-      color: var(--el-text-color-primary);
     }
 
     .headerDesc {
       margin: 0;
+      max-width: 68ch;
+      color: var(--uiMuted);
       font-size: 12px;
-      line-height: 1.55;
-      color: var(--el-text-color-secondary);
+      line-height: 1.6;
     }
   }
 
+  // 空状态：一枚淡色图标、一句话、一行说明，留在视线中部略偏上。
   .emptyBox {
     flex: 1;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 8px;
-    padding: 28px 24px;
+    gap: 6px;
+    padding: 32px 24px 64px;
     text-align: center;
 
     .emptyIcon {
-      color: var(--el-text-color-secondary);
+      margin-bottom: 6px;
+      color: var(--uiFaint);
+      stroke-width: 1.5;
 
       &.okIcon {
-        color: #10b981;
+        color: var(--uiOk);
       }
     }
 
     .emptyTitle {
-      font-size: 15px;
-      color: var(--el-text-color-primary);
+      color: var(--uiInk);
+      font-size: 14px;
+      font-weight: 600;
     }
 
     .emptyDesc {
       margin: 0;
-      max-width: 360px;
+      max-width: 320px;
+      color: var(--uiMuted);
       font-size: 12px;
       line-height: 1.6;
-      color: var(--el-text-color-secondary);
     }
   }
 
@@ -164,97 +268,220 @@ async function locateRow(row: UnfinishedRow) {
     flex: 1;
     min-height: 0;
     overflow-y: auto;
-    padding: 14px 18px 24px;
+    padding: 4px 16px 24px;
     display: flex;
     flex-direction: column;
-    gap: 16px;
+    gap: 20px;
   }
 
-  .groupBlock {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-
-    .groupTitle {
-      font-size: 12px;
-      font-weight: 600;
-      color: var(--el-text-color-secondary);
-    }
+  .sectionTitle {
+    margin: 0 0 8px;
+    padding-inline: 2px;
+    color: var(--uiMuted);
+    font-size: 12px;
+    font-weight: 550;
   }
 
-  .unfinishedRow {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    gap: 7px;
-    width: 100%;
-    padding: 11px 13px;
-    border: 1px solid var(--el-border-color);
-    border-radius: 10px;
-    background: var(--el-bg-color-overlay);
-    color: var(--el-text-color-primary);
-    font: inherit;
-    text-align: start;
-    cursor: pointer;
-    transition: border-color 140ms ease, background-color 140ms ease;
+  // 一整张内卡：按位置分组，组与组、行与行之间只有一条细线。
+  .sheet {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border-radius: var(--uiRadiusCard);
+    background: var(--uiCard);
+    box-shadow: var(--uiShadow), 0 0 0 1px var(--uiLine);
+    overflow: clip;
+  }
 
-    &:hover {
-      border-color: var(--el-color-primary);
-      background: color-mix(in srgb, var(--el-color-primary) 5%, var(--el-bg-color-overlay));
+  .rowGroup {
+    > .groupInner {
+      position: relative;
     }
 
-    &.reminderRow {
-      border-style: dashed;
+    & + .rowGroup > .groupInner::before {
+      content: "";
+      position: absolute;
+      inset: 0 0 auto;
+      height: 1px;
+      background: var(--uiLine);
     }
 
-    .rowTop {
+    .groupHeader {
       display: flex;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 8px;
+      align-items: baseline;
+      gap: 6px;
+      margin: 0;
+      padding: 12px 14px 2px;
+      color: var(--uiMuted);
+      font-size: 12px;
+      font-weight: 550;
 
-      .whereBadge {
-        padding: 2px 8px;
-        border-radius: 6px;
-        background: color-mix(in srgb, #f59e0b 18%, transparent);
-        color: #f59e0b;
-        font-size: 12px;
-        font-weight: 600;
+      .groupCount {
+        color: var(--uiFaint);
+        font-family: var(--uiMono);
+        font-size: 11px;
+        font-weight: 400;
+        font-variant-numeric: tabular-nums;
+      }
+    }
 
-        &.subtleBadge {
-          background: var(--el-fill-color);
-          color: var(--el-text-color-regular);
-        }
+    .rowList {
+      margin: 0;
+      padding: 0 0 4px;
+      list-style: none;
+    }
+  }
+
+  .todoRow {
+    & + .todoRow > .rowInner::before {
+      content: "";
+      position: absolute;
+      inset: 0 0 auto;
+      inset-inline-start: 14px;
+      height: 1px;
+      background: var(--uiLine);
+    }
+
+    .rowInner {
+      position: relative;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: start;
+      transition: background-color var(--uiFast);
+
+      &:hover {
+        background: color-mix(in srgb, var(--uiInk) 4%, transparent);
+      }
+    }
+
+    .rowMain {
+      display: grid;
+      gap: 4px;
+      min-width: 0;
+      padding: 10px 14px;
+      border: 0;
+      border-radius: var(--ui-radius);
+      background: transparent;
+      color: var(--uiInk);
+      font: inherit;
+      text-align: start;
+      cursor: pointer;
+
+      &:focus-visible {
+        outline: 2px solid var(--uiLive);
+        outline-offset: -2px;
+      }
+    }
+
+    .rowMeta {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+      min-width: 0;
+      font-size: 12px;
+
+      .fallbackText {
+        min-width: 0;
+        color: var(--uiMuted);
       }
 
-      .fallbackBadge {
-        padding: 2px 8px;
-        border-radius: 6px;
-        background: var(--el-fill-color-light);
-        color: var(--el-text-color-regular);
-        font-size: 12px;
-      }
+      // 悬停或聚焦时才浮现；触屏没有悬停，常显。
+      .locateLink {
+        margin-inline-start: auto;
+        flex-shrink: 0;
+        color: var(--uiLive);
+        font-weight: 550;
+        white-space: nowrap;
+        opacity: 0;
+        transition: opacity var(--uiFast);
 
-      .rowActions {
-        margin-left: auto;
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-
-        .locateLink {
-          font-size: 12px;
-          font-weight: 500;
-          color: var(--el-color-primary);
+        @media (hover: none) {
+          opacity: 1;
         }
       }
     }
 
-    .reasonLine {
-      margin: 0;
+    .rowInner:hover .locateLink,
+    .rowInner:focus-within .locateLink {
+      opacity: 1;
+    }
+
+    // 说明最多两行；更长的折在两行处（末尾淡出），展开时按 grid 行高缓缓打开，不改动排版之外的东西。
+    .msgFold {
+      display: grid;
+      grid-template-rows: auto;
       font-size: 13px;
       line-height: 1.6;
-      color: var(--el-text-color-primary);
-      word-break: break-word;
+
+      .msgText {
+        min-height: 0;
+        overflow: hidden;
+        word-break: break-word;
+      }
+
+      &.long {
+        grid-template-rows: minmax(3.2em, 0fr);
+        transition: grid-template-rows var(--uiSlow) var(--uiEase);
+
+        &.open {
+          grid-template-rows: minmax(3.2em, 1fr);
+        }
+
+        &:not(.open) .msgText {
+          mask:
+            linear-gradient(#000 0 0) 0 0 / 100% 1.6em no-repeat,
+            linear-gradient(to right, #000 calc(100% - 4em), transparent) 0 1.6em / 100% 1.6em no-repeat;
+
+          &:dir(rtl) {
+            mask:
+              linear-gradient(#000 0 0) 0 0 / 100% 1.6em no-repeat,
+              linear-gradient(to left, #000 calc(100% - 4em), transparent) 0 1.6em / 100% 1.6em no-repeat;
+          }
+        }
+      }
+    }
+
+    .expandToggle {
+      display: grid;
+      place-items: center;
+      width: 28px;
+      height: 28px;
+      margin: 7px 0 0;
+      margin-inline-end: 8px;
+      padding: 0;
+      border: 0;
+      border-radius: var(--ui-radius);
+      background: transparent;
+      color: var(--uiFaint);
+      cursor: pointer;
+      transition: background-color var(--uiFast), color var(--uiFast), transform var(--uiFast) var(--uiEase);
+
+      svg {
+        stroke-width: 1.75;
+        transition: transform var(--uiBase) var(--uiEase);
+      }
+
+      &.open svg {
+        transform: rotate(180deg);
+      }
+
+      &:hover {
+        background: color-mix(in srgb, var(--uiInk) 6%, transparent);
+        color: var(--uiInk);
+      }
+
+      &:active {
+        transform: scale(0.97);
+      }
+
+      &:focus-visible {
+        outline: 2px solid var(--uiLive);
+        outline-offset: -2px;
+      }
+    }
+
+    &.reminderRow .msgText {
+      color: var(--el-text-color-regular);
     }
   }
 }

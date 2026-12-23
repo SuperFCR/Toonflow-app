@@ -42,7 +42,11 @@
     "./useVideoSegment": "./src/useVideoSegment.ts",
     "./c2dCost": "./src/c2dCost.ts",
     "./c2dCutMarks": "./src/c2dCutMarks.ts",
-    "./c2dSpendConfirm": "./src/components/c2dSpendConfirm.vue"
+    "./c2dSpendConfirm": "./src/components/c2dSpendConfirm.vue",
+    "./uiPill": "./src/components/uiPill.vue",
+    "./uiStateIcon": "./src/components/uiStateIcon.vue",
+    "./uiFold": "./src/components/uiFold.vue",
+    "./uiNumber": "./src/components/uiNumber.vue"
   },
   "scripts": {
     "typecheck": "vue-tsc --noEmit"

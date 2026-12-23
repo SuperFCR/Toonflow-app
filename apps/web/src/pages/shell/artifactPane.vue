@@ -47,10 +47,12 @@
 
     <div class="paneBody" :class="{ hiddenOffscreen: studioRunStore.rightCollapsed }">
       <header class="paneHeader">
-        <div class="tabBar" role="tablist" aria-label="产物视图标签页">
+        <div ref="tabBarRef" class="tabBar" role="tablist" aria-label="产物视图标签页">
+          <span class="tabIndicator" :class="{ ready: indicator.ready }" :style="indicatorStyle" aria-hidden="true" />
           <button
             v-for="tab in tabs"
             :key="tab.id"
+            :data-tab-id="tab.id"
             type="button"
             role="tab"
             class="tabButton"
@@ -60,7 +62,7 @@
             <component :is="tab.icon" :size="15" aria-hidden="true" />
             <span>{{ tab.label }}</span>
             <span v-if="tab.id === 'film' && studioRunStore.hasFinalMp4" class="readyDot" title="已有成片" />
-            <span v-if="tab.id === 'unfinished' && unfinishedCount > 0" class="countBadge" :title="`共有 ${unfinishedCount} 条待办`">
+            <span v-if="tab.id === 'unfinished' && unfinishedCount > 0" class="countNum" :title="`共有 ${unfinishedCount} 条待办`">
               {{ unfinishedCount }}
             </span>
           </button>
@@ -117,7 +119,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, reactive, shallowRef } from "vue";
+import { computed, nextTick, onBeforeUnmount, reactive, shallowRef, watch } from "vue";
 import {
   IconArrowsMaximize,
   IconArrowsMinimize,
@@ -151,6 +153,46 @@ const tabs = computed<{ id: ArtifactTabId; label: string; icon: typeof IconVecto
   { id: "unfinished", label: "待办", icon: IconListCheck },
 ]);
 const shownTab = computed<ArtifactTabId>(() => (studioRunStore.activeTab === "previs" && !studioRunStore.c2dFolder ? "canvas" : studioRunStore.activeTab));
+
+// The one selected-tab block slides between tabs: measured from the shown tab (offset* ignores the maximize scale),
+// again whenever a tab or the bar changes size (labels, counts, narrow container) and when the tab set changes.
+const tabBarRef = shallowRef<HTMLElement>();
+const indicator = reactive({ x: 0, width: 0, ready: false });
+const indicatorStyle = computed(() => ({ width: `${indicator.width}px`, transform: `translateX(${indicator.x}px)` }));
+let tabResizeObserver: ResizeObserver | undefined;
+
+function measureIndicator() {
+  const bar = tabBarRef.value;
+  const button = bar?.querySelector<HTMLElement>(`[data-tab-id="${shownTab.value}"]`);
+  if (!bar || !button?.offsetWidth) return;
+  indicator.x = button.offsetLeft;
+  indicator.width = button.offsetWidth;
+  if (indicator.ready) return;
+  // First placement without sliding: commit the position, then turn the transition on.
+  void nextTick(() => {
+    bar.getBoundingClientRect();
+    indicator.ready = true;
+  });
+}
+
+function observeTabs() {
+  tabResizeObserver?.disconnect();
+  const bar = tabBarRef.value;
+  if (!bar) return;
+  if (typeof ResizeObserver !== "undefined") {
+    tabResizeObserver ??= new ResizeObserver(() => measureIndicator());
+    tabResizeObserver.observe(bar);
+    bar.querySelectorAll<HTMLElement>(".tabButton").forEach((button) => tabResizeObserver?.observe(button));
+  }
+  measureIndicator();
+}
+
+watch(tabBarRef, () => {
+  indicator.ready = false;
+  observeTabs();
+}, { flush: "post" });
+watch(tabs, observeTabs, { flush: "post" });
+watch(shownTab, measureIndicator, { flush: "post" });
 
 // Maximized: the pane covers the whole shell (fixed overlay, no resize handle) until 还原 or Esc; never saved.
 const maximized = computed(() => studioRunStore.rightMaximized && !studioRunStore.rightCollapsed);
@@ -231,6 +273,7 @@ window.addEventListener("resize", onWindowResize);
 onBeforeUnmount(() => {
   stopResize();
   window.removeEventListener("resize", onWindowResize);
+  tabResizeObserver?.disconnect();
 });
 </script>
 
@@ -242,8 +285,8 @@ onBeforeUnmount(() => {
   flex-shrink: 0;
   height: 100%;
   min-height: 0;
-  border-inline-start: 1px solid var(--el-border-color-lighter);
-  background: var(--el-bg-color);
+  border-inline-start: 1px solid var(--uiLine);
+  background: var(--uiPage);
 
   &.resizing {
     user-select: none;
@@ -256,75 +299,120 @@ onBeforeUnmount(() => {
     border-inline-start: 0;
   }
 
+  // 铺满、还原、展开时窗格只做一次短促的透明度与缩放（不逐帧改尺寸，3D 画布不会每帧重排）。
+  // 两种状态用不同的动画名，切换时动画会重新播放；收起时整块藏在屏外，不播放。
+  &:not(.collapsed, .maximized) > .paneBody {
+    animation: paneSettle var(--uiBase) var(--uiEase);
+  }
+
+  &.maximized > .paneBody {
+    animation: paneGrow var(--uiSlow) var(--uiEase);
+  }
+
+  // 拖动把手：平时不可见，悬停或聚焦时浮现一条 2px 的选中色细线。
   .resizeHandle {
     position: absolute;
     top: 0;
     bottom: 0;
-    left: -3px;
-    width: 6px;
+    inset-inline-start: -4px;
+    width: 8px;
     z-index: 12;
     cursor: ew-resize;
     touch-action: none;
+    outline: none;
 
-    &:hover,
-    &:focus-visible {
-      background: var(--el-color-primary-light-5);
+    &::after {
+      content: "";
+      position: absolute;
+      inset-block: 0;
+      inset-inline-start: 3px;
+      width: 2px;
+      border-radius: 999px;
+      background: var(--uiLive);
+      opacity: 0;
+      transition: opacity var(--uiFast);
     }
+
+    &:hover::after,
+    &:focus-visible::after {
+      opacity: 1;
+    }
+  }
+
+  &.resizing .resizeHandle::after {
+    opacity: 1;
   }
 
   .collapsedRail {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 8px;
+    gap: 4px;
     width: 40px;
     height: 100%;
-    padding: 10px 4px;
+    padding: 8px 4px;
     box-sizing: border-box;
-    background: color-mix(in srgb, var(--el-bg-color) 96%, var(--el-text-color-primary));
+    background: var(--uiShell);
+    animation: railIn var(--uiBase) var(--uiEase);
+
+    .railExpand,
+    .railTab {
+      border: 0;
+      border-radius: var(--ui-radius);
+      background: transparent;
+      color: var(--uiMuted);
+      font: inherit;
+      cursor: pointer;
+      transition: background-color var(--uiFast), color var(--uiFast), transform var(--uiFast) var(--uiEase);
+
+      > svg {
+        flex-shrink: 0;
+        stroke-width: 1.75;
+      }
+
+      &:hover {
+        background: color-mix(in srgb, var(--uiInk) 6%, transparent);
+        color: var(--uiInk);
+      }
+
+      &:active {
+        transform: scale(0.97);
+      }
+
+      &:focus-visible {
+        outline: 2px solid var(--uiLive);
+        outline-offset: 1px;
+      }
+    }
 
     .railExpand {
       display: grid;
       place-items: center;
       width: 30px;
       height: 30px;
+      margin-bottom: 4px;
       padding: 0;
-      border: 0;
-      border-radius: var(--ui-radius);
-      background: transparent;
-      color: var(--el-text-color-regular);
-      cursor: pointer;
-
-      &:hover {
-        background: var(--el-fill-color);
-        color: var(--el-text-color-primary);
-      }
     }
 
     .railTab {
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 4px;
+      gap: 6px;
       width: 32px;
-      padding: 8px 2px;
-      border: 0;
-      border-radius: var(--ui-radius);
-      background: transparent;
-      color: var(--el-text-color-secondary);
-      font: inherit;
-      font-size: 11px;
-      cursor: pointer;
+      padding: 10px 2px;
+      font-size: 12px;
+      font-weight: 550;
 
       .railText {
         writing-mode: vertical-rl;
         letter-spacing: 2px;
       }
 
-      &:hover,
       &.active {
-        background: var(--el-fill-color);
-        color: var(--el-text-color-primary);
+        background: var(--uiCard);
+        color: var(--uiInk);
+        box-shadow: var(--uiShadow), 0 0 0 1px var(--uiLine);
       }
     }
   }
@@ -339,7 +427,7 @@ onBeforeUnmount(() => {
     &.hiddenOffscreen {
       position: fixed;
       top: 0;
-      left: -9999px;
+      left: -9var(--uiRadiusPill);
       width: 640px;
       height: 600px;
       opacity: 0;
@@ -353,10 +441,9 @@ onBeforeUnmount(() => {
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    height: 42px;
-    padding: 0 10px;
-    border-bottom: 1px solid var(--el-border-color-lighter);
-    background: color-mix(in srgb, var(--el-bg-color-overlay) 92%, var(--el-fill-color-lighter));
+    height: 48px;
+    padding: 0 8px 0 10px;
+    border-bottom: 1px solid var(--uiLine);
     flex-shrink: 0;
     container-type: inline-size;
 
@@ -378,55 +465,89 @@ onBeforeUnmount(() => {
     }
 
     .tabBar {
+      position: relative;
       display: flex;
       align-items: center;
-      gap: 4px;
+      gap: 2px;
       min-width: 0;
+      padding: 3px;
+      border-radius: calc(var(--ui-radius) + 3px);
+      background: var(--uiShell);
+      box-shadow: inset 0 0 0 1px var(--uiLine);
+    }
+
+    // 唯一的选中底块：量出选中标签的位置与宽度后滑过去（transform + width 由脚本写入）。
+    .tabIndicator {
+      position: absolute;
+      top: 3px;
+      left: 0;
+      height: 28px;
+      border-radius: var(--ui-radius);
+      background: var(--uiCard);
+      box-shadow: var(--uiShadow), 0 0 0 1px var(--uiLine);
+      pointer-events: none;
+      opacity: 0;
+
+      &.ready {
+        opacity: 1;
+        transition:
+          transform var(--uiSlow) var(--uiEase),
+          width var(--uiSlow) var(--uiEase),
+          opacity var(--uiFast);
+      }
     }
 
     .tabButton {
+      position: relative;
+      z-index: 1;
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      height: 30px;
-      padding: 0 11px;
-      border: 1px solid transparent;
-      border-radius: 7px;
+      height: 28px;
+      padding: 0 10px;
+      border: 0;
+      border-radius: var(--ui-radius);
       background: transparent;
-      color: var(--el-text-color-secondary);
+      color: var(--uiMuted);
       font: inherit;
       font-size: 13px;
-      font-weight: 500;
+      font-weight: 550;
       cursor: pointer;
       white-space: nowrap;
+      transition: color var(--uiFast), transform var(--uiFast) var(--uiEase);
 
-      &:hover {
-        background: var(--el-fill-color-light);
-        color: var(--el-text-color-primary);
+      > svg {
+        stroke-width: 1.75;
       }
 
+      &:hover,
       &.active {
-        border-color: var(--el-border-color);
-        background: var(--el-bg-color);
-        color: var(--el-text-color-primary);
-        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+        color: var(--uiInk);
+      }
+
+      &:active {
+        transform: scale(0.97);
+      }
+
+      &:focus-visible {
+        outline: 2px solid var(--uiLive);
+        outline-offset: 1px;
       }
 
       .readyDot {
         width: 6px;
         height: 6px;
         border-radius: 50%;
-        background: #10b981;
+        background: var(--uiOk);
       }
 
-      .countBadge {
-        padding: 0 5px;
-        border-radius: 999px;
-        background: color-mix(in srgb, #f59e0b 20%, transparent);
-        color: #f59e0b;
+      .countNum {
+        margin-inline-start: -2px;
+        color: var(--uiMuted);
+        font-family: var(--uiMono);
         font-size: 11px;
-        font-weight: 600;
-        line-height: 16px;
+        font-weight: 400;
+        font-variant-numeric: tabular-nums;
       }
     }
 
@@ -440,20 +561,37 @@ onBeforeUnmount(() => {
         display: inline-flex;
         align-items: center;
         gap: 4px;
+        min-width: 28px;
         height: 28px;
         padding: 0 8px;
         border: 0;
-        border-radius: 6px;
+        border-radius: var(--ui-radius);
         background: transparent;
-        color: var(--el-text-color-secondary);
+        color: var(--uiMuted);
         font: inherit;
         font-size: 12px;
+        font-weight: 550;
         cursor: pointer;
         white-space: nowrap;
+        transition: background-color var(--uiFast), color var(--uiFast), transform var(--uiFast) var(--uiEase);
+
+        > svg {
+          flex-shrink: 0;
+          stroke-width: 1.75;
+        }
 
         &:hover {
-          background: var(--el-fill-color);
-          color: var(--el-text-color-primary);
+          background: color-mix(in srgb, var(--uiInk) 6%, transparent);
+          color: var(--uiInk);
+        }
+
+        &:active {
+          transform: scale(0.97);
+        }
+
+        &:focus-visible {
+          outline: 2px solid var(--uiLive);
+          outline-offset: 1px;
         }
       }
     }
@@ -465,18 +603,42 @@ onBeforeUnmount(() => {
     min-height: 0;
     overflow: hidden;
 
+    // 各标签层始终挂载，只交叉淡入淡出：离开的层先淡出（更短），淡完才 visibility: hidden；
+    // 不动尺寸和位置，3D 画布与视频不会因切换而重新布局。
     .tabLayer {
       position: absolute;
       inset: 0;
       width: 100%;
       height: 100%;
+      transition: opacity var(--uiBase) var(--uiEase), visibility 0s linear 0s;
 
       &.inactiveTab {
         opacity: 0;
         visibility: hidden;
         pointer-events: none;
+        transition: opacity var(--uiFast) var(--uiEase), visibility 0s linear var(--uiFast);
       }
     }
+  }
+}
+
+@keyframes paneSettle {
+  from {
+    opacity: 0.55;
+    transform: scale(0.992);
+  }
+}
+
+@keyframes paneGrow {
+  from {
+    opacity: 0.4;
+    transform: scale(0.975);
+  }
+}
+
+@keyframes railIn {
+  from {
+    opacity: 0;
   }
 }
 </style>

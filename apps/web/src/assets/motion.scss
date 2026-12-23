@@ -1,0 +1,192 @@
+// 界面的表面、色调与动效令牌，以及全站共用的过渡。节点插件和宿主渲染在同一文档里，直接使用这些变量和类名。
+// 约定：只动 opacity、transform、filter 与 grid 行高；进入 240ms、离开 160ms，曲线统一用 --uiEase。
+html:root {
+  --uiEase: cubic-bezier(0.22, 1, 0.36, 1);
+  --uiFast: 140ms;
+  --uiBase: 240ms;
+  --uiSlow: 380ms;
+
+  --uiFont: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+  --uiMono: ui-monospace, SFMono-Regular, "Cascadia Code", Menlo, Consolas, "PingFang SC", "Microsoft YaHei", monospace;
+  --el-font-family: var(--uiFont);
+
+  // 仪器面板式的利落圆角：控件、内卡、外壳逐级放大，标签与按钮不用胶囊。
+  --uiRadiusPill: calc(var(--ui-radius) * 0.75);
+  --uiRadiusCard: calc(var(--ui-radius) * 1.125);
+  --uiRadiusShell: calc(var(--uiRadiusCard) + 6px);
+
+  --uiInk: #0c1220;
+  --uiOnInk: #fff;
+  --uiPage: #f8fafc;
+  --uiShell: #edf1f7;
+  --uiCard: #fff;
+  --uiLine: rgb(24 44 84 / 11%);
+  --uiLineStrong: rgb(24 44 84 / 22%);
+  --uiMuted: #56627a;
+  --uiFaint: #8792a8;
+  --uiLive: var(--el-color-primary);
+  --uiOk: #0f8a58;
+  --uiWarn: #b0630a;
+  --uiBad: #cf3a34;
+  --uiShadow: inset 0 1px 0 rgb(255 255 255 / 70%), 0 1px 2px rgb(16 32 64 / 6%), 0 8px 22px -12px rgb(16 32 64 / 16%);
+  --uiShadowFloat: inset 0 1px 0 rgb(255 255 255 / 70%), 0 2px 6px rgb(16 32 64 / 7%), 0 20px 48px -14px rgb(16 32 64 / 26%);
+
+  &.dark {
+    --uiInk: #eef3fb;
+    --uiOnInk: #0a0e16;
+    --uiPage: #090c12;
+    --uiShell: #0f141d;
+    --uiCard: #151b26;
+    --uiLine: rgb(146 176 226 / 12%);
+    --uiLineStrong: rgb(146 176 226 / 24%);
+    --uiMuted: #93a0b6;
+    --uiFaint: #66738a;
+    --uiOk: #3fce90;
+    --uiWarn: #efaa42;
+    --uiBad: #ff7068;
+    --uiShadow: inset 0 1px 0 rgb(190 212 255 / 5%), 0 1px 2px rgb(0 0 0 / 30%), 0 10px 26px -12px rgb(0 0 0 / 55%);
+    --uiShadowFloat: inset 0 1px 0 rgb(190 212 255 / 7%), 0 2px 6px rgb(0 0 0 / 34%), 0 22px 56px -14px rgb(0 0 0 / 72%);
+
+    --el-bg-color: var(--uiPage);
+    --el-bg-color-page: #06080c;
+    --el-bg-color-overlay: var(--uiCard);
+    --el-border-color: rgb(146 176 226 / 20%);
+    --el-border-color-light: rgb(146 176 226 / 15%);
+    --el-border-color-lighter: var(--uiLine);
+    --el-fill-color: rgb(146 176 226 / 12%);
+    --el-fill-color-light: rgb(146 176 226 / 8%);
+    --el-fill-color-lighter: rgb(146 176 226 / 5%);
+    --el-fill-color-extra-light: rgb(146 176 226 / 3%);
+  }
+}
+
+body {
+  font-family: var(--uiFont);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+// 主操作：每个界面只有一个墨色按钮。
+html:root .uiInkButton.el-button {
+  --el-button-bg-color: var(--uiInk);
+  --el-button-border-color: var(--uiInk);
+  --el-button-text-color: var(--uiOnInk);
+  --el-button-hover-bg-color: color-mix(in srgb, var(--uiInk) 86%, var(--uiPage));
+  --el-button-hover-border-color: transparent;
+  --el-button-hover-text-color: var(--uiOnInk);
+  --el-button-active-bg-color: var(--uiInk);
+  --el-button-active-border-color: transparent;
+  --el-button-disabled-bg-color: color-mix(in srgb, var(--uiInk) 28%, var(--uiPage));
+  --el-button-disabled-border-color: transparent;
+  --el-button-disabled-text-color: var(--uiOnInk);
+  font-weight: 600;
+}
+
+// Element Plus 的组件样式随插件后加载，这里用 html:root 提高优先级。
+html:root .el-button.is-round { border-radius: var(--uiRadiusPill); }
+
+html:root .el-segmented {
+  --el-segmented-bg-color: var(--uiShell);
+  --el-segmented-color: var(--uiMuted);
+  --el-segmented-item-hover-color: var(--uiInk);
+  --el-segmented-item-hover-bg-color: transparent;
+  --el-segmented-item-selected-color: var(--uiInk);
+  --el-segmented-item-selected-bg-color: var(--uiCard);
+
+  .el-segmented__item-selected { border-radius: var(--uiRadiusPill); box-shadow: 0 0 0 1px var(--uiLineStrong), var(--uiShadow); }
+}
+
+// 取景框：四个角标框住当前选中的画面或卡片（元素自身需要定位；加 .framed 时亮起并收拢到位）。
+.uiFrame::after {
+  --mark: linear-gradient(var(--uiLive) 0 0);
+
+  content: "";
+  position: absolute;
+  inset: -12px;
+  z-index: 1;
+  background:
+    var(--mark) 0 0 / 16px 2px, var(--mark) 0 0 / 2px 16px,
+    var(--mark) 100% 0 / 16px 2px, var(--mark) 100% 0 / 2px 16px,
+    var(--mark) 0 100% / 16px 2px, var(--mark) 0 100% / 2px 16px,
+    var(--mark) 100% 100% / 16px 2px, var(--mark) 100% 100% / 2px 16px;
+  background-repeat: no-repeat;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--uiBase) var(--uiEase), inset var(--uiSlow) var(--uiEase);
+}
+.uiFrame.framed::after { inset: -7px; opacity: 1; }
+
+.el-button {
+  transition: background-color var(--uiFast), border-color var(--uiFast), color var(--uiFast), transform var(--uiFast) var(--uiEase);
+
+  &:not(.is-disabled, .is-text, .is-link):active { transform: scale(0.97); }
+}
+
+// 正在进行的文字：一道高光从左扫到右。
+.uiShimmer {
+  color: transparent;
+  background: linear-gradient(100deg, var(--uiMuted) 0 38%, var(--uiInk) 50%, var(--uiMuted) 62% 100%) 100% 0 / 280% 100%;
+  background-clip: text;
+  animation: uiShimmer 1.9s linear infinite;
+}
+
+.uiSkeleton {
+  display: inline-block;
+  height: 8px;
+  border-radius: 999px;
+  background: linear-gradient(100deg, var(--uiLine) 0 35%, var(--uiLineStrong) 50%, var(--uiLine) 65% 100%) 100% 0 / 280% 100%;
+  animation: uiShimmer 1.4s linear infinite;
+}
+
+@keyframes uiShimmer {
+  to { background-position: 0 0; }
+}
+
+// uiRise：新内容浮现（<transition name="uiRise" appear>）。
+.uiRise-enter-active { transition: opacity var(--uiBase) var(--uiEase), transform var(--uiSlow) var(--uiEase), filter var(--uiBase); }
+.uiRise-leave-active { transition: opacity var(--uiFast), filter var(--uiFast); }
+.uiRise-enter-from { opacity: 0; transform: translateY(8px); filter: blur(4px); }
+.uiRise-leave-to { opacity: 0; filter: blur(3px); }
+
+// uiSwap：同一位置换文字或图标（mode="out-in"）。
+.uiSwap-enter-active { transition: opacity 180ms var(--uiEase), filter 220ms var(--uiEase); }
+.uiSwap-leave-active { transition: opacity 110ms, filter 110ms; }
+.uiSwap-enter-from,
+.uiSwap-leave-to { opacity: 0; filter: blur(5px); }
+
+// uiRow：列表行增减时行高一起展开或收拢。行元素自身是 grid，内容放在唯一的子元素里。
+.uiRow { display: grid; grid-template-rows: minmax(0, 1fr); }
+.uiRow > * { min-height: 0; min-width: 0; }
+.uiRow-enter-active { transition: grid-template-rows var(--uiSlow) var(--uiEase), opacity var(--uiSlow) var(--uiEase), filter var(--uiSlow) var(--uiEase); }
+.uiRow-leave-active { transition: grid-template-rows var(--uiBase) var(--uiEase), opacity var(--uiFast), filter var(--uiFast); }
+.uiRow-enter-active > *,
+.uiRow-leave-active > * { overflow: hidden; }
+.uiRow-enter-from,
+.uiRow-leave-to { grid-template-rows: minmax(0, 0fr); opacity: 0; filter: blur(4px); }
+
+// 弹层、下拉与对话框沿用 Element Plus 的过渡名，只换曲线和位移。
+.el-zoom-in-top-enter-active,
+.el-zoom-in-top-leave-active,
+.el-zoom-in-bottom-enter-active,
+.el-zoom-in-bottom-leave-active,
+.el-fade-in-linear-enter-active,
+.el-fade-in-linear-leave-active { transition: opacity var(--uiFast) var(--uiEase), transform var(--uiBase) var(--uiEase) !important; }
+
+.dialog-fade-enter-active { animation: uiFadeIn var(--uiBase) var(--uiEase) !important; }
+.dialog-fade-enter-active .el-dialog { animation: uiDialogIn var(--uiSlow) var(--uiEase) !important; }
+
+@keyframes uiFadeIn { from { opacity: 0; } }
+@keyframes uiDialogIn { from { opacity: 0; transform: translateY(14px) scale(0.985); filter: blur(4px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .uiShimmer { color: var(--uiInk); background: none; }
+}

@@ -1,37 +1,60 @@
 <template>
   <header class="projectHeader">
     <strong class="projectTitle" :title="title">{{ title }}</strong>
-    <span v-if="summary?.runMode && summary.runMode !== 'default'" class="modePill">{{ run.runModeLabels[summary.runMode] }}</span>
-    <span class="statusPill" :class="statusTone">{{ statusText }}</span>
-    <span v-if="directorModel" class="meta" :title="directorLabel">{{ directorLabel }}</span>
-    <span v-if="run.runSpend" class="meta spend" :title="spendDetail">
-      花费 {{ formatUsdAmount(run.runSpend.knownUsd) }}<template v-if="run.runSpend.unknownCount"> · 另有 {{ run.runSpend.unknownCount }} 项待定</template>
+    <span v-if="summary?.runMode && summary.runMode !== 'default'" class="mode">{{ run.runModeLabels[summary.runMode] }}</span>
+    <uiPill class="status" :tone="statusTone" :text="statusText" :title="statusText" />
+    <span v-if="directorModel" class="meta" :title="directorLabel">
+      总导演 <span class="mono">{{ directorModel }}</span><span v-if="billing" class="billing">{{ billing }}</span>
+    </span>
+    <span v-if="run.runSpend" class="meta" :title="spendDetail">
+      花费 <span class="mono">{{ formatUsdAmount(run.runSpend.knownUsd) }}</span><template v-if="run.runSpend.unknownCount"> · 另有 {{ run.runSpend.unknownCount }} 项待定</template>
     </span>
     <el-popover v-if="brief || spine" trigger="click" placement="bottom-end" :width="420">
       <template #reference>
         <el-button class="headerButton" text size="small">导演手记</el-button>
       </template>
       <div class="directorNotes">
-        <p v-if="brief?.logline_and_tone || spine?.arc_summary"><strong>导演手记</strong> · {{ brief?.logline_and_tone || spine?.arc_summary }}</p>
-        <div v-if="brief" class="constraints">
-          <span v-if="brief.hard_constraints.target_duration_s">目标时长 {{ brief.hard_constraints.target_duration_s }} 秒</span>
-          <span v-if="fidelity">{{ fidelity }}</span>
-          <span v-if="brief.ref_bindings">已绑定 {{ Object.keys(brief.ref_bindings).length }} 个参考件</span>
-        </div>
-        <template v-if="spine">
-          <p v-if="brief?.logline_and_tone"><strong>全片弧线</strong> · {{ spine.arc_summary }}</p>
-          <p><strong>母题</strong> · {{ spine.motifs.join(" · ") }}</p>
-          <p><strong>高潮场次</strong> · {{ sceneLabel(spine.climax_scene_id) }}</p>
+        <h4>导演手记</h4>
+        <section v-if="brief || spine?.arc_summary" class="lead">
+          <p v-if="brief?.logline_and_tone || spine?.arc_summary" class="logline">{{ brief?.logline_and_tone || spine?.arc_summary }}</p>
+          <p v-if="brief" class="constraints">
+            <span v-if="brief.hard_constraints.target_duration_s">目标时长 {{ brief.hard_constraints.target_duration_s }} 秒</span>
+            <span v-if="fidelity">{{ fidelity }}</span>
+            <span v-if="brief.ref_bindings">已绑定 {{ Object.keys(brief.ref_bindings).length }} 个参考件</span>
+          </p>
+        </section>
+        <section v-if="spine">
+          <dl class="facts">
+            <template v-if="brief?.logline_and_tone">
+              <dt>全片弧线</dt>
+              <dd>{{ spine.arc_summary }}</dd>
+            </template>
+            <dt>母题</dt>
+            <dd class="motifs"><span v-for="(motif, index) in spine.motifs" :key="index">{{ motif }}</span></dd>
+            <dt>高潮场次</dt>
+            <dd>{{ sceneLabel(spine.climax_scene_id) }}</dd>
+          </dl>
           <ol class="sceneBeats">
             <li v-for="beat in spine.scene_beats" :key="beat.scene_id" :class="{ climax: beat.scene_id === spine.climax_scene_id }">
-              <strong>{{ sceneLabel(beat.scene_id) }}</strong> · 情绪 {{ beat.emotional_level }}/10 · {{ beat.dramatic_task }}
+              <strong>{{ sceneLabel(beat.scene_id) }}</strong>
+              <span class="level">情绪 {{ beat.emotional_level }}/10</span>
+              <span class="task">{{ beat.dramatic_task }}</span>
             </li>
           </ol>
-        </template>
-        <p v-for="(anchor, index) in brief?.narrative_anchors" :key="index">{{ anchor }}</p>
-        <p v-for="(note, stage) in brief?.director_notes_by_stage" :key="stage">
-          <strong>{{ summary?.steps.find(step => step.name === stage)?.name_zh || stage }}</strong> · {{ note }}
-        </p>
+        </section>
+        <section v-if="brief?.narrative_anchors?.length">
+          <ul class="anchors">
+            <li v-for="(anchor, index) in brief?.narrative_anchors" :key="index">{{ anchor }}</li>
+          </ul>
+        </section>
+        <section v-if="brief?.director_notes_by_stage && Object.keys(brief.director_notes_by_stage).length">
+          <dl class="facts">
+            <template v-for="(note, stage) in brief?.director_notes_by_stage" :key="stage">
+              <dt>{{ summary?.steps.find(step => step.name === stage)?.name_zh || stage }}</dt>
+              <dd>{{ note }}</dd>
+            </template>
+          </dl>
+        </section>
       </div>
     </el-popover>
     <el-button v-if="run.scriptSummary?.linesCount" class="headerButton" text size="small" @click="run.scriptResultsVisible = true">剧本成果</el-button>
@@ -43,6 +66,7 @@ import { computed, watchEffect } from "vue";
 import { t, translate } from "@code2verse/i18n/vue";
 import { formatUsdAmount } from "@code2verse/node-shared/c2dCost";
 import { sceneLabel } from "@code2verse/node-shared/c2dLabels";
+import uiPill from "@code2verse/node-shared/uiPill";
 import { useStudioRunStore } from "@/stores/studioRun";
 import { visibleSteps } from "@/components/agent/conversation/progressReply";
 
@@ -55,10 +79,9 @@ const brief = computed(() => summary.value?.productionBrief);
 const spine = computed(() => summary.value?.episodeSpine);
 const title = computed(() => run.scriptSummary?.scriptTitle || run.projectTitle || run.activeProjectId);
 const directorModel = computed(() => run.director.data?.model || run.directorRoute?.model || "");
-const directorLabel = computed(() => {
-  const billing = run.billingModeLabels[run.directorRoute?.mode ?? ""];
-  return billing ? t`总导演 · ${directorModel.value} · ${billing}` : t`总导演 · ${directorModel.value}`;
-});
+const billing = computed(() => run.billingModeLabels[run.directorRoute?.mode ?? ""] ?? "");
+const directorLabel = computed(() =>
+  billing.value ? t`总导演 · ${directorModel.value} · ${billing.value}` : t`总导演 · ${directorModel.value}`);
 const spendDetail = computed(() => {
   const spend = run.runSpend;
   return [
@@ -89,12 +112,12 @@ const lastDoneStep = computed(() =>
 
 const statusTone = computed(() => {
   const s = summary.value;
-  if (!s) return "neutral";
-  if (s.state === "running") return "running";
-  if (waitingLabel.value) return "waiting";
+  if (!s) return "plain";
+  if (s.state === "running") return "live";
+  if (waitingLabel.value) return "warn";
   if (s.delivered) return "ok";
-  if (s.stopKind || s.state === "stopped" || s.state === "failed") return "stopped";
-  return lastDoneStep.value ? "ok" : "neutral";
+  if (s.stopKind || s.state === "stopped" || s.state === "failed") return "bad";
+  return lastDoneStep.value ? "ok" : "plain";
 });
 
 const statusText = computed(() => {
@@ -118,127 +141,184 @@ const statusText = computed(() => {
   display: flex;
   flex-shrink: 0;
   align-items: center;
-  gap: 8px;
-  height: 36px;
-  padding: 0 12px;
-  border-bottom: 1px solid var(--el-border-color-lighter);
+  gap: 12px;
+  height: 44px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--uiLine);
+  color: var(--uiMuted);
   font-size: 12px;
   white-space: nowrap;
   overflow: hidden;
+  container-type: inline-size;
 
   .projectTitle {
     flex: 0 1 auto;
-    min-width: 48px;
+    min-width: 72px;
     overflow: hidden;
     text-overflow: ellipsis;
-    font-size: 13px;
+    color: var(--uiInk);
+    font-size: 14px;
     font-weight: 600;
   }
 
-  .modePill {
+  .mode {
     flex: none;
-    padding: 1px 6px;
-    border-radius: 4px;
-    background: color-mix(in srgb, var(--el-color-primary) 16%, transparent);
-    color: var(--el-color-primary);
-    font-size: 11px;
+    font-weight: 550;
   }
 
-  .statusPill {
-    flex: 0 1 auto;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    padding: 1px 8px;
-    border-radius: 999px;
-    font-size: 11px;
-
-    &.ok {
-      background: color-mix(in srgb, #10b981 18%, transparent);
-      color: #10b981;
-    }
-
-    &.running {
-      background: color-mix(in srgb, var(--el-color-primary) 20%, transparent);
-      color: var(--el-color-primary);
-    }
-
-    &.waiting {
-      background: var(--el-color-warning-light-9);
-      color: var(--el-color-warning-dark-2);
-    }
-
-    &.stopped {
-      background: color-mix(in srgb, var(--el-color-danger) 18%, transparent);
-      color: var(--el-color-danger);
-    }
-
-    &.neutral {
-      background: var(--el-fill-color);
-      color: var(--el-text-color-secondary);
-    }
+  .status {
+    flex: none;
+    max-width: 45%;
   }
 
   .meta {
-    flex: 0 1 auto;
+    flex: 0 40 auto;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
-    color: var(--el-text-color-secondary);
+    color: var(--uiFaint);
 
-    &.spend {
+    .billing { margin-inline-start: 6px; }
+
+    .mono {
+      color: var(--uiMuted);
+      font-family: var(--uiMono);
       font-variant-numeric: tabular-nums;
     }
   }
 
   .headerButton {
     flex: none;
+    height: 28px;
     margin: 0;
-    padding: 0 4px;
+    padding: 0 8px;
+    color: var(--uiMuted);
+    font-weight: 550;
+
+    &:hover { color: var(--uiInk); }
+    &:focus-visible { outline: 2px solid var(--uiLive); outline-offset: 1px; }
 
     &:first-of-type {
       margin-inline-start: auto;
     }
   }
+
+  // 窄栏先让出模型与花费（花费在故事板工具条上也有），再让出运行方式，标题和状态始终完整可读。
+  @container (max-width: 620px) {
+    .meta { display: none; }
+  }
+
+  @container (max-width: 470px) {
+    .status { flex: 0 1 auto; min-width: 64px; }
+    .mode { display: none; }
+  }
 }
 
 .directorNotes {
   max-height: 60vh;
+  margin: -4px;
+  padding: 4px;
   overflow-y: auto;
-  font-size: 12px;
-  line-height: 1.6;
   color: var(--el-text-color-regular);
+  font-size: 13px;
+  line-height: 1.6;
   overflow-wrap: anywhere;
+  scrollbar-gutter: stable;
 
-  p, .constraints, .sceneBeats {
-    margin: 5px 0 0;
+  h4 {
+    margin: 0 0 8px;
+    color: var(--uiInk);
+    font-size: 14px;
+    font-weight: 600;
   }
 
-  .constraints {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
+  section + section {
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid var(--uiLine);
+  }
 
-    span {
-      padding: 1px 6px;
-      border-radius: 4px;
-      background: var(--el-fill-color-light);
+  .lead {
+    .logline {
+      margin: 0;
+      color: var(--uiInk);
+    }
+
+    .constraints {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px 12px;
+      margin: 6px 0 0;
+      color: var(--uiMuted);
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+  }
+
+  .facts {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: 6px 16px;
+    margin: 0;
+
+    dt {
+      color: var(--uiMuted);
+      font-size: 12px;
+      font-weight: 550;
+      line-height: 20.8px;
+    }
+
+    dd { margin: 0; }
+
+    .motifs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0 12px;
     }
   }
 
   .sceneBeats {
+    display: grid;
+    gap: 2px;
+    margin: 12px 0 0;
     padding: 0;
     list-style: none;
 
     li {
-      padding: 2px 8px;
-      border-inline-start: 2px solid var(--el-border-color);
+      display: grid;
+      grid-template-columns: max-content max-content minmax(0, 1fr);
+      gap: 0 12px;
+      align-items: baseline;
+      padding: 4px 8px;
+      border-radius: var(--ui-radius);
+
+      strong {
+        color: var(--uiInk);
+        font-weight: 550;
+      }
+
+      .level {
+        color: var(--uiMuted);
+        font-family: var(--uiMono);
+        font-size: 12px;
+        font-variant-numeric: tabular-nums;
+      }
 
       &.climax {
-        border-color: var(--el-color-primary);
-        background: var(--el-color-primary-light-9);
+        background: color-mix(in srgb, var(--uiLive) 9%, transparent);
+
+        strong, .level { color: var(--uiLive); }
       }
     }
+  }
+
+  .anchors {
+    display: grid;
+    gap: 6px;
+    margin: 0;
+    padding-inline-start: 16px;
+
+    li::marker { color: var(--uiFaint); }
   }
 }
 </style>

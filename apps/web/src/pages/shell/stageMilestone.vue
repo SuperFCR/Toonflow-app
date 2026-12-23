@@ -1,74 +1,109 @@
 <template>
   <p v-if="!latest" class="pastRun">
+    <uiStateIcon :state="entry?.delivered ? 'ok' : entry?.stopKind ? 'bad' : 'idle'" />
     <span>第 {{ order }} 轮</span>
-    <span v-if="untilName">做到 {{ untilName }}</span>
-    <span>{{ entry?.delivered ? "已交片" : entry?.stopKind_zh || "已结束" }}</span>
+    <span v-if="untilName" class="quiet">做到 {{ untilName }}</span>
+    <span class="quiet">{{ entry?.delivered ? "已交片" : entry?.stopKind_zh || "已结束" }}</span>
     <time v-if="took">{{ took }}</time>
   </p>
   <section v-else class="stageMilestone" aria-label="本轮制作">
     <header>
-      <strong>{{ running ? "本轮制作" : "最近一轮制作" }}</strong>
-      <time v-if="running && run.runStartedAt">已运行 {{ elapsed(0) }}</time>
+      <span class="tile" aria-hidden="true"><icon-sitemap :size="17" /></span>
+      <span class="heading">
+        <strong>{{ running ? "本轮制作" : "最近一轮制作" }}</strong>
+        <small v-if="untilName">第 {{ order }} 轮 · 做到 {{ untilName }}</small>
+      </span>
+      <uiPill :tone="pill.tone" :text="pill.text" />
     </header>
-    <ol v-if="steps.length" class="chain" aria-label="各步骤进度与结局">
-      <li v-for="step in steps" :key="step.name" :class="stepTone(step)" :title="step.summary_zh ?? undefined">
-        <i aria-hidden="true" />
-        <span>{{ translate(step.name_zh) }}</span>
-        <small>{{ stepOutcome(step) }}</small>
-        <em v-if="sentBack.get(step.name)" class="sentBack">{{ sentBack.get(step.name) }}</em>
-        <em v-if="step.convergence_zh" class="convergence">{{ step.convergence_zh }}</em>
-      </li>
+
+    <ol v-if="steps.length" class="rail" aria-hidden="true">
+      <li v-for="step in steps" :key="step.name" :class="stepState(step)" />
     </ol>
-    <template v-if="running">
-      <p v-if="!delayed && updateText" class="updateText">{{ updateText }}</p>
-      <p v-if="run.assetProgress?.totalCards" class="assetStatus">
-        <span>资产卡已就绪 {{ run.assetProgress.readyCards }} / {{ run.assetProgress.totalCards }}</span>
-        <span>可用图片 {{ run.assetProgress.images }} 张 · 音频 {{ run.assetProgress.audio }} 条</span>
-        <span v-if="run.assetProgress.blocked" class="warning">
-          {{ run.assetProgress.quota ? "图片额度已耗尽，出图已暂停。" : "" }}{{ run.assetProgress.blocked }} 张视觉卡待处理
-        </span>
-      </p>
-      <p v-if="delayed" class="warning">进度同步延迟，正在等待新的运行状态。</p>
-      <template v-else>
-        <p v-for="op in active" :key="op.id" class="current">
-          <i aria-hidden="true" />
-          <strong>{{ operationLabel(op) }}</strong>
-          <span>{{ op.model }}</span>
-          <time v-if="op.start != null">已等待 {{ elapsed(op.start) }}</time>
-        </p>
-        <p v-if="!active.length" class="current">
-          <i aria-hidden="true" />
-          <strong>{{ stageName() }}</strong>
-          <span>等待下一条进度消息</span>
-        </p>
-      </template>
-    </template>
-    <div v-else-if="stopReason" class="stopBanner" role="alert">
-      <strong>停下原因{{ summary?.stopKind_zh ? `（${summary.stopKind_zh}）` : "" }}：</strong>{{ stopReason }}
+
+    <div class="sheet">
+      <transition name="uiSwap" mode="out-in">
+        <p v-if="running && delayed" key="delayed" class="lead warning">进度同步延迟，正在等待新的运行状态。</p>
+        <p v-else-if="running && updateText" :key="updateText" class="lead">{{ updateText }}</p>
+      </transition>
+      <transition-group v-if="steps.length" name="uiRow" tag="ol" class="steps" aria-label="各步骤进度与结局">
+        <li v-for="step in steps" :key="step.name" class="uiRow step" :class="stepState(step)">
+          <div>
+            <div class="line" :title="step.summary_zh ?? undefined">
+              <uiStateIcon :state="stepState(step)" />
+              <span class="name">{{ translate(step.name_zh) }}</span>
+              <span v-if="sentBack.get(step.name)" class="note warning">{{ sentBack.get(step.name) }}</span>
+              <span v-if="step.convergence_zh" class="note">{{ step.convergence_zh }}</span>
+              <transition name="uiSwap" mode="out-in">
+                <span :key="stepOutcome(step)" class="outcome">{{ stepOutcome(step) }}</span>
+              </transition>
+            </div>
+            <transition-group name="uiRow" tag="ul" class="calls">
+              <li v-for="op in branchOf(step).rows" :key="op.id" class="uiRow call" :class="rowState(op)">
+                <div class="line">
+                  <uiStateIcon :state="rowState(op)" />
+                  <span class="name" :class="{ uiShimmer: op.end == null }">{{ operationLabel(op) }}</span>
+                  <span v-if="op.model" class="model">{{ op.model }}</span>
+                  <time v-if="op.start != null">{{ op.end == null ? elapsed(op.start) : duration(op.end - op.start) }}</time>
+                </div>
+              </li>
+              <li v-if="branchOf(step).more" key="more" class="uiRow call more">
+                <div class="line"><span class="name">另有 {{ branchOf(step).more }} 项同时进行</span></div>
+              </li>
+              <li v-if="isCurrent(step) && !delayed && !branchOf(step).rows.length" key="waiting" class="uiRow call running">
+                <div class="line"><uiStateIcon state="running" /><i class="uiSkeleton" role="status" aria-label="等待下一条进度消息" /></div>
+              </li>
+            </transition-group>
+          </div>
+        </li>
+      </transition-group>
+      <uiFold :open="!running && !!stopReason">
+        <p class="stopReason" role="alert">{{ stopReason }}</p>
+      </uiFold>
+      <uiFold :open="showLog">
+        <ol class="log" aria-label="制作记录">
+          <li v-for="line in lines" :key="line.id" :class="{ failed: line.failed }">
+            <time>{{ line.time }}</time>
+            <span>{{ line.text }}</span>
+          </li>
+        </ol>
+      </uiFold>
     </div>
-    <footer v-if="showResult" class="result">
-      <el-button v-if="hasFilm" size="small" type="success" plain @click="run.setActiveTab('film')">成片</el-button>
-      <el-button v-if="unfinishedCount" size="small" type="warning" plain @click="run.setActiveTab('unfinished')">待办 {{ unfinishedCount }}</el-button>
-      <el-button v-if="remindersCount" size="small" plain @click="run.setActiveTab('unfinished')">提醒 {{ remindersCount }}</el-button>
+
+    <footer>
+      <dl>
+        <div v-if="running && run.runStartedAt || took"><dt>用时</dt><dd>{{ running ? elapsed(0) : took }}</dd></div>
+        <div v-if="steps.length"><dt>步骤</dt><dd><uiNumber :value="doneCount" /> / {{ steps.length }}</dd></div>
+        <div v-if="running && run.assetProgress?.totalCards" :title="assetDetail">
+          <dt>资产卡</dt>
+          <dd :class="{ warning: run.assetProgress.blocked }"><uiNumber :value="run.assetProgress.readyCards" /> / {{ run.assetProgress.totalCards }}</dd>
+        </div>
+      </dl>
+      <button v-if="lines.length" class="logToggle" :class="{ open: showLog }" type="button" :aria-expanded="showLog" @click="showLog = !showLog">
+        制作记录 {{ lines.length }}<icon-chevron-down :size="14" aria-hidden="true" />
+      </button>
+      <template v-if="showResult">
+        <el-button v-if="unfinishedCount" size="small" round @click="run.setActiveTab('unfinished')">待办 {{ unfinishedCount }}</el-button>
+        <el-button v-if="remindersCount" size="small" round @click="run.setActiveTab('unfinished')">提醒 {{ remindersCount }}</el-button>
+        <el-button v-if="hasFilm" class="uiInkButton" size="small" @click="run.setActiveTab('film')">看成片</el-button>
+      </template>
     </footer>
-    <button v-if="lines.length" class="toggleLog" type="button" :aria-expanded="showLog" @click="showLog = !showLog">
-      {{ showLog ? "收起制作记录" : "查看制作记录" }} · {{ lines.length }}
-    </button>
-    <ol v-if="showLog" class="log" aria-label="制作记录">
-      <li v-for="line in lines" :key="line.id" :class="{ failed: line.failed }">
-        <time>{{ line.time }}</time>
-        <span>{{ line.text }}</span>
-      </li>
-    </ol>
+    <uiFold :open="running && !!run.assetProgress?.blocked">
+      <p class="assetWarning">{{ assetDetail }}</p>
+    </uiFold>
   </section>
 </template>
 
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
+import { IconChevronDown, IconSitemap } from "@tabler/icons-vue";
 import { t, translate } from "@code2verse/i18n/vue";
+import uiFold from "@code2verse/node-shared/uiFold";
+import uiNumber from "@code2verse/node-shared/uiNumber";
+import uiPill from "@code2verse/node-shared/uiPill";
+import uiStateIcon from "@code2verse/node-shared/uiStateIcon";
 import { eventOffsets, serverStamp } from "@/stores/runActivity";
-import { useStudioRunStore, type PastRunEntry, type RunSummaryStep } from "@/stores/studioRun";
-import { activeOperations, duration, operationLabel, stageName, visibleSteps } from "@/components/agent/conversation/progressReply";
+import { useStudioRunStore, type PastRunEntry, type RunOperation, type RunSummaryStep } from "@/stores/studioRun";
+import { activeOperations, duration, operationLabel, stepOfOperation, visibleSteps } from "@/components/agent/conversation/progressReply";
 
 const props = defineProps<{ entry: PastRunEntry | null; latest: boolean; order: number }>();
 const run = useStudioRunStore();
@@ -105,13 +140,39 @@ function elapsed(start: number) {
 const sentBack = computed(() => new Map((summary.value?.sentBack ?? []).flatMap(row =>
   row.by ? [[row.by, t`退回 ${row.to_zh || translate("上游")} 修过一次`] as const] : [])));
 
-function stepTone(step: RunSummaryStep) {
-  if (summary.value?.current.includes(step.name) || step.status === "running") return "isRunning";
-  if (step.outcome === "degraded" || step.result === "degraded") return "isDegraded";
-  if (step.outcome === "pass" || step.result === "passed") return "isPass";
-  if (step.outcome || step.result === "failed") return "isStopped";
-  return "isIdle";
+function stepState(step: RunSummaryStep) {
+  if (isCurrent(step)) return "running";
+  if (step.outcome === "degraded" || step.result === "degraded") return "warn";
+  if (step.outcome === "pass" || step.result === "passed") return "ok";
+  if (step.outcome || step.result === "failed") return "bad";
+  return "idle";
 }
+function isCurrent(step: RunSummaryStep) {
+  return running.value && (!!summary.value?.current.includes(step.name) || step.status === "running");
+}
+
+/** Rows under a running step: its last few returned calls, then every call still waiting. */
+const waitingLimit = 5;
+function branchOf(step: RunSummaryStep) {
+  if (!isCurrent(step) || delayed.value) return { rows: [] as RunOperation[], more: 0 };
+  const mine = (op: RunOperation) => (stepOfOperation(op) ?? summary.value?.current[0]) === step.name;
+  const waiting = active.value.filter(mine);
+  const returned = run.runOperations.filter(op => op.end != null && stepOfOperation(op) === step.name).slice(-3);
+  return { rows: [...returned, ...waiting.slice(0, waitingLimit)], more: Math.max(0, waiting.length - waitingLimit) };
+}
+function rowState(op: RunOperation) {
+  return op.end == null ? "running" : op.failed || op.billingError || op.flowTimeout ? "bad" : "ok";
+}
+
+const doneCount = computed(() => steps.value.filter(step => ["ok", "warn"].includes(stepState(step))).length);
+const pill = computed(() => {
+  const s = summary.value;
+  if (running.value) return { tone: "live" as const, text: active.value.length ? t`${active.value.length} 项进行中` : translate("进行中") };
+  if (run.pendingApproval) return { tone: "warn" as const, text: translate("等你拍板") };
+  if (s?.delivered || props.entry?.delivered) return { tone: "ok" as const, text: translate("已交片") };
+  if (stopReason.value) return { tone: "bad" as const, text: s?.stopKind_zh || translate("已停下") };
+  return { tone: "plain" as const, text: translate("已结束") };
+});
 
 function stepOutcome(step: RunSummaryStep) {
   if (step.outcome_zh) return step.outcome === "degraded" && step.items > 0 ? t`${step.outcome_zh}（${step.items} 项）` : step.outcome_zh;
@@ -142,6 +203,14 @@ const stopReason = computed(() => {
 });
 const unfinishedCount = computed(() => summary.value?.unfinished?.affecting?.length ?? 0);
 const remindersCount = computed(() => summary.value?.unfinished?.reminders?.length ?? 0);
+const assetDetail = computed(() => {
+  const assets = run.assetProgress;
+  if (!assets) return "";
+  const ready = t`可用图片 ${assets.images} 张 · 音频 ${assets.audio} 条`;
+  if (!assets.blocked) return ready;
+  const blocked = t`${assets.blocked} 张视觉卡待处理`;
+  return assets.quota ? `${translate("图片额度已耗尽，出图已暂停。")}${blocked}` : `${blocked} · ${ready}`;
+});
 const hasFilm = computed(() => Boolean(run.hasFinalMp4 || summary.value?.delivery?.filmUrl));
 const showResult = computed(() => !running.value && !run.pendingApproval && (hasFilm.value || unfinishedCount.value > 0 || remindersCount.value > 0));
 
@@ -168,199 +237,335 @@ const lines = computed(() => {
 <style scoped lang="scss">
 .pastRun {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0 6px;
-  margin: 8px 0;
-  font-size: 12px;
-  color: var(--el-text-color-secondary);
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 5px 13px;
+  font-size: 13px;
+  color: var(--el-text-color-regular);
 
-  span + span::before, time::before {
-    content: "·";
-    margin-inline-end: 6px;
+  .quiet { color: var(--uiMuted); }
+
+  time {
+    margin-inline-start: auto;
+    font: 12px var(--uiMono);
+    color: var(--uiFaint);
   }
 }
 
 .stageMilestone {
   margin: 12px 0;
-  padding: 10px 12px;
-  border: 1px solid var(--el-border-color-lighter);
-  border-radius: 10px;
-  background: var(--el-fill-color-extra-light);
+  padding: 8px;
+  border: 1px solid var(--uiLine);
+  border-radius: var(--uiRadiusShell);
+  background: var(--uiShell);
+  box-shadow: var(--uiShadow);
   font-size: 13px;
-  line-height: 1.6;
+  line-height: 20px;
   color: var(--el-text-color-regular);
   overflow-wrap: anywhere;
 
-  header, .current, .log li {
-    display: flex;
-    align-items: baseline;
-    gap: 10px;
-  }
+  .warning { color: var(--uiWarn); }
 
   header {
-    margin-bottom: 6px;
-
-    strong { color: var(--el-text-color-primary); }
-  }
-
-  time {
-    flex: none;
-    margin-inline-start: auto;
-    font-size: 12px;
-    color: var(--el-text-color-secondary);
-    font-variant-numeric: tabular-nums;
-  }
-
-  p { margin: 6px 0 0; }
-
-  .chain {
     display: flex;
-    flex-wrap: wrap;
-    gap: 4px 6px;
+    align-items: center;
+    gap: 10px;
+    padding: 4px 6px 12px 4px;
+
+    .tile {
+      display: grid;
+      flex: none;
+      place-items: center;
+      width: 34px;
+      height: 34px;
+      border-radius: var(--ui-radius);
+      background: var(--uiInk);
+      color: var(--uiOnInk);
+    }
+
+    .heading {
+      display: grid;
+      flex: 1;
+      min-width: 0;
+      line-height: 18px;
+
+      strong { font-size: 14px; font-weight: 600; color: var(--uiInk); }
+      small { font-size: 12px; color: var(--uiMuted); }
+    }
+  }
+
+  // 分段进度轨：一段一步，进行中的那段有扫光。
+  .rail {
+    display: flex;
+    gap: 3px;
+    margin: 0 0 8px;
+    padding: 0 2px;
+    list-style: none;
+
+    li {
+      position: relative;
+      flex: 1;
+      height: 3px;
+      overflow: hidden;
+      border-radius: 1px;
+      background: var(--uiLineStrong);
+      transition: background-color var(--uiSlow);
+
+      &.ok { background: var(--uiOk); }
+      &.warn { background: var(--uiWarn); }
+      &.bad { background: var(--uiBad); }
+      &.running {
+        background: color-mix(in srgb, var(--uiLive) 34%, transparent);
+
+        &::after {
+          content: "";
+          position: absolute;
+          inset-block: 0;
+          width: 45%;
+          background: var(--uiLive);
+          animation: railSweep 1.5s cubic-bezier(0.5, 0, 0.5, 1) infinite;
+        }
+      }
+    }
+  }
+
+  .sheet {
+    padding: 10px 14px;
+    border: 1px solid var(--uiLine);
+    border-radius: var(--uiRadiusCard);
+    background: var(--uiCard);
+  }
+
+  .lead {
+    margin: 0 0 10px;
+    color: var(--uiMuted);
+  }
+
+  .steps, .calls, .log {
     margin: 0;
     padding: 0;
     list-style: none;
-    font-size: 12px;
-
-    li {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      padding: 1px 8px;
-      border-radius: 999px;
-      background: var(--el-bg-color);
-
-      i {
-        width: 7px;
-        height: 7px;
-        border-radius: 50%;
-        background: var(--el-text-color-placeholder);
-      }
-
-      small {
-        font-size: 11px;
-        color: var(--el-text-color-secondary);
-      }
-
-      em {
-        padding: 0 5px;
-        border-radius: 4px;
-        font-size: 11px;
-        font-style: normal;
-      }
-
-      .sentBack {
-        background: color-mix(in srgb, #f59e0b 16%, transparent);
-        color: #f59e0b;
-      }
-
-      .convergence {
-        background: var(--el-color-primary-light-9);
-        color: var(--el-color-primary);
-      }
-
-      &.isPass {
-        i { background: #10b981; }
-        small { color: #10b981; }
-      }
-
-      &.isDegraded {
-        i { background: #f59e0b; }
-        small { color: #f59e0b; }
-      }
-
-      &.isRunning {
-        background: color-mix(in srgb, var(--el-color-primary) 10%, transparent);
-        i { background: var(--el-color-primary); }
-        small { color: var(--el-color-primary); font-weight: 600; }
-      }
-
-      &.isStopped {
-        i { background: var(--el-color-danger); }
-        small { color: var(--el-color-danger); }
-      }
-
-      &.isIdle { opacity: 0.62; }
-    }
   }
 
-  .updateText {
-    font-size: 14px;
-    color: var(--el-text-color-primary);
-  }
-
-  .assetStatus {
+  .line {
+    position: relative;
     display: flex;
-    flex-wrap: wrap;
-    gap: 2px 12px;
-  }
-
-  .warning { color: var(--el-color-warning); }
-
-  .current {
     align-items: center;
-    flex-wrap: wrap;
+    gap: 9px;
+    min-height: 30px;
 
-    i {
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      background: var(--el-color-primary);
+    // 窄栏里先截断备注，再截断名字；结果与时长不换行。
+    .name, .note, .model {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
 
-    strong { color: var(--el-text-color-primary); }
-    span { font-size: 12px; color: var(--el-text-color-secondary); }
-    time { color: var(--el-color-primary); }
+    .name { flex: 0 1 auto; }
+    .note { flex: 0 100 auto; }
+
+    time {
+      flex: none;
+      margin-inline-start: auto;
+      font: 12px var(--uiMono);
+      font-variant-numeric: tabular-nums;
+      color: var(--uiMuted);
+    }
   }
 
-  .stopBanner {
-    margin-top: 8px;
-    padding: 7px 10px;
-    border: 1px solid color-mix(in srgb, var(--el-color-danger) 38%, transparent);
-    border-radius: 7px;
-    background: color-mix(in srgb, var(--el-color-danger) 10%, transparent);
-    font-size: 12px;
-    color: var(--el-text-color-primary);
+  // 主干贯穿所有步骤；每一步的连接线按自己的状态着色，进行中的步骤再从图标下方分出支线。
+  .step {
+    --lineTone: var(--uiLine);
 
-    strong { color: var(--el-color-danger); }
+    position: relative;
+    padding-inline-start: 25px;
+
+    &.running { --lineTone: color-mix(in srgb, var(--uiLive) 70%, transparent); }
+    &.ok { --lineTone: color-mix(in srgb, var(--uiOk) 55%, transparent); }
+    &.warn { --lineTone: color-mix(in srgb, var(--uiWarn) 55%, transparent); }
+    &.bad { --lineTone: color-mix(in srgb, var(--uiBad) 60%, transparent); }
+
+    &::before {
+      content: "";
+      position: absolute;
+      inset-block: 0;
+      inset-inline-start: 3px;
+      width: 1.5px;
+      background: var(--uiLine);
+    }
+
+    &:last-child::before { bottom: auto; height: 7px; }
+
+    &::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      inset-inline-start: 3px;
+      width: 15px;
+      height: 15px;
+      border: solid var(--lineTone);
+      border-width: 0 0 1.5px 1.5px;
+      border-end-start-radius: 8px;
+      transition: border-color var(--uiSlow);
+    }
+
+    > div > .line {
+      .name { font-weight: 550; color: var(--uiInk); }
+      .note { font-size: 12px; color: var(--uiMuted); &.warning { color: var(--uiWarn); } }
+      .outcome {
+        order: 1;
+        flex: none;
+        margin-inline-start: auto;
+        white-space: nowrap;
+        font-size: 12px;
+        color: var(--uiMuted);
+      }
+    }
+
+    &.idle > div > .line .name { font-weight: 400; color: var(--uiMuted); }
+    &.idle .outcome { color: var(--uiFaint); }
+    &.running > div > .line .outcome { color: var(--uiLive); }
+    &.ok > div > .line .outcome { color: var(--uiOk); }
+    &.warn > div > .line .outcome { color: var(--uiWarn); }
+    &.bad > div > .line .outcome { color: var(--uiBad); }
   }
 
-  .result {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    margin-top: 8px;
+  .call {
+    position: relative;
+    padding-inline-start: 25px;
 
-    .el-button { margin: 0; }
+    &::before, &::after {
+      content: "";
+      position: absolute;
+      inset-inline-start: 7px;
+      border-color: var(--lineTone);
+      border-style: solid;
+      transition: border-color var(--uiSlow);
+    }
+
+    &::before { inset-block: 0; border-width: 0 0 0 1.5px; }
+    &:last-child::before { bottom: auto; height: 7px; }
+
+    &::after {
+      top: 0;
+      width: 11px;
+      height: 14px;
+      border-width: 0 0 1.5px 1.5px;
+      border-end-start-radius: 7px;
+    }
+
+    .line { min-height: 28px; }
+    .name { color: var(--uiMuted); }
+    .model {
+      flex: 0 50 auto;
+      font: 11px var(--uiMono);
+      color: var(--uiFaint);
+    }
+
+    &.bad .name { color: var(--uiBad); }
+    .uiSkeleton { width: min(180px, 50%); }
   }
 
-  .toggleLog {
-    margin-top: 6px;
-    padding: 0;
-    border: none;
-    background: transparent;
-    color: var(--el-color-primary);
-    font: inherit;
-    font-size: 12px;
-    cursor: pointer;
+  .stopReason {
+    margin: 10px 0 0;
+    padding: 9px 12px;
+    border-radius: var(--ui-radius);
+    background: color-mix(in srgb, var(--uiBad) 9%, transparent);
+    color: var(--uiInk);
   }
 
   .log {
-    margin: 4px 0 0;
-    padding: 0;
-    list-style: none;
+    max-height: 320px;
+    margin-top: 10px;
+    padding-top: 8px;
+    overflow-y: auto;
+    border-top: 1px solid var(--uiLine);
     font-size: 12px;
 
     li {
+      display: flex;
+      gap: 12px;
       padding: 3px 0;
+      color: var(--uiMuted);
+    }
 
-      time {
-        min-width: 42px;
-        margin-inline-start: 0;
+    time {
+      flex: none;
+      min-width: 52px;
+      font: 12px/20px var(--uiMono);
+      color: var(--uiFaint);
+    }
+
+    .failed span { color: var(--uiWarn); }
+  }
+
+  footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    padding: 10px 4px 4px 8px;
+
+    dl {
+      display: flex;
+      flex: 1;
+      margin: 0;
+
+      div {
+        padding-inline: 14px;
+        border-inline-start: 1px solid var(--uiLine);
+
+        &:first-child { padding-inline-start: 0; border: 0; }
+      }
+
+      dt { font-size: 12px; line-height: 16px; color: var(--uiMuted); }
+      dd {
+        margin: 0;
+        font: 600 15px/20px var(--uiMono);
+        letter-spacing: -0.02em;
+        font-variant-numeric: tabular-nums;
+        color: var(--uiInk);
+        white-space: nowrap;
+
+        &.warning { color: var(--uiWarn); }
       }
     }
 
-    .failed { color: var(--el-color-warning); }
+    .el-button { margin: 0; }
+
+    .logToggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 4px 8px;
+      border: 0;
+      border-radius: var(--uiRadiusPill);
+      background: transparent;
+      color: var(--uiMuted);
+      font: inherit;
+      font-size: 12px;
+      cursor: pointer;
+      transition: background-color var(--uiFast), color var(--uiFast);
+
+      svg { transition: transform var(--uiBase) var(--uiEase); }
+      &.open svg { transform: rotate(180deg); }
+      &:hover { background: var(--el-fill-color); color: var(--uiInk); }
+      &:focus-visible { outline: 2px solid var(--uiLive); outline-offset: 1px; }
+    }
   }
+
+  .assetWarning {
+    margin: 0;
+    padding: 4px 8px 6px;
+    font-size: 12px;
+    color: var(--uiWarn);
+  }
+}
+
+@keyframes railSweep {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(230%); }
 }
 </style>

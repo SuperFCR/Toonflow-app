@@ -7,6 +7,7 @@ import "element-plus/es/components/message-box/style/css";
 import "element-plus/es/components/button/style/css";
 import "element-plus/es/components/result/style/css";
 import "element-plus/theme-chalk/dark/css-vars.css";
+import "@/assets/motion.scss";
 
 import { createCreationApp } from "@/bootstrap/creation";
 import { detectLocale, locale, setLocale, translate } from "@code2verse/i18n/vue";

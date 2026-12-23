@@ -364,10 +364,11 @@ function saveDocumentNode(directory: string, canvasPath: string, nodeId: string,
   .panelSwitcher,
   .cornerSearch,
   .toolMenu {
-    background: color-mix(in srgb, var(--el-bg-color-overlay) 70%, transparent);
-    backdrop-filter: blur(6px);
-    border-color: var(--el-border-color-light);
-    box-shadow: var(--el-box-shadow-light);
+    background: color-mix(in srgb, var(--uiShell) 82%, transparent);
+    backdrop-filter: blur(10px);
+    border-color: var(--uiLine);
+    border-radius: var(--uiRadiusShell);
+    box-shadow: var(--uiShadowFloat);
   }
 
   .canvasPanel {
@@ -451,11 +452,6 @@ function saveDocumentNode(directory: string, canvasPath: string, nodeId: string,
     }
 
     .panelSwitcher {
-      --el-border-radius-base: var(--ui-radius-large);
-      --el-segmented-color: var(--el-text-color-secondary);
-      --el-segmented-item-selected-color: var(--el-color-white);
-      --el-segmented-item-selected-bg-color: var(--el-color-primary);
-      --el-segmented-item-hover-bg-color: color-mix(in srgb, var(--el-color-primary) 10%, transparent);
       position: absolute;
       top: 15px;
       left: 50%;

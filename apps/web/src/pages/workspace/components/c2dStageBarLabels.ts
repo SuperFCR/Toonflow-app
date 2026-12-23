@@ -6,7 +6,7 @@ import { c2dFormat, c2dLang, type C2dTerm } from "@code2verse/node-shared/c2dLan
 const TERMS = {
   barAria: { zh: "Code2Verse 阶段与项目控制栏", en: "Code2Verse stages and project controls" },
   pickProject: { zh: "切换项目", en: "Switch project" },
-  newScript: { zh: "+ 新建项目", en: "+ New project" },
+  newScript: { zh: "新建项目", en: "New project" },
   stageTip: { zh: "跳转到该阶段卡片（仅定位视图，不触发生成）", en: "Jump to this stage's cards (view only)" },
   stage01: { zh: "剧本", en: "Script" },
   stage02A: { zh: "资产", en: "Assets" },

@@ -160,10 +160,12 @@ input[inputmode="decimal"],
   --vf-handle: var(--el-text-color-secondary);
 
   .vue-flow__background { background-color: var(--canvasGridBackground); }
+  .vue-flow__background.coarseGrid { background: none; }
 
   html[theme-mode="light"] & {
     .vue-flow__node {
-      .contentCard,
+      .contentCard:not(.selected) { border-color: var(--uiLineStrong); }
+
       .groupNode {
         border-color: color-mix(in srgb, var(--el-text-color-regular) 70%, var(--el-border-color));
 

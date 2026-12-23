@@ -1,14 +1,20 @@
 <template>
   <div class="messageInput" :class="{ draggingAttachments, voiceActive }" @dragenter.capture="dragEnterAttachments" @dragover.capture="dragOverAttachments" @dragleave.capture="dragLeaveAttachments" @drop.capture="dropAttachments">
-    <div v-if="selectedFocus.length" class="focusInfo" :title="selectedFocus.map(item => item.title || item.id).join(' · ')">
-      画布关联 {{ selectedFocus.length }} 项 · {{ selectedFocus[0]?.title || selectedFocus[0]?.id }}
-    </div>
-    <div v-if="draggingAttachments" class="attachmentDropHint" role="status">
-      <icon-paperclip :size="20" aria-hidden="true" />
-      <span>松开添加附件</span>
-      <small>图片、视频、文档或代码文件</small>
-    </div>
-    <div v-if="editingId" class="editingBanner"><span>编辑消息</span><el-button text size="small" :disabled="running || submitting || voiceActive" @click="cancelEdit">取消</el-button></div>
+    <uiFold :open="selectedFocus.length > 0">
+      <div class="focusInfo" :title="selectedFocus.map(item => item.title || item.id).join(' · ')">
+        画布关联 {{ selectedFocus.length }} 项 · {{ selectedFocus[0]?.title || selectedFocus[0]?.id }}
+      </div>
+    </uiFold>
+    <transition name="uiSwap">
+      <div v-if="draggingAttachments" class="attachmentDropHint" role="status">
+        <icon-paperclip :size="20" aria-hidden="true" />
+        <span>松开添加附件</span>
+        <small>图片、视频、文档或代码文件</small>
+      </div>
+    </transition>
+    <uiFold :open="!!editingId">
+      <div class="editingBanner"><span>编辑消息</span><el-button text size="small" :disabled="running || submitting || voiceActive" @click="cancelEdit">取消</el-button></div>
+    </uiFold>
     <div
       class="senderResizeHandle"
       role="separator"
@@ -27,55 +33,74 @@
       @lostpointercapture="stopSenderResize"
       @keydown.up.prevent="setSenderHeight((sender?.chatElement.rollBox.clientHeight ?? 44) + 16)"
       @keydown.down.prevent="setSenderHeight((sender?.chatElement.rollBox.clientHeight ?? 44) - 16)" />
-    <attachmentList v-if="draftAttachments.length" class="draftAttachments" :attachments="draftAttachments" :directory="directory" removable restorable :disabled="locked" @remove="draftAttachments.splice($event, 1)" @restore="restoreTextAttachment" />
+    <uiFold :open="draftAttachments.length > 0">
+      <attachmentList class="draftAttachments" :attachments="draftAttachments" :directory="directory" removable restorable :disabled="locked" @remove="draftAttachments.splice($event, 1)" @restore="restoreTextAttachment" />
+    </uiFold>
     <div class="senderInput" @pointerdown.capture="armVoiceInput" @contextmenu="voiceActive && $event.preventDefault()" @dragstart="voiceActive && $event.preventDefault()">
       <div ref="senderElement" class="senderEditor" @input="updateCommandQuery" @compositionend="updateCommandQuery" @keydown.capture="handleSenderKeydown"></div>
-      <div v-if="voiceActive" class="voiceOverlay" role="status" aria-live="polite">
-        <div class="voiceFeedback">
-          <span class="voiceWave" aria-hidden="true"><span v-for="(level, index) in voiceBars" :key="index" :style="{ height: `${3 + level * 21}px` }" /></span>
-          <span>{{ voiceState === 'starting' ? '正在启动语音识别…' : voiceState === 'listening' ? '开始说话，松开结束' : '正在识别…' }}</span>
+      <transition name="uiSwap">
+        <div v-if="voiceActive" class="voiceOverlay" role="status" aria-live="polite">
+          <div class="voiceFeedback">
+            <span class="voiceWave" aria-hidden="true"><span v-for="(level, index) in voiceBars" :key="index" :style="{ transform: `scaleY(${(3 + level * 21) / 24})` }" /></span>
+            <transition name="uiSwap" mode="out-in">
+              <span :key="voiceState">{{ voiceState === 'starting' ? '正在启动语音识别…' : voiceState === 'listening' ? '开始说话，松开结束' : '正在识别…' }}</span>
+            </transition>
+          </div>
+          <div v-if="voiceText" class="voiceTranscript">{{ voiceText }}</div>
         </div>
-        <div v-if="voiceText" class="voiceTranscript">{{ voiceText }}</div>
-      </div>
+      </transition>
     </div>
     <teleport v-for="target in draftMentionTargets" :key="target.key" :to="target.element"><mentionThumbnail v-bind="mentionThumbnailProps(target.mention)" :directory="directory"><icon-photo :size="14" /></mentionThumbnail></teleport>
     <mentionContent ref="draftMentionPreview" :mentions="draftMentions" :directory="directory" removable @remove="removeDraftMention" />
-    <div v-if="!studioRunStore.pendingApproval && (!talkingToDirector || (showOptions && !productionRunning))" class="launchControlsBar" aria-label="运行方式与花钱档位">
-      <launchOptions />
-      <el-button
-        size="small"
-        type="success"
-        plain
-        class="launchRunBtn"
-        :disabled="studioRunStore.projectReadOnly || !!studioRunStore.director.question || !!studioRunStore.director.retrying"
-        :title="studioRunStore.projectReadOnly ? '项目正在运行（只读）' : talkingToDirector ? '沿用当前剧本，聊天草稿不会覆盖原文' : '估价并确认后发起运行'"
-        @click="triggerButtonLaunch">
-        {{ studioRunStore.projectReadOnly ? "运行中（只读）" : talkingToDirector ? "按当前剧本制作" : "开始制作" }}
-      </el-button>
-    </div>
     <div class="senderActions">
+      <uiFold :open="!studioRunStore.pendingApproval && (!talkingToDirector || (showOptions && !productionRunning))">
+        <div class="launchControls" role="group" aria-label="运行方式与花钱档位">
+          <launchOptions />
+          <el-button
+            size="small"
+            class="launchRunBtn uiInkButton"
+            :disabled="studioRunStore.projectReadOnly || !!studioRunStore.director.question || !!studioRunStore.director.retrying"
+            :title="studioRunStore.projectReadOnly ? '项目正在运行（只读）' : talkingToDirector ? '沿用当前剧本，聊天草稿不会覆盖原文' : '估价并确认后发起运行'"
+            @click="triggerButtonLaunch">
+            <transition name="uiSwap" mode="out-in">
+              <span :key="studioRunStore.projectReadOnly ? 'readOnly' : talkingToDirector ? 'current' : 'start'">{{ studioRunStore.projectReadOnly ? "运行中（只读）" : talkingToDirector ? "按当前剧本制作" : "开始制作" }}</span>
+            </transition>
+          </el-button>
+        </div>
+      </uiFold>
       <span v-if="progressOnly" class="noModelNotice">制作中仅查询进度，不会提交修改或开始新任务。</span>
       <span v-else-if="replying && !talkingToDirector" class="noModelNotice">回车提交给导演，确认估价后继续制作。</span>
       <modelPopover v-else-if="!c2d" v-model="selectedModel" v-model:reasoningEffort="reasoningEffort" :class="{ compactPopover: !hasChatModel }" :active="active" :disabled="disabled || running || submitting || voiceActive" />
       <span v-if="!c2d && !hasChatModel" class="noModelNotice" role="note">
         未配置聊天模型，仍可制作短片和回应导演提案。
       </span>
-      <el-button v-if="talkingToDirector && productionRunning" text size="small" :disabled="locked" @click="localProgress = !localProgress">
-        {{ localProgress ? "返回总导演" : "进度问答" }}
-      </el-button>
-      <el-button v-if="talkingToDirector && !productionRunning && !studioRunStore.pendingApproval" text size="small" :aria-expanded="showOptions" @click="showOptions = !showOptions">
-        {{ showOptions ? "收起制作设置" : "制作设置" }}
-      </el-button>
-      <el-button v-if="commandsEnabled && planActive" class="planButton" text size="small" :disabled="locked || !!editingId" aria-label="退出计划模式" title="退出计划模式（/plan off）" @click="emit('exitPlan')">计划<icon-x :size="12" aria-hidden="true" /></el-button>
-      <input ref="attachmentInput" type="file" :accept="attachmentAccept" multiple hidden :disabled="locked || running" @change="selectAttachments" />
-      <el-button v-if="!c2d" text circle :disabled="locked || running" aria-label="添加附件" :title="running ? '生成期间仅支持发送文字' : '添加附件'" @click="attachmentInput?.click()"><icon-paperclip :size="16" /></el-button>
-      <mentionMenu ref="mentionMenuRef" :directory="directory" :active="active" :disabled="locked || running || (replying && !talkingToDirector) || !directory" :query="mentionQuery" :editor="senderElement" :currentCanvasId="createCanvasContext?.()?.id" @open="captureMentionPosition" @select="insertMentions" @dismiss="mentionQuery = undefined" />
-      <skillMenu v-if="!c2d" ref="skillMenuRef" :directory="directory" :active="active" :disabled="locked || replying || !directory || (running && (!commandsEnabled || !!editingId))" :commandsEnabled="commandsEnabled && !editingId" :running="running" :query="skillQuery" :editor="senderElement" @select="insertCommand" @dismiss="skillQuery = undefined" />
-      <el-button class="voiceButton" :class="{ voiceActive }" text circle :disabled="!voiceSupported || (!voiceActive && locked)" :aria-label="voiceButtonLabel" :aria-pressed="voiceActive" :title="voiceButtonLabel" @click="voiceActive ? cancelVoiceInput() : startVoiceInput()"><icon-microphone :size="18" /></el-button>
-      <contextUsagePopover v-if="!c2d" v-model:visible="contextMenuVisible" :usage="contextUsage" :stats="stats" :contextWindow="contextWindow" :disabled="voiceActive" />
-      <el-button v-if="c2d && studioRunStore.director.question" class="stopButton" text circle aria-label="停止导演回复" title="停止导演回复" @click="studioRunStore.director.cancel()"><icon-player-stop-filled :size="18" /></el-button>
-      <el-button v-else-if="running" class="stopButton" text circle :disabled="stopping" aria-label="停止生成" title="停止生成" @click="emit('stop')"><icon-player-stop-filled :size="14" /></el-button>
-      <el-button class="sendButton" type="primary" circle :disabled="locked || pendingPastes > 0 || (running && !!editingId)" :aria-label="sendLabel" :title="sendTitle" @click="submitDraft()"><icon-arrow-up :size="16" /></el-button>
+      <div class="senderButtons">
+        <el-button v-if="talkingToDirector && productionRunning" class="modeButton" text size="small" :disabled="locked" @click="localProgress = !localProgress">
+          <transition name="uiSwap" mode="out-in"><span :key="String(localProgress)">{{ localProgress ? "返回总导演" : "进度问答" }}</span></transition>
+        </el-button>
+        <el-button v-if="talkingToDirector && !productionRunning && !studioRunStore.pendingApproval" class="modeButton" text size="small" :aria-expanded="showOptions" @click="showOptions = !showOptions">
+          <transition name="uiSwap" mode="out-in"><span :key="String(showOptions)">{{ showOptions ? "收起制作设置" : "制作设置" }}</span></transition>
+        </el-button>
+        <transition name="uiSwap">
+          <el-button v-if="commandsEnabled && planActive" class="planButton" text size="small" :disabled="locked || !!editingId" aria-label="退出计划模式" title="退出计划模式（/plan off）" @click="emit('exitPlan')">计划<icon-x :size="12" aria-hidden="true" /></el-button>
+        </transition>
+        <input ref="attachmentInput" type="file" :accept="attachmentAccept" multiple hidden :disabled="locked || running" @change="selectAttachments" />
+        <el-button v-if="!c2d" text circle :disabled="locked || running" aria-label="添加附件" :title="running ? '生成期间仅支持发送文字' : '添加附件'" @click="attachmentInput?.click()"><icon-paperclip :size="17" stroke="1.75" /></el-button>
+        <mentionMenu ref="mentionMenuRef" :directory="directory" :active="active" :disabled="locked || running || (replying && !talkingToDirector) || !directory" :query="mentionQuery" :editor="senderElement" :currentCanvasId="createCanvasContext?.()?.id" @open="captureMentionPosition" @select="insertMentions" @dismiss="mentionQuery = undefined" />
+        <skillMenu v-if="!c2d" ref="skillMenuRef" :directory="directory" :active="active" :disabled="locked || replying || !directory || (running && (!commandsEnabled || !!editingId))" :commandsEnabled="commandsEnabled && !editingId" :running="running" :query="skillQuery" :editor="senderElement" @select="insertCommand" @dismiss="skillQuery = undefined" />
+        <el-button class="voiceButton" :class="{ voiceActive }" text circle :disabled="!voiceSupported || (!voiceActive && locked)" :aria-label="voiceButtonLabel" :aria-pressed="voiceActive" :title="voiceButtonLabel" @click="voiceActive ? cancelVoiceInput() : startVoiceInput()"><icon-microphone :size="17" stroke="1.75" /></el-button>
+        <contextUsagePopover v-if="!c2d" v-model:visible="contextMenuVisible" :usage="contextUsage" :stats="stats" :contextWindow="contextWindow" :disabled="voiceActive" />
+        <transition name="uiSwap" mode="out-in">
+          <el-button v-if="c2d && studioRunStore.director.question" key="directorStop" class="stopButton" circle aria-label="停止导演回复" title="停止导演回复" @click="studioRunStore.director.cancel()"><icon-player-stop-filled :size="13" /></el-button>
+          <el-button v-else-if="running" key="runStop" class="stopButton" circle :disabled="stopping" aria-label="停止生成" title="停止生成" @click="emit('stop')"><icon-player-stop-filled :size="13" /></el-button>
+        </transition>
+        <el-button class="sendButton" circle :disabled="locked || pendingPastes > 0 || (running && !!editingId)" :aria-label="sendLabel" :title="sendTitle" @click="submitDraft()">
+          <transition name="uiSwap" mode="out-in">
+            <icon-playlist-add v-if="running && !replying" key="queue" :size="16" />
+            <icon-arrow-up v-else key="send" :size="17" />
+          </transition>
+        </el-button>
+      </div>
     </div>
   </div>
 </template>
@@ -83,7 +108,7 @@
 <script setup lang="ts">
 import { locale, t, translate } from "@code2verse/i18n/vue";
 import { computed, inject, ref, shallowRef, watch } from "vue";
-import { IconArrowUp, IconMicrophone, IconPaperclip, IconPhoto, IconPlayerStopFilled, IconX } from "@tabler/icons-vue";
+import { IconArrowUp, IconMicrophone, IconPaperclip, IconPhoto, IconPlayerStopFilled, IconPlaylistAdd, IconX } from "@tabler/icons-vue";
 import { ElMessage } from "element-plus";
 import { getReadableFileMimeType, readableFileAccept } from "@code2verse/server/documentFormats";
 import { getMediaMimeType } from "@code2verse/node-shared/mediaTypes";
@@ -95,6 +120,7 @@ import skillMenu from "../skillMenu.vue";
 import { modelChoices } from "@/stores/settings";
 import { useStudioRunStore } from "@/stores/studioRun";
 import launchOptions from "@/components/launchOptions.vue";
+import uiFold from "@code2verse/node-shared/uiFold";
 import mentionMenu from "../mentionMenu.vue";
 import mentionContent from "../mentionContent.vue";
 import mentionThumbnail from "../mentionThumbnail.vue";
@@ -683,30 +709,29 @@ defineExpose({ getDraft, clearDraft, clearCommandText, fillPrompt, fillQueuedMes
 <style lang="scss">
 .agentConversation {
   .messageInput {
-    --chat-text: var(--el-text-color-primary);
-    --chat-text-placeholder: var(--el-text-color-placeholder);
+    --chat-text: var(--uiInk);
+    --chat-text-placeholder: var(--uiFaint);
     --chat-rect-padding: 12px;
-    --chat-mention-text: var(--el-color-primary);
+    --chat-mention-text: var(--uiLive);
     position: relative;
     flex-shrink: 0;
-    margin: 0 12px 8px;
-    border: 1px solid var(--el-border-color-light);
-    border-radius: calc(var(--ui-radius) * 2.75);
-    background: var(--el-bg-color);
-    box-shadow: 0 4px 16px rgb(0 0 0 / 8%);
+    margin: 0 12px 12px;
+    border: 1px solid var(--uiLine);
+    border-radius: var(--uiRadiusShell);
+    background: var(--uiCard);
+    box-shadow: 0 0 0 0 transparent, var(--uiShadow);
+    transition: border-color var(--uiBase) var(--uiEase), box-shadow var(--uiSlow) var(--uiEase);
 
-    &:focus-within {
-      border-color: var(--el-color-primary-light-5);
-    }
+    &:hover { border-color: var(--uiLineStrong); }
 
-    &.draggingAttachments {
-      border-color: var(--el-color-primary-light-5);
+    &:focus-within,
+    &.draggingAttachments,
+    &.voiceActive {
+      border-color: color-mix(in srgb, var(--uiLive) 55%, transparent);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--uiLive) 14%, transparent), var(--uiShadow);
     }
 
     &.voiceActive {
-      border-color: var(--el-color-primary);
-      box-shadow: 0 0 0 2px var(--el-color-primary-light-9);
-
       .senderInput {
         min-height: 100px;
         touch-action: none;
@@ -716,16 +741,18 @@ defineExpose({ getDraft, clearDraft, clearCommandText, fillPrompt, fillQueuedMes
 
     .senderInput {
       position: relative;
+      border-start-start-radius: calc(var(--uiRadiusShell) - 1px);
+      border-start-end-radius: calc(var(--uiRadiusShell) - 1px);
 
       .voiceOverlay {
         position: absolute;
         inset: 0;
         z-index: 12;
         overflow: auto;
-        padding: 12px;
-        border-radius: calc(var(--ui-radius) * 2.75);
-        background: var(--el-bg-color);
-        color: var(--el-text-color-placeholder);
+        padding: 12px 14px;
+        border-radius: inherit;
+        background: var(--uiCard);
+        color: var(--uiMuted);
         font-size: 14px;
         line-height: 24px;
         white-space: pre-wrap;
@@ -737,7 +764,7 @@ defineExpose({ getDraft, clearDraft, clearCommandText, fillPrompt, fillQueuedMes
           align-items: center;
           gap: 10px;
           min-height: 24px;
-          color: var(--el-color-primary);
+          color: var(--uiLive);
 
           .voiceWave {
             display: inline-flex;
@@ -749,19 +776,16 @@ defineExpose({ getDraft, clearDraft, clearCommandText, fillPrompt, fillQueuedMes
 
             > span {
               width: 3px;
-              min-height: 3px;
+              height: 24px;
               border-radius: 3px;
               background: currentColor;
-              transition: height 60ms linear;
+              transform: scaleY(0.125);
+              transition: transform 80ms linear;
             }
           }
         }
 
-        .voiceTranscript { color: var(--el-text-color-primary); }
-
-        @media (prefers-reduced-motion: reduce) {
-          .voiceFeedback .voiceWave > span { transition: none; }
-        }
+        .voiceTranscript { color: var(--uiInk); }
       }
     }
 
@@ -775,18 +799,16 @@ defineExpose({ getDraft, clearDraft, clearCommandText, fillPrompt, fillQueuedMes
       justify-content: center;
       gap: 4px;
       border-radius: inherit;
-      background: var(--el-bg-color);
-      color: var(--el-text-color-primary);
+      background: color-mix(in srgb, var(--uiLive) 5%, var(--uiCard));
+      color: var(--uiInk);
       font-size: 14px;
-      font-weight: 500;
+      font-weight: 550;
       pointer-events: none;
 
-      > svg {
-        color: var(--el-text-color-secondary);
-      }
+      > svg { color: var(--uiLive); }
 
       small {
-        color: var(--el-text-color-secondary);
+        color: var(--uiMuted);
         font-size: 12px;
         font-weight: 400;
       }
@@ -798,20 +820,38 @@ defineExpose({ getDraft, clearDraft, clearCommandText, fillPrompt, fillQueuedMes
       top: -4px;
       right: 12px;
       left: 12px;
-      height: 8px;
-      border-radius: 4px;
+      height: 10px;
+      border-radius: 999px;
       cursor: ns-resize;
       touch-action: none;
       user-select: none;
 
+      &::before {
+        content: "";
+        position: absolute;
+        top: 3px;
+        left: 50%;
+        width: 32px;
+        height: 3px;
+        border-radius: 999px;
+        background: var(--uiLineStrong);
+        opacity: 0;
+        transform: translateX(-50%) scaleX(0.6);
+        transition: opacity var(--uiFast), transform var(--uiBase) var(--uiEase);
+      }
+
+      &:hover::before,
+      &:active::before,
+      &:focus-visible::before { opacity: 1; transform: translateX(-50%); }
+
       &:focus-visible {
-        outline: 2px solid var(--el-color-primary);
+        outline: 2px solid var(--uiLive);
         outline-offset: 2px;
       }
     }
 
     .draftAttachments {
-      padding: 12px 12px 0;
+      padding: 10px 12px 0;
     }
 
     .senderEditor .chat-placeholder-wrap {
@@ -824,10 +864,15 @@ defineExpose({ getDraft, clearDraft, clearCommandText, fillPrompt, fillQueuedMes
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 3px 12px;
-      border-bottom: 1px solid var(--el-border-color-lighter);
-      color: var(--el-text-color-secondary);
+      gap: 8px;
+      min-height: 32px;
+      padding: 0 6px 0 14px;
+      border-bottom: 1px solid var(--uiLine);
+      color: var(--uiMuted);
       font-size: 12px;
+      font-weight: 550;
+
+      .el-button { --el-button-text-color: var(--uiMuted); --el-button-hover-text-color: var(--uiInk); border-radius: var(--uiRadiusPill); }
     }
 
     .senderEditor .chat-tag-mention {
@@ -836,9 +881,9 @@ defineExpose({ getDraft, clearDraft, clearCommandText, fillPrompt, fillQueuedMes
       gap: 4px;
       max-width: 100%;
       vertical-align: middle;
-      border-radius: var(--el-border-radius-small);
-      background: var(--el-color-primary-light-9);
-      color: var(--el-color-primary);
+      border-radius: var(--ui-radius);
+      background: color-mix(in srgb, var(--uiLive) 10%, transparent);
+      color: var(--uiLive);
       white-space: normal;
       overflow-wrap: anywhere;
       cursor: pointer;
@@ -847,118 +892,180 @@ defineExpose({ getDraft, clearDraft, clearCommandText, fillPrompt, fillQueuedMes
         display: inline-flex;
         flex-shrink: 0;
 
-        .mentionThumbnail { width: 24px; height: 24px; border-radius: 3px; }
+        .mentionThumbnail { width: 24px; height: 24px; border-radius: calc(var(--ui-radius) * 0.75); }
       }
       .agentMentionLabel { min-width: 0; }
     }
 
     .focusInfo {
-      padding: 4px 12px;
-      color: var(--el-color-primary);
+      padding: 10px 14px 0;
+      color: var(--uiLive);
       font-size: 12px;
+      font-weight: 550;
       overflow: hidden;
       white-space: nowrap;
       text-overflow: ellipsis;
     }
 
-    .launchControlsBar {
-      display: flex;
-      font-size: 12px;
-      color: var(--el-text-color-secondary);
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 8px;
-      padding: 6px 10px;
-      border-top: 1px solid var(--el-border-color-lighter);
-      background: color-mix(in srgb, var(--el-fill-color-lighter) 65%, transparent);
-
-      .launchRunBtn {
-        margin-left: auto;
-      }
-    }
+    .el-button { --el-button-outline-color: var(--uiLive); }
 
     .senderActions {
       display: flex;
-      justify-content: flex-end;
+      flex-wrap: wrap;
       align-items: center;
-      gap: 4px;
-      padding: 4px 8px 6px;
+      gap: 4px 8px;
+      padding: 2px 8px 8px 10px;
 
-      > .el-button {
-        margin-left: 0;
+      // 制作设置与工具按钮同一行，放不下时整组换到上一行，按高度展开收起。
+      > .uiRow {
+        flex: 1 1 auto;
+        min-width: 0;
+      }
+
+      .launchControls {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 4px 6px;
+        min-height: 32px;
+
+        .launchRunBtn {
+          height: 28px;
+          margin: 0;
+          margin-inline-start: auto;
+          padding: 0 14px;
+          font-size: 12px;
+        }
       }
 
       .modelPopover {
         flex: 1;
-        margin-right: auto;
+        min-width: 0;
 
-        &.compactPopover {
-          flex: 0 0 auto;
-          margin-right: 4px;
-        }
+        &.compactPopover { flex: 0 0 auto; }
       }
 
       .noModelNotice {
         flex: 1 1 180px;
         min-width: 0;
-        margin-right: auto;
-        font-size: 11px;
-        line-height: 1.35;
-        color: var(--el-text-color-secondary);
+        padding-inline-start: 4px;
+        font-size: 12px;
+        line-height: 1.4;
+        color: var(--uiMuted);
       }
 
-      .planButton {
+      .senderButtons {
+        display: flex;
         flex: none;
-        height: 23px;
-        padding: 0 6px;
-        border-radius: var(--el-border-radius-small);
-        background: var(--el-color-warning-light-9);
-        color: var(--el-text-color-regular);
-        > span { gap: 3px; }
-      }
+        align-items: center;
+        gap: 2px;
+        margin-inline-start: auto;
 
-      .contextButton {
-        width: 24px;
-        height: 24px;
-        flex-shrink: 0;
-        margin: 0;
-        padding: 0;
+        .el-button + .el-button { margin-left: 0; }
 
-        &.is-text {
-          background-color: transparent;
+        > .el-button.is-circle,
+        .mentionButton,
+        .skillButton,
+        .contextButton {
+          --el-button-text-color: var(--uiMuted);
+          --el-button-hover-text-color: var(--uiInk);
+          width: 30px;
+          height: 30px;
+          flex-shrink: 0;
+          margin: 0;
+          padding: 0;
+
+          &.is-text:not(.is-disabled):hover { color: var(--uiInk); }
         }
-      }
 
-      .voiceButton {
-        width: 28px;
-        height: 28px;
-        flex-shrink: 0;
-        padding: 0;
-        color: var(--el-text-color-secondary);
+        .modeButton {
+          --el-button-text-color: var(--uiMuted);
+          height: 28px;
+          margin: 0;
+          padding: 0 10px;
+          border-radius: var(--uiRadiusPill);
+          font-size: 12px;
 
-        &.voiceActive {
-          background-color: var(--el-color-primary);
-          color: white;
-          box-shadow: 0 0 0 4px var(--el-color-primary-light-8);
+          &:not(.is-disabled):hover { color: var(--uiInk); }
         }
-      }
 
-      .stopButton {
-        width: 28px;
-        height: 28px;
-        flex-shrink: 0;
-        padding: 0;
-        color: var(--el-text-color-regular);
-      }
+        .planButton {
+          flex: none;
+          height: 24px;
+          margin: 0 2px;
+          padding: 0 8px;
+          border-radius: var(--uiRadiusPill);
+          background: color-mix(in srgb, var(--uiWarn) 12%, transparent);
+          color: var(--uiWarn);
+          font-size: 12px;
+          font-weight: 550;
 
-      .sendButton {
-        width: 34px;
-        height: 34px;
-        flex-shrink: 0;
-        margin: 0;
-        border: none;
+          &:not(.is-disabled):hover { background: color-mix(in srgb, var(--uiWarn) 20%, transparent); }
+          > span { gap: 3px; }
+        }
+
+        .voiceButton {
+          transition: background-color var(--uiFast), color var(--uiFast), box-shadow var(--uiBase) var(--uiEase), transform var(--uiFast) var(--uiEase);
+
+          &.voiceActive,
+          &.voiceActive:hover {
+            background-color: var(--uiLive);
+            color: var(--el-color-white);
+            box-shadow: 0 0 0 4px color-mix(in srgb, var(--uiLive) 18%, transparent);
+          }
+        }
+
+        .stopButton {
+          --el-button-bg-color: var(--el-fill-color-light);
+          --el-button-border-color: transparent;
+          --el-button-text-color: var(--uiInk);
+          --el-button-hover-bg-color: var(--el-fill-color);
+          --el-button-hover-border-color: transparent;
+          --el-button-hover-text-color: var(--uiInk);
+          --el-button-active-bg-color: var(--el-fill-color-dark);
+          --el-button-active-border-color: transparent;
+          --el-button-disabled-bg-color: var(--el-fill-color-light);
+          --el-button-disabled-border-color: transparent;
+          position: relative;
+
+          // 进行中：一段细弧绕着停止键转，说明还在工作。
+          &::after {
+            content: "";
+            position: absolute;
+            inset: -1px;
+            border: 1.5px solid transparent;
+            border-top-color: var(--uiLive);
+            border-radius: 50%;
+            animation: composerSpin 0.9s linear infinite;
+            pointer-events: none;
+          }
+        }
+
+        .sendButton {
+          --el-button-bg-color: var(--uiInk);
+          --el-button-border-color: transparent;
+          --el-button-text-color: var(--uiOnInk);
+          --el-button-hover-bg-color: color-mix(in srgb, var(--uiInk) 86%, var(--uiPage));
+          --el-button-hover-border-color: transparent;
+          --el-button-hover-text-color: var(--uiOnInk);
+          --el-button-active-bg-color: var(--uiInk);
+          --el-button-active-border-color: transparent;
+          --el-button-disabled-bg-color: var(--el-fill-color);
+          --el-button-disabled-border-color: transparent;
+          --el-button-disabled-text-color: var(--uiFaint);
+          width: 32px;
+          height: 32px;
+          flex-shrink: 0;
+          margin: 0;
+          margin-inline-start: 4px;
+          padding: 0;
+        }
       }
     }
   }
+}
+
+@keyframes composerSpin {
+  to { transform: rotate(1turn); }
 }
 </style>

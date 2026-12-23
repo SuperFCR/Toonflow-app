@@ -1,30 +1,70 @@
 <template>
-  <div class="directorRetry">
-    <strong>{{ cards.length }} 张图 · {{ models }}</strong>
-    <div>{{ cards.map(c => c.title.split(" · ")[0]).join("、") }}</div>
-    <p v-if="director.retrying" role="status">{{ director.retrying }}</p>
-    <p v-else-if="error" role="alert">{{ error }}</p>
-    <template v-else-if="quotes.length">
-      <strong class="price">{{ price }}</strong>
-      <p v-if="dirtyVideos" role="alert">以下已拍视频将标为待重拍，后续重拍可能产生费用。{{ dirtyVideos }}</p>
-      <small>每张包含 1–2 次出图尝试，审图费用另计。只重试这些图，不启动视频制作。</small>
-      <p v-if="readOnly">项目仍在运行，解除只读后请再确认。不会自动扣费。</p>
-    </template>
-    <p v-else>正在获取图片估价…</p>
-    <div v-if="!director.retrying" class="actions">
-      <el-button v-if="error" size="small" @click="revision++">重新估价</el-button>
-      <el-button v-else-if="quotes.length && !readOnly" type="primary" size="small" @click="confirm">确认费用并重试 {{ cards.length }} 张</el-button>
-      <el-button size="small" @click="director.send(translate('暂不重试'), 'defer')">暂不重试</el-button>
+  <transition name="uiRise" appear>
+    <div class="directorRetry">
+      <header>
+        <span class="tile" aria-hidden="true"><icon-photo-ai :size="17" :stroke-width="1.75" /></span>
+        <strong>{{ cards.length }} 张图 · {{ models }}</strong>
+      </header>
+
+      <div class="sheet">
+        <transition-group name="uiRow" tag="ul" class="images">
+          <li v-for="image in images" :key="image.id" class="uiRow">
+            <div>
+              <div class="line">
+                <uiStateIcon :state="image.state" />
+                <span class="name" :class="{ uiShimmer: image.state === 'running' }">{{ image.name }}</span>
+                <span v-if="image.detail" class="detail">{{ image.detail }}</span>
+                <transition v-if="cards.length > 1" name="uiSwap" mode="out-in">
+                  <span v-if="image.price" :key="image.price" class="price">{{ image.price }}</span>
+                  <i v-else-if="phase === 'loading'" class="uiSkeleton" aria-hidden="true" />
+                </transition>
+              </div>
+            </div>
+          </li>
+        </transition-group>
+
+        <uiFold :open="phase === 'loading'"><p class="note"><span class="uiShimmer">正在获取图片估价…</span></p></uiFold>
+        <uiFold :open="phase === 'retrying'">
+          <p class="note" role="status">
+            <transition name="uiSwap" mode="out-in"><span :key="director.retrying" class="uiShimmer">{{ director.retrying }}</span></transition>
+          </p>
+        </uiFold>
+        <uiFold :open="phase === 'error'"><p class="alert" role="alert">{{ error }}</p></uiFold>
+        <uiFold :open="phase === 'ready'">
+          <p v-if="dirtyVideos" class="alert" role="alert">以下已拍视频将标为待重拍，后续重拍可能产生费用。{{ dirtyVideos }}</p>
+          <p class="note">每张包含 1–2 次出图尝试，审图费用另计。只重试这些图，不启动视频制作。</p>
+          <uiFold :open="readOnly"><p class="note warning">项目仍在运行，解除只读后请再确认。不会自动扣费。</p></uiFold>
+        </uiFold>
+      </div>
+
+      <footer>
+        <transition name="uiSwap" mode="out-in">
+          <strong v-if="quotes.length && phase !== 'error'" :key="price" class="total">{{ price }}</strong>
+          <i v-else-if="phase === 'loading'" class="uiSkeleton" aria-hidden="true" />
+        </transition>
+        <transition name="uiSwap">
+          <div v-if="phase !== 'retrying'" class="actions">
+            <el-button size="small" round @click="director.send(translate('暂不重试'), 'defer')">暂不重试</el-button>
+            <transition name="uiSwap" mode="out-in">
+              <el-button v-if="phase === 'error'" key="requote" class="uiInkButton" size="small" @click="revision++">重新估价</el-button>
+              <el-button v-else-if="phase === 'ready' && !readOnly" key="confirm" class="uiInkButton" size="small" @click="confirm">确认费用并重试 {{ cards.length }} 张</el-button>
+            </transition>
+          </div>
+        </transition>
+      </footer>
     </div>
-  </div>
+  </transition>
 </template>
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from "vue";
+import { IconPhotoAi } from "@tabler/icons-vue";
 import { t, translate } from "@code2verse/i18n/vue";
 import { c2dErrorText, c2dPost, emitC2dRefresh } from "@code2verse/node-shared/c2dClient";
 import { formatCost, getC2dEstimate, type C2dEstimateResponse } from "@code2verse/node-shared/c2dCost";
 import { dirtyVideoLabels } from "@code2verse/node-shared/c2dLabels";
+import uiFold from "@code2verse/node-shared/uiFold";
+import uiStateIcon from "@code2verse/node-shared/uiStateIcon";
 import { useStudioRunStore } from "@/stores/studioRun";
 import { readDirectorThread, type RetryImage, type RetryQuote } from "@/stores/directorThread";
 import { previewQuotes, retryImages, type ImageResult } from "./retryImages";
@@ -39,6 +79,14 @@ const models = computed(() => [...new Set(props.cards.map(c => c.model).filter(B
 const revision = ref(0);
 const quotes = shallowRef<C2dEstimateResponse[]>([]);
 const error = ref("");
+const phase = computed(() => director.retrying ? "retrying" : error.value ? "error" : quotes.value.length ? "ready" : "loading");
+/** Each image's own state in the batch; an image with no entry has not been reached. */
+const states = ref<Record<string, "running" | "ok" | "warn" | "bad">>({});
+const images = computed(() => props.cards.map((card, index) => {
+  const [name, ...rest] = card.title.split(" · ");
+  const cost = quotes.value[index]?.estimate.total;
+  return { id: card.id, name, detail: rest.join(" · "), state: states.value[card.id] ?? "idle" as const, price: cost ? formatCost(cost, { short: true }) : "" };
+}));
 const dirtyVideos = computed(() => dirtyVideoLabels(quotes.value.flatMap(q => q.estimate.dirtyVideoCalls ?? [])));
 const price = computed(() => {
   const totals = quotes.value.map(q => q.estimate.total);
@@ -68,6 +116,7 @@ async function quote(card: RetryImage, signal?: AbortSignal) {
 
 watch([() => props.cards.map(card => [card.id, card.model, card.version].join("/")).join("|"), readOnly, revision], async (_, previous, cleanup) => {
   if (director.retrying) return;
+  states.value = {};
   const signed = props.signedQuotes;
   if (!previous.length && !readOnly.value && !revision.value && Array.isArray(signed) && signed.length === props.cards.length &&
     signed.every((row, index) => row?.id === props.cards[index]?.id && usableQuote(row.quote))) {
@@ -101,12 +150,21 @@ async function confirm() {
     if (!mounted || readOnly.value || run.activeProjectId !== projectId || director.data?.turnId !== turnId ||
       run.pendingApproval?.approval_id !== approvalId) throw new Error(changed);
   }
+  let failures = 0;
+  function settle(card?: RetryImage) {
+    if (!card) return;
+    states.value[card.id] = progress.failedCards.length > failures ? "bad" : "ok";
+    failures = progress.failedCards.length;
+  }
   director.retryResult = "";
+  states.value = {};
   try {
     await retryImages(cards, agreed, {
       progress, changed,
       async prepare(card, index) {
+        settle(cards[index - 1]);
         ensureCurrent();
+        states.value[card.id] = "running";
         director.retrying = t`正在重试 ${index + 1}/${cards.length} · ${card.title}`;
         const live = await readDirectorThread(projectId);
         if (!live.enabled || live.turnId !== turnId || live.action?.kind !== "retry" ||
@@ -118,7 +176,10 @@ async function confirm() {
         return c2dPost<ImageResult>("cardOp", { projectId, ...params(card), confirmSpend: true, estimateToken });
       },
     });
+    settle(cards.at(-1));
   } catch (err) {
+    const open = cards.find(card => states.value[card.id] === "running");
+    if (open) states.value[open.id] = "warn";
     if (mounted) error.value = c2dErrorText(err, translate("重试中断，请核对画布后再决定是否继续。"));
   } finally {
     const { done, failedCards } = progress;
@@ -135,15 +196,123 @@ async function confirm() {
 
 <style scoped lang="scss">
 .directorRetry {
-  padding: 12px;
-  background: var(--el-fill-color-lighter);
-  border-radius: 10px;
+  padding: 8px;
+  border: 1px solid var(--uiLine);
+  border-radius: var(--uiRadiusShell);
+  background: var(--uiShell);
+  box-shadow: var(--uiShadow);
+  color: var(--el-text-color-regular);
+  font-size: 13px;
+  line-height: 20px;
   overflow-wrap: anywhere;
-  small, strong { display: block; margin: 4px 0; }
-  .actions { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 8px; }
-  .actions .el-button { margin: 0; }
-  .price { color: var(--el-color-primary); font-size: 14px; }
-  small { color: var(--el-text-color-secondary); }
-  p { margin: 6px 0 0; color: var(--el-color-warning); }
+
+  header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 4px 6px 12px 4px;
+
+    .tile {
+      display: grid;
+      flex: none;
+      place-items: center;
+      width: 34px;
+      height: 34px;
+      border-radius: var(--ui-radius-large);
+      background: var(--uiInk);
+      color: var(--uiOnInk);
+    }
+
+    strong { min-width: 0; font-size: 14px; font-weight: 600; color: var(--uiInk); }
+  }
+
+  .sheet {
+    padding: 8px 14px 12px;
+    border: 1px solid var(--uiLine);
+    border-radius: var(--uiRadiusCard);
+    background: var(--uiCard);
+  }
+
+  .images {
+    max-height: 320px;
+    margin: 0;
+    padding: 0;
+    overflow-y: auto;
+    list-style: none;
+  }
+
+  .line {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-height: 30px;
+
+    .name { min-width: 0; font-weight: 550; }
+    .name:not(.uiShimmer) { color: var(--uiInk); }
+
+    .detail {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      font-size: 12px;
+      color: var(--uiMuted);
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .price {
+      flex: none;
+      margin-inline-start: auto;
+      font: 12px var(--uiMono);
+      font-variant-numeric: tabular-nums;
+      color: var(--uiMuted);
+    }
+
+    .uiSkeleton { width: 48px; margin-inline-start: auto; }
+  }
+
+  .note {
+    margin: 8px 0 0;
+    font-size: 12px;
+    color: var(--uiMuted);
+
+    &.warning { color: var(--uiWarn); }
+  }
+
+  .alert {
+    margin: 8px 0 0;
+    padding: 9px 12px;
+    border-radius: var(--ui-radius);
+    background: color-mix(in srgb, var(--uiWarn) 10%, transparent);
+    color: var(--uiInk);
+  }
+
+  footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+    min-height: 38px;
+    padding: 10px 4px 4px 8px;
+
+    .total {
+      min-width: 0;
+      font: 600 13px/24px var(--uiMono);
+      font-variant-numeric: tabular-nums;
+      color: var(--uiInk);
+    }
+
+    .uiSkeleton { width: 72px; }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 6px;
+      margin-inline-start: auto;
+    }
+
+    .el-button { margin: 0; }
+  }
 }
 </style>

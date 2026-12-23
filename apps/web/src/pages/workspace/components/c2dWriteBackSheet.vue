@@ -2,74 +2,70 @@
   <section class="writeBackSheet" :aria-label="stageBarLabel('writeBackTitle', { scene: sceneName })">
     <h3 class="sheetTitle">{{ stageBarLabel("writeBackTitle", { scene: sceneName }) }}</h3>
     <div class="sheetBody">
-      <p class="introText">{{ introText }}</p>
+      <p>{{ introText }}</p>
       <p v-if="pull.stale" class="warnText">{{ stageBarLabel("writeBackStale") }}</p>
 
-      <section v-for="row in displayRows" :key="row.shotId" class="shotRow" :class="{ blocked: !row.writable }">
-        <div class="rowHead">
-          <el-checkbox
-            v-if="!allBlocked"
-            :modelValue="picked[row.shotId] ?? false"
-            :disabled="!row.writable || running || finished"
-            @update:modelValue="(value: string | number | boolean) => (picked[row.shotId] = Boolean(value))">
-            <b>{{ shotName(row.shotId) }}</b>
-          </el-checkbox>
-          <b v-else class="shotTitle">{{ shotName(row.shotId) }}</b>
-          <el-tag
-            v-if="row.level"
-            size="small"
-            :type="isPromptLevel(row.level) ? 'info' : 'primary'"
-            effect="plain">
-            {{ isPromptLevel(row.level) ? stageBarLabel("writeBackLevelRef", { level: row.level }) : row.level }}
-          </el-tag>
-          <el-tag v-if="row.mode" size="small" :type="row.mode === 'exact' ? 'success' : 'warning'" effect="plain">
-            {{ stageBarLabel(row.mode === "exact" ? "writeBackExact" : "writeBackApprox") }}
-          </el-tag>
-          <span class="rowState" :class="state[row.shotId]?.kind">{{ stateText(row) }}</span>
-          <el-tooltip v-if="row.record" :content="stageBarLabel('writeBackDeskTip')" placement="top" :showArrow="false">
-            <el-button size="small" text type="primary" :disabled="running" @click="openDesk(row)">{{ stageBarLabel("writeBackDesk") }}</el-button>
-          </el-tooltip>
-        </div>
-        <p v-if="row.blockedReason" class="dangerText">{{ row.blockedReason }}</p>
-        <p v-if="row.mode" class="mutedText">{{ modeText(row) }}</p>
-        <p v-if="row.retimed && row.boardWindow" class="warnText">
-          {{ stageBarLabel("writeBackRetimed", { board: span(row.boardWindow), window: span(row.window) }) }}
-        </p>
-        <p v-for="(note, i) in row.notesZh" :key="`n${i}`" class="mutedText">{{ note }}</p>
-        <p v-if="measured(row)" class="measuredText">
-          <span class="mutedText">{{ stageBarLabel("writeBackMeasured") }}</span>{{ measured(row) }}
-        </p>
-        <p v-if="row.issues.length" class="mutedText">
-          {{ stageBarLabel("writeBackIssues") }}{{ issueNames(row) }}
-        </p>
-      </section>
+      <div class="shotList">
+        <section v-for="row in displayRows" :key="row.shotId" class="shotRow">
+          <div class="rowHead">
+            <transition name="uiSwap">
+              <uiStateIcon v-if="rowIcon(row)" class="rowIcon" :state="rowIcon(row)!" />
+            </transition>
+            <el-checkbox
+              v-if="!allBlocked"
+              :class="{ iconShown: rowIcon(row) }"
+              :modelValue="picked[row.shotId] ?? false"
+              :disabled="!row.writable || running || finished"
+              @update:modelValue="(value: string | number | boolean) => (picked[row.shotId] = Boolean(value))">
+              <b>{{ shotName(row.shotId) }}</b>
+            </el-checkbox>
+            <b v-else>{{ shotName(row.shotId) }}</b>
+            <span v-if="row.level" class="rowLevel">{{ isPromptLevel(row.level) ? stageBarLabel("writeBackLevelRef", { level: row.level }) : row.level }}</span>
+            <span v-if="row.mode" class="rowMode" :class="row.mode">{{ stageBarLabel(row.mode === "exact" ? "writeBackExact" : "writeBackApprox") }}</span>
+            <span class="rowState" :class="state[row.shotId]?.kind">
+              <transition name="uiSwap" mode="out-in">
+                <span :key="stateText(row)" :class="{ uiShimmer: state[row.shotId]?.kind === 'running' }">{{ stateText(row) }}</span>
+              </transition>
+            </span>
+            <el-tooltip v-if="row.record" :content="stageBarLabel('writeBackDeskTip')" placement="top" :showArrow="false">
+              <el-button size="small" text round :disabled="running" @click="openDesk(row)">{{ stageBarLabel("writeBackDesk") }}</el-button>
+            </el-tooltip>
+          </div>
+          <p v-if="row.blockedReason" :class="{ warnText: !isPromptLevel(row.level) }">{{ row.blockedReason }}</p>
+          <p v-if="row.mode">{{ modeText(row) }}</p>
+          <p v-if="row.retimed && row.boardWindow" class="warnText">
+            {{ stageBarLabel("writeBackRetimed", { board: span(row.boardWindow), window: span(row.window) }) }}
+          </p>
+          <p v-for="(note, i) in row.notesZh" :key="`n${i}`">{{ note }}</p>
+          <p v-if="measured(row)">{{ stageBarLabel("writeBackMeasured") }}<span class="measured">{{ measured(row) }}</span></p>
+          <p v-if="row.issues.length">{{ stageBarLabel("writeBackIssues") }}{{ issueNames(row) }}</p>
+        </section>
+      </div>
 
-      <p v-if="skippedPromptSummary" class="skippedHint">{{ skippedPromptSummary }}</p>
-      <p v-else-if="hasBlockedPromptRow" class="editableHint">
+      <p v-if="skippedPromptSummary">{{ skippedPromptSummary }}</p>
+      <p v-else-if="hasBlockedPromptRow">
         {{ editableSceneShots.length
           ? stageBarLabel("writeBackEditableHint", { shots: editableSceneShots.join(stageBarLabel("listSep")) })
           : stageBarLabel("writeBackNoEditableInScene") }}
       </p>
 
-      <p v-if="failure" class="dangerText">{{ failure }}</p>
-      <p v-else-if="finished" class="doneText">{{ stageBarLabel("writeBackAllDone") }}</p>
+      <uiFold :open="finished || !!failure">
+        <p :class="failure ? 'dangerText' : 'doneText'">{{ failure || stageBarLabel("writeBackAllDone") }}</p>
+      </uiFold>
     </div>
     <footer class="sheetFooter">
-      <el-button v-if="!finished" size="small" text :disabled="running" @click="emit('reopenBoard')">{{ stageBarLabel("writeBackReopenBoard") }}</el-button>
-      <div class="sheetFooterRight">
-        <template v-if="finished || failure">
-          <el-button size="small" type="primary" @click="emit('close')">{{ stageBarLabel("writeBackClose") }}</el-button>
-        </template>
-        <template v-else-if="allBlocked">
-          <el-button size="small" type="primary" @click="emit('close')">{{ stageBarLabel("writeBackGotIt") }}</el-button>
-        </template>
-        <template v-else>
-          <el-button size="small" :disabled="running" @click="emit('close')">{{ stageBarLabel("writeBackSkip") }}</el-button>
-          <el-button size="small" type="primary" :loading="running" :disabled="!pickedRows.length" @click="writeBack">
+      <el-button v-if="!finished" size="small" text round :disabled="running" @click="emit('reopenBoard')">{{ stageBarLabel("writeBackReopenBoard") }}</el-button>
+      <transition name="uiSwap" mode="out-in">
+        <div v-if="finished || failure || allBlocked" class="sheetActions">
+          <el-button class="uiInkButton" size="small" @click="emit('close')">{{ stageBarLabel(finished || failure ? "writeBackClose" : "writeBackGotIt") }}</el-button>
+        </div>
+        <div v-else class="sheetActions">
+          <el-button size="small" round :disabled="running" @click="emit('close')">{{ stageBarLabel("writeBackSkip") }}</el-button>
+          <el-button class="uiInkButton" size="small" :loading="running" :disabled="!pickedRows.length" @click="writeBack">
             {{ stageBarLabel("writeBackApply") }}
           </el-button>
-        </template>
-      </div>
+        </div>
+      </transition>
     </footer>
   </section>
 </template>
@@ -86,6 +82,8 @@ import {
 import { emitC2dRefresh } from "@code2verse/node-shared/c2dClient";
 import type { TrumanMapPull, TrumanMapPullRow } from "@code2verse/node-shared/c2dTrumanMap";
 import { issueLabel, wbTerm } from "@code2verse/node-shared/c2dWhitebox";
+import uiFold from "@code2verse/node-shared/uiFold";
+import uiStateIcon from "@code2verse/node-shared/uiStateIcon";
 import { readableError, stageBarLabel } from "./c2dStageBarLabels";
 
 // The write-back sheet (TrumanMap board -> 03), at the bottom of the 「3D 预演」 tab: shown when a closed board changed
@@ -186,6 +184,14 @@ function stateText(row: TrumanMapPullRow) {
   return state[row.shotId]?.text ?? "";
 }
 
+/** The row's mark once it has a state; none while its checkbox is still the thing to use. */
+function rowIcon(row: TrumanMapPullRow) {
+  const kind = state[row.shotId]?.kind;
+  if (kind) return ({ waiting: "idle", running: "running", done: "ok", failed: "bad" } as const)[kind];
+  if (row.writable) return null;
+  return isPromptLevel(row.level) ? "idle" : "warn";
+}
+
 function confirmMarked(callIds: string[]) {
   if (disposed) return Promise.resolve(false);
   return ElMessageBox.confirm(wbTerm("markedCallsHint").replace("{calls}", callIds.map(id => props.callName(id)).join(stageBarLabel("listSep"))),
@@ -269,134 +275,126 @@ function openDesk(row: TrumanMapPullRow) {
 .writeBackSheet {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  min-height: 0;
-  padding: 10px 12px;
-  border-top: 1px solid var(--el-border-color-lighter);
-  background: var(--el-bg-color);
-  font-size: 13px;
+  margin: 0 12px 12px;
+  padding: 8px;
+  border: 1px solid var(--uiLine);
+  border-radius: var(--uiRadiusShell);
+  background: var(--uiShell);
+  box-shadow: var(--uiShadow);
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--uiMuted);
 
-  p {
+  p { margin: 0; }
+
+  .warnText { color: var(--uiWarn); }
+  .dangerText { color: var(--uiBad); }
+  .doneText { color: var(--uiOk); }
+
+  .el-button {
+    --el-button-size: 28px;
+
+    flex: none;
     margin: 0;
-    line-height: 1.5;
   }
 
   .sheetTitle {
+    flex: none;
     margin: 0;
+    padding: 4px 8px 6px;
     font-size: 14px;
     font-weight: 600;
-    color: var(--el-text-color-primary);
+    line-height: 20px;
+    color: var(--uiInk);
   }
 
   .sheetBody {
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 8px;
     min-height: 0;
     overflow-y: auto;
 
-    .introText {
-      color: var(--el-text-color-regular);
+    > :not(.shotList) {
+      flex: none;
+      padding-inline: 8px;
     }
 
-    .shotRow {
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-      padding: 10px 12px;
-      border: 1px solid var(--el-border-color);
-      border-radius: 8px;
+    .shotList {
+      flex: none;
+      padding-inline: 14px;
+      border: 1px solid var(--uiLine);
+      border-radius: var(--uiRadiusCard);
+      background: var(--uiCard);
+    }
 
-      &.blocked {
-        background: var(--el-fill-color-lighter);
-      }
+    // 图标和勾选框占同一格，正文与镜头名左对齐。
+    .shotRow {
+      padding-block: 8px;
+      padding-inline-start: 24px;
+
+      + .shotRow { border-top: 1px solid var(--uiLine); }
+
+      > p { overflow-wrap: anywhere; }
+      .measured { font-variant-numeric: tabular-nums; color: var(--el-text-color-regular); }
 
       .rowHead {
+        position: relative;
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
-        gap: 8px;
+        gap: 0 10px;
+        min-height: 28px;
 
-        .shotTitle {
-          color: var(--el-text-color-primary);
-          font-size: 14px;
+        b {
+          font-size: 13px;
+          font-weight: 550;
+          color: var(--uiInk);
         }
+
+        .rowIcon {
+          position: absolute;
+          top: 6px;
+          inset-inline-start: -25px;
+        }
+
+        .el-checkbox {
+          height: 28px;
+          margin-inline: -24px 0;
+
+          :deep(.el-checkbox__input) { transition: opacity var(--uiFast); }
+          :deep(.el-checkbox__label) { padding-inline-start: 10px; }
+          &.iconShown :deep(.el-checkbox__input) { opacity: 0; }
+        }
+
+        .rowLevel { font-family: var(--uiMono); }
+        .rowMode.approx { color: var(--uiWarn); }
 
         .rowState {
           flex: 1;
           min-width: 0;
-          color: var(--el-text-color-secondary);
-          font-size: 12px;
-          text-align: right;
+          text-align: end;
+          transition: color var(--uiBase);
 
-          &.done {
-            color: var(--el-color-success);
-          }
-
-          &.failed {
-            color: var(--el-color-danger);
-          }
-
-          &.running {
-            color: var(--el-color-primary);
-          }
+          &.done { color: var(--uiOk); }
+          &.failed { color: var(--uiBad); }
         }
       }
-
-      .measuredText {
-        word-break: break-word;
-      }
-    }
-
-    .editableHint {
-      padding: 8px 12px;
-      border-radius: 8px;
-      background: color-mix(in srgb, var(--el-color-primary) 10%, var(--el-fill-color-lighter));
-      border: 1px solid color-mix(in srgb, var(--el-color-primary) 26%, var(--el-border-color));
-      color: var(--el-text-color-regular);
-      font-size: 12.5px;
-    }
-
-    .skippedHint {
-      padding: 7px 10px;
-      border-radius: 6px;
-      background: var(--el-fill-color-lighter);
-      color: var(--el-text-color-secondary);
-      font-size: 12px;
-    }
-
-    // Text tones, in the rows and below them.
-    .mutedText {
-      color: var(--el-text-color-secondary);
-    }
-
-    .warnText {
-      color: var(--el-color-warning);
-    }
-
-    .dangerText {
-      color: var(--el-color-danger);
-    }
-
-    .doneText {
-      color: var(--el-color-success);
     }
   }
 
   .sheetFooter {
     display: flex;
+    flex: none;
+    flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
-    gap: 8px;
+    gap: 6px;
+    padding: 8px 0 0;
 
-    .sheetFooterRight {
+    .sheetActions {
       display: flex;
-      align-items: center;
-      gap: 8px;
-      margin-left: auto;
-
-      .el-button + .el-button {
-        margin-left: 0;
-      }
+      gap: 6px;
+      margin-inline-start: auto;
     }
   }
 }
