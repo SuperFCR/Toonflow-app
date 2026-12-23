@@ -1,11 +1,13 @@
 <template>
-  <div v-if="viewportEmpty && !dismissed" class="canvasViewportHint" @pointerdown.stop @click.stop @dblclick.stop @wheel.stop>
-    <span class="hintText" role="status">当前视窗没有节点</span>
-    <el-button class="returnButton" type="primary" text @click="fitView({ duration: 250 })">返回节点</el-button>
-    <el-button class="closeButton" text aria-label="关闭提示" @click="dismissed = true">
-      <icon-x :size="14" aria-hidden="true" />
-    </el-button>
-  </div>
+  <transition name="uiRise">
+    <div v-if="viewportEmpty && !dismissed" class="canvasViewportHint" @pointerdown.stop @click.stop @dblclick.stop @wheel.stop>
+      <span class="hintText" role="status">当前视窗没有节点</span>
+      <el-button class="returnButton" type="primary" text @click="fitView({ duration: 380 })">返回节点</el-button>
+      <el-button class="closeButton" text aria-label="关闭提示" @click="dismissed = true">
+        <icon-x :size="14" :stroke-width="1.75" aria-hidden="true" />
+      </el-button>
+    </div>
+  </transition>
 </template>
 
 <script setup lang="ts">
@@ -69,25 +71,28 @@ watch(viewportEmpty, empty => {
 .canvasViewportHint {
   position: absolute;
   bottom: 58px;
-  left: 50%;
+  left: 0;
+  right: 0;
   z-index: 5;
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   width: max-content;
   max-width: calc(100% - 32px);
   box-sizing: border-box;
-  padding: 4px 4px 4px 10px;
-  border: 1px solid var(--el-border-color-light);
-  border-radius: var(--ui-radius-large);
-  background: color-mix(in srgb, var(--el-bg-color-overlay) 70%, transparent);
-  backdrop-filter: blur(6px);
-  box-shadow: var(--el-box-shadow-light);
-  transform: translateX(-50%);
+  // 居中不占用 transform，留给浮现过渡。
+  margin-inline: auto;
+  padding: 3px;
+  padding-inline-start: 14px;
+  border: 1px solid var(--uiLine);
+  border-radius: var(--uiRadiusPill);
+  background: var(--uiCard);
+  box-shadow: var(--uiShadowFloat);
 
   .hintText {
     min-width: 0;
-    color: var(--el-text-color-regular);
+    margin-inline-end: 4px;
+    color: var(--uiMuted);
     font-size: 12px;
     line-height: 18px;
   }
@@ -95,28 +100,26 @@ watch(viewportEmpty, empty => {
   .returnButton,
   .closeButton {
     flex-shrink: 0;
-    height: 24px;
+    height: 28px;
     margin: 0;
-    border-radius: var(--ui-radius);
+    border-radius: var(--uiRadiusPill);
 
     &:focus-visible {
-      outline: 2px solid var(--el-color-primary);
-      outline-offset: 2px;
+      outline: 2px solid var(--uiLive);
+      outline-offset: 1px;
     }
   }
 
   .returnButton {
-    padding: 0 6px;
-    font-family: inherit;
+    padding: 0 10px;
     font-size: 12px;
-    font-weight: 500;
-    line-height: 18px;
+    font-weight: 550;
   }
 
   .closeButton {
-    width: 24px;
+    width: 28px;
     padding: 0;
-    color: var(--el-text-color-secondary);
+    color: var(--uiMuted);
   }
 }
 
@@ -134,7 +137,7 @@ watch(viewportEmpty, empty => {
 
   @media (max-height: 720px) {
     .sideToolbar .canvasViewportHint {
-      left: calc(50% + 27px);
+      left: 54px;
       max-width: calc(100% - 84px);
     }
   }

@@ -2,27 +2,86 @@
   <nodeSkeleton v-bind="nodeProps" :previewReady="true" :topVisible="Boolean(node.selected)" topWidth="max-content">
     <template #top>
       <div class="c2dTopToolbar nodrag nopan" @pointerdown.stop @mousedown.stop @dblclick.stop>
-        <el-button size="small" @click.stop="openAnimatic">▶ {{ beatLabel("animatic") }}</el-button>
+        <el-button size="small" @click.stop="openAnimatic"><icon-player-play class="playIcon" :size="14" aria-hidden="true" />{{ beatLabel("animatic") }}</el-button>
       </div>
     </template>
 
-    <div class="c2dBeatCard">
-      <div class="badgeRow">
-        <el-tag size="small" type="primary" :title="[beat.shotSize, beat.cameraMotion].filter(Boolean).join(' · ')">
-          {{ enumLabel("shotSize", beat.shotSize) }} · {{ enumLabel("cameraMove", beat.cameraMotion) }}
-        </el-tag>
-        <el-tag size="small" type="info" :title="beat.controlLevel || 'L2'">{{ enumLabel("controlLevel", beat.controlLevel || "L2") }}</el-tag>
-        <el-tag v-if="beat.cameraYawDeg" size="small" type="info">🧭 {{ beat.cameraYawDeg }}°</el-tag>
-        <el-tag v-if="(beat.audioHandleSec ?? 0) > 0" size="small" type="success" title="本镜声音延后切入下一镜画面（L-Cut）">
-          L-Cut 延后 {{ beat.audioHandleSec }}s
-        </el-tag>
-        <el-tag v-if="beat.onerTag" size="small" type="warning" :title="beat.onerTag">🔗 {{ enumLabel("transition", beat.onerTag) }}</el-tag>
-        <el-tag v-if="beat.masterAudioSync" size="small" type="danger">🎵 {{ beatLabel("beatLock") }}</el-tag>
+    <div class="c2dBeatCard" :class="{ selected: node.selected, busy: boardOpening || preparing || reviewing }">
+      <div class="mediaFrame" :class="frameClass">
+        <i v-if="frameUrl" class="uiSkeleton placeholder" aria-hidden="true" />
+        <video
+          v-if="media.kind === 'video'"
+          ref="cardVideo"
+          :key="media.url"
+          :src="media.url"
+          controls
+          preload="metadata"
+          class="draftMedia nodrag nopan"
+          @pointerdown.stop
+          @loadedmetadata="loadedUrl = frameUrl"
+          @error="failedUrl = frameUrl" />
+        <img v-else-if="media.kind === 'image'" :key="media.url" :src="media.url" class="draftMedia" @load="loadedUrl = frameUrl" @error="failedUrl = frameUrl" />
+        <img
+          v-else-if="media.plateUrl"
+          :key="media.plateUrl"
+          :src="media.plateUrl"
+          :alt="wbTerm('plate')"
+          class="draftMedia plate"
+          @load="loadedUrl = frameUrl"
+          @error="failedUrl = frameUrl" />
+        <div class="badges">
+          <span class="badge lead" :title="[beat.shotSize, beat.cameraMotion].filter(Boolean).join(' · ')">
+            {{ enumLabel("shotSize", beat.shotSize) }} · {{ enumLabel("cameraMove", beat.cameraMotion) }}
+          </span>
+          <span class="badge" :title="beat.controlLevel || 'L2'">{{ enumLabel("controlLevel", beat.controlLevel || "L2") }}</span>
+          <span v-if="beat.cameraYawDeg" class="badge"><icon-compass :size="14" aria-hidden="true" /><span class="num">{{ beat.cameraYawDeg }}°</span></span>
+          <span v-if="(beat.audioHandleSec ?? 0) > 0" class="badge" title="本镜声音延后切入下一镜画面（L-Cut）">
+            L-Cut 延后 <span class="num">{{ beat.audioHandleSec }}s</span>
+          </span>
+          <span v-if="beat.onerTag" class="badge" :title="beat.onerTag"><icon-link :size="14" aria-hidden="true" />{{ enumLabel("transition", beat.onerTag) }}</span>
+          <span v-if="beat.masterAudioSync" class="badge"><icon-music :size="14" aria-hidden="true" />{{ beatLabel("beatLock") }}</span>
+        </div>
+        <span v-if="isPlate" class="plateCaption">{{ wbTerm("plate") }}</span>
+      </div>
+      <div v-if="mediaCaption" class="mediaCaption">{{ wbTerm("segment") }} · {{ mediaCaption }}</div>
+
+      <p ref="titleText" class="goalText" :class="{ open: textOpen, empty: !beat.goal }">{{ beat.goal || beatLabel("goalPlaceholder") }}</p>
+
+      <div class="metaLine">
+        <span :title="[beat.shotId, beat.sceneId].filter(Boolean).join(' · ')">{{ sceneLabel(beat.sceneId) }} · <span class="num">{{ beat.durationSec }}</span> 秒</span>
+        <span v-if="wb?.renderer">{{ rendererLabel(wb.renderer) }}</span>
+        <el-tooltip v-if="cameraEdit?.supported" :disabled="!cameraTip" :content="cameraTip" placement="top" :showArrow="false">
+          <span class="cameraState" :class="cameraTone">{{ cameraEditStateLabel(cameraEdit.state) }}</span>
+        </el-tooltip>
+        <el-tooltip v-else-if="wb && cameraEdit" :content="cameraEditReasonLabel(cameraEdit.reason ?? '', wb.renderer)" placement="top" :showArrow="false">
+          <span class="cameraState">{{ wbTerm("cameraEditUnavailable") }}</span>
+        </el-tooltip>
+        <button
+          v-if="foldable"
+          type="button"
+          class="foldToggle nodrag nopan"
+          :class="{ open: textOpen }"
+          :aria-expanded="textOpen"
+          @pointerdown.stop
+          @click.stop="toggleText">
+          {{ (textOpen ? lessLabel : moreLabel)[c2dLang] }}<icon-chevron-down :size="14" aria-hidden="true" />
+        </button>
       </div>
 
-      <div v-if="wb" class="wbRow">
-        <el-tag v-if="wb.renderer" size="small" type="info" effect="plain">{{ rendererLabel(wb.renderer) }}</el-tag>
-        <el-tag v-if="wb.camera?.newTerm" size="small" type="warning" effect="plain">{{ wbTerm("newTerm") }}</el-tag>
+      <uiFold :open="textOpen && detailLines.length > 0">
+        <ul class="detailLines">
+          <li v-for="line in detailLines" :key="line.key" :title="line.title">
+            <strong v-if="line.label">{{ line.label }}</strong> {{ line.text }}
+          </li>
+        </ul>
+      </uiFold>
+
+      <p v-if="media.kind === 'none' && media.reason" class="toneLine">
+        <uiStateIcon state="idle" />{{ notRenderedLabel(media.reason) }}
+      </p>
+      <p v-if="media.kind !== 'none' && wbNotice" class="toneLine warn"><uiStateIcon state="warn" />{{ notRenderedLabel(wbNotice) }}</p>
+      <p v-if="wb && (wbIssues.length || wb.camera?.newTerm)" class="toneLine" :class="issueCounts.error ? 'bad' : 'warn'">
+        <uiStateIcon :state="issueCounts.error ? 'bad' : 'warn'" />
         <el-tooltip v-if="wbIssues.length" placement="top" :showArrow="false" :popperStyle="{ maxWidth: '300px', lineHeight: '1.6' }">
           <template #content>
             <div v-for="(issue, i) in wbIssues.slice(0, TIP_ISSUES)" :key="i">
@@ -30,53 +89,23 @@
             </div>
             <div v-if="wbIssues.length > TIP_ISSUES">{{ wbTerm("moreIssues").replace("{n}", String(wbIssues.length)) }}</div>
           </template>
-          <span class="issueChips">
-            <el-tag v-if="issueCounts.error" size="small" type="danger">{{ severityLabel("error") }} {{ issueCounts.error }}</el-tag>
-            <el-tag v-if="issueCounts.warn" size="small" type="warning">{{ severityLabel("warn") }} {{ issueCounts.warn }}</el-tag>
+          <span class="issueCounts">
+            <span v-if="issueCounts.error" class="bad">{{ severityLabel("error") }} <span class="num">{{ issueCounts.error }}</span></span>
+            <span v-if="issueCounts.warn" class="warn">{{ severityLabel("warn") }} <span class="num">{{ issueCounts.warn }}</span></span>
           </span>
         </el-tooltip>
-        <el-button class="wbDetailBtn nodrag nopan" size="small" text type="primary" @pointerdown.stop @click.stop="detailVisible = true">
-          {{ wbTerm("details") }}
-        </el-button>
-      </div>
-
-      <div v-if="wb && (cameraEdit || wb.callId)" class="cameraRow nodrag nopan" @pointerdown.stop>
-        <template v-if="cameraEdit?.supported">
-          <el-tooltip :disabled="!cameraTip" :content="cameraTip" placement="top" :showArrow="false">
-            <el-tag size="small" :type="cameraStateTag" effect="plain">{{ cameraEditStateLabel(cameraEdit.state) }}</el-tag>
-          </el-tooltip>
-          <el-button size="small" text type="primary" :loading="boardOpening" :title="wbTerm('cameraBoardTip')" @click.stop="openBoard">{{ wbTerm("cameraDesk") }}</el-button>
-          <el-button size="small" text :title="wbTerm('cameraDeskTip')" @click.stop="openDesk">{{ wbTerm("cameraDeskTitle") }}</el-button>
-        </template>
-        <el-tooltip v-else-if="cameraEdit" :content="cameraEditReasonLabel(cameraEdit.reason ?? '', wb.renderer)" placement="top" :showArrow="false">
-          <el-tag size="small" type="info" effect="plain">{{ wbTerm("cameraEditUnavailable") }}</el-tag>
-        </el-tooltip>
-        <el-tooltip
-          v-if="cameraEdit && !cameraEdit.supported && needsCameraPrepare(cameraEdit.reason)"
-          :content="runReadOnly ? c2dReadOnlyTip : `${cameraEditReasonLabel(cameraEdit.reason ?? '')}。${wbTerm('cameraPrepareTip')}`"
-          placement="top"
-          :showArrow="false">
-          <el-button size="small" text type="primary" :loading="preparing" :disabled="preparing || runReadOnly" @click.stop="prepareCameraEdit">
-            {{ preparing ? wbTerm("cameraPrepareRunning") : wbTerm("cameraPrepare") }}
-          </el-button>
-        </el-tooltip>
-        <template v-if="wb.callId">
-          <el-tooltip :content="runReadOnly ? c2dReadOnlyTip : beatLabel('reviseTip')" placement="top" :showArrow="false">
-            <el-button size="small" text type="warning" :disabled="runReadOnly" @click.stop="openRevise('ask')">{{ wbTerm("fixSegment") }}</el-button>
-          </el-tooltip>
-          <el-button size="small" text @click.stop="openRevise('records')">{{ beatLabel("revisions") }}</el-button>
-        </template>
-      </div>
-
-      <div v-if="wb && sceneReview && (sceneReview.pending || reviewing)" class="cameraRow nodrag nopan" @pointerdown.stop>
+        <span v-if="wb.camera?.newTerm" class="warn">{{ wbTerm("newTerm") }}</span>
+      </p>
+      <div v-if="wb && sceneReview && (sceneReview.pending || reviewing)" class="toneLine warn nodrag nopan" @pointerdown.stop>
+        <uiStateIcon :state="reviewing ? 'running' : 'warn'" />
         <el-tooltip :content="sceneReviewTip" placement="top" :showArrow="false" :popperStyle="{ maxWidth: '320px', lineHeight: '1.6' }">
-          <el-tag size="small" type="warning" effect="plain" :title="sceneReview.sceneId">{{ sceneReviewStateLabel(sceneReview.state) }} · {{ sceneLabel(sceneReview.sceneId) }}</el-tag>
+          <span class="reviewState" :title="sceneReview.sceneId">{{ sceneReviewStateLabel(sceneReview.state) }} · {{ sceneLabel(sceneReview.sceneId) }}</span>
         </el-tooltip>
         <el-button
           v-if="sceneReview.canRequest"
+          class="lineAction"
           size="small"
           text
-          type="warning"
           :loading="reviewing"
           :disabled="reviewing || runReadOnly"
           :title="runReadOnly ? c2dReadOnlyTip : ''"
@@ -85,47 +114,43 @@
         </el-button>
       </div>
 
-      <template v-if="media.kind === 'video'">
-        <video ref="cardVideo" :src="media.url" controls preload="metadata" class="draftMedia nodrag nopan" @pointerdown.stop />
-        <div v-if="mediaCaption" class="mediaCaption">{{ wbTerm("segment") }} · {{ mediaCaption }}</div>
-      </template>
-      <img v-else-if="media.kind === 'image'" :src="media.url" class="draftMedia" />
-      <div v-else-if="media.reason || media.plateUrl" class="notRendered">
-        <span v-if="media.reason">{{ notRenderedLabel(media.reason) }}</span>
-        <template v-if="media.plateUrl">
-          <img :src="media.plateUrl" :alt="wbTerm('plate')" class="draftMedia" />
-          <span class="mediaCaption">{{ wbTerm("plate") }}</span>
+      <c2dAssetChips :cardIds="beat.upstreamCardIds" :projectId="beat.projectId" />
+
+      <div v-if="wb" class="actions nodrag nopan" @pointerdown.stop>
+        <el-button size="small" text @click.stop="detailVisible = true">{{ wbTerm("details") }}</el-button>
+        <template v-if="cameraEdit?.supported">
+          <el-button size="small" text :loading="boardOpening" :title="wbTerm('cameraBoardTip')" @click.stop="openBoard">{{ wbTerm("cameraDesk") }}</el-button>
+          <el-button size="small" text :title="wbTerm('cameraDeskTip')" @click.stop="openDesk">{{ wbTerm("cameraDeskTitle") }}</el-button>
+        </template>
+        <el-tooltip
+          v-if="cameraEdit && !cameraEdit.supported && needsCameraPrepare(cameraEdit.reason)"
+          :content="runReadOnly ? c2dReadOnlyTip : `${cameraEditReasonLabel(cameraEdit.reason ?? '')}。${wbTerm('cameraPrepareTip')}`"
+          placement="top"
+          :showArrow="false">
+          <el-button size="small" text :loading="preparing" :disabled="preparing || runReadOnly" @click.stop="prepareCameraEdit">
+            {{ preparing ? wbTerm("cameraPrepareRunning") : wbTerm("cameraPrepare") }}
+          </el-button>
+        </el-tooltip>
+        <template v-if="wb.callId">
+          <el-tooltip :content="runReadOnly ? c2dReadOnlyTip : beatLabel('reviseTip')" placement="top" :showArrow="false">
+            <el-button size="small" text :disabled="runReadOnly" @click.stop="openRevise('ask')">{{ wbTerm("fixSegment") }}</el-button>
+          </el-tooltip>
+          <el-button size="small" text @click.stop="openRevise('records')">{{ beatLabel("revisions") }}</el-button>
         </template>
       </div>
-      <div v-if="media.kind !== 'none' && wbNotice" class="wbHint">{{ notRenderedLabel(wbNotice) }}</div>
-
-      <div v-if="beat.cameraPerspective || beat.secondaryMotion" class="goalText" :title="[beat.cameraPerspective, beat.secondaryMotion].filter(Boolean).join(' · ')">
-        {{ [beat.cameraPerspective ? enumLabel("cameraAngle", beat.cameraPerspective) : "", beat.secondaryMotion ? enumLabel("cameraMove", beat.secondaryMotion) : ""].filter(Boolean).join(" · ") }}
-      </div>
-      <div v-if="beat.masterAudioBinding?.track_id" class="goalText" :title="beat.masterAudioBinding.track_id">{{ beatLabel("masterTrack") }} {{ beat.masterAudioBinding.audio_t0 }}–{{ beat.masterAudioBinding.audio_t1 }} 秒 {{ beat.masterAudioBinding.lyric_excerpt }}</div>
-      <div v-if="beat.transitionFromPrev?.cut_motivation" class="goalText" :title="[beat.cutTransition, beat.transitionFromPrev.cut_motivation].filter(Boolean).join(' · ')">
-        {{ [enumLabel("transition", beat.cutTransition), hasChinese(beat.transitionFromPrev.cut_motivation) ? beat.transitionFromPrev.cut_motivation : ""].filter(Boolean).join(" · ") }}
-      </div>
-      <div v-if="emotionalCarryover" class="goalText" :title="emotionalCarryover">
-        <strong>{{ carryoverLabel[c2dLang] }}</strong> {{ emotionalCarryover }}
-      </div>
-      <div class="goalText">{{ beat.goal || beatLabel("goalPlaceholder") }}</div>
-
-      <c2dAssetChips :cardIds="beat.upstreamCardIds" :projectId="beat.projectId" />
-      <span class="metaText" :title="[beat.shotId, beat.sceneId].filter(Boolean).join(' · ')">{{ sceneLabel(beat.sceneId) }} · {{ beat.durationSec }} 秒</span>
     </div>
   </nodeSkeleton>
 
   <el-dialog v-model="detailVisible" :title="`${wbTerm('details')} · ${shotLabel(beat.shotId)}`" width="720px" appendToBody @close="detailVideoEl?.pause()">
     <div v-if="wb" class="wbDetail">
       <div class="wbTags">
-        <el-tag v-if="wb.renderer" size="small" type="info">{{ rendererLabel(wb.renderer) }}</el-tag>
-        <el-tag v-if="wb.controlLevel" size="small" type="info" :title="wb.controlLevel">{{ enumLabel("controlLevel", wb.controlLevel) }}</el-tag>
-        <el-tag v-if="wb.camera?.newTerm" size="small" type="warning">{{ wbTerm("newTerm") }}</el-tag>
-        <el-tag v-if="issueCounts.error" size="small" type="danger">{{ severityLabel("error") }} {{ issueCounts.error }}</el-tag>
-        <el-tag v-if="issueCounts.warn" size="small" type="warning">{{ severityLabel("warn") }} {{ issueCounts.warn }}</el-tag>
+        <span v-if="wb.renderer">{{ rendererLabel(wb.renderer) }}</span>
+        <span v-if="wb.controlLevel" :title="wb.controlLevel">{{ enumLabel("controlLevel", wb.controlLevel) }}</span>
+        <uiPill v-if="wb.camera?.newTerm" tone="warn" :text="wbTerm('newTerm')" />
+        <uiPill v-if="issueCounts.error" tone="bad" :text="`${severityLabel('error')} ${issueCounts.error}`" />
+        <uiPill v-if="issueCounts.warn" tone="warn" :text="`${severityLabel('warn')} ${issueCounts.warn}`" />
       </div>
-      <div v-if="wbNotice" class="wbReason">{{ notRenderedLabel(wbNotice) }}</div>
+      <p v-if="wbNotice" class="wbReason"><uiStateIcon state="warn" />{{ notRenderedLabel(wbNotice) }}</p>
 
       <section v-if="wb.video" class="wbSection">
         <h4>{{ wbTerm("segment") }} <small :title="wb.video.callId || ''">{{ segmentCaption({ ...wb.video, callId: callLabel(wb.video.callId) }) }}</small></h4>
@@ -172,7 +197,7 @@
           <div class="wbIssueStage">{{ issueStageLabel(group.stage) }}</div>
           <ul>
             <li v-for="(issue, i) in group.items" :key="i">
-              <el-tag size="small" :type="issue.severity === 'error' ? 'danger' : 'warning'">{{ severityLabel(issue.severity) }}</el-tag>
+              <span class="severity" :class="issue.severity === 'error' ? 'bad' : 'warn'">{{ severityLabel(issue.severity) }}</span>
               <strong :title="issue.code">{{ issueName(issue.code) }}</strong>
               <details v-if="issue.detail || issue.entity" class="wbIssueDetail">
                 <summary>技术细节</summary>
@@ -216,9 +241,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch, watchEffect } from "vue";
-import { IconCamera } from "@tabler/icons-vue";
-import { ElButton, ElDialog, ElImage, ElMessage, ElTag, ElTooltip } from "element-plus";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch, watchEffect } from "vue";
+import { IconCamera, IconChevronDown, IconCompass, IconLink, IconMusic, IconPlayerPlay } from "@tabler/icons-vue";
+import uiFold from "@code2verse/node-shared/uiFold";
+import uiPill from "@code2verse/node-shared/uiPill";
+import uiStateIcon from "@code2verse/node-shared/uiStateIcon";
+import { ElButton, ElDialog, ElImage, ElMessage, ElTooltip } from "element-plus";
 import { nodeSkeleton, useNode, type NodeHandle } from "@code2verse/nodes-scaffold/runtime";
 import {
   c2dReadOnlyTip,
@@ -307,7 +335,67 @@ const { node, nodeProps, outputs } = useNode({ label: "分镜卡" });
 const nav = useC2dCanvasNav();
 const beat = computed<BeatData>(() => (node.data as { c2d?: BeatData }).c2d ?? {});
 const carryoverLabel = { zh: "情绪承接", en: "Emotional carryover" };
+const moreLabel = { zh: "展开", en: "More" };
+const lessLabel = { zh: "收起", en: "Less" };
 const emotionalCarryover = computed(() => beat.value.emotionalCarryover?.trim());
+
+// The shot's secondary notes fold under the goal; each keeps its raw values in the title.
+const detailLines = computed(() => {
+  const b = beat.value;
+  const lines: { key: string; text: string; title: string; label?: string }[] = [];
+  if (b.cameraPerspective || b.secondaryMotion) {
+    lines.push({
+      key: "camera",
+      title: [b.cameraPerspective, b.secondaryMotion].filter(Boolean).join(" · "),
+      text: [b.cameraPerspective ? enumLabel("cameraAngle", b.cameraPerspective) : "", b.secondaryMotion ? enumLabel("cameraMove", b.secondaryMotion) : ""].filter(Boolean).join(" · "),
+    });
+  }
+  const track = b.masterAudioBinding;
+  if (track?.track_id) {
+    lines.push({ key: "track", title: track.track_id, text: `${beatLabel("masterTrack")} ${track.audio_t0 ?? ""}–${track.audio_t1 ?? ""} 秒 ${track.lyric_excerpt ?? ""}` });
+  }
+  const motivation = b.transitionFromPrev?.cut_motivation;
+  if (motivation) {
+    lines.push({
+      key: "cut",
+      title: [b.cutTransition, motivation].filter(Boolean).join(" · "),
+      text: [enumLabel("transition", b.cutTransition), hasChinese(motivation) ? motivation : ""].filter(Boolean).join(" · "),
+    });
+  }
+  if (emotionalCarryover.value) {
+    lines.push({ key: "carryover", title: emotionalCarryover.value, label: carryoverLabel[c2dLang.value], text: emotionalCarryover.value });
+  }
+  return lines;
+});
+
+// The goal is clamped to two lines; 「展开」 lifts the clamp (its height glides) and opens the notes below it.
+const textOpen = ref(false);
+const titleClamped = ref(false);
+const titleEl = useTemplateRef<HTMLElement>("titleText");
+const foldable = computed(() => detailLines.value.length > 0 || titleClamped.value || textOpen.value);
+function measureTitle() {
+  const el = titleEl.value;
+  if (el && !textOpen.value) titleClamped.value = el.scrollHeight - el.clientHeight > 1;
+}
+let titleObserver: ResizeObserver | null = null;
+onMounted(() => {
+  measureTitle();
+  if (titleEl.value && typeof ResizeObserver !== "undefined") {
+    titleObserver = new ResizeObserver(measureTitle);
+    titleObserver.observe(titleEl.value);
+  }
+});
+onBeforeUnmount(() => titleObserver?.disconnect());
+watch(() => beat.value.goal, () => void nextTick(measureTitle));
+async function toggleText() {
+  const el = titleEl.value;
+  const from = el?.offsetHeight ?? 0;
+  textOpen.value = !textOpen.value;
+  await nextTick();
+  if (!el || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const to = el.offsetHeight;
+  if (from !== to) el.animate([{ height: `${from}px` }, { height: `${to}px` }], { duration: 240, easing: "cubic-bezier(0.22, 1, 0.36, 1)" });
+}
 // D7: while the project runs every write button is grey (the stage bar publishes the run state).
 const { readOnly: runReadOnly } = useC2dRunState(() => beat.value.projectId);
 const spendConfirm = useTemplateRef<InstanceType<typeof c2dSpendConfirm>>("spendConfirm");
@@ -320,6 +408,19 @@ const wbNotice = computed(() => whiteboxNotice(wb.value));
 // An empty issue list proves nothing unless Stage 03 checked this shot (not before Stage 03, on Studio preview, or for Blender L1/L2).
 const geometryChecked = computed(() => geometryCheckRan(wb.value));
 const media = computed(() => resolveBeatMedia(beat.value));
+// The picture (or the plate of an unrendered shot) fades in over a shimmering placeholder once it has loaded.
+const isPlate = computed(() => media.value.kind === "none" && !!media.value.plateUrl);
+const frameUrl = computed(() => {
+  const m = media.value;
+  return (m.kind === "none" ? m.plateUrl : m.url) || "";
+});
+const loadedUrl = ref("");
+const failedUrl = ref("");
+const frameClass = computed(() => {
+  const url = frameUrl.value;
+  if (!url) return "bare";
+  return { framed: true, loaded: loadedUrl.value === url, failed: failedUrl.value === url && loadedUrl.value !== url };
+});
 const mediaCaption = computed(() => {
   const m = media.value;
   if (m.kind !== "video" || (!m.segment && !m.callId)) return "";
@@ -356,7 +457,7 @@ const detailImages = computed(() => {
 });
 // Hand-set camera path (Stage 03 patch); the revise dialog mounts on first use so a page of cards stays light.
 const cameraEdit = computed(() => wb.value?.cameraEdit ?? null);
-const cameraStateTag = computed(() => ({ none: "info", pending: "warning", applied: "success", stale: "danger" } as const)[cameraEdit.value?.state ?? "none"]);
+const cameraTone = computed(() => ({ none: "", pending: "warn", applied: "ok", stale: "bad" } as const)[cameraEdit.value?.state ?? "none"]);
 const cameraTip = computed(() => {
   const edit = cameraEdit.value;
   if (!edit) return "";
@@ -579,139 +680,401 @@ function openAnimatic() {
   display: flex;
   align-items: center;
   gap: 4px;
-  padding: 4px 8px;
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--el-bg-color-overlay) 96%, transparent);
-  border: 1px solid var(--el-border-color-light);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.16);
+  padding: 4px;
+  border: 1px solid var(--uiLine);
+  border-radius: var(--uiRadiusPill);
+  background: color-mix(in srgb, var(--uiCard) 92%, transparent);
+  box-shadow: var(--uiShadowFloat);
+  backdrop-filter: blur(12px);
+  animation: beatToolbarIn var(--uiBase) var(--uiEase);
+
+  :deep(.el-button) {
+    border-radius: var(--uiRadiusPill);
+  }
 
   :deep(.el-button + .el-button) {
-    margin-left: 0;
+    margin-inline-start: 0;
   }
 }
 
+@keyframes beatToolbarIn {
+  from { opacity: 0; transform: translateY(4px); filter: blur(3px); }
+}
+
+.playIcon {
+  margin-inline-end: 4px;
+}
+
+// Media first, then one title and one meta line; notes fold, warnings are toned lines, actions fade in on attention.
+// The node keeps the server's height: the card body scrolls (nodeSkeleton), nothing here widens it.
 .c2dBeatCard {
+  --mediaRadius: max(4px, calc(var(--uiRadiusCard) - 8px));
+
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
   width: 100%;
   min-width: 0;
   box-sizing: border-box;
-  overflow-x: hidden;
-  word-break: break-word;
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
+  overflow-wrap: anywhere;
+  color: var(--el-text-color-regular);
+  font-size: 13px;
+  line-height: 1.5;
 
-  .badgeRow {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
+  .num {
+    font-family: var(--uiMono);
+    font-variant-numeric: tabular-nums;
   }
 
-  .draftMedia {
-    width: 100%;
-    max-height: 140px;
-    object-fit: cover;
-    border-radius: 6px;
-    background: #0f172a;
-  }
-
-  .cameraRow {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 4px;
-
-    :deep(.el-button + .el-button) {
-      margin-left: 0;
-    }
-
-    :deep(.el-button) {
-      padding: 0 4px;
-    }
-  }
-
-  .wbRow {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 4px;
-
-    .issueChips {
-      display: inline-flex;
+  .mediaFrame {
+    .badges {
+      display: flex;
+      flex-wrap: wrap;
       gap: 4px;
+      min-width: 0;
     }
 
-    .wbDetailBtn {
-      margin-left: auto;
-      padding: 0 4px;
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      min-width: 0;
+      max-width: 100%;
+      height: 22px;
+      padding: 0 8px;
+      overflow: hidden;
+      border-radius: var(--uiRadiusPill);
+      background: var(--el-fill-color-light);
+      color: var(--uiMuted);
+      font-size: 12px;
+      font-weight: 550;
+      line-height: 1;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      transition: background-color var(--uiBase) var(--uiEase), color var(--uiBase) var(--uiEase);
+
+      &.lead { color: var(--uiInk); }
+
+      svg { flex: none; }
+    }
+
+    &.framed {
+      position: relative;
+      overflow: hidden;
+      aspect-ratio: 16 / 9;
+      max-height: 240px;
+      border-radius: var(--mediaRadius);
+      background: var(--el-fill-color-light);
+      isolation: isolate;
+
+      .placeholder,
+      .draftMedia {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+      }
+
+      .placeholder {
+        border-radius: 0;
+        transition: opacity var(--uiSlow) var(--uiEase);
+      }
+
+      .draftMedia {
+        display: block;
+        object-fit: cover;
+        opacity: 0;
+        transform: scale(1.015);
+        filter: blur(6px);
+        transition: opacity var(--uiSlow) var(--uiEase), transform var(--uiSlow) var(--uiEase), filter var(--uiSlow) var(--uiEase);
+      }
+
+      .badges {
+        position: absolute;
+        z-index: 1;
+        inset-block-start: 0;
+        inset-inline: 0;
+        padding: 8px 8px 24px;
+        pointer-events: none;
+
+        // The scrim fades in with the picture; before that the badges sit on the placeholder.
+        &::before {
+          content: "";
+          position: absolute;
+          z-index: -1;
+          inset: 0;
+          background: linear-gradient(to bottom, rgb(0 0 0 / 48%), rgb(0 0 0 / 0));
+          opacity: 0;
+          transition: opacity var(--uiSlow) var(--uiEase);
+        }
+
+        .badge {
+          pointer-events: auto;
+          background: color-mix(in srgb, var(--uiCard) 72%, transparent);
+        }
+      }
+
+      .plateCaption {
+        position: absolute;
+        inset-block-end: 8px;
+        inset-inline-start: 8px;
+        padding: 2px 8px;
+        border-radius: var(--uiRadiusPill);
+        background: rgb(0 0 0 / 42%);
+        color: rgb(255 255 255 / 90%);
+        font-size: 12px;
+        line-height: 18px;
+        opacity: 0;
+        transition: opacity var(--uiSlow) var(--uiEase);
+      }
+
+      &.loaded {
+        .placeholder { opacity: 0; animation-play-state: paused; }
+        .draftMedia { opacity: 1; transform: none; filter: none; }
+        .draftMedia.plate { opacity: 0.75; }
+        .plateCaption { opacity: 1; }
+        .badges::before { opacity: 1; }
+
+        .badges .badge {
+          background: rgb(255 255 255 / 16%);
+          color: rgb(255 255 255 / 84%);
+          backdrop-filter: blur(8px);
+
+          &.lead { color: #fff; }
+        }
+      }
+
+      &.failed .placeholder { animation: none; }
     }
   }
 
   .mediaCaption {
-    margin-top: -3px;
-    font-size: 11px;
-    color: var(--el-text-color-secondary);
-  }
-
-  .wbHint {
-    font-size: 11px;
-    color: var(--el-color-warning-dark-2);
-  }
-
-  .notRendered {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    padding: 8px;
-    border: 1px dashed var(--el-border-color);
-    border-radius: 6px;
+    margin-block-start: -4px;
+    overflow: hidden;
+    color: var(--uiMuted);
     font-size: 12px;
-    color: var(--el-text-color-secondary);
-
-    .draftMedia {
-      opacity: 0.75;
-    }
+    font-variant-numeric: tabular-nums;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .goalText {
-    font-size: 12px;
-    line-height: 1.45;
-    color: var(--el-text-color-regular);
     display: -webkit-box;
-    -webkit-line-clamp: 3;
-    -webkit-box-orient: vertical;
+    margin: 0;
     overflow: hidden;
+    color: var(--uiInk);
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.45;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    transition: color var(--uiBase);
+
+    &.open { -webkit-line-clamp: unset; }
+
+    &.empty {
+      color: var(--uiFaint);
+      font-weight: 400;
+    }
   }
 
-  .metaText {
-    font-size: 11px;
-    color: var(--el-text-color-secondary);
+  .metaLine {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 12px;
+    min-width: 0;
+    margin-block-start: -4px;
+    color: var(--uiMuted);
+    font-size: 12px;
+    line-height: 20px;
+
+    > span {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .cameraState {
+      transition: color var(--uiBase) var(--uiEase);
+
+      &.ok { color: var(--uiOk); }
+      &.warn { color: var(--uiWarn); }
+      &.bad { color: var(--uiBad); }
+    }
+
+    .foldToggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      min-height: 28px;
+      margin-block: -4px;
+      margin-inline: auto -6px;
+      padding-inline: 8px 6px;
+      border: 0;
+      border-radius: var(--uiRadiusPill);
+      background: transparent;
+      color: var(--uiMuted);
+      font: inherit;
+      cursor: pointer;
+      transition: background-color var(--uiFast), color var(--uiFast), transform var(--uiFast) var(--uiEase);
+
+      svg { transition: transform var(--uiBase) var(--uiEase); }
+
+      &:hover {
+        background: var(--el-fill-color-light);
+        color: var(--uiInk);
+      }
+
+      &:active { transform: scale(0.97); }
+      &:focus-visible { outline: 2px solid var(--uiLive); outline-offset: -2px; }
+      &.open svg { transform: rotate(180deg); }
+    }
+  }
+
+  // The fold's own row takes the gap back and gives it inside, so the gap opens with the height.
+  > :deep(.uiRow) { margin-block-start: -8px; }
+
+  .detailLines {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin: 0;
+    padding: 8px 0 0;
+    list-style: none;
+
+    li {
+      padding-inline-start: 10px;
+      border-inline-start: 2px solid var(--uiLine);
+    }
+
+    strong {
+      color: var(--uiInk);
+      font-weight: 550;
+    }
+  }
+
+  .toneLine {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 8px;
+    min-width: 0;
+    margin: 0;
+    color: var(--uiMuted);
+    font-size: 12px;
+    line-height: 20px;
+    transition: color var(--uiBase) var(--uiEase);
+
+    .uiStateIcon { margin-inline-end: -2px; }
+
+    &.warn,
+    .warn { color: var(--uiWarn); }
+
+    &.bad,
+    .bad { color: var(--uiBad); }
+
+    .issueCounts {
+      display: inline-flex;
+      gap: 8px;
+    }
+
+    .lineAction { margin-inline-start: auto; }
+  }
+
+  .toneLine,
+  .actions {
+    :deep(.el-button) {
+      --el-button-text-color: var(--uiMuted);
+      --el-button-hover-text-color: var(--uiInk);
+
+      height: 28px;
+      padding: 0 10px;
+      border-radius: var(--uiRadiusPill);
+      font-weight: 550;
+    }
+
+    :deep(.el-button + .el-button) { margin-inline-start: 0; }
+  }
+
+  .toneLine.warn :deep(.el-button) { --el-button-text-color: var(--uiWarn); }
+
+  // Actions keep their place and stay focusable; hover, focus, selection or a running action brings them in.
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px;
+    margin-inline: -6px;
+    opacity: 0;
+    transform: translateY(2px);
+    transition: opacity var(--uiFast) var(--uiEase), transform var(--uiFast) var(--uiEase);
+  }
+
+  &:hover,
+  &:focus-within,
+  &.selected,
+  &.busy {
+    .actions {
+      opacity: 1;
+      transform: none;
+      transition-duration: var(--uiBase);
+    }
+  }
+
+  @media (hover: none) {
+    .actions {
+      opacity: 1;
+      transform: none;
+    }
   }
 }
 
+// The detail dialog: sections separated by space and one hairline; facts muted, states toned.
 .wbDetail {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
+  color: var(--el-text-color-regular);
   font-size: 13px;
+  line-height: 1.55;
 
   .wbTags {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px;
+    align-items: center;
+    gap: 6px 12px;
+    color: var(--uiMuted);
+    font-size: 12px;
   }
 
   .wbReason {
-    color: var(--el-color-warning-dark-2);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+    color: var(--uiWarn);
+  }
+
+  .wbSection + .wbSection,
+  .wbImages + .wbSection {
+    padding-block-start: 16px;
+    border-block-start: 1px solid var(--uiLine);
   }
 
   h4 {
-    margin: 0 0 6px;
-    font-size: 13px;
+    margin: 0 0 8px;
+    color: var(--uiInk);
+    font-size: 14px;
+    font-weight: 600;
 
     small {
-      margin-left: 6px;
-      font-weight: normal;
-      color: var(--el-text-color-secondary);
+      margin-inline-start: 8px;
+      color: var(--uiMuted);
+      font-size: 12px;
+      font-weight: 400;
+      font-variant-numeric: tabular-nums;
     }
   }
 
@@ -719,104 +1082,112 @@ function openAnimatic() {
   .wbGodview {
     display: block;
     width: 100%;
-    border-radius: 6px;
-    background: #0f172a;
+    border-radius: var(--uiRadiusCard);
+    background: var(--el-fill-color-darker);
   }
 
-  .wbVideo {
-    max-height: 360px;
-  }
-
-  .wbGodview {
-    height: 360px;
-  }
+  .wbVideo { max-height: 360px; }
+  .wbGodview { height: 360px; }
 
   .wbImages {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 8px;
 
-    figure {
-      margin: 0;
-    }
+    figure { margin: 0; }
 
     .el-image {
       width: 100%;
       aspect-ratio: 16 / 9;
-      border-radius: 6px;
-      background: #0f172a;
+      border-radius: var(--uiRadiusCard);
+      background: var(--el-fill-color-light);
     }
 
     figcaption {
-      margin-top: 2px;
+      margin-block-start: 4px;
+      color: var(--uiMuted);
       font-size: 12px;
-      color: var(--el-text-color-secondary);
       text-align: center;
     }
   }
 
   .wbCamera {
     display: grid;
-    grid-template-columns: 90px 1fr;
-    gap: 6px 10px;
+    grid-template-columns: 96px minmax(0, 1fr);
+    gap: 6px 12px;
     margin: 0;
 
-    dt {
-      color: var(--el-text-color-secondary);
-    }
+    dt { color: var(--uiMuted); }
 
     dd {
       margin: 0;
-      word-break: break-word;
+      overflow-wrap: anywhere;
     }
 
-    .wbMeasured {
-      font-size: 12px;
-      color: var(--el-text-color-regular);
-    }
+    .wbMeasured { font-size: 12px; }
   }
 
   .wbMuted {
     margin: 0;
-    color: var(--el-text-color-secondary);
+    color: var(--uiMuted);
   }
 
   ul {
-    margin: 0;
-    padding-left: 0;
-    list-style: none;
     display: flex;
     flex-direction: column;
     gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
   }
 
   li {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
-    gap: 6px;
+    align-items: baseline;
+    gap: 4px 8px;
+  }
+
+  strong {
+    color: var(--uiInk);
+    font-weight: 550;
+  }
+
+  .severity {
+    font-size: 12px;
+    font-weight: 550;
+
+    &.warn { color: var(--uiWarn); }
+    &.bad { color: var(--uiBad); }
   }
 
   code {
+    color: var(--uiMuted);
+    font-family: var(--uiMono);
     font-size: 11px;
-    color: var(--el-text-color-secondary);
   }
 
-  .wbIssueGroup + .wbIssueGroup {
-    margin-top: 8px;
-  }
+  .wbIssueGroup + .wbIssueGroup { margin-block-start: 12px; }
 
   .wbIssueStage {
-    margin-bottom: 4px;
+    margin-block-end: 4px;
+    color: var(--uiMuted);
     font-size: 12px;
-    font-weight: 600;
-    color: var(--el-text-color-secondary);
+    font-weight: 550;
   }
 
   .wbIssueDetail {
     flex-basis: 100%;
     font-size: 12px;
-    color: var(--el-text-color-regular);
+
+    summary {
+      width: fit-content;
+      color: var(--uiMuted);
+      cursor: pointer;
+      transition: color var(--uiFast);
+
+      &:hover { color: var(--uiInk); }
+    }
   }
 }
 </style>

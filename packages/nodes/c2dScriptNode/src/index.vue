@@ -2,38 +2,39 @@
   <nodeSkeleton v-bind="nodeProps" :previewReady="true" :topVisible="Boolean(node.selected) && !busy" topWidth="max-content">
     <template #top>
       <div class="c2dTopToolbar nodrag nopan" @pointerdown.stop @mousedown.stop @dblclick.stop>
-        <el-button size="small" type="primary" :disabled="readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click.stop="openEditor">编辑原文</el-button>
+        <el-button size="small" text :icon="IconPencil" :disabled="readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click.stop="openEditor">编辑原文</el-button>
       </div>
     </template>
 
     <div class="c2dScriptCard">
       <div class="badgeRow">
-        <el-tag size="small" type="primary" effect="dark">{{ channelLabel }}</el-tag>
-        <el-tag size="small" :type="canonAudit.type" :title="canonAudit.tip">{{ canonAudit.text }}</el-tag>
-        <el-tag v-if="info.aspectRatio" size="small" type="info">{{ info.aspectRatio }}</el-tag>
-        <el-tag
-          v-if="info.scriptPending"
-          size="small"
-          type="warning"
-          effect="plain"
-          title="原文已保存，重新生成剧本后生效">已修改 · 待生效</el-tag>
+        <span class="facts">
+          <span>{{ channelLabel }}</span>
+          <span v-if="info.aspectRatio" class="ratio">{{ info.aspectRatio }}</span>
+        </span>
+        <span class="states">
+          <ui-pill :text="canonAudit.text" :tone="canonAudit.tone" :title="canonAudit.tip" />
+          <transition name="uiRise">
+            <ui-pill v-if="info.scriptPending" text="已修改 · 待生效" tone="warn" title="原文已保存，重新生成剧本后生效" />
+          </transition>
+        </span>
       </div>
 
       <div v-if="info.linesCount || !info.sourceText" class="statsGrid">
         <div class="statItem">
-          <span class="statVal">{{ info.linesCount ?? 0 }}</span>
+          <ui-number class="statVal" :value="info.linesCount ?? 0" />
           <span class="statKey">总行数（对白 {{ info.dialogueCount ?? 0 }} 行）</span>
         </div>
         <div class="statItem">
-          <span class="statVal">{{ info.charactersCount ?? 0 }}</span>
+          <ui-number class="statVal" :value="info.charactersCount ?? 0" />
           <span class="statKey">出镜角色</span>
         </div>
         <div class="statItem">
-          <span class="statVal">{{ info.voiceOnlyCount ?? 0 }}</span>
+          <ui-number class="statVal" :value="info.voiceOnlyCount ?? 0" />
           <span class="statKey">{{ voiceOnlyLabel }}</span>
         </div>
         <div class="statItem">
-          <span class="statVal">{{ info.scenesCount ?? 0 }} / {{ info.propsCount ?? 0 }}</span>
+          <span class="statVal"><ui-number :value="info.scenesCount ?? 0" /> / <ui-number :value="info.propsCount ?? 0" /></span>
           <span class="statKey">场景 / 道具</span>
         </div>
       </div>
@@ -47,19 +48,17 @@
         </p>
       </div>
       <div v-else-if="!info.sourceText && info.sourceExcerpt" class="excerptBox nowheel">{{ info.sourceExcerpt }}</div>
-      <div class="sourceHeader nodrag nopan" @pointerdown.stop>
-        <el-button v-if="screenplay.length" size="small" link type="primary" @click.stop="reading = 'script'">
-          {{ c2dLang === "en" ? "View screenplay" : "查看剧本" }}
-        </el-button>
-        <el-button v-if="info.sourceText" size="small" link @click.stop="reading = 'source'">
-          {{ c2dLang === "en" ? "View source" : "查看原文" }}
-        </el-button>
-      </div>
 
       <div class="actionRow nodrag nopan" @pointerdown.stop>
-        <el-button size="small" text type="primary" :disabled="readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click.stop="openEditor">编辑原文</el-button>
-        <span v-if="readOnly" class="readOnlyText">{{ c2dReadOnlyTip }}</span>
+        <el-button v-if="screenplay.length" size="small" text @click.stop="reading = 'script'">
+          {{ c2dLang === "en" ? "View screenplay" : "查看剧本" }}
+        </el-button>
+        <el-button v-if="info.sourceText" size="small" text @click.stop="reading = 'source'">
+          {{ c2dLang === "en" ? "View source" : "查看原文" }}
+        </el-button>
+        <el-button class="uiInkButton mainAction" size="small" :disabled="readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click.stop="openEditor">编辑原文</el-button>
       </div>
+      <span v-if="readOnly" class="readOnlyText">{{ c2dReadOnlyTip }}</span>
     </div>
   </nodeSkeleton>
 
@@ -91,7 +90,7 @@
     </div>
     <template #footer>
       <el-button @click="dialogVisible = false">取消</el-button>
-      <el-button type="primary" :loading="busy" :disabled="readOnly || !draftText.trim()" @click="submitSave">保存原文</el-button>
+      <el-button class="uiInkButton" :loading="busy" :disabled="readOnly || !draftText.trim()" @click="submitSave">保存原文</el-button>
     </template>
   </el-dialog>
   <c2dSpendConfirm ref="spendConfirm" />
@@ -99,8 +98,8 @@
 
 <script setup lang="ts">
 import { computed, ref, useTemplateRef, watchEffect } from "vue";
-import { IconScript } from "@tabler/icons-vue";
-import { ElButton, ElDialog, ElInput, ElMessage, ElTag } from "element-plus";
+import { IconPencil, IconScript } from "@tabler/icons-vue";
+import { ElButton, ElDialog, ElInput, ElMessage } from "element-plus";
 import { nodeSkeleton, nodeTools, useNode, z, type NodeHandle } from "@code2verse/nodes-scaffold/runtime";
 import {
   c2dErrorText,
@@ -112,6 +111,8 @@ import {
   useC2dRunState,
 } from "@code2verse/node-shared/c2dClient";
 import c2dSpendConfirm from "@code2verse/node-shared/c2dSpendConfirm";
+import UiNumber from "@code2verse/node-shared/uiNumber";
+import UiPill from "@code2verse/node-shared/uiPill";
 import { c2dLang } from "@code2verse/node-shared/c2dLang";
 import { enumLabel, sceneLabel } from "@code2verse/node-shared/c2dLabels";
 
@@ -164,9 +165,9 @@ const channelLabel = computed(() => {
 // 原著核对 (G1 canon audit): true = passed, false = needs a re-check, missing / null = it has not run.
 const canonAudit = computed(() => {
   const ok = info.value.canonAuditOk;
-  if (ok === true) return { type: "success" as const, text: "原著核对通过", tip: "剧本已经和原著核对过，没有发现问题" };
-  if (ok === false) return { type: "warning" as const, text: "原著核对待复查", tip: "和原著核对时发现了要再看一遍的地方" };
-  return { type: "info" as const, text: "未做原著核对", tip: "该项目暂无原著核对记录" };
+  if (ok === true) return { tone: "ok" as const, text: "原著核对通过", tip: "剧本已经和原著核对过，没有发现问题" };
+  if (ok === false) return { tone: "warn" as const, text: "原著核对待复查", tip: "和原著核对时发现了要再看一遍的地方" };
+  return { tone: "plain" as const, text: "未做原著核对", tip: "该项目暂无原著核对记录" };
 });
 const voiceOnlyLabel = computed(() => enumLabel("audioMode", "voice_only"));
 
@@ -273,126 +274,200 @@ nodeTools.register({
   display: flex;
   align-items: center;
   gap: 4px;
-  padding: 4px 8px;
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--el-bg-color-overlay) 96%, transparent);
-  border: 1px solid var(--el-border-color-light);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.16);
+  padding: 4px;
+  border: 1px solid var(--uiLine);
+  border-radius: var(--uiRadiusPill);
+  background: var(--uiCard);
+  box-shadow: var(--uiShadowFloat);
+
+  .el-button {
+    --el-button-text-color: var(--el-text-color-regular);
+    height: 28px;
+    padding-inline: 10px;
+    border-radius: var(--uiRadiusPill);
+    font-weight: 550;
+
+    &:not(.is-disabled):hover { --el-button-text-color: var(--uiInk); }
+  }
 }
 
+/* 剧本卡：事实用次要色排成一行，状态用胶囊；数字等宽对齐；梗概可读；操作安静，只有一个主按钮。 */
 .c2dScriptCard {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
   width: 100%;
   min-width: 0;
   box-sizing: border-box;
+  padding: 4px;
   overflow-x: hidden;
-  word-break: break-word;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 4px 2px;
+  overflow-wrap: anywhere;
 
   .badgeRow {
     display: flex;
     flex-wrap: wrap;
-    gap: 5px;
-  }
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 12px;
 
-  .statsGrid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 6px;
-
-    .statItem {
-      padding: 5px 8px;
-      border-radius: 6px;
-      background: var(--el-fill-color-light);
+    .facts {
       display: flex;
-      flex-direction: column;
+      flex-wrap: wrap;
+      gap: 2px 10px;
       min-width: 0;
+      color: var(--uiMuted);
+      font-size: 12px;
+      line-height: 22px;
 
-      .statVal {
-        font-size: 13px;
-        font-weight: 600;
-        color: var(--el-text-color-primary);
+      .ratio {
+        font-family: var(--uiMono);
+        font-variant-numeric: tabular-nums;
       }
+    }
 
-      .statKey {
-        font-size: 11px;
-        color: var(--el-text-color-secondary);
-      }
+    .states {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      min-width: 0;
     }
   }
 
-  .readOnlyText {
-    font-size: 12px;
-    color: var(--el-color-warning-dark-2);
+  .statsGrid {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 8px 12px;
+    padding-top: 12px;
+    border-top: 1px solid var(--uiLine);
+
+    .statItem {
+      display: flex;
+      flex: none;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+
+      .statVal {
+        color: var(--uiInk);
+        font-family: var(--uiMono);
+        font-size: 16px;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+        line-height: 22px;
+      }
+
+      .statKey {
+        color: var(--uiMuted);
+        font-size: 11px;
+        line-height: 16px;
+        white-space: nowrap;
+      }
+    }
   }
 
   .arcSummary {
     display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
     overflow: hidden;
-    font-size: 12px;
-    line-height: 1.45;
     color: var(--el-text-color-regular);
-  }
+    font-size: 13px;
+    line-height: 1.6;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
 
-  .sourceHeader {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    font-size: 12px;
-    color: var(--el-text-color-regular);
+    strong {
+      margin-inline-end: 4px;
+      color: var(--uiMuted);
+      font-size: 12px;
+      font-weight: 550;
+    }
   }
 
   .excerptBox {
-    p { margin: 0 0 5px; }
-    .scene { font-weight: 600; color: var(--el-text-color-primary); }
-    overflow-wrap: anywhere;
-    user-select: text;
-    max-height: 104px;
+    max-height: 112px;
     overflow-y: auto;
-    padding: 7px 8px;
-    border-radius: 6px;
-    background: var(--el-fill-color-lighter);
-    font-size: 12px;
-    line-height: 1.45;
-    white-space: pre-wrap;
+    padding: 8px 10px;
+    border-radius: var(--ui-radius);
+    background: color-mix(in srgb, var(--uiInk) 3.5%, transparent);
     color: var(--el-text-color-regular);
+    font-size: 12px;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+    user-select: text;
+
+    p { margin: 0 0 4px; }
+    .scene { color: var(--uiInk); font-weight: 600; }
+    strong { color: var(--uiInk); font-weight: 550; }
   }
 
   .actionRow {
     display: flex;
-    gap: 6px;
-    justify-content: flex-end;
+    align-items: center;
+    gap: 4px;
+
+    .el-button {
+      margin: 0;
+      height: 28px;
+      padding-inline: 10px;
+      border-radius: var(--uiRadiusPill);
+    }
+
+    .el-button.is-text {
+      --el-button-text-color: var(--uiMuted);
+
+      &:not(.is-disabled):hover { --el-button-text-color: var(--uiInk); }
+    }
+
+    .mainAction { margin-inline-start: auto; padding-inline: 14px; }
+  }
+
+  .readOnlyText {
+    margin-top: -6px;
+    color: var(--uiWarn);
+    font-size: 12px;
+    text-align: end;
   }
 }
 
 .sourceReader {
+  max-height: 65vh;
+  overflow-y: auto;
+  padding: 0 12px 12px;
+  color: var(--uiInk);
+  font-size: 15px;
+  line-height: 1.9;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  user-select: text;
+
+  &:focus-visible { outline: 2px solid var(--uiLive); outline-offset: 2px; border-radius: var(--ui-radius); }
+
   &.screenplay {
     white-space: normal;
-    h3 { font-size: 15px; margin: 20px 0 4px; color: var(--el-color-primary); }
-    h3:first-child { margin-top: 0; }
+
+    h3 {
+      margin: 24px 0 4px;
+      color: var(--uiMuted);
+      font-size: 13px;
+      font-weight: 600;
+      line-height: 20px;
+
+      &:first-child { margin-top: 0; }
+    }
+
     p { margin: 0 0 10px; white-space: pre-line; }
     .scene { font-weight: 600; }
+
     .dialogue {
       margin-inline-start: 6%;
       padding-inline-start: 12px;
-      border-inline-start: 2px solid var(--el-border-color);
-      strong { display: block; color: var(--el-color-primary); }
-      em { color: var(--el-text-color-secondary); }
+      border-inline-start: 2px solid var(--uiLine);
+
+      strong { display: block; color: var(--uiInk); font-size: 13px; font-weight: 600; }
+      em { color: var(--uiMuted); }
     }
   }
-  max-height: 65vh;
-  overflow-y: auto;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  user-select: text;
-  font-size: 15px;
-  line-height: 1.9;
-  padding: 0 12px 12px;
-  color: var(--el-text-color-primary);
 }
 
 .editorBody {
@@ -405,19 +480,22 @@ nodeTools.register({
     align-items: center;
     justify-content: space-between;
     gap: 12px;
+    color: var(--el-text-color-regular);
     font-size: 13px;
+    font-weight: 550;
+    white-space: nowrap;
   }
 
   .editorNote {
     margin: 0;
+    color: var(--uiMuted);
     font-size: 12px;
-    line-height: 1.5;
-    color: var(--el-text-color-secondary);
+    line-height: 1.6;
   }
 
   .readOnlyText {
+    color: var(--uiWarn);
     font-size: 12px;
-    color: var(--el-color-warning-dark-2);
   }
 }
 </style>

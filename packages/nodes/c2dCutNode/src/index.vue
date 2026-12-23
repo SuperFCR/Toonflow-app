@@ -2,19 +2,21 @@
   <nodeSkeleton v-bind="nodeProps" :previewReady="true" :topVisible="Boolean(node.selected) && !busy" topWidth="max-content">
     <template #top>
       <div class="c2dTopToolbar nodrag nopan" @pointerdown.stop @mousedown.stop @dblclick.stop>
-        <el-button size="small" type="primary" @click.stop="openTimelineDrawer()">剪辑台</el-button>
-        <el-button size="small" type="success" :loading="busy" :disabled="Boolean(writeBlock)" :title="writeBlock" @click.stop="triggerReassemble()">导出成片</el-button>
+        <el-button size="small" text @click.stop="openTimelineDrawer()">剪辑台</el-button>
+        <el-button size="small" text :loading="busy" :disabled="Boolean(writeBlock)" :title="writeBlock" @click.stop="triggerReassemble()">导出成片</el-button>
       </div>
     </template>
 
     <div class="c2dCutCard">
-      <div class="qcBar">
-        <el-tag size="small" :type="qcTagType" effect="dark">{{ qcTagText }}</el-tag>
-        <el-tag v-if="cut.filmDurationSec != null" size="small" type="info" :title="lengthTitle">成片 {{ fmtSec(cut.filmDurationSec) }} 秒</el-tag>
-        <el-tag v-else size="small" type="info" title="按切点累加，没算自动对齐和声音交叠的微调">按切点累加 {{ cut.totalTimelineSec ?? 0 }} 秒</el-tag>
-        <el-tag v-if="cut.qc?.lufs != null" size="small" :type="loudnessClipped ? 'warning' : 'success'" :title="loudnessTitle">{{ loudnessClipped ? "音频削波" : "响度正常" }}</el-tag>
-        <el-tag v-if="cut.qc?.avDeltaSec != null" size="small" :type="avSynced ? 'info' : 'warning'" :title="`音画时长差 ${cut.qc.avDeltaSec} 秒`">{{ avSynced ? "音画同步 ✓" : "音画不同步" }}</el-tag>
-      </div>
+      <header class="summary">
+        <uiPill :tone="qcTone" :text="qcPillText" />
+        <span class="facts">
+          <span v-if="cut.filmDurationSec != null" :title="lengthTitle">成片 <span class="num">{{ fmtSec(cut.filmDurationSec) }}</span> 秒</span>
+          <span v-else title="按切点累加，没算自动对齐和声音交叠的微调">按切点累加 <span class="num">{{ cut.totalTimelineSec ?? 0 }}</span> 秒</span>
+          <span v-if="cut.qc?.lufs != null" :class="{ warn: loudnessClipped }" :title="loudnessTitle">{{ loudnessClipped ? "音频削波" : "响度正常" }}</span>
+          <span v-if="cut.qc?.avDeltaSec != null" :class="{ warn: !avSynced }" :title="`音画时长差 ${cut.qc.avDeltaSec} 秒`">{{ avSynced ? "音画同步 ✓" : "音画不同步" }}</span>
+        </span>
+      </header>
       <div v-if="cut.baselineUnknown" class="baselineBanner" role="alert">
         {{ BASELINE_UNKNOWN_TEXT }}
         <details v-if="cut.baselineError" class="nodrag nopan"><summary>技术详情</summary>{{ cut.baselineError }}</details>
@@ -44,22 +46,27 @@
         <span>终审时听的成片音频</span>
         <audio :src="cut.qc.audioCheckUrl" controls preload="none" />
       </div>
-      <div v-if="cut.pendingPostAudioCues?.length" role="alert">待补配乐 {{ cut.pendingPostAudioCues.length }} 项</div>
+      <div v-if="cut.pendingPostAudioCues?.length" class="pendingCues" role="alert">待补配乐 <span class="num">{{ cut.pendingPostAudioCues.length }}</span> 项</div>
       <details v-if="cut.postAudioCues?.length" class="nodrag nopan">
         <summary>后期配乐时间点</summary>
         <div v-for="(cue, idx) in cut.postAudioCues" :key="`cue-${idx}`" :title="postAudioCueTitle(cue)">{{ postAudioCueText(cue, idx) }}</div>
       </details>
-      <el-button v-if="cut.cleanMp4Url" size="small" class="nodrag nopan" @click="previewClean = !previewClean">{{ previewClean ? "返回成片" : "对照无配乐版" }}</el-button>
-      <video
-        v-if="previewMp4Url"
-        :src="previewMp4Url"
-        controls
-        preload="metadata"
-        class="finalVideo nodrag nopan"
-        @pointerdown.stop />
-      <div v-else class="emptyFinal" :title="selectedHandoffCount ? reviewHandoffLabel('stage05', 'zh') : undefined">
-        已选片段 {{ cut.readyClipsCount ?? 0 }} / {{ cut.totalClipsCount ?? 0 }}（{{ selectedOfflineCount ? `其中旧版示意内容 ${selectedOfflineCount} 段，` : "" }}未过审 {{ selectedUnreviewedCount }} 段{{ selectedHandoffCount ? `，交 05 场剪 ${selectedHandoffCount} 段` : "" }}）· 打开剪辑台可微调切点，再导出成片
-      </div>
+      <el-button v-if="cut.cleanMp4Url" size="small" round class="cleanToggle nodrag nopan" @click="previewClean = !previewClean">
+        <transition name="uiSwap" mode="out-in"><span :key="String(previewClean)">{{ previewClean ? "返回成片" : "对照无配乐版" }}</span></transition>
+      </el-button>
+      <transition name="uiSwap" mode="out-in">
+        <video
+          v-if="previewMp4Url"
+          :key="previewMp4Url"
+          :src="previewMp4Url"
+          controls
+          preload="metadata"
+          class="finalVideo nodrag nopan"
+          @pointerdown.stop />
+        <div v-else class="emptyFinal" :title="selectedHandoffCount ? reviewHandoffLabel('stage05', 'zh') : undefined">
+          <span>已选片段 <span class="num">{{ cut.readyClipsCount ?? 0 }} / {{ cut.totalClipsCount ?? 0 }}</span>（{{ selectedOfflineCount ? `其中旧版示意内容 ${selectedOfflineCount} 段，` : "" }}未过审 {{ selectedUnreviewedCount }} 段{{ selectedHandoffCount ? `，交 05 场剪 ${selectedHandoffCount} 段` : "" }}）· 打开剪辑台可微调切点，再导出成片</span>
+        </div>
+      </transition>
 
       <div class="multiTrackMini" aria-label="成片时间轴缩略">
         <div class="trackRowMini">
@@ -79,14 +86,14 @@
           </div>
         </div>
         <div class="trackRowMini">
-          <span class="trackTag a2">环境声</span>
-          <div class="trackBar a2">{{ cut.tracks?.roomToneUrl ? "连续的环境底噪" : "没有环境底噪" }}</div>
-          <span class="trackTag s1">字幕</span>
-          <div class="trackBar s1">{{ subtitleStatusText }}</div>
+          <span class="trackTag">环境声</span>
+          <div class="trackBar">{{ cut.tracks?.roomToneUrl ? "连续的环境底噪" : "没有环境底噪" }}</div>
+          <span class="trackTag">字幕</span>
+          <div class="trackBar">{{ subtitleStatusText }}</div>
         </div>
         <div v-if="cut.tracks?.masterTrackUrl || cut.tracks?.masterTrackTitle" class="trackRowMini">
-          <span class="trackTag a3">歌曲</span>
-          <div class="trackBar a3">🎵 {{ cut.tracks?.masterTrackTitle || "歌曲母带（画面跟着歌曲节拍）" }}</div>
+          <span class="trackTag">歌曲</span>
+          <div class="trackBar">{{ cut.tracks?.masterTrackTitle || "歌曲母带（画面跟着歌曲节拍）" }}</div>
         </div>
       </div>
 
@@ -95,7 +102,9 @@
           v-for="ver in cut.versions"
           :key="ver.name"
           size="small"
-          :type="isVerSelected(ver) ? 'primary' : 'default'"
+          round
+          :class="{ current: isVerSelected(ver) }"
+          :aria-pressed="isVerSelected(ver)"
           :title="ver.sizeMb != null ? `文件大小 ${ver.sizeMb} MB` : ''"
           @click.stop="selectedVerUrl = ver.mediaUrl || null">
           {{ versionLabel(ver) }}
@@ -103,13 +112,13 @@
       </div>
 
       <div class="actionBar nodrag nopan" @pointerdown.stop>
-        <el-button size="small" type="primary" plain @click.stop="openTimelineDrawer()">剪辑台</el-button>
-        <el-button size="small" type="success" :loading="busy" :disabled="Boolean(writeBlock)" :title="writeBlock" @click.stop="triggerReassemble()">导出成片</el-button>
+        <el-button size="small" round @click.stop="openTimelineDrawer()">剪辑台</el-button>
+        <el-button size="small" class="uiInkButton" :loading="busy" :disabled="Boolean(writeBlock)" :title="writeBlock" @click.stop="triggerReassemble()">导出成片</el-button>
       </div>
     </div>
   </nodeSkeleton>
 
-  <el-dialog v-model="drawerVisible" title="剪辑台 · 调整切点后导出成片" width="min(1320px, 96vw)" top="3vh" appendToBody destroyOnClose>
+  <el-dialog v-model="drawerVisible" class="cutDeskDialog" title="剪辑台 · 调整切点后导出成片" width="min(1320px, 96vw)" top="3vh" appendToBody destroyOnClose>
     <div class="timelineWorkbench">
       <div v-if="readOnly" class="readOnlyBar">{{ c2dReadOnlyTip }}：现在只能看，不能改切点、换生成版本或导出</div>
       <div v-else-if="cut.baselineUnknown" class="readOnlyBar">
@@ -129,9 +138,9 @@
       </div>
     </div>
     <template #footer>
-      <el-button @click="drawerVisible = false">关闭</el-button>
-      <el-button :loading="busy" :disabled="Boolean(writeBlock)" :title="writeBlock" @click="saveTimelineOnly">仅保存切点</el-button>
-      <el-button type="primary" :loading="busy" :disabled="Boolean(writeBlock)" :title="writeBlock" @click="saveAndReassemble">🎬 保存切点并导出成片</el-button>
+      <el-button text @click="drawerVisible = false">关闭</el-button>
+      <el-button round :loading="busy" :disabled="Boolean(writeBlock)" :title="writeBlock" @click="saveTimelineOnly">仅保存切点</el-button>
+      <el-button class="uiInkButton" :loading="busy" :disabled="Boolean(writeBlock)" :title="writeBlock" @click="saveAndReassemble">保存切点并导出成片</el-button>
     </template>
   </el-dialog>
 </template>
@@ -139,12 +148,13 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch, watchEffect } from "vue";
 import { IconScissors } from "@tabler/icons-vue";
-import { ElButton, ElDialog, ElMessage, ElMessageBox, ElTag } from "element-plus";
+import { ElButton, ElDialog, ElMessage, ElMessageBox } from "element-plus";
 import { nodeSkeleton, nodeTools, useNode, z, type NodeHandle } from "@code2verse/nodes-scaffold/runtime";
 import {
   c2dPost, c2dReadOnlyTip, emitC2dOpenRevise, emitC2dRefresh, isProjectRunningError, toRelativeApiUrl, useC2dCanvasNav, useC2dRunState,
 } from "@code2verse/node-shared/c2dClient";
 import { reviewHandoffLabel, takeLabel } from "@code2verse/node-shared/c2dLabels";
+import uiPill from "@code2verse/node-shared/uiPill";
 import CutDesk from "./CutDesk.vue";
 import {
   checkLabel, checkStatusText, checkTitle, clipName, fmtSec, issueClip as issueClipIn, issueRaw, issueText as issueTextIn,
@@ -258,9 +268,11 @@ const subtitleStatusText = computed(() => {
 });
 
 // A dry stitch of placeholder takes has a film but no QC verdict: never show it as passed.
-const qcTagType = computed(() => {
-  if (cut.value.qc?.status === "not_applicable") return "info";
-  return cut.value.qc?.ok === false ? "danger" : cut.value.qc?.ok === true ? "success" : "warning";
+const qcTone = computed(() => {
+  if (cut.value.qc?.status === "not_applicable") return "plain";
+  if (cut.value.qc?.ok === false) return "bad";
+  if (cut.value.qc?.ok === true) return "ok";
+  return cut.value.hasFinalMp4 ? "warn" : "plain";
 });
 const qcTagText = computed(() => {
   if (cut.value.qc?.status === "not_applicable") return "旧版示意成片 · 没有质检";
@@ -269,6 +281,8 @@ const qcTagText = computed(() => {
   // No verdict: one line that never says 「待质检」 next to a check that passed.
   return cut.value.hasFinalMp4 ? qcPendingText(cut.value.qc?.checks) : "⏳ 尚未导出";
 });
+// The pill draws its own state mark, so the leading symbol of the text is left out there.
+const qcPillText = computed(() => qcTagText.value.replace(/^[⚠✓⏳]\s*/u, ""));
 
 function isVerSelected(ver: FinalVersion) {
   if (selectedVerUrl.value) return selectedVerUrl.value === ver.mediaUrl;
@@ -579,209 +593,279 @@ nodeTools.register({
   display: flex;
   align-items: center;
   gap: 4px;
-  padding: 4px 8px;
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--el-bg-color-overlay) 96%, transparent);
-  border: 1px solid var(--el-border-color-light);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.16);
+  padding: 4px;
+  border-radius: var(--uiRadiusPill);
+  background: var(--uiCard);
+  border: 1px solid var(--uiLine);
+  box-shadow: var(--uiShadowFloat);
+  animation: cutToolbarIn var(--uiBase) var(--uiEase);
 
-  :deep(.el-button + .el-button) {
-    margin-left: 0;
-  }
+  :deep(.el-button) { border-radius: var(--uiRadiusPill); }
+
+  :deep(.el-button + .el-button) { margin-inline-start: 0; }
+}
+
+@keyframes cutToolbarIn {
+  from { opacity: 0; transform: translateY(4px); filter: blur(3px); }
 }
 
 .c2dCutCard {
+  // 剪辑卡与剪辑台共用的轨道色：画面取主色，声音偏青，歌曲偏玫红，都只取淡色调。
+  --cutPicture: var(--uiLive);
+  --cutSound: color-mix(in srgb, var(--uiOk) 62%, var(--uiLive));
+  --cutSong: color-mix(in srgb, var(--uiBad) 62%, var(--uiLive));
+
   width: 100%;
   min-width: 0;
   box-sizing: border-box;
   overflow-x: hidden;
-  word-break: break-word;
+  overflow-wrap: anywhere;
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 10px;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--el-text-color-regular);
 
-  .baselineBanner {
-    padding: 4px 7px;
-    border-radius: 5px;
-    font-size: 11px;
-    line-height: 1.45;
-    background: var(--el-color-danger-light-9);
-    color: var(--el-color-danger);
+  .warn { color: var(--uiWarn); }
+
+  .num {
+    font-family: var(--uiMono);
+    font-variant-numeric: tabular-nums;
+    font-weight: 400;
+    color: var(--uiInk);
   }
 
-  .qcBar {
+  .summary {
     display: flex;
     flex-wrap: wrap;
-    gap: 4px;
+    align-items: center;
+    gap: 6px 12px;
+
+    .facts {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 2px 12px;
+      font-size: 12px;
+      color: var(--uiMuted);
+
+      span { transition: color var(--uiBase); }
+    }
+  }
+
+  .baselineBanner {
+    padding: 8px 10px;
+    border-radius: var(--uiRadiusCard);
+    font-size: 12px;
+    line-height: 18px;
+    background: color-mix(in srgb, var(--uiBad) 9%, transparent);
+    color: var(--uiBad);
   }
 
   .qcChecks {
     display: flex;
     flex-wrap: wrap;
-    gap: 2px 10px;
-    font-size: 11px;
-    color: var(--el-text-color-secondary);
+    gap: 2px 12px;
+    font-size: 12px;
+    color: var(--uiMuted);
 
-    .passed {
-      color: var(--el-color-success);
+    span {
+      --checkTone: var(--uiFaint);
+
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+
+      &::before {
+        content: "";
+        flex: none;
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: var(--checkTone);
+        transition: background-color var(--uiSlow);
+      }
     }
 
-    .warning {
-      color: var(--el-color-warning);
-    }
+    .passed { --checkTone: var(--uiOk); }
+    .warning, .needs_confirmation { --checkTone: var(--uiWarn); }
+    .failed { --checkTone: var(--uiBad); color: var(--uiBad); }
+  }
 
-    .failed {
-      color: var(--el-color-danger);
-    }
+  .qcIssues {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding-inline-start: 10px;
+    border-inline-start: 2px solid color-mix(in srgb, var(--uiWarn) 55%, transparent);
+    font-size: 12px;
+    line-height: 18px;
 
-    .needs_confirmation {
-      color: var(--el-color-warning);
+    > div {
+      cursor: pointer;
+      transition: color var(--uiFast);
+
+      &:hover { color: var(--uiInk); }
+
+      &.clamped {
+        display: -webkit-box;
+        -webkit-line-clamp: 3;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+      }
     }
   }
 
-  .qcIssues > div {
-    cursor: pointer;
+  details {
+    font-size: 12px;
+    line-height: 18px;
+    color: var(--el-text-color-regular);
 
-    &.clamped {
-      display: -webkit-box;
-      -webkit-line-clamp: 3;
-      -webkit-box-orient: vertical;
-      overflow: hidden;
+    summary {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 24px;
+      cursor: pointer;
+      list-style: none;
+      color: var(--uiMuted);
+      transition: color var(--uiFast);
+
+      &::-webkit-details-marker { display: none; }
+
+      &::before {
+        content: "";
+        width: 5px;
+        height: 5px;
+        border: solid currentColor;
+        border-width: 0 1.5px 1.5px 0;
+        transform: rotate(-45deg);
+        transition: transform var(--uiBase) var(--uiEase);
+      }
+
+      &:hover { color: var(--uiInk); }
     }
+
+    &[open] > summary::before { transform: rotate(45deg); }
+    &[open] > :not(summary) { animation: cutDetailIn var(--uiBase) var(--uiEase); }
+  }
+
+  > a {
+    align-self: flex-start;
+    font-size: 12px;
+    color: var(--uiMuted);
+    text-decoration: underline;
+    text-decoration-color: var(--uiLineStrong);
+    text-underline-offset: 3px;
+    transition: color var(--uiFast), text-decoration-color var(--uiFast);
+
+    &:hover { color: var(--uiInk); text-decoration-color: currentColor; }
   }
 
   .qcAudio {
     display: flex;
     flex-direction: column;
-    gap: 2px;
-    font-size: 11px;
-    color: var(--el-text-color-secondary);
+    gap: 4px;
+    font-size: 12px;
+    color: var(--uiMuted);
 
-    audio {
-      width: 100%;
-    }
+    audio { width: 100%; height: 32px; }
   }
 
+  .pendingCues { font-size: 12px; color: var(--uiWarn); }
+
+  .cleanToggle { align-self: flex-start; }
+
   .finalVideo {
+    display: block;
     width: 100%;
     height: 184px;
-    background: #090d16;
-    border-radius: 6px;
+    background: var(--uiShell);
+    border-radius: var(--uiRadiusCard);
     object-fit: contain;
+    animation: cutDetailIn var(--uiSlow) var(--uiEase);
   }
 
   .emptyFinal {
-    height: 100px;
-    border-radius: 6px;
-    border: 1px dashed rgba(148, 163, 184, 0.34);
-    background: linear-gradient(145deg, rgba(9, 13, 22, 0.94), rgba(30, 41, 59, 0.85));
-    color: #94a3b8;
-    font-size: 11px;
+    min-height: 96px;
+    box-sizing: border-box;
+    border-radius: var(--uiRadiusCard);
+    background: var(--uiShell);
+    color: var(--uiMuted);
+    font-size: 12px;
+    line-height: 18px;
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: 10px;
+    padding: 12px 16px;
     text-align: center;
   }
 
+  // 迷你时间轴：左列轨名，右列内容，所有行对齐。
   .multiTrackMini {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    padding: 6px;
-    border-radius: 6px;
-    background: rgba(15, 23, 42, 0.55);
-    border: 1px solid rgba(148, 163, 184, 0.2);
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    align-items: center;
+    gap: 6px 10px;
+    font-size: 12px;
 
-    .trackRowMini {
+    .trackRowMini { display: contents; }
+
+    .trackTag {
+      font-size: 11px;
+      font-weight: 550;
+      color: var(--uiMuted);
+    }
+
+    .trackLane {
+      min-width: 0;
       display: flex;
-      align-items: center;
-      gap: 4px;
-      font-size: 10px;
+      gap: 2px;
+      margin-block: -3px;
+      padding-block: 3px;
+      overflow-x: auto;
+      scrollbar-width: none;
 
-      .trackTag {
-        width: 34px;
-        text-align: center;
-        border-radius: 3px;
-        background: rgba(56, 189, 248, 0.22);
-        color: #7dd3fc;
-        font-weight: 600;
+      .clipTick {
+        --tickTone: color-mix(in srgb, var(--uiInk) 10%, transparent);
+
         flex-shrink: 0;
+        min-width: 14px;
+        height: 16px;
+        border-radius: 4px;
+        background: var(--tickTone);
+        cursor: pointer;
+        transition: background-color var(--uiFast), transform var(--uiFast) var(--uiEase);
 
-        &.a2 {
-          background: rgba(16, 185, 129, 0.22);
-          color: #6ee7b7;
+        &:hover { --tickTone: color-mix(in srgb, var(--uiInk) 18%, transparent); }
+        &:active { transform: scale(0.97); }
+        &:focus-visible { outline: 2px solid var(--uiLive); outline-offset: -2px; }
+
+        &.ready {
+          --tickTone: color-mix(in srgb, var(--cutPicture) 34%, var(--uiCard));
+
+          &:hover { --tickTone: color-mix(in srgb, var(--cutPicture) 58%, var(--uiCard)); }
         }
 
-        &.a3 {
-          background: rgba(244, 63, 94, 0.22);
-          color: #fda4af;
-        }
-
-        &.s1 {
-          background: rgba(168, 85, 247, 0.22);
-          color: #d8b4fe;
-        }
+        // 接点标记：下沿细线，声音延后切偏青、声音提前进偏玫红；待重拍在上沿一条红线。
+        &.lcut { box-shadow: inset 0 -2px var(--cutSound); }
+        &.jcut { box-shadow: inset 0 -2px var(--cutSong); }
+        &.regen { box-shadow: inset 0 2px var(--uiBad); }
+        &.regen.lcut { box-shadow: inset 0 2px var(--uiBad), inset 0 -2px var(--cutSound); }
+        &.regen.jcut { box-shadow: inset 0 2px var(--uiBad), inset 0 -2px var(--cutSong); }
       }
+    }
 
-      .trackLane {
-        flex: 1;
-        min-width: 0;
-        height: 18px;
-        overflow-x: auto;
-        display: flex;
-        gap: 2px;
-
-        .clipTick {
-          flex-shrink: 0;
-          min-width: 14px;
-          cursor: pointer;
-          height: 12px;
-          border-radius: 2px;
-          background: rgba(100, 116, 139, 0.45);
-          border-bottom: 2px solid transparent;
-
-          &.ready {
-            background: rgba(56, 189, 248, 0.72);
-          }
-
-          &.lcut {
-            border-bottom-color: #f59e0b;
-          }
-
-          &.jcut {
-            border-bottom-color: #a855f7;
-          }
-
-          &.regen {
-            border-top: 2px solid #ef4444;
-          }
-        }
-      }
-
-      .trackBar {
-        flex: 1;
-        min-width: 0;
-        padding: 1px 6px;
-        border-radius: 3px;
-        background: rgba(148, 163, 184, 0.16);
-        color: #cbd5e1;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-
-        &.a2 {
-          background: rgba(16, 185, 129, 0.14);
-        }
-
-        &.a3 {
-          background: rgba(244, 63, 94, 0.14);
-        }
-
-        &.s1 {
-          background: rgba(168, 85, 247, 0.14);
-        }
-      }
+    .trackBar {
+      min-width: 0;
+      padding: 0 8px;
+      border-radius: 6px;
+      background: color-mix(in srgb, var(--uiInk) 4%, transparent);
+      color: var(--uiMuted);
+      line-height: 22px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
   }
 
@@ -790,8 +874,12 @@ nodeTools.register({
     flex-wrap: wrap;
     gap: 4px;
 
-    :deep(.el-button + .el-button) {
-      margin-left: 0;
+    :deep(.el-button + .el-button) { margin-inline-start: 0; }
+
+    .current {
+      border-color: color-mix(in srgb, var(--uiLive) 60%, transparent);
+      background: color-mix(in srgb, var(--uiLive) 14%, transparent);
+      color: var(--uiInk);
     }
   }
 
@@ -799,41 +887,89 @@ nodeTools.register({
     display: flex;
     gap: 8px;
     justify-content: space-between;
+    padding-top: 2px;
   }
+}
+
+@keyframes cutDetailIn {
+  from { opacity: 0; transform: translateY(4px); filter: blur(3px); }
 }
 
 .timelineWorkbench {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 12px;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--el-text-color-regular);
 
   .readOnlyBar {
-    padding: 4px 8px;
-    border-radius: 5px;
+    padding: 8px 12px;
+    border-radius: var(--uiRadiusCard);
     font-size: 12px;
-    background: var(--el-color-warning-light-9);
-    color: var(--el-color-warning-dark-2);
+    line-height: 18px;
+    background: color-mix(in srgb, var(--uiWarn) 10%, transparent);
+    color: var(--uiWarn);
+
+    details { margin-top: 4px; color: var(--el-text-color-regular); }
+    summary { cursor: pointer; color: var(--uiMuted); }
   }
 
   .audioTracksGrid {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
     gap: 12px;
 
     .audioBusCard {
-      border: 1px solid var(--el-border-color-light);
-      border-radius: 8px;
-      padding: 10px 12px;
       display: flex;
       flex-direction: column;
-      gap: 6px;
+      gap: 8px;
+      padding: 12px 14px;
+      border-radius: var(--uiRadiusCard);
+      background: var(--uiShell);
       font-size: 12px;
+      line-height: 18px;
 
-      .busAudio {
-        width: 100%;
-        height: 32px;
+      strong { font-size: 13px; font-weight: 600; color: var(--uiInk); }
+      small { font-size: 12px; color: var(--uiMuted); }
+
+      > div {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        color: var(--uiMuted);
       }
+
+      .busAudio { width: 100%; height: 32px; }
     }
   }
+}
+</style>
+
+<style lang="scss">
+// 剪辑台对话框挂在 body 上：外壳圆角、标题层级与关闭时更短的收起。
+.el-dialog.cutDeskDialog {
+  --el-dialog-padding-primary: 20px;
+  --el-dialog-bg-color: var(--uiPage);
+  --el-dialog-border-radius: var(--uiRadiusShell);
+
+  border: 1px solid var(--uiLine);
+  box-shadow: var(--uiShadowFloat);
+
+  .el-dialog__title {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--uiInk);
+  }
+
+  .el-dialog__footer .el-button { border-radius: var(--uiRadiusPill); }
+}
+
+.dialog-fade-leave-active .el-dialog.cutDeskDialog {
+  animation: cutDeskDialogOut var(--uiFast) ease-in forwards;
+}
+
+@keyframes cutDeskDialogOut {
+  to { opacity: 0; transform: translateY(8px) scale(0.99); filter: blur(3px); }
 }
 </style>

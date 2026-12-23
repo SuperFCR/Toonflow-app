@@ -3,20 +3,24 @@
   <component :is="embedded ? 'section' : ElDialog" v-bind="embedded ? { class: 'c2dCameraDesk' } : dialogProps">
     <div ref="deskRoot" class="deskRoot" @pointerenter="pointerInside = true" @pointerleave="pointerInside = false">
       <div v-if="loadError" class="deskMessage error">{{ loadError }}</div>
-      <div v-else-if="!desk" class="deskMessage">正在读取本镜白模…</div>
+      <div v-else-if="!desk" class="deskMessage"><uiStateIcon state="running" /><span class="uiShimmer">正在读取本镜白模…</span></div>
       <template v-else>
+        <!-- 事实用次要色纯文字，只有编辑状态是标签。 -->
         <div class="bannerRow">
-          <el-tag size="small" type="info" :title="desk.controlLevel">{{ enumLabel("controlLevel", desk.controlLevel) }}</el-tag>
-          <el-tag v-if="desk.callId" size="small" type="info" :title="desk.callId">{{ callLabel(desk.callId) }}</el-tag>
-          <el-tag size="small" :type="stateTagType">{{ cameraEditStateLabel(editState) }}</el-tag>
-          <el-tag v-if="record" size="small" effect="plain">{{ cameraSourceLabel(record.source) }}</el-tag>
-          <span v-if="notice" class="noticeText">{{ notice }}</span>
+          <uiPill :text="cameraEditStateLabel(editState)" :tone="stateTone" />
+          <span class="fact" :title="desk.controlLevel">{{ enumLabel("controlLevel", desk.controlLevel) }}</span>
+          <span v-if="desk.callId" class="fact" :title="desk.callId">{{ callLabel(desk.callId) }}</span>
+          <span v-if="record" class="fact">{{ cameraSourceLabel(record.source) }}</span>
+          <transition name="uiSwap" mode="out-in">
+            <span v-if="notice" :key="notice" class="noticeText">{{ notice }}</span>
+          </transition>
           <span v-if="sceneDrift" class="warnText">这里的画面和正式白模可能略有出入</span>
         </div>
+        <!-- 3D 舞台的尺寸不做动画（每次尺寸变化都会清空画布），这条提示直接出现。 -->
         <div v-if="editState === 'stale'" class="staleBanner">
           <span>{{ cameraEditStateLabel("stale") }}<template v-if="staleReason">：{{ cameraStaleReasonLabel(staleReason) }}</template></span>
-          <el-button size="small" :disabled="busy" @click="startFromAuto">以当前自动机位重新开始</el-button>
-          <el-button v-if="mode !== 'fix'" size="small" type="danger" plain :disabled="busy || readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click="runApply('clear')">删除自定义运镜</el-button>
+          <el-button size="small" round :disabled="busy" @click="startFromAuto">以当前自动机位重新开始</el-button>
+          <el-button v-if="mode !== 'fix'" size="small" round class="badButton" :disabled="busy || readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click="runApply('clear')">删除自定义运镜</el-button>
         </div>
 
         <div ref="stage" class="deskStage">
@@ -30,7 +34,7 @@
             @contextmenu.prevent
           >
             <div class="paneLabel">俯瞰：左键旋转，右键平移，滚轮缩放</div>
-            <div class="gizmoSwitch" @pointerdown.stop>
+            <div class="gizmoSwitch" :style="{ '--gizmoIndex': gizmoMode === 'target' ? 1 : 0 }" @pointerdown.stop>
               <button type="button" :class="{ active: gizmoMode === 'camera' }" @click="setGizmo('camera')">拖机位（W）</button>
               <button type="button" :class="{ active: gizmoMode === 'target' }" @click="setGizmo('target')">拖注视点（E）</button>
             </div>
@@ -56,7 +60,9 @@
                 <span v-if="currentPose && Math.abs(currentPose.roll) >= 0.05">横滚 {{ currentPose.roll.toFixed(1) }}°</span>
                 <span v-if="onKeyframe" class="keyChip">关键帧</span>
               </div>
-              <div v-if="unsavedPose" class="unsavedChip">机位已移动，按 K 把它记成这一刻的关键帧</div>
+              <transition name="uiRise">
+                <div v-if="unsavedPose" class="unsavedChip">机位已移动，按 K 把它记成这一刻的关键帧</div>
+              </transition>
             </div>
           </div>
         </div>
@@ -78,7 +84,7 @@
             <div class="infoTitle">{{ wbTerm("issues") }}（{{ isV4 ? "新增错误会拦截保存，不会自动改你的机位" : "只报告，不会自动改你的机位" }}）</div>
             <div v-if="!shownIssues.length" class="mutedText">{{ wbTerm("noIssues") }}</div>
             <div v-for="(issue, i) in shownIssues" :key="`iss${i}`" class="issueLine">
-              <el-tag size="small" :type="issue.severity === 'error' ? 'danger' : 'warning'">{{ severityLabel(issue.severity) }}</el-tag>
+              <uiPill :text="severityLabel(issue.severity)" :tone="issue.severity === 'error' ? 'bad' : 'warn'" />
               <span :title="[issue.code, issue.entity].filter(Boolean).join(' · ')">{{ issueText(issue) }}</span>
             </div>
           </div>
@@ -86,14 +92,17 @@
 
         <div class="timeline">
           <div class="transport">
-            <el-button size="small" @click="togglePlay">{{ playing ? "暂停" : "播放" }}</el-button>
-            <el-button size="small" :type="looping ? 'primary' : 'default'" plain @click="looping = !looping">循环</el-button>
-            <el-button size="small" :disabled="!keyframes.length" @click="jumpKeyframe(-1)">上一个关键帧</el-button>
-            <el-button size="small" :disabled="!keyframes.length" @click="jumpKeyframe(1)">下一个关键帧</el-button>
-            <el-button size="small" type="primary" :disabled="busy" @click="setKeyframe">设关键帧（K）</el-button>
-            <el-button size="small" :disabled="busy || !onKeyframe" @click="deleteKeyframe">删除关键帧</el-button>
-            <el-button size="small" :disabled="busy" @click="startFromAuto">从自动机位开始</el-button>
-            <span class="mutedText">关键帧 {{ keyframes.length }}/{{ deskLimits.maxKeyframes }}</span>
+            <el-button size="small" round class="playButton" @click="togglePlay">
+              <transition name="uiSwap" mode="out-in"><span :key="String(playing)">{{ playing ? "暂停" : "播放" }}</span></transition>
+            </el-button>
+            <el-button size="small" round class="toggleButton" :class="{ on: looping }" @click="looping = !looping">循环</el-button>
+            <span class="transportGap" aria-hidden="true" />
+            <el-button size="small" round :disabled="!keyframes.length" @click="jumpKeyframe(-1)">上一个关键帧</el-button>
+            <el-button size="small" round :disabled="!keyframes.length" @click="jumpKeyframe(1)">下一个关键帧</el-button>
+            <el-button size="small" round class="keyButton" :disabled="busy" @click="setKeyframe">设关键帧（K）</el-button>
+            <el-button size="small" round :disabled="busy || !onKeyframe" @click="deleteKeyframe">删除关键帧</el-button>
+            <el-button size="small" round :disabled="busy" @click="startFromAuto">从自动机位开始</el-button>
+            <span class="keyCount">关键帧 {{ keyframes.length }}/{{ deskLimits.maxKeyframes }}</span>
           </div>
           <div
             ref="track"
@@ -126,16 +135,18 @@
         </div>
 
         <div class="footerRow">
-          <span class="busyText">{{ busyText || (readOnly ? c2dReadOnlyTip : "") }}</span>
-          <el-button v-if="!embedded" @click="requestClose">{{ mode === "fix" ? "取消" : "关闭" }}</el-button>
+          <transition name="uiSwap" mode="out-in">
+            <span :key="busyText || String(readOnly)" class="busyText" :class="{ uiShimmer: Boolean(busyText) }">{{ busyText || (readOnly ? c2dReadOnlyTip : "") }}</span>
+          </transition>
+          <el-button v-if="!embedded" round @click="requestClose">{{ mode === "fix" ? "取消" : "关闭" }}</el-button>
           <template v-if="mode === 'fix'">
-            <el-button type="primary" :disabled="!canUsePath" @click="handBack">下一步：确认影响</el-button>
+            <el-button round class="uiInkButton" :disabled="!canUsePath" @click="handBack">下一步：确认影响</el-button>
           </template>
           <template v-else>
-            <el-button :disabled="busy || readOnly || !hasRecord" :title="readOnly ? c2dReadOnlyTip : ''" @click="runApply('clear')">{{ wbTerm("clearFree") }}</el-button>
-            <el-button type="primary" :loading="busy" :disabled="!canApply || readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click="runApply('save')">{{ wbTerm("applyFree") }}</el-button>
+            <el-button round :disabled="busy || readOnly || !hasRecord" :title="readOnly ? c2dReadOnlyTip : ''" @click="runApply('clear')">{{ wbTerm("clearFree") }}</el-button>
+            <el-button round class="uiInkButton" :loading="busy" :disabled="!canApply || readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click="runApply('save')">{{ wbTerm("applyFree") }}</el-button>
             <el-tooltip v-if="previsReady" content="承接预演继续：生成视频提示词、04 拍视频与 05 终剪（点击后先估价确认）" placement="top" :showArrow="false">
-              <el-button type="success" :disabled="busy" @click="startFilm">继续拍片</el-button>
+              <el-button round class="filmButton" :disabled="busy" @click="startFilm">继续拍片</el-button>
             </el-tooltip>
           </template>
         </div>
@@ -149,7 +160,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTem
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { TransformControls } from "three/addons/controls/TransformControls.js";
-import { ElButton, ElDialog, ElMessage, ElMessageBox, ElTag, ElTooltip } from "element-plus";
+import { ElButton, ElDialog, ElMessage, ElMessageBox, ElTooltip } from "element-plus";
 import { c2dReadOnlyTip, emitC2dOpenPeerCard, emitC2dOpenRunDialog, emitC2dRefresh, useC2dRunState } from "@code2verse/node-shared/c2dClient";
 import {
   cameraEditStateLabel,
@@ -163,6 +174,8 @@ import {
   type CameraEditState,
 } from "@code2verse/node-shared/c2dWhitebox";
 import { callLabel, enumLabel, shotLabel } from "@code2verse/node-shared/c2dLabels";
+import uiPill from "@code2verse/node-shared/uiPill";
+import uiStateIcon from "@code2verse/node-shared/uiStateIcon";
 import {
   applyDeskPath,
   getPrevisDesk,
@@ -278,7 +291,7 @@ const cameraEdit = computed(() => deskData.value?.cameraEdit ?? null);
 const editState = computed<CameraEditState>(() => cameraEdit.value?.state ?? (record.value ? "pending" : "none"));
 const staleReason = computed(() => cameraEdit.value?.staleReason ?? null);
 const hasRecord = computed(() => Boolean(record.value) || editState.value !== "none");
-const stateTagType = computed(() => ({ none: "info", pending: "warning", applied: "success", stale: "danger" } as const)[editState.value]);
+const stateTone = computed(() => ({ none: "plain", pending: "warn", applied: "ok", stale: "bad" } as const)[editState.value]);
 const sceneDrift = computed(() => Boolean(desk.value?.rendererSceneSha) && desk.value?.rendererSceneSha !== PORTED_FROM_SHA);
 
 const times = computed(() => desk.value?.times ?? []);
@@ -1277,35 +1290,35 @@ async function runApply(action: "save" | "clear") {
 .deskRoot {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
   height: 100%;
   min-height: 0;
   font-size: 12px;
+  line-height: 18px;
+  color: var(--el-text-color-regular);
 
   .deskMessage {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
     padding: 40px;
-    text-align: center;
-    color: var(--el-text-color-secondary);
-    font-size: 14px;
+    color: var(--uiMuted);
+    font-size: 13px;
 
-    &.error {
-      color: var(--el-color-danger);
-    }
+    &.error { color: var(--uiBad); }
   }
 
   .bannerRow {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 6px;
+    gap: 4px 14px;
+    min-height: 24px;
 
-    .noticeText {
-      color: var(--el-color-primary);
-    }
-
-    .warnText {
-      color: var(--el-color-warning-dark-2);
-    }
+    .fact { color: var(--uiMuted); }
+    .noticeText { color: var(--uiLive); }
+    .warnText { color: var(--uiWarn); }
   }
 
   .staleBanner {
@@ -1313,16 +1326,18 @@ async function runApply(action: "save" | "clear") {
     flex-wrap: wrap;
     align-items: center;
     gap: 8px;
-    padding: 6px 10px;
-    border-radius: 6px;
-    background: var(--el-color-danger-light-9);
-    color: var(--el-color-danger);
+    padding-block: 6px;
+    padding-inline: 12px 6px;
+    border-radius: var(--ui-radius);
+    background: color-mix(in srgb, var(--uiBad) 9%, transparent);
+    color: var(--uiInk);
 
-    :deep(.el-button + .el-button) {
-      margin-left: 0;
-    }
+    > span { margin-inline-end: auto; }
+
+    .el-button + .el-button { margin-inline-start: 0; }
   }
 
+  // 两块面板只画边框与浮层，画面由下面的 3D 画布按面板位置绘制；面板的尺寸与间距不能变。
   .deskStage {
     position: relative;
     flex: 1;
@@ -1339,50 +1354,76 @@ async function runApply(action: "save" | "clear") {
       pointer-events: none;
     }
 
+    // 浮在画面上的小标签：墨色半透明底，主题切换时与画面始终有对比。
+    .paneLabel,
+    .readouts span,
+    .gizmoSwitch {
+      background: color-mix(in srgb, var(--uiInk) 68%, transparent);
+      color: var(--uiOnInk);
+    }
+
     .overviewPane {
       position: relative;
       z-index: 1;
-      border: 1px solid var(--el-border-color);
-      border-radius: 6px;
+      border: 1px solid var(--uiLine);
+      border-radius: var(--ui-radius);
       cursor: grab;
+      transition: border-color var(--uiBase) var(--uiEase);
 
-      &.active {
-        border-color: var(--el-color-primary);
-      }
+      &.active { border-color: color-mix(in srgb, var(--uiLive) 70%, transparent); }
 
       .paneLabel {
         position: absolute;
         top: 6px;
-        left: 8px;
-        padding: 1px 6px;
-        border-radius: 4px;
-        background: rgb(0 0 0 / 45%);
-        color: #fff;
+        inset-inline-start: 8px;
+        padding: 1px 8px;
+        border-radius: var(--uiRadiusPill);
         pointer-events: none;
       }
 
+      // 两项等宽，一块主色滑块在两项之间滑动。
       .gizmoSwitch {
         position: absolute;
         top: 6px;
-        right: 8px;
-        display: flex;
-        gap: 2px;
+        inset-inline-end: 8px;
+        display: grid;
+        grid-auto-columns: minmax(0, 1fr);
+        grid-auto-flow: column;
         padding: 2px;
-        border-radius: 6px;
-        background: rgb(0 0 0 / 45%);
+        border-radius: var(--uiRadiusPill);
+
+        &::before {
+          content: "";
+          position: absolute;
+          inset-block: 2px;
+          inset-inline-start: 2px;
+          width: calc(50% - 2px);
+          border-radius: var(--uiRadiusPill);
+          background: var(--uiLive);
+          transform: translateX(calc(var(--gizmoIndex, 0) * 100%));
+          transition: transform var(--uiSlow) var(--uiEase);
+        }
+
+        &:dir(rtl)::before { transform: translateX(calc(var(--gizmoIndex, 0) * -100%)); }
 
         button {
-          padding: 2px 8px;
+          position: relative;
+          min-height: 24px;
+          padding: 0 10px;
           border: 0;
-          border-radius: 4px;
+          border-radius: var(--uiRadiusPill);
           background: transparent;
-          color: #fff;
-          font-size: 12px;
+          color: inherit;
+          font: inherit;
+          font-weight: 550;
+          white-space: nowrap;
+          opacity: 0.72;
           cursor: pointer;
+          transition: opacity var(--uiFast), color var(--uiBase);
 
-          &.active {
-            background: var(--el-color-primary);
-          }
+          &:hover { opacity: 1; }
+          &.active { opacity: 1; color: var(--el-color-white); }
+          &:focus-visible { outline: 2px solid var(--uiLive); outline-offset: 2px; }
         }
       }
     }
@@ -1398,21 +1439,17 @@ async function runApply(action: "save" | "clear") {
 
       .viewfinderPane {
         position: relative;
-        outline: 1px solid var(--el-border-color);
+        outline: 1px solid var(--uiLineStrong);
         cursor: crosshair;
         touch-action: none;
+        transition: outline-color var(--uiBase) var(--uiEase);
 
-        &.active {
-          outline: 2px solid var(--el-color-primary);
-        }
-
-        &.dragging {
-          cursor: grabbing;
-        }
+        &.active { outline: 2px solid var(--uiLive); }
+        &.dragging { cursor: grabbing; }
 
         .readouts {
           position: absolute;
-          left: 6px;
+          inset-inline-start: 6px;
           bottom: 6px;
           display: flex;
           flex-wrap: wrap;
@@ -1420,99 +1457,128 @@ async function runApply(action: "save" | "clear") {
           pointer-events: none;
 
           span {
-            padding: 1px 6px;
-            border-radius: 4px;
-            background: rgb(0 0 0 / 50%);
-            color: #fff;
+            padding: 1px 8px;
+            border-radius: var(--uiRadiusPill);
+            font-family: var(--uiMono);
             font-variant-numeric: tabular-nums;
           }
 
           .keyChip {
-            background: #ff5722;
+            background: var(--uiLive);
+            color: var(--el-color-white);
+            font-family: inherit;
+            font-weight: 550;
           }
         }
 
         .unsavedChip {
           position: absolute;
           top: 6px;
-          left: 50%;
-          transform: translateX(-50%);
-          padding: 2px 8px;
-          border-radius: 4px;
-          background: rgb(255 193 7 / 90%);
-          color: #222;
+          inset-inline: 0;
+          width: max-content;
+          max-width: calc(100% - 12px);
+          margin-inline: auto;
+          padding: 2px 10px;
+          border-radius: var(--uiRadiusPill);
+          background: var(--uiWarn);
+          color: var(--uiOnInk);
+          font-weight: 550;
           white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
           pointer-events: none;
         }
       }
     }
   }
 
-  .gestureHint {
-    color: var(--el-text-color-secondary);
-  }
+  .gestureHint { color: var(--uiFaint); }
 
+  // 测得的运镜与问题：两列，各自一行小标题，标题之下不再加框。
   .infoRow {
     display: grid;
     grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-    gap: 10px;
+    gap: 16px;
     // A fixed basis: text that comes and goes here must not resize the 3D stage above (a resize clears the canvas);
     // it may still shrink on a short window so the timeline and buttons stay visible.
     flex: 0 1 110px;
     min-height: 0;
     overflow-y: auto;
+    padding-block-start: 8px;
+    border-block-start: 1px solid var(--uiLine);
+
+    .infoBlock {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
 
     .infoTitle {
-      font-weight: 600;
-      color: var(--el-text-color-secondary);
+      margin-block-end: 2px;
+      font-weight: 550;
+      color: var(--uiMuted);
 
       small {
-        font-weight: normal;
+        font-size: 12px;
+        font-weight: 400;
+        color: var(--uiFaint);
       }
     }
 
     .measuredText {
-      line-height: 1.5;
+      font-size: 13px;
+      line-height: 20px;
+      color: var(--uiInk);
       word-break: break-word;
     }
 
     .issueLine {
       display: flex;
       align-items: center;
-      gap: 4px;
-      margin-top: 2px;
+      gap: 8px;
+      margin-block-start: 2px;
     }
   }
 
-  .dangerText {
-    color: var(--el-color-danger);
-  }
-
-  .mutedText {
-    color: var(--el-text-color-secondary);
-  }
+  .dangerText { color: var(--uiBad); }
+  .mutedText { color: var(--uiMuted); }
 
   .timeline {
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 8px;
 
     .transport {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 4px;
+      gap: 6px;
 
-      :deep(.el-button + .el-button) {
-        margin-left: 0;
+      .el-button + .el-button { margin-inline-start: 0; }
+
+      .transportGap {
+        width: 1px;
+        height: 16px;
+        margin-inline: 4px;
+        background: var(--uiLine);
+      }
+
+      .keyCount {
+        margin-inline-start: auto;
+        font-family: var(--uiMono);
+        font-variant-numeric: tabular-nums;
+        color: var(--uiMuted);
       }
     }
 
+    // 轨道：已播部分染主色，播放头与当前关键帧用主色，其余关键帧用墨色描边。
     .track {
       position: relative;
       height: 34px;
-      border-radius: 4px;
-      background: var(--el-fill-color);
+      overflow: hidden;
+      border-radius: var(--ui-radius);
+      background: var(--el-fill-color-light);
       cursor: pointer;
       touch-action: none;
 
@@ -1521,8 +1587,7 @@ async function runApply(action: "save" | "clear") {
         top: 0;
         bottom: 0;
         left: 0;
-        border-radius: 4px 0 0 4px;
-        background: var(--el-color-primary-light-8);
+        background: color-mix(in srgb, var(--uiLive) 14%, transparent);
         pointer-events: none;
       }
 
@@ -1530,27 +1595,36 @@ async function runApply(action: "save" | "clear") {
         position: absolute;
         bottom: 1px;
         transform: translateX(-50%);
-        font-size: 10px;
-        color: var(--el-text-color-secondary);
+        font-family: var(--uiMono);
+        font-size: 11px;
+        font-variant-numeric: tabular-nums;
+        color: var(--uiFaint);
         pointer-events: none;
       }
 
       .keyDiamond {
         position: absolute;
         top: 6px;
-        width: 12px;
-        height: 12px;
-        margin-left: -6px;
+        width: 11px;
+        height: 11px;
+        margin-left: -5.5px;
         padding: 0;
-        border: 1px solid #8a6d00;
-        background: #ffc107;
+        border: 1.5px solid var(--uiInk);
+        border-radius: 2px;
+        background: var(--uiCard);
         transform: rotate(45deg);
         cursor: pointer;
+        transition: transform var(--uiFast) var(--uiEase), background-color var(--uiBase), border-color var(--uiBase);
+
+        &:hover { transform: rotate(45deg) scale(1.15); }
 
         &.active {
-          background: #ff5722;
-          border-color: #8f2a0b;
+          border-color: var(--uiLive);
+          background: var(--uiLive);
+          transform: rotate(45deg) scale(1.2);
         }
+
+        &:focus-visible { outline: 2px solid var(--uiLive); outline-offset: 2px; }
       }
 
       .playhead {
@@ -1559,26 +1633,47 @@ async function runApply(action: "save" | "clear") {
         bottom: 0;
         width: 2px;
         margin-left: -1px;
-        background: var(--el-color-danger);
+        border-radius: 999px;
+        background: var(--uiLive);
         pointer-events: none;
       }
     }
   }
 
+  // 次要按钮：开着的开关和设关键帧用主色字，删除用错误色字；每个界面只有一个墨色主按钮。
+  .toggleButton.on,
+  .keyButton {
+    --el-button-text-color: var(--uiLive);
+    --el-button-border-color: color-mix(in srgb, var(--uiLive) 40%, transparent);
+    --el-button-hover-text-color: var(--uiLive);
+    --el-button-hover-border-color: var(--uiLive);
+    --el-button-hover-bg-color: color-mix(in srgb, var(--uiLive) 8%, transparent);
+  }
+
+  .toggleButton.on { --el-button-bg-color: color-mix(in srgb, var(--uiLive) 10%, transparent); }
+
+  .badButton {
+    --el-button-text-color: var(--uiBad);
+    --el-button-hover-text-color: var(--uiBad);
+    --el-button-hover-border-color: color-mix(in srgb, var(--uiBad) 50%, transparent);
+    --el-button-hover-bg-color: color-mix(in srgb, var(--uiBad) 8%, transparent);
+  }
+
   .footerRow {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: flex-end;
     gap: 8px;
+    padding-block-start: 8px;
+    border-block-start: 1px solid var(--uiLine);
 
     .busyText {
-      margin-right: auto;
-      color: var(--el-color-primary);
+      margin-inline-end: auto;
+      color: var(--uiMuted);
     }
 
-    :deep(.el-button + .el-button) {
-      margin-left: 0;
-    }
+    .el-button + .el-button { margin-inline-start: 0; }
   }
 }
 </style>
@@ -1586,8 +1681,12 @@ async function runApply(action: "save" | "clear") {
 <style lang="scss">
 // The dialog is teleported to <body>; its body must fill the full-screen height for the 3D stage.
 .c2dCameraDeskDialog {
+  --el-dialog-bg-color: var(--uiShell);
+
   display: flex;
   flex-direction: column;
+
+  .el-dialog__title { font-size: 14px; font-weight: 600; line-height: 20px; color: var(--uiInk); }
 
   .el-dialog__body {
     flex: 1;

@@ -6,17 +6,18 @@
         <el-button
           v-if="card.status !== 'deferred' && card.status !== 'disabled'"
           size="small"
+          class="uiInkButton"
           :loading="busy"
           :disabled="readOnly"
           :title="readOnly ? c2dReadOnlyTip : generateTip"
           @click.stop="handleDirectReroll">
-          {{ generateLabel }}
+          <transition name="uiSwap" mode="out-in"><span :key="generateLabel">{{ generateLabel }}</span></transition>
         </el-button>
         <el-button size="small" :disabled="readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click.stop="openTweakDialog">改提示词</el-button>
         <el-button size="small" :loading="busy" :disabled="readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click.stop="fileInputRef?.click()">上传替换</el-button>
-        <el-button size="small" title="卡片版本" @click.stop="openHistory">版本 {{ card.versionCount ?? 0 }}</el-button>
-        <el-button size="small" :type="card.locked ? 'success' : 'default'" :disabled="readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click.stop="toggleLock">
-          {{ card.locked ? "解锁" : "锁定" }}
+        <el-button size="small" title="卡片版本" @click.stop="openHistory">版本&nbsp;<span class="count">{{ card.versionCount ?? 0 }}</span></el-button>
+        <el-button size="small" :class="{ lockOn: card.locked }" :disabled="readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click.stop="toggleLock">
+          <transition name="uiSwap" mode="out-in"><span :key="String(Boolean(card.locked))">{{ card.locked ? "解锁" : "锁定" }}</span></transition>
         </el-button>
       </div>
     </template>
@@ -24,65 +25,100 @@
     <div class="c2dVisualCard">
       <div class="metaLine">
         <span class="subLabel">{{ card.subtitle || (card.category ? enumLabel("cardCategory", card.category) : "") }}</span>
-        <span v-if="card.sourceType === 'user_ref'" class="miniPill userRef">手动上传</span>
-        <span v-if="card.beforeLine" class="miniPill beforeLine">出场前造型</span>
+        <uiPill v-if="card.sourceType === 'user_ref'" text="手动上传" />
+        <uiPill v-if="card.beforeLine" text="出场前造型" />
       </div>
       <div v-if="clusterBadge || card.adjacentScenes?.length || card.imageJob" class="tagRow">
-        <span v-if="clusterBadge" class="miniPill cluster" :title="card.visualClusterId || ''">{{ clusterBadge }}</span>
-        <span v-for="adj in card.adjacentScenes" :key="adj.sceneId" class="miniPill adjacent" :title="adj.desc || adj.sceneId">
+        <span v-if="clusterBadge" class="miniChip" :title="card.visualClusterId || ''">{{ clusterBadge }}</span>
+        <span v-for="adj in card.adjacentScenes" :key="adj.sceneId" class="miniChip" :title="adj.desc || adj.sceneId">
           相邻 · {{ sceneLabel(adj.sceneId) }}{{ adj.continuous ? " · 可连续穿行" : "" }}
         </span>
-        <span v-if="card.imageJob" class="miniPill imageJob" :title="imageJobTip">生图在途</span>
+        <span v-if="card.imageJob" class="miniChip imageJob" :title="imageJobTip"><span class="uiShimmer">生图在途</span></span>
       </div>
 
-      <div v-if="generating" class="noticeBar progressBar" role="status">⏳ {{ GENERATING_TEXT }}</div>
-
-      <div v-if="card.parentUpdatedNotice" class="noticeBar">
-        ⚠️ {{ card.parentUpdatedNotice.message || "上游参考图已更新；当前卡片已锁定或为手动上传图，未自动重绘" }}
-      </div>
-
-      <div class="mediaViewport" :class="aspectClass">
-        <img v-if="shownMediaUrl" :src="shownMediaUrl" :alt="card.title" class="cardImg" />
-        <div v-else class="emptyGlass">
-          <span class="emptyIcon">{{ categoryGlyph }}</span>
-          <strong class="emptyState">{{ emptyStateText }}</strong>
-          <small v-if="card.category !== 'style'" class="emptyModel" :title="modelKeys || undefined">{{ card.model ? `出图模型：${modelName}` : "还没选定出图模型" }}</small>
+      <transition name="uiRise">
+        <div v-if="generating" class="liveLine" role="status">
+          <uiStateIcon state="running" />
+          <span class="uiShimmer">{{ GENERATING_TEXT }}</span>
         </div>
+      </transition>
 
-        <span class="cornerBadge topLeft">{{ card.aspect || "3:4" }}</span>
+      <transition name="uiRise">
+        <div v-if="card.parentUpdatedNotice" class="noticeLine warn">
+          <IconAlertTriangle class="noticeIcon" aria-hidden="true" />
+          <span>{{ card.parentUpdatedNotice.message || "上游参考图已更新；当前卡片已锁定或为手动上传图，未自动重绘" }}</span>
+        </div>
+      </transition>
+
+      <div class="mediaViewport" :class="[aspectClass, { hasMedia: Boolean(shownMediaUrl) && imgLoaded }]">
+        <transition name="imgSwap">
+          <img
+            v-if="shownMediaUrl"
+            :key="shownMediaUrl"
+            :src="shownMediaUrl"
+            :alt="card.title"
+            class="cardImg"
+            :class="{ isLoaded: imgLoaded }"
+            @load="imgLoaded = true"
+            @error="imgLoaded = true" />
+        </transition>
+        <transition name="veil">
+          <span v-if="shownMediaUrl ? !imgLoaded : generating" class="uiSkeleton loadingVeil" aria-hidden="true" />
+        </transition>
+        <transition name="uiRise">
+          <div v-if="!shownMediaUrl" class="placeholder">
+            <component :is="categoryIcon" class="emptyIcon" aria-hidden="true" />
+            <strong class="emptyState">{{ emptyStateText }}</strong>
+            <small v-if="card.category !== 'style'" class="emptyModel" :title="modelKeys || undefined">{{ card.model ? `出图模型：${modelName}` : "还没选定出图模型" }}</small>
+          </div>
+        </transition>
+        <transition name="veil">
+          <span v-if="shownMediaUrl && imgLoaded" class="scrim" aria-hidden="true" />
+        </transition>
+
+        <span class="cornerBadge topLeft mono">{{ card.aspect || "3:4" }}</span>
         <div class="cornerGroup topRight">
           <button
             v-if="shownMediaUrl"
             type="button"
             class="cornerBadge zoomBtn nodrag nopan"
             title="查看大图"
+            aria-label="查看大图"
             @pointerdown.stop
-            @click.stop="viewerVisible = true">🔍</button>
-          <span v-if="card.status === 'needs_attention'" class="cornerBadge danger">🚨</span>
+            @click.stop="viewerVisible = true"><IconZoomIn aria-hidden="true" /></button>
+          <span v-if="card.status === 'needs_attention'" class="cornerBadge danger"><IconAlertTriangle aria-hidden="true" /></span>
           <span v-if="card.executionMode === 'dry_preview'" class="cornerBadge dryBadge" :title="enumLabel('executionMode', 'dry_preview')">旧版示意</span>
-          <span v-if="card.locked" class="cornerBadge locked">🔒</span>
-          <span v-if="card.activeVersionId" class="cornerBadge" :title="card.activeVersionId">{{ cardVersionLabel(card.activeVersionId) }}</span>
+          <transition name="uiSwap">
+            <span v-if="card.locked" class="cornerBadge locked"><IconLock aria-hidden="true" /></span>
+          </transition>
+          <transition name="uiSwap" mode="out-in">
+            <span v-if="card.activeVersionId" :key="card.activeVersionId" class="cornerBadge" :title="card.activeVersionId">{{ cardVersionLabel(card.activeVersionId) }}</span>
+          </transition>
         </div>
       </div>
 
-      <div v-if="card.status === 'needs_attention'" class="noticeBar" role="alert">
-        <span :title="card.lastError || undefined">{{ attentionText }}</span>
-        <small v-if="card.gateSummary" :title="card.gateSummary.l1_status">自动审图：{{ reviewStatusText(card.gateSummary.l1_status) }}</small>
-        <small v-if="card.gateSummary?.defects?.length">{{ card.gateSummary.defects.join(" · ") }}</small>
+      <transition name="uiRise">
+        <div v-if="card.status === 'needs_attention'" class="attention" role="alert">
+          <span class="attentionHead" :title="card.lastError || undefined"><uiStateIcon state="bad" />{{ attentionText }}</span>
+          <small v-if="card.gateSummary" :title="card.gateSummary.l1_status">自动审图：{{ reviewStatusText(card.gateSummary.l1_status) }}</small>
+          <small v-if="card.gateSummary?.defects?.length">{{ card.gateSummary.defects.join(" · ") }}</small>
+        </div>
+      </transition>
+      <div v-if="card.status === 'deferred' && card.writeback" class="noticeLine" :title="[card.writeback.shotId, card.writeback.producerCall].filter(Boolean).join(' · ')">
+        <IconMovie class="noticeIcon" aria-hidden="true" />
+        <span>这张图取自{{ shotLabel(card.writeback.shotId) || "某一镜" }}视频的最后一帧</span>
       </div>
-      <div v-if="card.status === 'deferred' && card.writeback" class="noticeBar" :title="[card.writeback.shotId, card.writeback.producerCall].filter(Boolean).join(' · ')">
-        这张图取自{{ shotLabel(card.writeback.shotId) || "某一镜" }}视频的最后一帧
+      <div v-else-if="card.status === 'deferred'" class="noticeLine">
+        <IconMovie class="noticeIcon" aria-hidden="true" />
+        <span>等视频拍完后，从最后一帧取图</span>
       </div>
-      <div v-else-if="card.status === 'deferred'" class="noticeBar">等视频拍完后，从最后一帧取图</div>
       <c2dProvenance :provenance="card.provenance" :basePrompt="card.basePrompt" :title="cardName" />
       <div class="summaryRow">
-        <span class="summaryText" :title="card.summary">{{ card.summary || "暂无资产描述" }}</span>
+        <span class="summaryText" :class="{ isEmpty: !card.summary }" :title="card.summary">{{ card.summary || "暂无资产描述" }}</span>
         <el-button
           v-if="!card.mediaUrl && card.status !== 'deferred' && card.status !== 'disabled'"
           size="small"
-          type="primary"
-          plain
-          class="quickGenBtn nodrag nopan"
+          class="uiInkButton quickGenBtn nodrag nopan"
           :loading="busy"
           :disabled="readOnly"
           :title="readOnly ? c2dReadOnlyTip : generateTip"
@@ -131,7 +167,7 @@
         :loading="busy"
         :disabled="readOnly"
         @click="confirmTweakReroll(true)">重置并生成</el-button>
-      <el-button type="primary" :loading="busy" :disabled="readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click="confirmTweakReroll(false)">
+      <el-button class="uiInkButton" :loading="busy" :disabled="readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click="confirmTweakReroll(false)">
         按说明生成
       </el-button>
     </template>
@@ -144,7 +180,7 @@
         <div class="histMeta" :title="[ver.versionId, ver.sourceType, ver.model].filter(Boolean).join(' · ')">
           <strong>{{ cardVersionLabel(ver.versionId) }}<template v-if="ver.sourceType"> · {{ enumLabel("cardSource", ver.sourceType) }}</template></strong>
           <small v-if="ver.model && ver.sourceType !== 'user_ref'">{{ enumLabel("mediaModel", ver.model) }}</small>
-          <el-button size="small" type="primary" :disabled="ver.active || readOnly" :title="readOnly ? c2dReadOnlyTip : ''" :loading="busy" @click="revertTo(ver.versionId)">
+          <el-button size="small" :disabled="ver.active || readOnly" :title="readOnly ? c2dReadOnlyTip : ''" :loading="busy" @click="revertTo(ver.versionId)">
             {{ ver.active ? "当前使用" : "启用此版" }}
           </el-button>
         </div>
@@ -156,7 +192,7 @@
 
 <script setup lang="ts">
 import { computed, ref, useTemplateRef, watch, watchEffect } from "vue";
-import { IconUserScan } from "@tabler/icons-vue";
+import { IconAlertTriangle, IconBuildingArch, IconKey, IconLock, IconMovie, IconPalette, IconUser, IconUserScan, IconZoomIn } from "@tabler/icons-vue";
 import { ElButton, ElDialog, ElImageViewer, ElInput, ElMessage } from "element-plus";
 import { nodeSkeleton, nodeTools, useNode, z, type NodeHandle } from "@code2verse/nodes-scaffold/runtime";
 import {
@@ -173,6 +209,8 @@ import {
 import type { CardSourceChange } from "@code2verse/node-shared/c2dCost";
 import c2dSpendConfirm from "@code2verse/node-shared/c2dSpendConfirm";
 import c2dProvenance, { type C2dProvenance } from "@code2verse/node-shared/c2dProvenance";
+import uiPill from "@code2verse/node-shared/uiPill";
+import uiStateIcon from "@code2verse/node-shared/uiStateIcon";
 import { cardVersionLabel, enumLabel, hasChinese, hasEnumLabel, sceneLabel, shotLabel } from "@code2verse/node-shared/c2dLabels";
 
 type VisualCardData = {
@@ -241,6 +279,11 @@ watch(() => (node.data as { c2d?: VisualCardData }).c2d, () => {
 const card = computed<VisualCardData>(() => localCardOverride.value ?? ((node.data as { c2d?: VisualCardData }).c2d ?? {}));
 
 const shownMediaUrl = computed(() => toRelativeApiUrl(card.value.mediaUrl || card.value.writeback?.mediaUrl || null) || "");
+// The picture fades in once it has loaded; a new address starts the shimmer again.
+const imgLoaded = ref(false);
+watch(shownMediaUrl, () => {
+  imgLoaded.value = false;
+});
 // The card's name in dialogs and toasts; the card id is never shown.
 const cardName = computed(() => card.value.title || (card.value.category ? enumLabel("cardCategory", card.value.category) : "这张卡"));
 // Model display name (raw provider / model keys stay in the title).
@@ -301,12 +344,12 @@ const aspectClass = computed(() => {
   return "ratio3x4";
 });
 
-const categoryGlyph = computed(() => {
+const categoryIcon = computed(() => {
   const cat = card.value.category || "";
-  if (cat.startsWith("scene")) return "🏛️";
-  if (cat === "prop") return "🗝️";
-  if (cat === "style") return "🎨";
-  return "🧑";
+  if (cat.startsWith("scene")) return IconBuildingArch;
+  if (cat === "prop") return IconKey;
+  if (cat === "style") return IconPalette;
+  return IconUser;
 });
 
 watchEffect(() => {
@@ -570,16 +613,51 @@ nodeTools.register({
 .c2dTopToolbar {
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 4px 8px;
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--el-bg-color-overlay) 96%, transparent);
-  border: 1px solid var(--el-border-color-light);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.16);
+  gap: 2px;
+  padding: 4px;
+  border-radius: var(--uiRadiusPill);
+  background: var(--uiCard);
+  border: 1px solid var(--uiLine);
+  box-shadow: var(--uiShadowFloat);
+  animation: toolbarIn var(--uiBase) var(--uiEase);
+
+  :deep(.el-button) {
+    height: 28px;
+    padding-inline: 10px;
+    border-radius: var(--uiRadiusPill);
+    font-weight: 550;
+  }
+
+  :deep(.el-button:not(.uiInkButton)) {
+    --el-button-bg-color: transparent;
+    --el-button-border-color: transparent;
+    --el-button-text-color: var(--el-text-color-regular);
+    --el-button-hover-bg-color: var(--el-fill-color-light);
+    --el-button-hover-border-color: transparent;
+    --el-button-hover-text-color: var(--uiInk);
+    --el-button-active-bg-color: var(--el-fill-color);
+    --el-button-active-border-color: transparent;
+    --el-button-disabled-bg-color: transparent;
+    --el-button-disabled-border-color: transparent;
+  }
 
   :deep(.el-button + .el-button) {
     margin-left: 0;
   }
+
+  :deep(.el-button.lockOn) {
+    --el-button-text-color: var(--uiOk);
+    --el-button-hover-text-color: var(--uiOk);
+  }
+
+  .count {
+    font-family: var(--uiMono);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@keyframes toolbarIn {
+  from { opacity: 0; transform: translateY(4px) scale(0.98); filter: blur(3px); }
 }
 
 .c2dVisualCard {
@@ -590,13 +668,16 @@ nodeTools.register({
   word-break: break-word;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--el-text-color-regular);
 
   .metaLine {
     display: flex;
     align-items: center;
-    gap: 4px;
+    gap: 6px;
     min-width: 0;
+    min-height: 22px;
 
     .subLabel {
       flex: 1;
@@ -604,8 +685,12 @@ nodeTools.register({
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
-      font-size: 11px;
-      color: var(--el-text-color-secondary);
+      font-size: 12px;
+      color: var(--uiMuted);
+    }
+
+    .uiPill {
+      flex-shrink: 0;
     }
   }
 
@@ -614,69 +699,90 @@ nodeTools.register({
     flex-wrap: wrap;
     gap: 4px;
     min-width: 0;
-
-    .miniPill {
-      max-width: 100%;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
   }
 
-  .miniPill {
-    flex-shrink: 0;
-    font-size: 10px;
-    padding: 1px 5px;
-    border-radius: 4px;
-
-    &.userRef {
-      background: rgba(59, 130, 246, 0.16);
-      color: #60a5fa;
-    }
-
-    &.beforeLine {
-      background: rgba(245, 158, 11, 0.16);
-      color: #fbbf24;
-    }
-
-    &.cluster {
-      background: rgba(139, 92, 246, 0.16);
-      color: #a78bfa;
-    }
-
-    &.adjacent {
-      background: rgba(20, 184, 166, 0.14);
-      color: #2dd4bf;
-    }
+  // Facts about the card (cluster, neighbours): small, muted, no colour of their own.
+  .miniChip {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    padding: 2px 8px;
+    border-radius: var(--uiRadiusPill);
+    background: var(--el-fill-color-light);
+    color: var(--uiMuted);
+    font-size: 11px;
+    line-height: 16px;
 
     &.imageJob {
-      background: rgba(59, 130, 246, 0.16);
-      color: #60a5fa;
+      background: color-mix(in srgb, var(--uiLive) 9%, transparent);
     }
   }
 
-  .noticeBar {
-    padding: 4px 7px;
-    border-radius: 5px;
-    font-size: 11px;
-    background: var(--el-color-warning-light-9);
-    color: var(--el-color-warning-dark-2);
+  .liveLine {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    line-height: 1.45;
+  }
 
-    &.progressBar {
-      background: var(--el-color-primary-light-9);
-      color: var(--el-color-primary-dark-2);
+  .noticeLine {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+    font-size: 12px;
+    line-height: 1.45;
+    color: var(--uiMuted);
+
+    .noticeIcon {
+      flex: none;
+      width: 14px;
+      height: 14px;
+      margin-top: 2px;
+      stroke-width: 1.75;
+    }
+
+    &.warn .noticeIcon {
+      color: var(--uiWarn);
+    }
+  }
+
+  .attention {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 8px 10px;
+    border-radius: var(--ui-radius);
+    background: color-mix(in srgb, var(--uiBad) 8%, transparent);
+    font-size: 12px;
+    line-height: 1.45;
+
+    .attentionHead {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--uiBad);
+      font-weight: 550;
+    }
+
+    small {
+      padding-inline-start: 22px;
+      font-size: 11px;
+      color: var(--uiMuted);
     }
   }
 
   .mediaViewport {
     position: relative;
+    isolation: isolate;
     width: 100%;
-    border-radius: 8px;
+    border-radius: var(--uiRadiusCard);
     overflow: hidden;
-    background: #0f172a;
-    display: flex;
-    align-items: center;
-    justify-content: center;
+    background: var(--el-fill-color-lighter);
+    box-shadow: inset 0 0 0 1px var(--uiLine);
+    display: grid;
+    place-items: center;
     cursor: grab;
 
     &.ratio16x9 {
@@ -698,120 +804,252 @@ nodeTools.register({
       max-height: 240px;
     }
 
+    // The picture settles in from a slight blur once it has loaded; until then the veil below shimmers.
     .cardImg {
+      position: absolute;
+      inset: 0;
+      z-index: 0;
       width: 100%;
       height: 100%;
       object-fit: cover;
       display: block;
+      opacity: 0;
+      transform: scale(1.015);
+      filter: blur(8px);
+      transition: opacity var(--uiSlow) var(--uiEase), transform 520ms var(--uiEase), filter var(--uiSlow) var(--uiEase);
+
+      &.isLoaded {
+        opacity: 1;
+        transform: none;
+        filter: none;
+      }
+
+      // A replaced picture fades out under the new one's veil.
+      &.imgSwap-leave-active {
+        transition: opacity var(--uiBase) var(--uiEase);
+      }
+
+      &.imgSwap-leave-to {
+        opacity: 0;
+      }
     }
 
-    .emptyGlass {
-      width: 100%;
-      height: 100%;
+    .loadingVeil {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      display: block;
+      height: auto;
+      border-radius: 0;
+      pointer-events: none;
+    }
+
+    .placeholder {
+      position: relative;
+      z-index: 2;
       box-sizing: border-box;
-      border-radius: 8px;
-      border: 1px dashed rgba(148, 163, 184, 0.34);
-      background: linear-gradient(145deg, rgba(15, 23, 42, 0.94), rgba(30, 41, 59, 0.88));
-      color: #cbd5e1;
+      max-width: 100%;
       display: flex;
       flex-direction: column;
       align-items: center;
-      justify-content: center;
       gap: 4px;
-      padding: 12px;
+      padding: 16px;
       text-align: center;
 
       .emptyIcon {
-        font-size: 20px;
-        opacity: 0.9;
+        width: 22px;
+        height: 22px;
+        margin-bottom: 4px;
+        color: var(--uiFaint);
+        stroke-width: 1.5;
       }
 
       .emptyState {
         font-size: 12px;
-        font-weight: 600;
-        color: #e2e8f0;
+        font-weight: 550;
+        color: var(--el-text-color-regular);
       }
 
       .emptyModel {
-        font-size: 10px;
-        color: #94a3b8;
+        max-width: 100%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-size: 11px;
+        color: var(--uiFaint);
       }
     }
 
+    .veil-enter-active { transition: opacity var(--uiBase) var(--uiEase); }
+    .veil-leave-active { transition: opacity var(--uiSlow) var(--uiEase); }
+    .veil-enter-from,
+    .veil-leave-to { opacity: 0; }
+
+    // Badges sit on one soft gradient across the top of the picture instead of each in its own dark box.
+    .scrim {
+      position: absolute;
+      inset: 0 0 auto;
+      z-index: 2;
+      height: 64px;
+      background: linear-gradient(to bottom, rgb(0 0 0 / 46%), rgb(0 0 0 / 14%) 55%, transparent);
+      pointer-events: none;
+    }
+
     .cornerBadge {
-      padding: 1px 6px;
-      border-radius: 4px;
-      font-size: 10px;
-      line-height: 1.4;
-      background: rgba(15, 23, 42, 0.78);
-      color: #e2e8f0;
-      border: 1px solid rgba(148, 163, 184, 0.28);
-      backdrop-filter: blur(4px);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      height: 22px;
+      min-width: 22px;
+      box-sizing: border-box;
+      padding: 0 6px;
+      border-radius: var(--uiRadiusPill);
+      font-size: 11px;
+      font-weight: 550;
+      line-height: 1;
+      color: var(--uiMuted);
+      transition: color var(--uiBase), background-color var(--uiBase), opacity var(--uiFast), transform var(--uiFast) var(--uiEase);
+
+      svg {
+        width: 14px;
+        height: 14px;
+        stroke-width: 1.75;
+      }
+
+      &.mono {
+        font-family: var(--uiMono);
+        font-variant-numeric: tabular-nums;
+      }
 
       &.topLeft {
         position: absolute;
-        top: 6px;
-        left: 6px;
-      }
-
-      &.locked {
-        background: rgba(16, 185, 129, 0.85);
-        color: #052e16;
-        border-color: transparent;
+        z-index: 3;
+        inset-block-start: 6px;
+        inset-inline-start: 6px;
       }
 
       &.danger {
-        background: rgba(239, 68, 68, 0.88);
+        padding: 0;
+        background: var(--uiBad);
         color: #fff;
-        border-color: transparent;
+      }
+
+      &.locked {
+        padding: 0;
       }
 
       &.dryBadge {
-        background: rgba(56, 189, 248, 0.86);
-        color: #082f49;
-        border-color: transparent;
+        background: color-mix(in srgb, var(--uiWarn) 16%, transparent);
+        color: var(--uiWarn);
       }
 
       &.zoomBtn {
+        padding: 0;
+        width: 26px;
+        height: 26px;
+        border: 0;
         cursor: pointer;
+        background: rgb(0 0 0 / 32%);
+        backdrop-filter: blur(6px);
+        color: #fff;
         opacity: 0;
-        transition: opacity 120ms ease;
+        transform: scale(0.92);
+
+        &:hover {
+          background: rgb(0 0 0 / 48%);
+        }
+
+        &:active {
+          transform: scale(0.97);
+        }
+
+        &:focus-visible {
+          opacity: 1;
+          transform: none;
+          outline: 2px solid var(--uiLive);
+          outline-offset: 2px;
+        }
       }
     }
 
     &:hover .zoomBtn {
       opacity: 1;
+      transform: none;
+    }
+
+    // Over a picture the badges read white on the gradient.
+    &.hasMedia .cornerBadge:not(.danger, .zoomBtn) {
+      color: rgb(255 255 255 / 94%);
+      text-shadow: 0 1px 2px rgb(0 0 0 / 35%);
+
+      &.dryBadge {
+        background: rgb(255 255 255 / 18%);
+      }
     }
 
     .cornerGroup.topRight {
       position: absolute;
-      top: 6px;
-      right: 6px;
+      z-index: 3;
+      inset-block-start: 6px;
+      inset-inline-end: 6px;
       display: flex;
-      gap: 4px;
+      gap: 2px;
       align-items: center;
+    }
+  }
+
+  // The provenance chain reads as one quiet line of muted text; it is still the button that opens the details.
+  :deep(.c2dProvChip) {
+    margin: 0;
+    padding: 2px 0;
+    border: 0;
+    border-radius: 4px;
+    background: none;
+    color: var(--uiMuted);
+    font-size: 11px;
+    gap: 4px;
+    transition: color var(--uiFast);
+
+    .arrow {
+      color: var(--uiFaint);
+    }
+
+    &:hover {
+      color: var(--uiInk);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--uiLive);
+      outline-offset: 2px;
     }
   }
 
   .summaryRow {
     display: flex;
-    align-items: flex-start;
-    gap: 6px;
+    align-items: center;
+    gap: 8px;
 
     .summaryText {
       flex: 1;
       min-width: 0;
-      font-size: 11px;
-      line-height: 1.4;
+      font-size: 12px;
+      line-height: 1.5;
       color: var(--el-text-color-regular);
       display: -webkit-box;
       -webkit-line-clamp: 2;
       -webkit-box-orient: vertical;
       overflow: hidden;
+
+      &.isEmpty {
+        color: var(--uiFaint);
+      }
     }
 
     .quickGenBtn {
       flex-shrink: 0;
+      height: 28px;
+      padding-inline: 12px;
     }
   }
 
@@ -823,23 +1061,25 @@ nodeTools.register({
 .tweakDialogBody {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 16px;
+  font-size: 13px;
+  color: var(--el-text-color-regular);
 
   .modeBar {
     display: flex;
-    align-items: center;
+    flex-wrap: wrap;
+    align-items: baseline;
     justify-content: space-between;
-    gap: 8px;
+    gap: 4px 12px;
+    font-size: 12px;
 
     .engineMeta {
-      font-size: 12px;
-      color: var(--el-text-color-secondary);
-      font-family: monospace;
+      color: var(--uiMuted);
+      font-family: var(--uiMono);
     }
 
     .costHint {
-      font-size: 12px;
-      color: var(--el-color-warning-dark-2);
+      color: var(--uiWarn);
     }
   }
 
@@ -850,19 +1090,18 @@ nodeTools.register({
 
     .sectionLabel {
       font-size: 12px;
-      font-weight: 600;
-      color: var(--el-text-color-secondary);
+      font-weight: 550;
+      color: var(--uiMuted);
     }
 
     .basePromptBox {
       max-height: 148px;
       overflow-y: auto;
-      padding: 8px 10px;
-      border-radius: 6px;
-      border: 1px solid var(--el-border-color-lighter);
+      padding: 10px 12px;
+      border-radius: var(--uiRadiusCard);
       background: var(--el-fill-color-lighter);
       font-size: 12px;
-      line-height: 1.5;
+      line-height: 1.6;
       color: var(--el-text-color-regular);
       white-space: pre-wrap;
       word-break: break-word;
@@ -870,13 +1109,17 @@ nodeTools.register({
   }
 
   .activeOverrideNote {
-    padding: 7px 10px;
-    border-radius: 6px;
+    padding: 8px 12px;
+    border-radius: var(--uiRadiusCard);
     font-size: 12px;
-    line-height: 1.45;
-    background: var(--el-color-primary-light-9);
-    border: 1px solid var(--el-color-primary-light-7);
-    color: var(--el-text-color-primary);
+    line-height: 1.5;
+    background: color-mix(in srgb, var(--uiLive) 8%, transparent);
+    color: var(--el-text-color-regular);
+
+    strong {
+      font-weight: 550;
+      color: var(--uiInk);
+    }
   }
 }
 
@@ -886,36 +1129,70 @@ nodeTools.register({
   gap: 12px;
 
   .historyItem {
-    border: 1px solid var(--el-border-color);
-    border-radius: 8px;
+    border-radius: var(--uiRadiusCard);
     padding: 8px;
     display: flex;
-    gap: 10px;
+    gap: 12px;
     align-items: center;
+    box-shadow: inset 0 0 0 1px var(--uiLine);
+    animation: historyIn var(--uiSlow) var(--uiEase) backwards;
+    transition: box-shadow var(--uiBase) var(--uiEase), background-color var(--uiBase) var(--uiEase);
+
+    @for $i from 2 through 6 {
+      &:nth-child(#{$i}) { animation-delay: #{($i - 1) * 30}ms; }
+    }
+
+    &:hover {
+      background: var(--el-fill-color-lighter);
+    }
 
     &.activeVer {
-      border-color: var(--el-color-primary);
+      box-shadow: inset 0 0 0 1.5px var(--uiLive);
+      background: color-mix(in srgb, var(--uiLive) 6%, transparent);
     }
 
     .histThumb {
+      flex: none;
       width: 72px;
       height: 72px;
       object-fit: cover;
-      background: #0f172a;
-      border-radius: 4px;
+      background: var(--el-fill-color-light);
+      border-radius: var(--ui-radius);
     }
 
     .histMeta {
+      min-width: 0;
       display: flex;
       flex-direction: column;
+      align-items: flex-start;
       gap: 4px;
       font-size: 12px;
+
+      strong {
+        font-weight: 600;
+        color: var(--uiInk);
+      }
+
+      small {
+        font-size: 11px;
+        color: var(--uiMuted);
+        font-family: var(--uiMono);
+      }
+
+      .el-button {
+        margin-top: 4px;
+        border-radius: var(--uiRadiusPill);
+      }
     }
   }
 }
+
+@keyframes historyIn {
+  from { opacity: 0; transform: translateY(6px); filter: blur(3px); }
+}
+
 .liveNote {
-  margin-top: 4px;
-  color: var(--el-text-color-secondary);
+  color: var(--uiMuted);
   font-size: 12px;
 }
 </style>

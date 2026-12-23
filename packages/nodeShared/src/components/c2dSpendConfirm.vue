@@ -10,65 +10,80 @@
     @closed="onClosed">
     <div class="spendBody" @pointerdown.stop @mousedown.stop @wheel.stop>
       <p v-for="(line, i) in lines" :key="`l${i}`" class="lead">{{ line }}</p>
-      <div v-if="notice" class="warnText">{{ notice }}</div>
-      <div v-if="loading" class="mutedText">正在估算费用（不花钱）…</div>
-      <template v-else-if="loadError && !fallbackLabel">
-        <div class="dangerText">费用暂时估不出来，先不能开始{{ hasChinese(loadError) ? `：${loadError}` : "，请稍后再试。" }}</div>
-        <details v-if="!hasChinese(loadError)" class="techDetail">
-          <summary>技术详情</summary>
-          <div class="mutedText">{{ loadError }}</div>
-        </details>
-      </template>
-      <template v-else-if="estimate">
-        <div class="costRow">
-          <el-tag size="small" :type="classTagType" effect="plain">{{ costClassLabel(estimate.costClass) }}</el-tag>
-          <strong class="costText">{{ formatCost(estimate.total) }}</strong>
-          <span v-if="estimate.total.approximate" class="mutedText">（近似估算）</span>
-        </div>
-        <div v-if="estimate.dirtyVideoCalls?.length" class="videoImpact" role="alert">
-          <strong>{{ impactMessage }}</strong>
-          <div>{{ dirtyVideoLabels(estimate.dirtyVideoCalls) }}</div>
-        </div>
-        <button type="button" class="detailToggle" @click="detailOpen = !detailOpen">{{ detailOpen ? "收起明细" : "展开明细" }}</button>
-        <div v-if="detailOpen" class="detailBox">
-          <table v-if="estimate.stages?.length" class="stageTable">
-            <tbody>
-              <tr v-for="stage in estimate.stages" :key="stage.stage" :class="{ idle: !stage.will_run }">
-                <td>{{ stage.title_zh }}</td>
-                <td>{{ stage.reason_zh || (stage.will_run ? "要做" : "已是最新") }}</td>
-                <td class="num">{{ stage.will_run ? formatStageCost(stage) : "不用重做" }}</td>
-              </tr>
-            </tbody>
-          </table>
-          <ul v-if="parts.length" class="partList">
-            <li v-for="(part, i) in parts" :key="`p${i}`">
-              {{ part.what_zh }}<template v-if="part.count"> × {{ part.count.min === part.count.max ? part.count.min : `${part.count.min}–${part.count.max}` }}</template>：{{ partCost(part) }}<span v-if="part.approximate" class="mutedText">（近似）</span>
-            </li>
-          </ul>
-          <div class="mutedText">{{ formatEstimateSpent(estimate.spent) }} · {{ formatBudget(estimate.budget) }}</div>
-        </div>
-        <ul v-if="estimate.notes_zh?.length" class="noteList">
-          <li v-for="(line, i) in estimate.notes_zh" :key="`n${i}`">{{ line }}</li>
-        </ul>
-        <div v-for="(blocker, i) in estimate.blockers ?? []" :key="`b${i}`" class="dangerText" :title="blocker.code">
-          不能开始{{ blocker.call_id ? `（${dirtyVideoLabels([blocker.call_id])}）` : "" }}：{{ blockerText(blocker) }}
-        </div>
-      </template>
-      <template v-else-if="fallbackLabel">
-        <div class="costRow"><strong class="costText">{{ fallbackLabel }}</strong></div>
-        <div v-if="loadError" class="mutedText">（费用没估出来{{ hasChinese(loadError) ? `：${loadError}` : "" }}）</div>
-      </template>
-      <div v-if="busy && progressText" class="progressText" role="status">
-        ⏳ {{ progressText }}<span class="mutedText">（已等 {{ waitedText }}）</span>
+      <uiFold :open="Boolean(notice)"><div class="tint warn">{{ notice }}</div></uiFold>
+      <div class="sheet">
+        <transition name="uiSwap" mode="out-in" @beforeLeave="keepHeight" @enter="growHeight">
+          <div v-if="loading" key="loading" class="waiting">
+            <uiStateIcon state="running" /><span class="uiShimmer">正在估算费用（不花钱）…</span>
+          </div>
+          <div v-else-if="loadError && !fallbackLabel" key="error" class="stack">
+            <div class="dangerText">费用暂时估不出来，先不能开始{{ hasChinese(loadError) ? `：${loadError}` : "，请稍后再试。" }}</div>
+            <details v-if="!hasChinese(loadError)" class="techDetail">
+              <summary>技术详情</summary>
+              <div class="mutedText">{{ loadError }}</div>
+            </details>
+          </div>
+          <div v-else-if="estimate" :key="estimateRes?.estimateToken" class="stack">
+            <div class="costRow">
+              <strong class="amount">{{ amountParts[0] }}</strong>
+              <uiPill :text="costClassLabel(estimate.costClass)" :tone="classTone" />
+              <span v-if="amountParts[1]" class="mutedText extra">{{ amountParts[1] }}</span>
+              <span v-if="estimate.total.approximate" class="mutedText">（近似估算）</span>
+            </div>
+            <div v-if="estimate.dirtyVideoCalls?.length" class="tint warn" role="alert">
+              <strong>{{ impactMessage }}</strong>
+              <div>{{ dirtyVideoLabels(estimate.dirtyVideoCalls) }}</div>
+            </div>
+            <div v-for="(blocker, i) in estimate.blockers ?? []" :key="`b${i}`" class="tint bad" :title="blocker.code">
+              不能开始{{ blocker.call_id ? `（${dirtyVideoLabels([blocker.call_id])}）` : "" }}：{{ blockerText(blocker) }}
+            </div>
+            <ul v-if="estimate.notes_zh?.length" class="noteList">
+              <li v-for="(line, i) in estimate.notes_zh" :key="`n${i}`">{{ line }}</li>
+            </ul>
+            <div class="detail">
+              <button type="button" class="detailToggle" :class="{ open: detailOpen }" :aria-expanded="detailOpen" @click="detailOpen = !detailOpen">
+                {{ detailOpen ? "收起明细" : "展开明细" }}<IconChevronDown :size="14" stroke="1.75" aria-hidden="true" />
+              </button>
+              <uiFold :open="detailOpen">
+                <table v-if="estimate.stages?.length" class="stageTable">
+                  <tbody>
+                    <tr v-for="stage in estimate.stages" :key="stage.stage" :class="{ idle: !stage.will_run }">
+                      <td>{{ stage.title_zh }}</td>
+                      <td>{{ stage.reason_zh || (stage.will_run ? "要做" : "已是最新") }}</td>
+                      <td class="num">{{ stage.will_run ? formatStageCost(stage) : "不用重做" }}</td>
+                    </tr>
+                  </tbody>
+                </table>
+                <ul v-if="parts.length" class="noteList">
+                  <li v-for="(part, i) in parts" :key="`p${i}`">
+                    {{ part.what_zh }}<template v-if="part.count"> × {{ part.count.min === part.count.max ? part.count.min : `${part.count.min}–${part.count.max}` }}</template>：{{ partCost(part) }}<span v-if="part.approximate">（近似）</span>
+                  </li>
+                </ul>
+                <div class="mutedText">{{ formatEstimateSpent(estimate.spent) }} · {{ formatBudget(estimate.budget) }}</div>
+              </uiFold>
+            </div>
+          </div>
+          <div v-else-if="fallbackLabel" key="fallback" class="stack">
+            <strong class="fallback">{{ fallbackLabel }}</strong>
+            <div v-if="loadError" class="mutedText">（费用没估出来{{ hasChinese(loadError) ? `：${loadError}` : "" }}）</div>
+          </div>
+        </transition>
       </div>
+      <uiFold :open="Boolean(busy && progressText)">
+        <div class="waiting progress" role="status">
+          <uiStateIcon state="running" /><span class="uiShimmer">{{ progressText }}</span><span class="waited">（已等 {{ waitedText }}）</span>
+        </div>
+      </uiFold>
     </div>
     <template #footer>
       <div class="spendFooter">
         <span v-if="!loading && (estimate || fallbackLabel)" class="footerEstimate">预计：{{ amountSummary }}</span>
         <div class="footerBtns">
-          <el-button v-if="busy && progressText" @click="hideWhileBusy">后台运行</el-button>
-          <el-button v-else :disabled="busy" @click="cancel">取消</el-button>
-          <el-button type="primary" :loading="busy" :disabled="!canConfirm" @click="confirm">{{ confirmText }}</el-button>
+          <transition name="uiSwap" mode="out-in">
+            <el-button v-if="busy && progressText" key="hide" round @click="hideWhileBusy">后台运行</el-button>
+            <el-button v-else key="cancel" round :disabled="busy" @click="cancel">取消</el-button>
+          </transition>
+          <el-button class="uiInkButton" :loading="busy" :disabled="!canConfirm" @click="confirm">{{ confirmText }}</el-button>
         </div>
       </div>
     </template>
@@ -77,7 +92,8 @@
 
 <script setup lang="ts">
 import { computed, onScopeDispose, ref, shallowRef } from "vue";
-import { ElButton, ElDialog, ElTag } from "element-plus";
+import { ElButton, ElDialog } from "element-plus";
+import { IconChevronDown } from "@tabler/icons-vue";
 import {
   costClassLabel,
   estimateChangedOf,
@@ -96,6 +112,9 @@ import {
 import { dirtyVideoLabels, hasChinese } from "../c2dLabels";
 import { c2dLang } from "../c2dLang";
 import { c2dPost } from "../c2dClient";
+import uiFold from "./uiFold.vue";
+import uiPill from "./uiPill.vue";
+import uiStateIcon from "./uiStateIcon.vue";
 
 // D7 A3: the one confirm for anything that may cost money or call an LLM. The estimate comes first; the confirm
 // button carries the amount; there is no "don't ask again". Use through the exposed `run`:
@@ -176,7 +195,25 @@ const impactMessage = computed(() => {
     : "以下已拍片段将标为待重拍，后续重拍可能产生费用。";
 });
 const parts = computed(() => (estimate.value?.stages ?? []).filter(stage => stage.will_run).flatMap(stage => stage.parts ?? []));
-const classTagType = computed(() => ({ free: "success", llm: "warning", paid: "danger" } as const)[estimate.value?.costClass ?? "paid"] ?? "danger");
+const classTone = computed(() => ({ free: "ok", llm: "plain", paid: "warn" } as const)[estimate.value?.costClass ?? "paid"] ?? "warn");
+// The first clause is the figure; what stays unknown follows it in small print.
+const amountParts = computed(() => {
+  const text = formatCost(estimate.value?.total);
+  const cut = text.indexOf("，");
+  return cut < 0 ? [text] : [text.slice(0, cut), text.slice(cut + 1)];
+});
+
+// The sheet's height follows its new content instead of jumping.
+let sheetHeight = 0;
+function keepHeight(el: Element) {
+  sheetHeight = (el.parentElement as HTMLElement).offsetHeight;
+}
+function growHeight(el: Element) {
+  const sheet = el.parentElement as HTMLElement;
+  if (!sheetHeight || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  sheet.animate([{ height: `${sheetHeight}px` }, { height: `${sheet.offsetHeight}px` }], { duration: 380, easing: "cubic-bezier(0.22, 1, 0.36, 1)" });
+}
+
 const canConfirm = computed(() => {
   if (busy.value || loading.value) return false;
   if (estimate.value) return !(estimate.value.blockers?.length);
@@ -339,131 +376,246 @@ defineExpose({ run, runChange });
 </script>
 
 <style lang="scss" scoped>
+// 外壳里依次是：说明（外壳上）、估价内卡（金额、影响、明细）、等待进度；底部只有一个墨色主按钮。
 .spendBody {
   display: flex;
   flex-direction: column;
   gap: 8px;
   font-size: 13px;
+  line-height: 20px;
+  color: var(--el-text-color-regular);
 
   .lead {
     margin: 0;
-    line-height: 1.5;
-    color: var(--el-text-color-regular);
+    padding-inline: 10px;
   }
 
-  .videoImpact {
-    padding: 10px 12px;
-    border-inline-start: 3px solid var(--el-color-warning);
-    background: var(--el-color-warning-light-9);
-    color: var(--el-text-color-primary);
-    line-height: 1.65;
+  // 提示条只用一层色调底，不再加边框。
+  .tint {
+    --tintTone: var(--uiLive);
+
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 8px 12px;
+    border-radius: var(--ui-radius);
+    background: color-mix(in srgb, var(--tintTone) 9%, transparent);
+    color: var(--uiInk);
     overflow-wrap: anywhere;
+
+    strong { font-weight: 550; }
+    div { color: var(--uiMuted); }
+
+    &.warn { --tintTone: var(--uiWarn); }
+    &.bad { --tintTone: var(--uiBad); }
   }
 
-  .costRow {
+  // 高度动画按外框计算，内容在动画期间不外溢。
+  .sheet {
+    box-sizing: border-box;
+    overflow: hidden;
+    padding: 16px;
+    border: 1px solid var(--uiLine);
+    border-radius: var(--uiRadiusCard);
+    background: var(--uiCard);
+    box-shadow: var(--uiShadow);
+  }
+
+  .stack {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .waiting {
     display: flex;
     align-items: center;
     gap: 8px;
+    min-height: 40px;
+    color: var(--uiMuted);
 
-    .costText {
-      font-size: 15px;
+    &.progress {
+      min-height: 0;
+      padding: 4px 10px;
     }
+
+    .waited {
+      font-family: var(--uiMono);
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+      color: var(--uiFaint);
+    }
+  }
+
+  // 金额是整张卡的主角：大号等宽数字；类别标签与未知部分退到旁边。
+  .costRow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 10px;
+
+    .amount {
+      font-family: var(--uiMono);
+      font-size: 26px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      line-height: 32px;
+      letter-spacing: -0.01em;
+      color: var(--uiInk);
+    }
+
+    .uiPill { align-self: center; }
+  }
+
+  .fallback {
+    font-size: 18px;
+    font-weight: 600;
+    line-height: 26px;
+    color: var(--uiInk);
+  }
+
+  .detail {
+    display: flex;
+    flex-direction: column;
+    padding-block-start: 10px;
+    border-block-start: 1px solid var(--uiLine);
   }
 
   .detailToggle {
+    display: inline-flex;
+    align-items: center;
     align-self: flex-start;
-    padding: 0;
+    gap: 4px;
+    min-height: 28px;
+    margin-inline-start: -8px;
+    padding: 0 8px;
     border: 0;
+    border-radius: var(--ui-radius);
     background: none;
-    color: var(--el-color-primary);
+    color: var(--uiMuted);
+    font: inherit;
     font-size: 12px;
+    font-weight: 550;
     cursor: pointer;
+    transition: background-color var(--uiFast), color var(--uiFast);
+
+    svg { transition: transform var(--uiBase) var(--uiEase); }
+
+    &:hover { background: var(--el-fill-color-light); color: var(--uiInk); }
+    &:focus-visible { outline: 2px solid var(--uiLive); outline-offset: 1px; }
+    &.open svg { transform: rotate(180deg); }
   }
 
-  .detailBox {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    padding: 8px;
-    border-radius: 6px;
-    background: var(--el-fill-color-lighter);
-  }
-
+  // 明细不画格子：行之间一条细线，金额列右对齐等宽。
   .stageTable {
     width: 100%;
+    margin-block-start: 4px;
     border-collapse: collapse;
     font-size: 12px;
+    line-height: 18px;
 
     td {
-      padding: 3px 4px;
-      border-bottom: 1px solid var(--el-border-color-lighter);
+      padding: 6px 0;
+      padding-inline-end: 12px;
+      border-block-end: 1px solid var(--uiLine);
       vertical-align: top;
+
+      &:first-child { font-weight: 550; color: var(--uiInk); white-space: nowrap; }
+      &:nth-child(2) { color: var(--uiMuted); }
     }
+
+    tr:last-child td { border-block-end: 0; }
 
     .num {
+      padding-inline-end: 0;
+      font-family: var(--uiMono);
+      font-variant-numeric: tabular-nums;
       white-space: nowrap;
-      text-align: right;
+      text-align: end;
+      color: var(--uiInk);
     }
 
-    .idle {
-      color: var(--el-text-color-secondary);
-    }
+    .idle td,
+    .idle .num { color: var(--uiFaint); font-weight: 400; }
   }
 
-  .partList,
   .noteList {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
     margin: 0;
-    padding-left: 18px;
+    padding-inline-start: 16px;
     font-size: 12px;
+    line-height: 18px;
+    color: var(--uiMuted);
+
+    li::marker { color: var(--uiFaint); }
   }
+
+  .detail .noteList { margin-block: 8px; }
 
   .mutedText {
-    color: var(--el-text-color-secondary);
     font-size: 12px;
+    line-height: 18px;
+    color: var(--uiMuted);
   }
+
+  .extra { align-self: center; }
 
   .techDetail summary {
     cursor: pointer;
-    color: var(--el-text-color-secondary);
+    color: var(--uiMuted);
     font-size: 12px;
   }
 
-  .warnText {
-    color: var(--el-color-warning-dark-2);
-  }
-
-  .progressText {
-    padding: 6px 8px;
-    border-radius: 6px;
-    background: var(--el-color-primary-light-9);
-    color: var(--el-text-color-primary);
-    line-height: 1.5;
-  }
-
-  .dangerText {
-    color: var(--el-color-danger);
-  }
+  .dangerText { color: var(--uiBad); }
 }
+</style>
 
-.spendFooter {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  width: 100%;
+<style lang="scss">
+// 对话框是外壳：浅一档的底色、外圆角与内卡同心，标题和底栏都落在外壳上。
+.c2dSpendConfirm.el-dialog {
+  --el-dialog-bg-color: var(--uiShell);
+  --el-dialog-border-radius: var(--uiRadiusShell);
+  --el-dialog-padding-primary: 8px;
+  --el-dialog-box-shadow: var(--uiShadowFloat);
 
-  .footerEstimate {
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--el-text-color-secondary);
-    text-align: left;
+  max-width: calc(100vw - 24px);
+  border: 1px solid var(--uiLine);
+
+  .el-dialog__header {
+    padding-block: 8px 10px;
+    padding-inline: 10px 48px;
   }
 
-  .footerBtns {
+  .el-dialog__headerbtn { width: 40px; height: 40px; }
+  .el-dialog__title { font-size: 14px; font-weight: 600; line-height: 20px; color: var(--uiInk); }
+
+  .spendFooter {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 8px;
-    margin-left: auto;
+    justify-content: space-between;
+    gap: 8px 12px;
+    padding-inline-start: 10px;
+
+    .footerEstimate {
+      font-family: var(--uiMono);
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+      line-height: 18px;
+      text-align: start;
+      color: var(--uiMuted);
+    }
+
+    .footerBtns {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-inline-start: auto;
+
+      .el-button + .el-button { margin-inline-start: 0; }
+    }
   }
 }
 </style>

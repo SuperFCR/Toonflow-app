@@ -6,14 +6,18 @@
       type="button"
       class="assetChip"
       :title="chip.title"
-      @click.stop="jump(chip.cardId)">{{ chip.text }}</button>
+      :aria-label="chip.text"
+      @click.stop="jump(chip.cardId)">
+      {{ chip.initial }}
+      <img v-if="chip.image" :key="chip.image" :src="chip.image" alt="" loading="lazy" @load="reveal" />
+    </button>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed } from "vue";
 import { useVueFlow } from "@vue-flow/core";
-import { useC2dCanvasNav } from "../c2dClient";
+import { toRelativeApiUrl, useC2dCanvasNav } from "../c2dClient";
 import { assetCardLabel } from "../c2dLabels";
 import { c2dLang } from "../c2dLang";
 
@@ -24,9 +28,20 @@ const nav = useC2dCanvasNav();
 const jumpTip = { zh: "跳到这张素材卡", en: "Go to this asset card" };
 
 const chips = computed(() => (props.cardIds ?? []).map((cardId) => {
-  const title = (flow.findNode(`c2d_02a_${cardId}`)?.data as { c2d?: { title?: string } } | undefined)?.c2d?.title;
-  return { cardId, text: title || assetCardLabel(cardId, c2dLang.value), title: `${jumpTip[c2dLang.value]} · ${cardId}` };
+  const card = (flow.findNode(`c2d_02a_${cardId}`)?.data as { c2d?: { title?: string; mediaUrl?: string | null } } | undefined)?.c2d;
+  const text = card?.title || assetCardLabel(cardId, c2dLang.value);
+  const media = toRelativeApiUrl(card?.mediaUrl ?? null) ?? "";
+  return {
+    cardId,
+    text,
+    title: `${text}\n${jumpTip[c2dLang.value]}`,
+    initial: [...(text.split(/[·:：]/).pop() ?? "").trim()][0]?.toUpperCase() ?? "",
+    image: /\.(png|jpe?g|webp|gif)(?:[?&]|$)/i.test(media) ? media : "",
+  };
 }));
+
+// The picture fades in over the initial once it has loaded; a picture that fails leaves the initial.
+const reveal = (ev: Event) => (ev.target as HTMLElement).classList.add("loaded");
 
 // The canvas pans to the card and lights its lines. A card in a collapsed 02A group is not on the canvas: the stage
 // bar opens that group first, then jumps (c2dLocateTarget).
@@ -43,22 +58,37 @@ function jump(cardId: string) {
   gap: 4px;
 
   .assetChip {
-    max-width: 100%;
+    position: relative;
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    padding: 0;
     overflow: hidden;
-    padding: 1px 6px;
-    border: 1px solid var(--el-border-color);
-    border-radius: 10px;
-    background: var(--el-fill-color-lighter);
-    color: var(--el-text-color-regular);
-    font-size: 11px;
-    line-height: 1.5;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    border: 1px solid var(--uiLine);
+    border-radius: var(--uiRadiusPill);
+    background: var(--uiShell);
+    color: var(--uiMuted);
+    font: 600 11px/1 var(--uiFont);
     cursor: pointer;
+    transition: border-color var(--uiFast), color var(--uiFast), transform var(--uiFast) var(--uiEase);
 
-    &:hover {
-      border-color: var(--el-color-primary-light-5);
-      color: var(--el-color-primary);
+    &:hover { border-color: var(--uiLive); color: var(--uiInk); }
+    &:active { transform: scale(0.94); }
+    &:focus-visible { outline: 2px solid var(--uiLive); outline-offset: 1px; }
+
+    img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: 50% 15%;
+      opacity: 0;
+      transition: opacity var(--uiSlow) var(--uiEase);
+
+      &.loaded { opacity: 1; }
     }
   }
 }

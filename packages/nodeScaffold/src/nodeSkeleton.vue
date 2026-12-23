@@ -27,6 +27,7 @@
         </el-dropdown-menu>
       </template>
     </el-dropdown>
+    <transition name="slotFade">
     <div
       v-if="interactive && (documentTarget || (topVisible && slotsVisible))"
       class="floatingSlot topSlot nodrag nopan nowheel"
@@ -72,6 +73,8 @@
         </el-card>
       </slot>
     </div>
+    </transition>
+    <transition name="slotFade">
     <div
       v-if="interactive && $slots.bottom && (documentTarget || (bottomVisible && slotsVisible))"
       class="floatingSlot bottomSlot nodrag nopan nowheel"
@@ -83,6 +86,7 @@
       @contextmenu.stop>
       <slot name="bottom" />
     </div>
+    </transition>
     <div v-show="!documentTarget" class="titleBar" :class="{ touchDetail: interactive && titleDetail && !node.selected }">
       <component :is="icon ?? IconBox" class="titleIcon" :size="16" aria-hidden="true" />
       <input
@@ -126,8 +130,8 @@
       </div>
     </div>
     <div
-      class="cardContainer"
-      :class="{ targetZones: !readOnly && !loading && !documentTarget && !localStartHandle }"
+      class="cardContainer uiFrame"
+      :class="{ targetZones: !readOnly && !loading && !documentTarget && !localStartHandle, framed: !documentTarget && node.selected }"
       :style="mediaWidth ? { flex: 'none', height: `${(mediaWidth - 18) / mediaAspect! + 18}px` } : undefined">
       <span v-if="documentTarget && titleDetail" class="documentDetail" dir="ltr">{{ titleDetail }}</span>
       <el-card
@@ -729,7 +733,7 @@ watch(
   position: relative;
   width: 220px;
   color: var(--el-text-color-primary);
-  text-align: left;
+  text-align: start;
 
   .nodeContextMenu { position: absolute; }
 
@@ -792,13 +796,19 @@ watch(
 
   &:hover .titleBar,
   .titleBar:has(:focus-visible) {
-    .nodeActions { visibility: visible; }
-    .titleDetail:has(+ .nodeActions) { visibility: hidden; }
+    .nodeActions { visibility: visible; opacity: 1; }
+    .titleDetail:has(+ .nodeActions) { visibility: hidden; opacity: 0; }
   }
 
   &:hover,
   &.resizing {
     .cardContainer .resizeCorner { opacity: 0.55; }
+  }
+
+  /* 画布里悬停时内卡上浮 1px，投影随之加深；文档视图保持静止。 */
+  &:not(.documentNode, .resizing):hover .cardContainer .contentCard {
+    transform: translateY(-1px);
+    box-shadow: var(--uiShadowFloat);
   }
 
   .floatingSlot {
@@ -814,17 +824,56 @@ watch(
       top: calc(100% + 12px);
     }
 
+    /* 浮动工具条：胶囊形浮层，按钮与外框同心。 */
     .mediaToolbar {
+      --el-card-bg-color: var(--uiCard);
+      --el-card-border-color: var(--uiLine);
+      width: fit-content;
+      max-width: 100%;
+      margin-inline: auto;
+      border-radius: var(--uiRadiusPill);
+      box-shadow: var(--uiShadowFloat);
+
+      :deep(.el-card__body) {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: center;
+        gap: 2px;
+      }
+
       &:deep(.el-button) {
+        --el-button-text-color: var(--uiMuted);
         width: auto;
         min-width: 32px;
         height: 32px;
         margin: 0;
-        padding: 0 8px;
+        padding: 0 10px;
+        border-radius: var(--uiRadiusPill);
+        font-weight: 550;
         text-decoration: none;
+
+        &:not(.is-disabled):is(:hover, :focus-visible) { --el-button-text-color: var(--uiInk); }
+        &:focus-visible { outline: 2px solid var(--uiLive); outline-offset: 0; }
+      }
+
+      :deep(.el-divider--vertical) {
+        height: 16px;
+        margin: 0 4px;
+        border-color: var(--uiLine);
       }
     }
   }
+
+  /* 工具条随选中淡入：顶部的从下方浮起，底部的从上方落下；离开更快。 */
+  .slotFade-enter-active { transition: opacity var(--uiBase) var(--uiEase), translate var(--uiBase) var(--uiEase), filter var(--uiBase) var(--uiEase); }
+  .slotFade-leave-active { transition: opacity var(--uiFast) var(--uiEase), translate var(--uiFast) var(--uiEase), filter var(--uiFast); }
+  .slotFade-enter-from,
+  .slotFade-leave-to { opacity: 0; filter: blur(3px); }
+  .topSlot.slotFade-enter-from,
+  .topSlot.slotFade-leave-to { translate: 0 4px; }
+  .bottomSlot.slotFade-enter-from,
+  .bottomSlot.slotFade-leave-to { translate: 0 -4px; }
 
   .titleBar {
     display: grid;
@@ -832,11 +881,16 @@ watch(
     align-items: center;
     gap: 6px;
     padding: 0 4px 8px;
-    font-size: 14px;
+    font-size: 13px;
     line-height: 20px;
+
+    .titleIcon { color: var(--uiMuted); }
 
     .labelText {
       min-width: 0;
+      border-radius: var(--el-border-radius-small);
+      color: var(--uiInk);
+      font-weight: 600;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
@@ -846,6 +900,8 @@ watch(
       &:active {
         cursor: grabbing;
       }
+
+      &:focus-visible { outline: 2px solid var(--uiLive); outline-offset: 1px; }
     }
 
     .labelInput {
@@ -853,34 +909,42 @@ watch(
       min-width: 0;
       width: 100%;
       padding: 0 4px;
-      border: 1px solid var(--el-color-primary);
+      border: 1px solid var(--uiLive);
       border-radius: var(--el-border-radius-small);
       outline: none;
-      background: var(--el-bg-color);
+      background: var(--uiCard);
       color: inherit;
       font: inherit;
       line-height: inherit;
     }
 
+    /* 明细与操作按钮占同一格，悬停时交叉淡入淡出；visibility 随透明度一起过渡，淡出时仍可见。 */
     .titleDetail,
     .nodeActions {
       grid-area: 1 / 3;
       justify-self: end;
+      transition: opacity var(--uiFast) var(--uiEase), visibility var(--uiFast);
     }
 
     .nodeActions {
       visibility: hidden;
+      opacity: 0;
       display: flex;
       gap: 2px;
 
-      &.processingActions { visibility: visible; }
+      &.processingActions { visibility: visible; opacity: 1; }
 
       .el-button {
         width: 24px;
         height: 24px;
         margin: 0;
         padding: 0;
+        --el-button-text-color: var(--uiMuted);
+        border-radius: var(--uiRadiusPill);
         transition-property: color, background-color, border-color;
+
+        &:not(.is-disabled):is(:hover, :focus-visible) { --el-button-text-color: var(--uiInk); }
+        &:focus-visible { outline: 2px solid var(--uiLive); outline-offset: 0; }
       }
 
       .moreAction { display: none; }
@@ -905,19 +969,22 @@ watch(
     .resizeCorner {
       position: absolute;
       /* 拖柄内侧角轻贴圆角边框，主体留在边框外。 */
-      right: calc(var(--ui-radius-large, var(--el-border-radius-base)) * 0.293 - 2px);
-      bottom: calc(var(--ui-radius-large, var(--el-border-radius-base)) * 0.293 - 2px);
+      right: calc(var(--uiRadiusCard) * 0.293 - 2px);
+      bottom: calc(var(--uiRadiusCard) * 0.293 - 2px);
       transform: translate(50%, 50%);
       box-sizing: border-box;
       width: 4px;
       height: 4px;
       padding: 0;
-      border: 1px solid var(--el-border-color);
+      border: 1px solid var(--uiLineStrong);
       border-radius: 1px;
-      background: var(--el-bg-color);
+      background: var(--uiCard);
       opacity: 0;
       cursor: nwse-resize;
       touch-action: none;
+      transition: opacity var(--uiFast) var(--uiEase), border-color var(--uiFast);
+
+      &:hover { border-color: var(--uiLive); }
 
       &::before {
         content: "";
@@ -925,11 +992,23 @@ watch(
         inset: -4px;
       }
 
-      &:focus-visible { opacity: 1; }
+      &:focus-visible { opacity: 1; outline: 2px solid var(--uiLive); outline-offset: 2px; }
     }
 
-    .contentCard.selected {
-      border-color: color-mix(in srgb, var(--el-color-primary) 50%, var(--el-border-color-light));
+    /* 内卡：发丝边加柔和投影；选中时由四角取景框标出（cardContainer 的 uiFrame）。 */
+    .contentCard {
+      --el-card-bg-color: var(--uiCard);
+      --el-card-border-color: var(--uiLine);
+      --el-card-border-radius: var(--uiRadiusCard);
+      box-shadow: var(--uiShadow);
+      transition:
+        border-color var(--uiBase) var(--uiEase),
+        box-shadow var(--uiBase) var(--uiEase),
+        transform var(--uiFast) var(--uiEase);
+
+      &.selected {
+        border-color: color-mix(in srgb, var(--uiLive) 55%, var(--uiLine));
+      }
     }
 
     .contentCard > :deep(.el-loading-mask) {
@@ -948,15 +1027,12 @@ watch(
       align-items: center;
       justify-content: center;
       gap: 8px;
-      color: var(--el-text-color-secondary);
+      color: var(--uiMuted);
       font-size: 12px;
 
       .loadingIcon {
-        color: var(--el-color-primary);
+        color: var(--uiLive);
         animation: nodeLoading 1s linear infinite;
-        @media (prefers-reduced-motion: reduce) {
-          animation: none;
-        }
       }
     }
 
@@ -968,7 +1044,8 @@ watch(
       height: 18px;
       border: 0;
       background: transparent;
-      color: var(--el-text-color-secondary);
+      color: var(--uiFaint);
+      transition: color var(--uiFast) var(--uiEase);
 
       &.vue-flow__handle-left {
         left: -12px;
@@ -989,8 +1066,10 @@ watch(
         pointer-events: none;
         opacity: 0;
         transform: translate(var(--handleX, 0px), var(--handleY, 0px));
-        transition: transform 120ms ease-out, opacity 120ms ease-out;
+        transition: transform var(--uiFast) var(--uiEase), opacity var(--uiFast) var(--uiEase);
       }
+
+      &.connected { color: var(--uiMuted); }
 
       &.connected .handleIcon,
       &.linking .handleIcon,
@@ -1003,11 +1082,11 @@ watch(
       &.linking,
       &.connecting,
       &[data-connection-status="valid"] {
-        color: var(--el-color-primary);
+        color: var(--uiLive);
       }
 
       &[data-connection-status="invalid"] {
-        color: var(--el-color-danger);
+        color: var(--uiBad);
         cursor: not-allowed;
       }
 
@@ -1042,9 +1121,10 @@ watch(
 
   .titleDetail,
   .documentDetail {
-    color: var(--el-text-color-secondary);
-    font-size: 10px;
-    line-height: 14px;
+    color: var(--uiMuted);
+    font-family: var(--uiMono);
+    font-size: 11px;
+    line-height: 16px;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
     pointer-events: none;
@@ -1065,15 +1145,16 @@ watch(
     .titleBar {
       .nodeActions {
         visibility: visible;
+        opacity: 1;
 
         .el-button { width: 32px; height: 32px; }
         .moreAction { display: inline-flex; }
       }
 
-      .titleDetail:has(+ .nodeActions) { visibility: hidden; }
+      .titleDetail:has(+ .nodeActions) { visibility: hidden; opacity: 0; }
       &.touchDetail:not(:has(:focus-visible)) {
-        .titleDetail { visibility: visible; }
-        .nodeActions { visibility: hidden; }
+        .titleDetail { visibility: visible; opacity: 1; }
+        .nodeActions { visibility: hidden; opacity: 0; }
       }
     }
   }

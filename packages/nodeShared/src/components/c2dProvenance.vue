@@ -43,10 +43,12 @@
         <div class="promptLabel" :class="{ warn: promptWarn }">{{ prompt.label || "提示词未记录" }}</div>
         <pre v-if="promptText" class="promptBox">{{ promptText }}</pre>
         <p v-else class="muted">{{ prompt.why || "未记录" }}</p>
-        <details v-for="(r, i) in provenance?.related || []" :key="i" class="related">
-          <summary>{{ r.label }}</summary>
-          <pre class="promptBox">{{ r.text }}</pre>
-        </details>
+        <div v-for="(r, i) in provenance?.related || []" :key="i" class="related">
+          <button type="button" class="foldHead" :class="{ open: isOpen(`related${i}`) }" :aria-expanded="isOpen(`related${i}`)" @click="toggleFold(`related${i}`)">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 4 4 4-4 4" /></svg>{{ r.label }}
+          </button>
+          <uiFold :open="isOpen(`related${i}`)"><pre class="promptBox">{{ r.text }}</pre></uiFold>
+        </div>
       </section>
 
       <section>
@@ -90,10 +92,12 @@
           <span v-if="r.detail" class="muted">{{ r.detail }}</span>
           <div v-if="r.repairClause" class="muted">修正要求：{{ r.repairClause }}</div>
           <div v-if="r.error" class="muted">出错：{{ errorText(r.error) }}</div>
-          <details v-if="r.error && !hasChinese(r.error)" class="techDetail">
-            <summary>技术详情</summary>
-            <pre class="promptBox">{{ r.error }}</pre>
-          </details>
+          <div v-if="r.error && !hasChinese(r.error)" class="techDetail">
+            <button type="button" class="foldHead" :class="{ open: isOpen(`review${i}`) }" :aria-expanded="isOpen(`review${i}`)" @click="toggleFold(`review${i}`)">
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 4 4 4-4 4" /></svg>技术详情
+            </button>
+            <uiFold :open="isOpen(`review${i}`)"><pre class="promptBox">{{ r.error }}</pre></uiFold>
+          </div>
         </div>
         <p v-if="!(provenance?.review || []).length" class="muted">未审查或未记录</p>
         <p v-if="provenance?.earlierReviewRuns" class="muted">之前还跑过 {{ provenance.earlierReviewRuns }} 轮，没列出</p>
@@ -110,23 +114,26 @@
         <ul><li v-for="(m, i) in provenance?.missing || []" :key="i">{{ m }}</li></ul>
       </section>
 
-      <details class="sources">
-        <summary>技术详情</summary>
-        <ul>
+      <div class="sources">
+        <button type="button" class="foldHead" :class="{ open: isOpen('sources') }" :aria-expanded="isOpen('sources')" @click="toggleFold('sources')">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 4 4 4-4 4" /></svg>技术详情
+        </button>
+        <uiFold :open="isOpen('sources')"><ul>
           <li v-if="modelKeys" class="mono">{{ modelKeys }}</li>
           <li v-if="made.voiceId" class="mono">voice_id {{ made.voiceId }}</li>
           <li v-if="made.note && !hasChinese(made.note)" class="mono">{{ made.note }}</li>
           <li v-for="(s, i) in provenance?.sources || []" :key="i" class="mono">{{ s }}</li>
-        </ul>
-      </details>
+        </ul></uiFold>
+      </div>
     </div>
   </el-dialog>
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { ElDialog, ElMessage } from "element-plus";
 import { useC2dCanvasNav } from "../c2dClient";
+import uiFold from "./uiFold.vue";
 import { enumLabel, hasChinese, hasEnumLabel, sceneLabel, shotLabel } from "../c2dLabels";
 
 type Chip = { text: string; tone?: string };
@@ -152,6 +159,15 @@ export type C2dProvenance = {
 const props = defineProps<{ provenance?: C2dProvenance | null; basePrompt?: string; title?: string }>();
 const visible = ref(false);
 const nav = useC2dCanvasNav();
+// Prompts, raw errors and sources fold open by height; the dialog opens with all of them shut.
+const openFolds = ref(new Set<string>());
+const isOpen = (key: string) => openFolds.value.has(key);
+function toggleFold(key: string) {
+  if (!openFolds.value.delete(key)) openFolds.value.add(key);
+}
+watch(visible, (shown) => {
+  if (shown) openFolds.value.clear();
+});
 
 const chips = computed(() => props.provenance?.chip ?? []);
 const chipText = computed(() => chips.value.map(c => c.text).join(" → "));
@@ -229,31 +245,40 @@ function focusUpstream(u: Upstream) {
 </script>
 
 <style scoped lang="scss">
+// One quiet line: where the result came from, read left to right; the hover tint says it opens.
 .c2dProvChip {
   display: flex;
   flex-wrap: nowrap;
   align-items: center;
-  gap: 3px;
+  gap: 4px;
   overflow: hidden;
+  box-sizing: border-box;
   width: 100%;
-  margin: 4px 0 2px;
-  padding: 3px 6px;
-  border: 1px dashed var(--el-border-color);
-  border-radius: 6px;
-  background: var(--el-fill-color-lighter);
-  color: var(--el-text-color-regular);
-  font-size: 11px;
+  min-height: 28px;
+  margin: 0;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: var(--ui-radius);
+  background: transparent;
+  color: var(--uiMuted);
+  font: inherit;
+  font-size: 12px;
   line-height: 1.4;
-  text-align: left;
+  text-align: start;
   cursor: pointer;
+  transition: background-color var(--uiFast), color var(--uiFast), transform var(--uiFast) var(--uiEase);
 
   &:hover {
-    border-color: var(--el-color-primary-light-5);
+    background: var(--el-fill-color-light);
+    color: var(--el-text-color-regular);
   }
+
+  &:active { transform: scale(0.97); }
+  &:focus-visible { outline: 2px solid var(--uiLive); outline-offset: -2px; }
 
   .arrow {
     flex-shrink: 0;
-    color: var(--el-text-color-placeholder);
+    color: var(--uiFaint);
   }
 
   .seg {
@@ -271,45 +296,44 @@ function focusUpstream(u: Upstream) {
 }
 
 .sceneTag {
-  margin-left: 4px;
+  margin-inline-start: 4px;
 }
 
 .seg {
-  &.ok {
-    color: var(--el-color-success);
-  }
-  &.warn {
-    color: var(--el-color-warning-dark-2);
-  }
-  &.bad {
-    color: var(--el-color-danger);
-  }
+  transition: color var(--uiBase) var(--uiEase);
+
+  &.ok { color: var(--uiOk); }
+  &.warn { color: var(--uiWarn); }
+  &.bad { color: var(--uiBad); }
 }
 
+// The dialog: sections divided by space and one hairline; facts muted, raw text on a quiet fill.
 .provBody {
   max-height: 70vh;
   overflow-y: auto;
+  color: var(--el-text-color-regular);
   font-size: 13px;
   line-height: 1.55;
 
   section {
-    padding: 8px 0;
-    border-bottom: 1px solid var(--el-border-color-lighter);
+    padding-block: 12px;
+    border-block-end: 1px solid var(--uiLine);
+
+    &:first-child { padding-block-start: 0; }
   }
 
   h4 {
-    margin: 0 0 4px;
-    font-size: 13px;
-    color: var(--el-text-color-primary);
+    margin: 0 0 6px;
+    color: var(--uiInk);
+    font-size: 14px;
+    font-weight: 600;
   }
 
-  p {
-    margin: 2px 0;
-  }
+  p { margin: 2px 0; }
 
   ul {
     margin: 2px 0;
-    padding-left: 18px;
+    padding-inline-start: 18px;
   }
 
   .kv {
@@ -318,44 +342,74 @@ function focusUpstream(u: Upstream) {
     gap: 4px 12px;
   }
 
-  .muted {
-    color: var(--el-text-color-secondary);
-  }
+  .muted { color: var(--uiMuted); }
 
   .mono {
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-family: var(--uiMono);
     font-size: 12px;
   }
 
   .promptLabel {
-    color: var(--el-text-color-secondary);
+    color: var(--uiMuted);
     font-size: 12px;
+    transition: color var(--uiBase);
 
-    &.warn {
-      color: var(--el-color-warning-dark-2);
-    }
+    &.warn { color: var(--uiWarn); }
   }
 
   .promptBox {
     max-height: 220px;
     overflow: auto;
-    margin: 4px 0;
-    padding: 6px 8px;
-    border: 1px solid var(--el-border-color-lighter);
-    border-radius: 4px;
-    background: var(--el-fill-color-lighter);
+    margin: 6px 0 2px;
+    padding: 8px 10px;
+    border-radius: var(--ui-radius);
+    background: var(--el-fill-color-light);
+    font-family: var(--uiMono);
     font-size: 12px;
+    line-height: 1.6;
     white-space: pre-wrap;
-    word-break: break-word;
+    overflow-wrap: anywhere;
   }
 
-  .related summary,
-  .sources summary,
-  .techDetail summary {
-    cursor: pointer;
-    color: var(--el-text-color-secondary);
+  .foldHead {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 28px;
+    margin-inline-start: -6px;
+    padding: 0 8px 0 4px;
+    border: 0;
+    border-radius: var(--uiRadiusPill);
+    background: transparent;
+    color: var(--uiMuted);
+    font: inherit;
     font-size: 12px;
+    cursor: pointer;
+    transition: background-color var(--uiFast), color var(--uiFast), transform var(--uiFast) var(--uiEase);
+
+    svg {
+      flex: none;
+      width: 14px;
+      height: 14px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.75;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      transition: transform var(--uiBase) var(--uiEase);
+    }
+
+    &:hover {
+      background: var(--el-fill-color-light);
+      color: var(--uiInk);
+    }
+
+    &:active { transform: scale(0.97); }
+    &:focus-visible { outline: 2px solid var(--uiLive); outline-offset: -2px; }
+    &.open svg { transform: rotate(90deg); }
   }
+
+  .sources { padding-block-start: 8px; }
 
   .thumbs {
     display: flex;
@@ -365,81 +419,95 @@ function focusUpstream(u: Upstream) {
     figure {
       width: 128px;
       margin: 0;
-      font-size: 11px;
-      color: var(--el-text-color-secondary);
-      word-break: break-all;
+      color: var(--uiMuted);
+      font-size: 12px;
+      overflow-wrap: anywhere;
     }
+
+    figcaption { margin-block-start: 4px; }
 
     img,
     video {
+      display: block;
       width: 128px;
       height: 128px;
+      border-radius: var(--ui-radius);
+      background: var(--el-fill-color-light);
       object-fit: contain;
-      border-radius: 4px;
-      background: var(--el-fill-color);
+      animation: provThumbIn var(--uiSlow) var(--uiEase);
     }
 
-    audio {
-      width: 128px;
-    }
+    audio { width: 128px; }
 
     .missingFile {
       display: grid;
       place-items: center;
       width: 128px;
       height: 64px;
-      border: 1px dashed var(--el-border-color);
-      border-radius: 4px;
+      border-radius: var(--ui-radius);
+      background: var(--el-fill-color-lighter);
+      color: var(--uiFaint);
     }
   }
 
   .up {
-    margin-bottom: 6px;
+    margin-block-end: 8px;
 
     .upHead {
-      padding: 0;
+      display: inline-flex;
+      align-items: baseline;
+      gap: 8px;
+      min-height: 28px;
+      margin-inline-start: -6px;
+      padding: 4px 8px 4px 6px;
       border: 0;
-      background: none;
-      color: var(--el-color-primary);
-      font-size: 13px;
+      border-radius: var(--ui-radius);
+      background: transparent;
+      color: var(--uiInk);
+      font: inherit;
+      font-weight: 550;
+      text-align: start;
       cursor: pointer;
-      text-align: left;
+      transition: background-color var(--uiFast), color var(--uiFast);
+
+      &:hover { background: var(--el-fill-color-light); }
+      &:focus-visible { outline: 2px solid var(--uiLive); outline-offset: -2px; }
     }
 
     .stageTag {
-      display: inline-block;
-      margin-right: 6px;
-      padding: 0 4px;
-      border-radius: 3px;
-      background: var(--el-color-primary-light-9);
-      font-size: 11px;
+      color: var(--uiMuted);
+      font-size: 12px;
+      font-weight: 550;
     }
 
     .why {
-      margin: 0 4px;
-      padding: 0 3px;
-      border-radius: 3px;
-      background: var(--el-fill-color);
-      color: var(--el-text-color-secondary);
-      font-size: 11px;
+      margin-inline: 4px;
+      color: var(--uiMuted);
+      font-size: 12px;
+      font-weight: 550;
     }
   }
 
   .reviewRow {
     display: flex;
     flex-wrap: wrap;
-    gap: 2px 10px;
-    padding: 2px 0;
+    gap: 2px 12px;
+    padding-block: 2px;
+
+    > div { flex-basis: 100%; }
   }
 
-  .missing li {
-    color: var(--el-color-warning-dark-2);
-  }
+  .missing li { color: var(--uiWarn); }
+}
+
+@keyframes provThumbIn {
+  from { opacity: 0; filter: blur(4px); }
 }
 
 .filmList audio {
   display: block;
   height: 28px;
-  margin-top: 2px;
+  margin-block-start: 4px;
 }
+
 </style>

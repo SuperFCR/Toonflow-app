@@ -1,15 +1,17 @@
 <template>
-  <mini-map
-    v-if="showMap"
-    class="canvasMiniMap"
-    position="bottom-left"
-    :width="canvasLayout.side ? Math.min(200, Math.max(1, flow.dimensions.value.width - 84)) : undefined"
-    :class="{ besideControls: canvasLayout.centerControls }"
-    :pannable="true"
-    :zoomable="true"
-    nodeColor="var(--el-fill-color-dark)"
-    maskColor="var(--el-mask-color-extra-light)"
-    @click="({ position }) => setCenter(position.x, position.y, { zoom: viewport.zoom, duration: 250 })" />
+  <transition name="uiRise">
+    <mini-map
+      v-if="showMap"
+      class="canvasMiniMap"
+      position="bottom-left"
+      :width="canvasLayout.side ? Math.min(200, Math.max(1, flow.dimensions.value.width - 84)) : undefined"
+      :class="{ besideControls: canvasLayout.centerControls }"
+      :pannable="true"
+      :zoomable="true"
+      nodeColor="var(--uiLineStrong)"
+      maskColor="var(--el-mask-color-extra-light)"
+      @click="({ position }) => setCenter(position.x, position.y, { zoom: viewport.zoom, duration: 380 })" />
+  </transition>
   <panel class="canvasControlsPanel" :position="canvasLayout.centerControls ? 'bottom-center' : 'bottom-left'">
     <el-card class="canvasControlsCard" shadow="never" :bodyStyle="{ padding: '2px 4px' }">
       <div class="canvasControls">
@@ -21,7 +23,7 @@
                 <el-popover trigger="contextmenu" placement="top-start" width="max-content" popperClass="canvasToolPopover" v-model:visible="undoPopoverVisible">
                   <template #reference>
                     <el-button class="toolButton" text :disabled="!canArrange" aria-label="整理画布" @click="arrangeNodes">
-                      <icon-sitemap :size="18" />
+                      <icon-sitemap :size="18" :stroke-width="1.75" />
                     </el-button>
                   </template>
                   <div class="zoomMenu">
@@ -38,7 +40,7 @@
                 :aria-pressed="showMap"
                 aria-label="显示或隐藏地图"
                 @click="showMap = !showMap">
-                <icon-map :size="18" />
+                <icon-map :size="18" :stroke-width="1.75" />
               </el-button>
             </el-tooltip>
             <el-tooltip :showArrow="false" :content="snapEnabled ? '关闭网格吸附' : '开启网格吸附'" placement="top" :hideAfter="0" :enterable="false" :triggerKeys="[]">
@@ -49,7 +51,7 @@
                 :aria-pressed="snapEnabled"
                 aria-label="网格吸附"
                 @click="snapEnabled = !snapEnabled">
-                <icon-magnet :size="18" />
+                <icon-magnet :size="18" :stroke-width="1.75" />
               </el-button>
             </el-tooltip>
             <!-- The story canvas switches its lines from the stage bar (smart / all / none) instead. -->
@@ -61,12 +63,12 @@
                 :aria-pressed="showEdges"
                 aria-label="显示或隐藏连线"
                 @click="showEdges = !showEdges">
-                <icon-arrow-guide :size="18" />
+                <icon-arrow-guide :size="18" :stroke-width="1.75" />
               </el-button>
             </el-tooltip>
             <el-tooltip :showArrow="false" content="适应视图" placement="top" :hideAfter="0" :enterable="false" :triggerKeys="[]">
-              <el-button class="toolButton" text aria-label="适应视图" @click="fitView({ duration: 250 })">
-                <icon-focus-centered :size="18" />
+              <el-button class="toolButton" text aria-label="适应视图" @click="fitView({ duration: 380 })">
+                <icon-focus-centered :size="18" :stroke-width="1.75" />
               </el-button>
             </el-tooltip>
           </template>
@@ -83,7 +85,7 @@
               <el-popover v-model:visible="zoomMenuVisible" trigger="click" placement="top-start" width="max-content" popperClass="canvasToolPopover">
                 <template #reference>
                   <el-button
-                    class="toolButton"
+                    class="toolButton zoomButton"
                     text
                     aria-label="缩放菜单"
                     @wheel.stop.prevent="$event.deltaY && applyZoom(Math.min(800, Math.max(20, zoomPercent - Math.sign($event.deltaY))))">
@@ -103,7 +105,7 @@
                   </el-input-number>
                   <el-button text @click="zoomIn()">放大</el-button>
                   <el-button text @click="zoomOut()">缩小</el-button>
-                  <el-button text @click="fitView({ duration: 250 })">适合屏幕</el-button>
+                  <el-button text @click="fitView({ duration: 380 })">适合屏幕</el-button>
                 </div>
               </el-popover>
             </span>
@@ -224,7 +226,18 @@ async function undoArrange() {
 </script>
 
 <style lang="scss" scoped>
-.canvasMiniMap.vue-flow__minimap { bottom: 46px; }
+// 小地图与控制条同一层浮面。
+.canvasMiniMap.vue-flow__minimap {
+  bottom: 46px;
+  overflow: hidden;
+  border: 1px solid var(--uiLine);
+  border-radius: var(--uiRadiusCard);
+  background: var(--uiCard);
+  box-shadow: var(--uiShadowFloat);
+
+  // 视窗外的区域用外壳底色压暗，比默认白雾安静，深浅色都成立。
+  :deep(.vue-flow__minimap-mask) { fill: color-mix(in srgb, var(--uiShell) 70%, transparent); }
+}
 
 // 触屏放大控制按钮，地图与窄屏避让距离按 42px 的卡片高度同步；须写在窄屏规则之前，避免覆盖窄屏位置。
 @media (any-pointer: coarse) {
@@ -261,10 +274,18 @@ async function undoArrange() {
   .canvasMiniMap.vue-flow__minimap.besideControls { bottom: 0; }
 }
 
-.canvasControlsCard { height: 34px; box-sizing: border-box; }
+// 与画布工具栏同一层浮条：卡面、细线、浮起阴影，圆角跟随用户设置。
+.canvasControlsCard.el-card {
+  height: 34px;
+  box-sizing: border-box;
+  border: 1px solid var(--uiLine);
+  border-radius: var(--uiRadiusCard);
+  background: var(--uiCard);
+  box-shadow: var(--uiShadowFloat);
+}
 
 @media (any-pointer: coarse) {
-  .canvasControlsCard { height: 42px; }
+  .canvasControlsCard.el-card { height: 42px; }
 }
 
 .canvasControls {
@@ -276,18 +297,39 @@ async function undoArrange() {
     display: inline-flex;
   }
 
-  .toolButton {
+  // :deep reaches the pointer / search / assets buttons from canvasToolButtons too, so the whole bar reads as one.
+  :deep(.toolButton:not(.addNodeButton)) {
     width: 28px;
     height: 28px;
     flex-shrink: 0;
-    margin-left: 0;
+    margin: 0;
     padding: 0;
+    border-radius: var(--ui-radius);
+    color: var(--uiMuted);
     font-size: 12px;
     font-variant-numeric: tabular-nums;
+
+    &:not(.is-disabled, .el-button--primary):hover { color: var(--uiInk); }
+
+    // 开启的开关只换颜色，不另加底色，保持一处强调。
+    &.el-button--primary { color: var(--uiLive); }
+
+    &:focus-visible {
+      outline: 2px solid var(--uiLive);
+      outline-offset: 1px;
+    }
 
     @media (any-pointer: coarse) {
       width: 36px;
       height: 36px;
+    }
+
+    // 缩放百分比是数值，用等宽字。
+    &.zoomButton {
+      width: auto;
+      min-width: 44px;
+      padding: 0 6px;
+      font-family: var(--uiMono);
     }
   }
 }
@@ -295,9 +337,26 @@ async function undoArrange() {
 .zoomMenu {
   display: flex;
   flex-direction: column;
+  gap: 2px;
+  min-width: 132px;
 
   .zoomInput {
     width: 100%;
+    margin-block-end: 4px;
+    font-family: var(--uiMono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .el-button {
+    justify-content: flex-start;
+    height: 30px;
+    margin: 0;
+    padding: 0 10px;
+    border-radius: var(--ui-radius);
+    color: var(--el-text-color-regular);
+    font-size: 13px;
+
+    &:hover { color: var(--uiInk); }
   }
 }
 </style>

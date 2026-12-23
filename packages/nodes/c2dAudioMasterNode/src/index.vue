@@ -5,11 +5,12 @@
         <el-button
           v-if="card.status !== 'disabled' && card.status !== 'deferred'"
           size="small"
+          class="uiInkButton"
           :loading="busy"
           :disabled="readOnly"
           :title="readOnly ? c2dReadOnlyTip : '计费生成：点击后先估价再确认'"
           @click.stop="handleDirectReroll">
-          {{ card.mediaUrl ? "重新生成 $" : "生成试听 $" }}
+          <transition name="uiSwap" mode="out-in"><span :key="String(Boolean(card.mediaUrl))">{{ card.mediaUrl ? "重新生成 $" : "生成试听 $" }}</span></transition>
         </el-button>
         <el-button
           v-if="card.category !== 'master_track' && card.category !== 'room_tone'"
@@ -18,50 +19,97 @@
           :title="readOnly ? c2dReadOnlyTip : ''"
           @click.stop="openTweakDialog">改提示词</el-button>
         <el-button size="small" :loading="busy" :disabled="readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click.stop="fileInputRef?.click()">上传替换</el-button>
-        <el-button size="small" title="卡片版本" @click.stop="openHistory">版本 {{ card.versionCount ?? 0 }}</el-button>
-        <el-button size="small" :type="card.locked ? 'success' : 'default'" :disabled="readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click.stop="toggleLock">
-          {{ card.locked ? "解锁" : "锁定" }}
+        <el-button size="small" title="卡片版本" @click.stop="openHistory">版本&nbsp;<span class="count">{{ card.versionCount ?? 0 }}</span></el-button>
+        <el-button size="small" :class="{ lockOn: card.locked }" :disabled="readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click.stop="toggleLock">
+          <transition name="uiSwap" mode="out-in"><span :key="String(Boolean(card.locked))">{{ card.locked ? "解锁" : "锁定" }}</span></transition>
         </el-button>
       </div>
     </template>
 
     <div class="c2dAudioCard">
       <div class="tagBar">
-        <el-tag v-if="card.category === 'master_track'" size="small" type="danger" effect="dark">🎵 {{ enumLabel("cardCategory", "master_track") }}</el-tag>
-        <el-tag v-else-if="card.category === 'room_tone'" size="small" type="info">🔁 {{ enumLabel("cardCategory", "room_tone") }}</el-tag>
-        <el-tag v-else-if="card.category === 'bgm'" size="small" type="info">🎼 {{ enumLabel("cardCategory", "bgm") }}</el-tag>
-        <el-tag v-else size="small" type="primary">🎙️ 角色声线</el-tag>
-        <el-tag v-if="card.voiceOnly" size="small" type="warning" effect="dark">📞 {{ enumLabel("audioMode", "voice_only") }}</el-tag>
-        <el-tag
+        <span class="kind" :class="{ master: card.category === 'master_track' }">
+          <component :is="kind.icon" class="kindIcon" aria-hidden="true" />{{ kind.label }}
+        </span>
+        <span v-if="card.voiceOnly" class="miniChip">{{ enumLabel("audioMode", "voice_only") }}</span>
+        <uiPill
           v-if="card.singingVoiceConsistencyAlert && card.category === 'voice'"
-          size="small"
-          type="warning"
-          title="该角色在歌曲母带中有演唱段落，重新生成声线时请注意与歌声保持一致">
-          含演唱 · 保持声线一致
-        </el-tag>
-        <el-tag v-if="card.executionMode === 'dry_preview'" size="small" type="info" :title="enumLabel('executionMode', 'dry_preview')">旧版示意</el-tag>
-        <el-tag v-if="card.locked" size="small" type="success">🔒</el-tag>
-        <el-tag v-if="card.activeVersionId" size="small" type="info" :title="card.activeVersionId">{{ cardVersionLabel(card.activeVersionId) }}</el-tag>
+          tone="warn"
+          text="含演唱 · 保持声线一致"
+          title="该角色在歌曲母带中有演唱段落，重新生成声线时请注意与歌声保持一致" />
+        <uiPill v-if="card.executionMode === 'dry_preview'" tone="warn" text="旧版示意" :title="enumLabel('executionMode', 'dry_preview')" />
+        <span class="tagEnd">
+          <transition name="uiSwap">
+            <IconLock v-if="card.locked" class="lockIcon" aria-hidden="true" />
+          </transition>
+          <transition name="uiSwap" mode="out-in">
+            <span v-if="card.activeVersionId" :key="card.activeVersionId" :title="card.activeVersionId">{{ cardVersionLabel(card.activeVersionId) }}</span>
+          </transition>
+        </span>
       </div>
 
-      <div v-if="generating" class="progressBar" role="status">⏳ {{ GENERATING_TEXT }}</div>
+      <transition name="uiRise">
+        <div v-if="generating" class="liveLine" role="status">
+          <uiStateIcon state="running" />
+          <span class="uiShimmer">{{ GENERATING_TEXT }}</span>
+        </div>
+      </transition>
 
-      <audio
-        v-if="card.mediaUrl"
-        ref="audioEl"
-        :src="toRelativeApiUrl(card.mediaUrl) ?? card.mediaUrl"
-        controls
-        preload="metadata"
-        class="audioPlayer nodrag nopan"
-        @pointerdown.stop />
+      <div v-if="card.mediaUrl" class="player nodrag nopan" :class="{ isPlaying: playing }" @pointerdown.stop @dblclick.stop>
+        <audio
+          ref="audioEl"
+          :src="toRelativeApiUrl(card.mediaUrl) ?? card.mediaUrl"
+          preload="metadata"
+          class="hiddenAudio"
+          @play="playing = true"
+          @pause="playing = false"
+          @emptied="resetPlayer"
+          @loadedmetadata="syncPlayer"
+          @durationchange="syncPlayer"
+          @timeupdate="syncPlayer"
+          @seeked="syncPlayer"
+          @volumechange="syncPlayer" />
+        <button type="button" class="roundBtn" :title="playing ? '暂停' : '播放'" :aria-label="playing ? '暂停' : '播放'" @click.stop="togglePlay">
+          <transition name="uiSwap" mode="out-in">
+            <IconPlayerPauseFilled v-if="playing" key="pause" aria-hidden="true" />
+            <IconPlayerPlayFilled v-else key="play" aria-hidden="true" />
+          </transition>
+        </button>
+        <div
+          ref="waveEl"
+          class="wave"
+          role="slider"
+          tabindex="0"
+          aria-label="播放进度"
+          :aria-valuemin="0"
+          :aria-valuemax="Math.round(duration)"
+          :aria-valuenow="Math.round(currentTime)"
+          :aria-valuetext="`${clock(currentTime)} / ${clock(duration)}`"
+          @click.stop="seekAt"
+          @keydown="onWaveKey">
+          <span class="bars" aria-hidden="true"><i v-for="(h, i) in waveBars" :key="i" :style="{ '--h': h, '--i': i }" /></span>
+          <span class="played" aria-hidden="true">
+            <span class="bars"><i v-for="(h, i) in waveBars" :key="i" :style="{ '--h': h, '--i': i }" /></span>
+          </span>
+        </div>
+        <span class="clock">{{ clock(currentTime) }} / {{ clock(duration) }}</span>
+        <button type="button" class="roundBtn muteBtn" :title="muted ? '取消静音' : '静音'" :aria-label="muted ? '取消静音' : '静音'" @click.stop="toggleMute">
+          <transition name="uiSwap" mode="out-in">
+            <IconVolumeOff v-if="muted" key="off" aria-hidden="true" />
+            <IconVolume v-else key="on" aria-hidden="true" />
+          </transition>
+        </button>
+      </div>
       <div v-else class="emptyAudio">
-        <span>{{ card.status === 'disabled' ? '暂不使用，不参与生成' : card.status === 'deferred' ? '等视频拍完后再取' : '待生成，或上传音频样本（.wav / .mp3）' }}</span>
+        <transition name="veil">
+          <span v-if="generating" class="uiSkeleton emptyVeil" aria-hidden="true" />
+        </transition>
+        <span class="emptyIcon" aria-hidden="true"><component :is="kind.icon" /></span>
+        <span class="emptyText">{{ card.status === 'disabled' ? '暂不使用，不参与生成' : card.status === 'deferred' ? '等视频拍完后再取' : '待生成，或上传音频样本（.wav / .mp3）' }}</span>
         <el-button
           v-if="card.status !== 'disabled' && card.status !== 'deferred'"
           size="small"
-          type="primary"
-          plain
-          class="nodrag nopan"
+          class="uiInkButton nodrag nopan"
           :loading="busy"
           :disabled="readOnly"
           :title="readOnly ? c2dReadOnlyTip : '计费生成：点击后先估价再确认'"
@@ -80,6 +128,7 @@
           v-for="(cue, idx) in card.lyricCues"
           :key="idx"
           class="cueRow nodrag nopan"
+          :class="{ isCurrent: idx === currentCue }"
           @pointerdown.stop
           @click.stop="seekToCue(cue.audioT0)">
           <span class="cueTime">[{{ formatSec(cue.audioT0) }} - {{ formatSec(cue.audioT1) }}]</span>
@@ -94,10 +143,10 @@
 
   <el-dialog v-model="historyVisible" :title="`卡片版本 · ${cardName}`" width="520px" appendToBody>
     <div class="audioHistList">
-      <div v-for="ver in historyVersions" :key="ver.versionId" class="audioHistRow">
+      <div v-for="ver in historyVersions" :key="ver.versionId" class="audioHistRow" :class="{ activeVer: ver.active }">
         <span :title="[ver.versionId, ver.sourceType].filter(Boolean).join(' · ')"><strong>{{ cardVersionLabel(ver.versionId) }}</strong><template v-if="ver.sourceType"> · {{ enumLabel("cardSource", ver.sourceType) }}</template></span>
         <audio v-if="ver.mediaUrl" :src="toRelativeApiUrl(ver.mediaUrl) ?? ver.mediaUrl" controls preload="none" class="miniAudio" />
-        <el-button size="small" type="primary" :disabled="ver.active || readOnly" :title="readOnly ? c2dReadOnlyTip : ''" :loading="busy" @click="revertVersion(ver.versionId)">
+        <el-button size="small" :disabled="ver.active || readOnly" :title="readOnly ? c2dReadOnlyTip : ''" :loading="busy" @click="revertVersion(ver.versionId)">
           {{ ver.active ? "当前使用" : "启用此版" }}
         </el-button>
       </div>
@@ -133,7 +182,7 @@
         :loading="busy"
         :disabled="readOnly"
         @click="confirmTweakReroll(true)">重置并生成</el-button>
-      <el-button type="primary" :loading="busy" :disabled="readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click="confirmTweakReroll(false)">
+      <el-button class="uiInkButton" :loading="busy" :disabled="readOnly" :title="readOnly ? c2dReadOnlyTip : ''" @click="confirmTweakReroll(false)">
         按说明生成
       </el-button>
     </template>
@@ -143,9 +192,19 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, useTemplateRef, watch, watchEffect } from "vue";
-import { IconMusic } from "@tabler/icons-vue";
-import { ElButton, ElDialog, ElInput, ElMessage, ElTag } from "element-plus";
+import { computed, onBeforeUnmount, ref, useTemplateRef, watch, watchEffect } from "vue";
+import {
+  IconLock,
+  IconMicrophone,
+  IconMusic,
+  IconPlayerPauseFilled,
+  IconPlayerPlayFilled,
+  IconRepeat,
+  IconVinyl,
+  IconVolume,
+  IconVolumeOff,
+} from "@tabler/icons-vue";
+import { ElButton, ElDialog, ElInput, ElMessage } from "element-plus";
 import { nodeSkeleton, nodeTools, useNode, z, type NodeHandle } from "@code2verse/nodes-scaffold/runtime";
 import {
   c2dErrorText,
@@ -162,6 +221,8 @@ import type { CardSourceChange } from "@code2verse/node-shared/c2dCost";
 import c2dSpendConfirm from "@code2verse/node-shared/c2dSpendConfirm";
 import c2dProvenance, { type C2dProvenance } from "@code2verse/node-shared/c2dProvenance";
 import { cardVersionLabel, enumLabel, hasEnumLabel } from "@code2verse/node-shared/c2dLabels";
+import uiPill from "@code2verse/node-shared/uiPill";
+import uiStateIcon from "@code2verse/node-shared/uiStateIcon";
 
 type LyricCue = {
   lineId?: string;
@@ -233,6 +294,14 @@ const modelName = computed(() => {
 });
 /** The override as written, without the pipeline's mode tag (EDIT_SELF: / REPLACE_T2I: / REPLACE:). */
 const stripPromptTag = (text?: string) => String(text || "").replace(/^\s*(?:EDIT_SELF|REPLACE_T2I|REPLACE)\s*:\s*/i, "");
+// What kind of sound this card holds: a quiet icon and label at the head of the card.
+const kind = computed(() => {
+  const cat = card.value.category;
+  if (cat === "master_track") return { icon: IconVinyl, label: enumLabel("cardCategory", "master_track") };
+  if (cat === "room_tone") return { icon: IconRepeat, label: enumLabel("cardCategory", "room_tone") };
+  if (cat === "bgm") return { icon: IconMusic, label: enumLabel("cardCategory", "bgm") };
+  return { icon: IconMicrophone, label: "角色声线" };
+});
 
 watchEffect(() => {
   const st = typeof node.style === "object" && node.style ? (node.style as Record<string, unknown>) : {};
@@ -294,6 +363,113 @@ function seekToCue(t0?: number | null) {
   audioEl.value.currentTime = Math.max(0, t0);
   void audioEl.value.play().catch(() => undefined);
 }
+
+// Player state mirrored from the hidden <audio>. The clock and the current cue follow timeupdate; while it plays,
+// a frame loop moves only the waveform's --p, so the playhead glides without re-rendering the card every frame.
+const waveEl = ref<HTMLElement>();
+const playing = ref(false);
+const currentTime = ref(0);
+const duration = ref(0);
+const muted = ref(false);
+let frame = 0;
+
+function paintProgress() {
+  const el = audioEl.value;
+  const total = el && Number.isFinite(el.duration) ? el.duration : 0;
+  waveEl.value?.style.setProperty("--p", String(el && total > 0 ? Math.min(1, el.currentTime / total) : 0));
+}
+
+function syncPlayer() {
+  const el = audioEl.value;
+  if (!el) return;
+  currentTime.value = el.currentTime;
+  duration.value = Number.isFinite(el.duration) ? el.duration : 0;
+  muted.value = el.muted;
+  paintProgress();
+}
+
+function resetPlayer() {
+  playing.value = false;
+  currentTime.value = 0;
+  duration.value = 0;
+  paintProgress();
+}
+
+function tick() {
+  if (!audioEl.value) playing.value = false;
+  paintProgress();
+  frame = playing.value ? requestAnimationFrame(tick) : 0;
+}
+
+watch(playing, (on) => {
+  cancelAnimationFrame(frame);
+  frame = on ? requestAnimationFrame(tick) : 0;
+});
+onBeforeUnmount(() => cancelAnimationFrame(frame));
+
+function clock(sec: number) {
+  const s = Math.max(0, Math.floor(Number.isFinite(sec) ? sec : 0));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
+function togglePlay() {
+  const el = audioEl.value;
+  if (!el) return;
+  if (el.paused) void el.play().catch(() => undefined);
+  else el.pause();
+}
+
+function toggleMute() {
+  if (audioEl.value) audioEl.value.muted = !audioEl.value.muted;
+}
+
+function seekTo(sec: number) {
+  const el = audioEl.value;
+  if (!el || !duration.value) return;
+  el.currentTime = Math.min(duration.value, Math.max(0, sec));
+  syncPlayer();
+}
+
+function seekAt(ev: MouseEvent) {
+  const rect = (ev.currentTarget as HTMLElement).getBoundingClientRect();
+  if (rect.width > 0) seekTo(((ev.clientX - rect.left) / rect.width) * duration.value);
+}
+
+const waveKeySteps: Record<string, number> = { ArrowLeft: -5, ArrowDown: -5, ArrowRight: 5, ArrowUp: 5 };
+function onWaveKey(ev: KeyboardEvent) {
+  if (ev.key === " " || ev.key === "Enter") togglePlay();
+  else if (ev.key in waveKeySteps) seekTo(currentTime.value + waveKeySteps[ev.key]);
+  else if (ev.key === "Home") seekTo(0);
+  else if (ev.key === "End") seekTo(duration.value);
+  else return;
+  ev.preventDefault();
+  ev.stopPropagation();
+}
+
+// The cue under the playhead, once playback has started.
+const currentCue = computed(() => {
+  const t = currentTime.value;
+  if (!playing.value && t <= 0) return -1;
+  return (card.value.lyricCues || []).findIndex(c => typeof c.audioT0 === "number" && typeof c.audioT1 === "number" && t >= c.audioT0 && t < c.audioT1);
+});
+
+// A decorative waveform: a smooth bar pattern seeded from the file address (the audio itself is not decoded),
+// so every take keeps its own recognisable shape.
+const waveBars = computed(() => {
+  const key = card.value.mediaUrl || card.value.cardId || "";
+  let seed = 2166136261;
+  for (let i = 0; i < key.length; i += 1) seed = Math.imul(seed ^ key.charCodeAt(i), 16777619) >>> 0;
+  const rand = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  const raw = Array.from({ length: 44 }, rand);
+  return raw.map((v, i) => {
+    const near = (v * 2 + (raw[i - 1] ?? v) + (raw[i + 1] ?? v)) / 4;
+    const envelope = Math.sin((Math.PI * (i + 0.5)) / raw.length) ** 0.4;
+    return Number((0.2 + 0.8 * near * envelope).toFixed(2));
+  });
+});
 
 /** Estimate → confirm with the amount → cardOp with confirmSpend. Resolves null when the user did not confirm. */
 async function confirmPaidAudioOp(op: PaidOp, body: Record<string, unknown>, signal?: AbortSignal) {
@@ -496,16 +672,51 @@ nodeTools.register({
 .c2dTopToolbar {
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 4px 8px;
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--el-bg-color-overlay) 96%, transparent);
-  border: 1px solid var(--el-border-color-light);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.16);
+  gap: 2px;
+  padding: 4px;
+  border-radius: var(--uiRadiusPill);
+  background: var(--uiCard);
+  border: 1px solid var(--uiLine);
+  box-shadow: var(--uiShadowFloat);
+  animation: toolbarIn var(--uiBase) var(--uiEase);
+
+  :deep(.el-button) {
+    height: 28px;
+    padding-inline: 10px;
+    border-radius: var(--uiRadiusPill);
+    font-weight: 550;
+  }
+
+  :deep(.el-button:not(.uiInkButton)) {
+    --el-button-bg-color: transparent;
+    --el-button-border-color: transparent;
+    --el-button-text-color: var(--el-text-color-regular);
+    --el-button-hover-bg-color: var(--el-fill-color-light);
+    --el-button-hover-border-color: transparent;
+    --el-button-hover-text-color: var(--uiInk);
+    --el-button-active-bg-color: var(--el-fill-color);
+    --el-button-active-border-color: transparent;
+    --el-button-disabled-bg-color: transparent;
+    --el-button-disabled-border-color: transparent;
+  }
 
   :deep(.el-button + .el-button) {
     margin-left: 0;
   }
+
+  :deep(.el-button.lockOn) {
+    --el-button-text-color: var(--uiOk);
+    --el-button-hover-text-color: var(--uiOk);
+  }
+
+  .count {
+    font-family: var(--uiMono);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@keyframes toolbarIn {
+  from { opacity: 0; transform: translateY(4px) scale(0.98); filter: blur(3px); }
 }
 
 .c2dAudioCard {
@@ -516,43 +727,76 @@ nodeTools.register({
   word-break: break-word;
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--el-text-color-regular);
 
   .tagBar {
     display: flex;
     flex-wrap: wrap;
-    gap: 4px;
+    align-items: center;
+    gap: 6px;
+    min-height: 22px;
+
+    .kind {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 550;
+      color: var(--uiMuted);
+
+      &.master {
+        color: var(--uiInk);
+      }
+
+      .kindIcon {
+        width: 15px;
+        height: 15px;
+        stroke-width: 1.75;
+      }
+    }
+
+    .tagEnd {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-inline-start: auto;
+      font-size: 11px;
+      color: var(--uiMuted);
+
+      .lockIcon {
+        width: 14px;
+        height: 14px;
+        stroke-width: 1.75;
+      }
+    }
   }
 
-  .audioPlayer {
-    width: 100%;
-    height: 36px;
-  }
-
-  .progressBar {
-    padding: 4px 7px;
-    border-radius: 5px;
+  .miniChip {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    padding: 2px 8px;
+    border-radius: var(--uiRadiusPill);
+    background: var(--el-fill-color-light);
+    color: var(--uiMuted);
     font-size: 11px;
-    background: var(--el-color-primary-light-9);
-    color: var(--el-color-primary-dark-2);
+    line-height: 16px;
   }
 
-  .emptyAudio {
-    padding: 8px 10px;
-    border-radius: 6px;
-    border: 1px dashed rgba(148, 163, 184, 0.34);
-    background: linear-gradient(145deg, rgba(15, 23, 42, 0.92), rgba(30, 41, 59, 0.84));
-    font-size: 11px;
-    color: #cbd5e1;
+  .liveLine {
     display: flex;
     align-items: center;
-    justify-content: space-between;
     gap: 8px;
+    font-size: 12px;
+    line-height: 1.45;
   }
 
   .summaryLine {
-    font-size: 11px;
-    line-height: 1.4;
+    font-size: 12px;
+    line-height: 1.5;
     color: var(--el-text-color-regular);
     display: -webkit-box;
     -webkit-line-clamp: 2;
@@ -560,52 +804,292 @@ nodeTools.register({
     overflow: hidden;
   }
 
+  // The provenance chain reads as one quiet line of muted text; it is still the button that opens the details.
+  :deep(.c2dProvChip) {
+    margin: 0;
+    padding: 2px 0;
+    border: 0;
+    border-radius: 4px;
+    background: none;
+    color: var(--uiMuted);
+    font-size: 11px;
+    gap: 4px;
+    transition: color var(--uiFast);
+
+    .arrow {
+      color: var(--uiFaint);
+    }
+
+    &:hover {
+      color: var(--uiInk);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--uiLive);
+      outline-offset: 2px;
+    }
+  }
+
+  // Player: one round button, a waveform that fills with the primary colour as it plays, and the clock.
+  .player {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 8px 6px 6px;
+    border-radius: var(--uiRadiusCard);
+    background: var(--el-fill-color-lighter);
+    cursor: default;
+
+    .roundBtn {
+      flex: none;
+      display: grid;
+      place-items: center;
+      width: 32px;
+      height: 32px;
+      padding: 0;
+      border: 0;
+      border-radius: 50%;
+      background: var(--uiCard);
+      box-shadow: var(--uiShadow);
+      color: var(--uiInk);
+      cursor: pointer;
+      transition: background-color var(--uiBase) var(--uiEase), color var(--uiBase) var(--uiEase), transform var(--uiFast) var(--uiEase);
+
+      svg {
+        width: 14px;
+        height: 14px;
+      }
+
+      &:hover {
+        transform: translateY(-1px);
+      }
+
+      &:active {
+        transform: scale(0.97);
+      }
+
+      &:focus-visible {
+        outline: 2px solid var(--uiLive);
+        outline-offset: 2px;
+      }
+
+      &.muteBtn {
+        width: 28px;
+        height: 28px;
+        background: none;
+        box-shadow: none;
+        color: var(--uiMuted);
+
+        svg {
+          width: 16px;
+          height: 16px;
+          stroke-width: 1.75;
+        }
+
+        &:hover {
+          transform: none;
+          color: var(--uiInk);
+          background: var(--el-fill-color-light);
+        }
+      }
+    }
+
+    .wave {
+      --p: 0;
+
+      position: relative;
+      flex: 1;
+      min-width: 0;
+      height: 28px;
+      direction: ltr;
+      border-radius: 4px;
+      cursor: pointer;
+
+      &:focus-visible {
+        outline: 2px solid var(--uiLive);
+        outline-offset: 2px;
+      }
+
+      .bars {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+
+        i {
+          flex: none;
+          width: 2px;
+          height: 100%;
+          border-radius: 1px;
+          background: var(--uiLineStrong);
+          transform: scaleY(calc(var(--h) * 0.6));
+          transition: transform var(--uiSlow) var(--uiEase) calc(var(--i) * 4ms), background-color var(--uiBase);
+        }
+      }
+
+      // The played part: a clipped copy of the bars, revealed by two opposite translations (no layout work per frame).
+      .played {
+        position: absolute;
+        inset: 0;
+        overflow: hidden;
+        transform: translateX(calc((var(--p) - 1) * 100%));
+
+        .bars {
+          transform: translateX(calc((1 - var(--p)) * 100%));
+
+          i {
+            background: var(--uiInk);
+          }
+        }
+      }
+    }
+
+    .clock {
+      flex: none;
+      font-family: var(--uiMono);
+      font-size: 11px;
+      font-variant-numeric: tabular-nums;
+      color: var(--uiMuted);
+      transition: color var(--uiBase);
+    }
+
+    // Playing, the bars rise to their full height in a short wave from the start; paused, they settle back.
+    &.isPlaying {
+      .wave .bars i {
+        transform: scaleY(var(--h));
+      }
+
+      .roundBtn:not(.muteBtn) {
+        background: var(--uiLive);
+        color: #fff;
+      }
+
+      .wave .played .bars i {
+        background: var(--uiLive);
+      }
+
+      .clock {
+        color: var(--uiInk);
+      }
+    }
+
+    .hiddenAudio {
+      display: none;
+    }
+  }
+
+  .emptyAudio {
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 6px 6px 6px;
+    border-radius: var(--uiRadiusCard);
+    background: var(--el-fill-color-lighter);
+    font-size: 12px;
+    line-height: 1.45;
+    color: var(--uiMuted);
+
+    .emptyIcon {
+      flex: none;
+      display: grid;
+      place-items: center;
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      color: var(--uiFaint);
+      box-shadow: inset 0 0 0 1px var(--uiLine);
+
+      svg {
+        width: 16px;
+        height: 16px;
+        stroke-width: 1.5;
+      }
+    }
+
+    .emptyText {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .el-button {
+      position: relative;
+      z-index: 1;
+      flex: none;
+      height: 28px;
+      padding-inline: 12px;
+    }
+
+    .emptyVeil {
+      position: absolute;
+      inset: 0;
+      display: block;
+      height: auto;
+      border-radius: 0;
+      pointer-events: none;
+    }
+  }
+
+  .veil-enter-active { transition: opacity var(--uiBase) var(--uiEase); }
+  .veil-leave-active { transition: opacity var(--uiSlow) var(--uiEase); }
+  .veil-enter-from,
+  .veil-leave-to { opacity: 0; }
+
   .cuesBox {
-    border: 1px solid var(--el-border-color-lighter);
-    border-radius: 6px;
-    padding: 6px;
     display: flex;
     flex-direction: column;
-    gap: 4px;
-    max-height: 120px;
+    gap: 2px;
+    max-height: 132px;
     overflow-y: auto;
+    padding-top: 8px;
+    border-top: 1px solid var(--uiLine);
 
     .cuesHeader {
-      font-size: 11px;
-      font-weight: 600;
-      color: var(--el-text-color-secondary);
+      padding: 0 6px 4px;
+      font-size: 12px;
+      font-weight: 550;
+      color: var(--uiMuted);
     }
 
     .cueRow {
       display: flex;
       align-items: center;
-      gap: 6px;
-      font-size: 11px;
-      padding: 3px 5px;
-      border-radius: 4px;
+      gap: 8px;
+      min-height: 28px;
+      padding: 0 6px;
+      border-radius: var(--ui-radius);
+      font-size: 12px;
       cursor: pointer;
-      background: var(--el-fill-color-lighter);
+      transition: background-color var(--uiFast), color var(--uiBase);
 
       &:hover {
-        background: var(--el-color-primary-light-9);
+        background: var(--el-fill-color-light);
+      }
+
+      &:active {
+        background: var(--el-fill-color);
       }
 
       .cueTime {
-        font-family: monospace;
-        color: var(--el-color-primary);
         flex-shrink: 0;
+        font-family: var(--uiMono);
+        font-size: 11px;
+        font-variant-numeric: tabular-nums;
+        color: var(--uiMuted);
+        transition: color var(--uiBase);
       }
 
       .cueKind {
-        padding: 0 4px;
-        border-radius: 3px;
-        background: var(--el-color-danger-light-9);
-        color: var(--el-color-danger);
         flex-shrink: 0;
+        font-size: 11px;
+        font-weight: 550;
+        color: var(--el-text-color-regular);
 
         &.inst {
-          background: var(--el-fill-color);
-          color: var(--el-text-color-secondary);
+          font-weight: 400;
+          color: var(--uiFaint);
         }
       }
 
@@ -614,6 +1098,16 @@ nodeTools.register({
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
+      }
+
+      // The line under the playhead.
+      &.isCurrent {
+        background: color-mix(in srgb, var(--uiLive) 9%, transparent);
+        color: var(--uiInk);
+
+        .cueTime {
+          color: var(--uiLive);
+        }
       }
     }
   }
@@ -627,84 +1121,138 @@ nodeTools.register({
   display: flex;
   flex-direction: column;
   gap: 10px;
+  font-size: 13px;
+  color: var(--el-text-color-regular);
 
   .modeBar {
     display: flex;
-    align-items: center;
+    flex-wrap: wrap;
+    align-items: baseline;
     justify-content: space-between;
-    gap: 8px;
+    gap: 4px 12px;
+    margin-bottom: 6px;
+    font-size: 12px;
 
     .engineMeta {
-      font-size: 12px;
-      color: var(--el-text-color-secondary);
-      font-family: monospace;
+      color: var(--uiMuted);
+      font-family: var(--uiMono);
     }
 
     .costHint {
-      font-size: 12px;
-      color: var(--el-color-warning-dark-2);
+      color: var(--uiWarn);
     }
   }
 
   .sectionLabel {
     font-size: 12px;
-    font-weight: 600;
-    color: var(--el-text-color-secondary);
+    font-weight: 550;
+    color: var(--uiMuted);
   }
 
   .basePromptBox {
     max-height: 120px;
     overflow-y: auto;
-    padding: 8px 10px;
-    border-radius: 6px;
-    border: 1px solid var(--el-border-color-lighter);
+    padding: 10px 12px;
+    border-radius: var(--uiRadiusCard);
     background: var(--el-fill-color-lighter);
     font-size: 12px;
-    line-height: 1.5;
+    line-height: 1.6;
     color: var(--el-text-color-regular);
   }
 
   .activeOverrideNote {
-    padding: 6px 10px;
-    border-radius: 6px;
+    padding: 8px 12px;
+    border-radius: var(--uiRadiusCard);
     font-size: 12px;
-    background: var(--el-color-primary-light-9);
-    border: 1px solid var(--el-color-primary-light-7);
+    line-height: 1.5;
+    background: color-mix(in srgb, var(--uiLive) 8%, transparent);
+
+    strong {
+      font-weight: 550;
+      color: var(--uiInk);
+    }
   }
+
+  .sentPrompt {
+    summary {
+      width: fit-content;
+      cursor: pointer;
+      color: var(--uiMuted);
+      font-size: 12px;
+      transition: color var(--uiFast);
+
+      &:hover {
+        color: var(--uiInk);
+      }
+    }
+
+    .basePromptBox {
+      margin-top: 6px;
+    }
+
+    &[open] .basePromptBox {
+      animation: sentIn var(--uiBase) var(--uiEase);
+    }
+  }
+
+  .liveNote {
+    color: var(--uiMuted);
+    font-size: 12px;
+  }
+}
+
+@keyframes sentIn {
+  from { opacity: 0; transform: translateY(-4px); filter: blur(3px); }
 }
 
 .audioHistList {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 6px;
 
   .audioHistRow {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
-    padding: 6px 8px;
-    border: 1px solid var(--el-border-color);
-    border-radius: 6px;
+    gap: 12px;
+    min-height: 44px;
+    padding: 6px 8px 6px 12px;
+    border-radius: var(--uiRadiusCard);
+    box-shadow: inset 0 0 0 1px var(--uiLine);
+    font-size: 12px;
+    animation: historyIn var(--uiSlow) var(--uiEase) backwards;
+    transition: background-color var(--uiBase) var(--uiEase), box-shadow var(--uiBase) var(--uiEase);
+
+    @for $i from 2 through 6 {
+      &:nth-child(#{$i}) { animation-delay: #{($i - 1) * 30}ms; }
+    }
+
+    &:hover {
+      background: var(--el-fill-color-lighter);
+    }
+
+    &.activeVer {
+      box-shadow: inset 0 0 0 1.5px var(--uiLive);
+      background: color-mix(in srgb, var(--uiLive) 6%, transparent);
+    }
+
+    strong {
+      font-weight: 600;
+      color: var(--uiInk);
+    }
 
     .miniAudio {
       height: 32px;
       width: 220px;
     }
-  }
-}
-.sentPrompt {
-  margin: 4px 0 8px;
 
-  summary {
-    cursor: pointer;
-    color: var(--el-text-color-secondary);
-    font-size: 12px;
+    .el-button {
+      border-radius: var(--uiRadiusPill);
+    }
   }
 }
-.liveNote {
-  margin: 2px 0 8px;
-  color: var(--el-text-color-secondary);
-  font-size: 12px;
+
+@keyframes historyIn {
+  from { opacity: 0; transform: translateY(6px); filter: blur(3px); }
 }
 </style>

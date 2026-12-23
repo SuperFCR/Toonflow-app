@@ -5,7 +5,7 @@
     :class="{ canvasUnselected: !canvasId, edgesHidden: isC2dCanvas ? studioRunStore.c2dEdgeMode === 'none' : !showEdges, c2dCanvas: isC2dCanvas,
       faintReferences: isC2dCanvas && studioRunStore.c2dEdgeMode === 'smart', handMode, movingSelectionViewport, selectionLinkVisible,
       referencesResting: studioRunStore.activeTab !== 'canvas' || studioRunStore.rightCollapsed,
-      multiSelectionMode: flow.multiSelectionActive.value, compositingEnabled: generalSettings.canvasCompositingEnabled }"
+      multiSelectionMode: flow.multiSelectionActive.value, compositingEnabled: generalSettings.canvasCompositingEnabled, cardsGliding }"
     :style="{ '--canvasEdgeColor': generalSettings.canvasEdgeColorMode === 'custom' ? generalSettings.canvasEdgeColor : 'var(--el-color-primary)' }"
     :data-canvas-key="canvasKey"
     @dblclick="openNodeMenu"
@@ -21,7 +21,7 @@
     @pointerleave="pointerPosition = undefined"
     @dragover="dragFilesOver"
     @drop="dropFiles">
-    <component :is="'style'" v-if="spotlightCss">{{ spotlightCss }}</component>
+    <component :is="'style'" v-if="spotlightCss || arrivalCss">{{ spotlightCss }}{{ arrivalCss }}</component>
     <vue-flow
       :id="runtimeKey"
       :class="{ connectingFromSource: flow.connectionStartHandle.value?.type === 'source' }"
@@ -67,7 +67,10 @@
           :error="nodeErrors[type]"
           :loading="nodeLoads.has(type) || (nodeListLoading && !nodeTypes[type] && !nodeErrors[type])" />
       </template>
-      <background v-if="canvasId" :gap="16" patternColor="var(--el-border-color)" />
+      <template v-if="canvasId">
+        <background id="fineGrid" :gap="24" :size="1.2" patternColor="var(--uiLine)" />
+        <background id="coarseGrid" class="coarseGrid" variant="lines" :gap="192" :lineWidth="1" patternColor="color-mix(in srgb, var(--uiLine) 55%, transparent)" />
+      </template>
       <div v-if="!canvasId" class="canvasOverlay" role="status" @contextmenu.prevent @dragover.prevent @drop.prevent>
         从左上角打开一个画布，就可以开始创作啦
       </div>
@@ -77,7 +80,9 @@
         :hiddenTypes="hiddenNodeTypes"
         @create="createEmptyNode" />
       <canvasViewportHint v-if="active && !settingsVisible && project?.directory && canvasReady" :key="canvasId" />
-      <el-button v-if="returnPoint" class="c2dBack" size="small" :style="{ top: `${returnPoint.top}px` }" @click="jumpBack">↩ 返回刚才位置</el-button>
+      <transition name="uiRise">
+        <el-button v-if="returnPoint" class="c2dBack" size="small" :style="{ top: `${returnPoint.top}px` }" @click="jumpBack">↩ 返回刚才位置</el-button>
+      </transition>
       <canvasMenu ref="canvasMenuRef" v-model:canvasId="canvasId" :directory="project?.directory" :initialCanvasId="initialCanvasId" :activateCanvas="activateCanvas" :flushSave="flushCanvases ?? flushCanvasSave" :getSnapshot="mediaResults.getSnapshot">
         <assetLibrary ref="assetLibraryRef" v-model="assetsVisible" :directory="project?.directory" />
       </canvasMenu>
@@ -568,6 +573,7 @@ function applyExternalCanvas(payload?: { nodes?: Node[]; edges?: Edge[]; resetPo
   const staleIds = flow.getNodes.value.filter(n => n.id.startsWith("c2d_") && !incomingIds.has(n.id)).map(n => n.id);
   if (staleIds.length) flow.removeNodes(staleIds);
   const addedNodes: Node[] = [];
+  let moved = false;
   for (const nextNode of payload.nodes) {
     const live = existingById.get(nextNode.id);
     if (live) {
@@ -579,6 +585,7 @@ function applyExternalCanvas(payload?: { nodes?: Node[]; edges?: Edge[]; resetPo
         };
       }
       if (payload.resetPositions && nextNode.position) {
+        moved ||= live.position.x !== nextNode.position.x || live.position.y !== nextNode.position.y;
         live.position = { x: nextNode.position.x, y: nextNode.position.y };
       }
     } else {
@@ -586,6 +593,9 @@ function applyExternalCanvas(payload?: { nodes?: Node[]; edges?: Edge[]; resetPo
     }
   }
   if (addedNodes.length) addNodes(addedNodes);
+  lastSyncAt = performance.now();
+  if (moved) glideCards();
+  welcomeCards(addedNodes.map(n => n.id));
   // Compiled C2D edges (`edge_c2d_*`) are replaced wholesale and cannot be deleted. Edges the user drew are kept
   // while both ends still exist, so a stage refresh does not wipe hand-made links, except links between two C2D
   // cards: the engine never reads them, so they only pretended to connect (and a removed one popped back).
@@ -617,6 +627,7 @@ function separateC2dCards() {
     .filter(n => n.id.startsWith("c2d_") && !n.id.startsWith("c2d_frame_") && (n.dimensions?.height ?? 0) > 0 && (n.dimensions?.width ?? 0) > 0)
     .sort((a, b) => a.position.y - b.position.y || a.position.x - b.position.x);
   const placed: { x0: number; x1: number; y0: number; y1: number }[] = [];
+  let moved = false;
   for (const n of cards) {
     const { width, height } = n.dimensions;
     const x0 = n.position.x;
@@ -631,9 +642,13 @@ function separateC2dCards() {
         }
       }
     }
-    if (y !== n.position.y) n.position = { x: n.position.x, y };
+    if (y !== n.position.y) {
+      n.position = { x: n.position.x, y };
+      moved = true;
+    }
     placed.push({ x0, x1, y0: y, y1: y + height });
   }
+  if (moved && performance.now() - lastSyncAt < 1500) glideCards();
 }
 const scheduleC2dSeparation = debounce(separateC2dCards, 200);
 flow.onNodesChange((changes) => {
@@ -670,7 +685,8 @@ function focusStageNodes(stageId: string) {
 // unrelated cards and lines (scene and asset-group frames stay), and rings downstream 04 cards that already have
 // takes. It never moves the view and never selects other nodes. Node dimming is a generated <style> scoped to this
 // instance, so no class ends up in the saved canvas.
-type Spotlight = { id: string; upNodes: Set<string>; downNodes: Set<string>; upEdges: Set<string>; downEdges: Set<string> };
+// edgeRing: how many steps out from the clicked card a lit line starts, so the lines draw outward ring by ring.
+type Spotlight = { id: string; upNodes: Set<string>; downNodes: Set<string>; upEdges: Set<string>; downEdges: Set<string>; edgeRing: Map<string, number> };
 const spotlit = shallowRef<Spotlight | null>(null);
 const canvasKey = props.runtimeKey || crypto.randomUUID();
 const studioRunStore = useStudioRunStore();
@@ -695,13 +711,16 @@ function storyFrameOfCards() {
 
 function lineage(id: string): Spotlight {
   const frameOf = storyFrameOfCards();
+  const edgeRing = new Map<string, number>();
   const walk = (upstream: boolean) => {
     const nodes = new Set<string>();
     const edges = new Set<string>();
     const queue = [id];
-    const reach = (far: string) => {
+    const ring = new Map([[id, 0]]);
+    const reach = (far: string, from: string) => {
       if (far === id || nodes.has(far)) return;
       nodes.add(far);
+      ring.set(far, (ring.get(from) ?? 0) + 1);
       queue.push(far);
     };
     // ACT: scans every edge per reached card (cards × edges, a few hundred each on a story canvas); build an
@@ -712,7 +731,7 @@ function lineage(id: string): Spotlight {
       // not walked further, so 05 does not light every 02A card as well.
       if (!upstream) {
         const frame = frameOf.get(at);
-        if (frame) reach(frame);
+        if (frame) reach(frame, at);
       } else {
         for (const [card, frame] of frameOf) {
           if (frame === at && card !== id) nodes.add(card);
@@ -722,14 +741,15 @@ function lineage(id: string): Spotlight {
         const [near, far] = upstream ? [edge.target, edge.source] : [edge.source, edge.target];
         if (near !== at || edges.has(edge.id)) continue;
         edges.add(edge.id);
-        reach(far);
+        edgeRing.set(edge.id, ring.get(at) ?? 0);
+        reach(far, at);
       }
     }
     return { nodes, edges };
   };
   const up = walk(true);
   const down = walk(false);
-  return { id, upNodes: up.nodes, upEdges: up.edges, downNodes: down.nodes, downEdges: down.edges };
+  return { id, upNodes: up.nodes, upEdges: up.edges, downNodes: down.nodes, downEdges: down.edges, edgeRing };
 }
 
 function spotlightNode(id: string | null) {
@@ -755,14 +775,70 @@ const spotlightCss = computed(() => {
     const card = findNode(id);
     return card?.type === "remote-c2dRolloutNode" && Number(card.data?.c2d?.takesCount) > 0;
   }).map(node);
+  // The warn ring and its chip use the state tone; the chip rises in (`translate` leaves the node's transform alone).
   return [
     `${scope}:not(.vue-flow__node-remote-c2dStorylineNode){opacity:.25}`,
     `${[spot.id, ...spot.upNodes, ...spot.downNodes].map(node).join(",")}{opacity:1}`,
-    shot.length ? `${shot.join(",")}{outline:3px solid #f59e0b;outline-offset:4px;border-radius:12px}` : "",
+    shot.length ? `${shot.join(",")}{outline:2px solid var(--uiWarn);outline-offset:4px;border-radius:var(--uiRadiusCard)}` : "",
     shot.length ? `${shot.map(selector => `${selector}::after`).join(",")}{content:${JSON.stringify(translate("已拍视频受波及"))};`
-      + "position:absolute;right:0;bottom:100%;margin-bottom:8px;padding:1px 8px;border-radius:6px;background:#f59e0b;"
-      + "color:#fff;font-size:12px;line-height:18px;white-space:nowrap;pointer-events:none}" : "",
+      + "position:absolute;inset-inline-end:0;bottom:100%;margin-bottom:8px;padding:1px 8px;border-radius:var(--uiRadiusPill);"
+      + "background:color-mix(in srgb,var(--uiWarn) 14%,var(--uiCard));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--uiWarn) 32%,transparent);"
+      + "color:var(--uiWarn);font-size:12px;font-weight:550;line-height:18px;white-space:nowrap;pointer-events:none;"
+      + "animation:c2dSpotChip var(--uiSlow) var(--uiEase) backwards}@keyframes c2dSpotChip{from{opacity:0;translate:0 6px}}" : "",
   ].join("\n");
+});
+
+// Lit lines draw outward from the clicked card. Each lit line's <g> (Vue Flow binds no style there) gets its length
+// and its ring's start delay as custom properties, which the draw keyframes in the style block read.
+watch(spotlit, spot => {
+  const root = canvasElement.value;
+  if (!spot || !root) return;
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  for (const line of root.querySelectorAll<SVGGElement>(".vue-flow__edge.edgeUp, .vue-flow__edge.edgeDown")) {
+    const path = line.querySelector<SVGPathElement>(".vue-flow__edge-path");
+    if (!path) continue;
+    line.style.setProperty("--edgeLength", `${Math.ceil(path.getTotalLength()) + 2}px`);
+    line.style.setProperty("--edgeDelay", `${still ? 0 : Math.min(spot.edgeRing.get(line.dataset.id ?? "") ?? 0, 4) * 90}ms`);
+  }
+}, { flush: "post" });
+
+// New story cards fade in with a short stagger (≤ 6 steps of 30 ms). Like the spotlight this is a generated <style>,
+// so no class reaches the saved canvas.
+const arrivals = shallowRef(new Map<string, number>());
+let arrivalTimer: ReturnType<typeof setTimeout> | undefined;
+function welcomeCards(ids: string[]) {
+  if (!ids.length || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const next = new Map(arrivals.value);
+  ids.forEach((id, index) => {
+    if (!next.has(id)) next.set(id, Math.min(index, 5) * 30);
+  });
+  arrivals.value = next;
+  clearTimeout(arrivalTimer);
+  arrivalTimer = setTimeout(() => { arrivals.value = new Map(); }, 900);
+}
+const arrivalCss = computed(() => {
+  if (!arrivals.value.size) return "";
+  const scope = `[data-canvas-key="${canvasKey}"] .vue-flow__node`;
+  const byDelay = new Map<number, string[]>();
+  for (const [id, delay] of arrivals.value) byDelay.set(delay, [...(byDelay.get(delay) ?? []), `${scope}[data-id="${CSS.escape(id)}"]`]);
+  return [...byDelay].map(([delay, selectors]) => `${selectors.join(",")}{animation:c2dCardArrive var(--uiSlow) var(--uiEase) ${delay}ms backwards}`)
+    .concat("@keyframes c2dCardArrive{from{opacity:0;translate:0 10px}}").join("\n");
+});
+
+// While an applied sync moves cards they glide to the new place for one --uiSlow; a dragged card and a moving view
+// never glide (the style block ignores the class there). Separation pushes right after a sync glide as well.
+const cardsGliding = ref(false);
+let glideTimer: ReturnType<typeof setTimeout> | undefined;
+let lastSyncAt = -Infinity;
+function glideCards() {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  cardsGliding.value = true;
+  clearTimeout(glideTimer);
+  glideTimer = setTimeout(() => { cardsGliding.value = false; }, 440);
+}
+onScopeDispose(() => {
+  clearTimeout(arrivalTimer);
+  clearTimeout(glideTimer);
 });
 
 // Jumping along a line or a chip pans to the card at a readable zoom and offers 「↩ 返回刚才位置」.
@@ -1220,7 +1296,7 @@ const movingSelectionViewport = ref(false);
 const resumeEdgeAnimations = debounce(() => { movingSelectionViewport.value = false; }, 150);
 watch(() => [viewport.value.x, viewport.value.y, viewport.value.zoom], () => {
   scheduleCanvasSave();
-  // The story canvas also pauses its breathing reference lines while the view moves.
+  // The story canvas also pauses its flowing lit lines (and any card glide) while the view moves.
   if (isC2dCanvas.value || flow.getSelectedNodes.value.length > 1) {
     movingSelectionViewport.value = true;
     resumeEdgeAnimations();
@@ -1824,7 +1900,7 @@ const defaultEdgeOptions = markRaw({
   display: flex;
   align-items: center;
   gap: 8px;
-  span { margin-inline-end: auto; color: var(--el-text-color-secondary); }
+  span { margin-inline-end: auto; color: var(--uiMuted); font-variant-numeric: tabular-nums; }
   :deep(.el-button + .el-button) { margin-left: 0; }
 }
 
@@ -1844,9 +1920,9 @@ const defaultEdgeOptions = markRaw({
     display: grid;
     place-items: center;
     padding: 24px;
-    background: var(--el-bg-color);
-    color: var(--el-text-color-secondary);
-    font-size: 14px;
+    background: var(--canvasGridBackground, var(--uiPage));
+    color: var(--uiMuted);
+    font-size: 13px;
     line-height: 1.6;
     text-align: center;
     cursor: default;
@@ -1873,11 +1949,28 @@ const defaultEdgeOptions = markRaw({
     visibility: hidden !important;
   }
 
+  // 连线更柔：圆头圆角、半透明墨色，悬停时加深一档。
+  :deep(.vue-flow__edge-path) {
+    stroke: color-mix(in srgb, var(--uiInk) 26%, transparent);
+    stroke-width: 1.5px;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    transition: stroke var(--uiFast);
+  }
+
+  :deep(.vue-flow__edge.updating .vue-flow__edge-path) {
+    stroke: color-mix(in srgb, var(--uiInk) 48%, transparent);
+  }
+
   :deep(.vue-flow__edge.edgeActive .vue-flow__edge-path) {
     stroke: var(--canvasEdgeColor);
   }
 
   &.c2dCanvas {
+    // Fallbacks for lit lines the script has not measured.
+    --edgeLength: 1200px;
+    --edgeDelay: 0ms;
+
     // Links are compiled by the engine: handles stay measured (no display:none) but cannot be seen or grabbed;
     // nodeSkeleton binds connectable per handle, so turning off nodesConnectable alone does not stop a drag.
     :deep(.vue-flow__handle) {
@@ -1885,18 +1978,51 @@ const defaultEdgeOptions = markRaw({
       pointer-events: none !important;
     }
 
+    // The spotlight dims and lights cards by opacity only. Cards glide (transform) only in the short window an applied
+    // sync moves them; a dragged card and a moving view never carry a transition.
     :deep(.vue-flow__node) {
-      transition: opacity 0.15s;
+      transition: opacity var(--uiSlow) var(--uiEase);
+    }
+
+    &.cardsGliding:not(.movingSelectionViewport) :deep(.vue-flow__node:not(.dragging)) {
+      transition: opacity var(--uiSlow) var(--uiEase), transform var(--uiSlow) var(--uiEase);
+    }
+
+    // Each line sits in its own <svg>. Lines fade with the spotlight; while cards glide, lines (already at the new
+    // place) step back and return once the cards have settled.
+    :deep(.vue-flow__edges) {
+      transition: opacity var(--uiBase) var(--uiEase);
+    }
+
+    &.cardsGliding :deep(.vue-flow__edges) {
+      opacity: 0;
+      transition-duration: var(--uiFast);
+    }
+
+    :deep(.vue-flow__edge) {
+      transition: opacity var(--uiBase) var(--uiEase);
+    }
+
+    // Lit lines draw once outward from the clicked card (--edgeLength / --edgeDelay are set per line by the script),
+    // then the dashes open and flow slowly from source to target. Only lit lines animate.
+    :deep(.vue-flow__edge.edgeUp .vue-flow__edge-path),
+    :deep(.vue-flow__edge.edgeDown .vue-flow__edge-path) {
+      stroke-width: 2px;
+      stroke-dasharray: 14 6;
+      animation:
+        litEdgeFlow 1.4s linear calc(var(--edgeDelay) + 560ms) infinite,
+        litEdgeSettle var(--uiSlow) var(--uiEase) calc(var(--edgeDelay) + 560ms) backwards,
+        litEdgeDrawForward 560ms var(--uiEase) var(--edgeDelay) backwards;
     }
 
     :deep(.vue-flow__edge.edgeUp .vue-flow__edge-path) {
-      stroke: var(--el-color-primary);
-      stroke-width: 2.5px;
+      stroke: var(--uiLive);
+      // Upstream lines point at the clicked card, so they draw from their target end back to the source.
+      animation-name: litEdgeFlow, litEdgeSettle, litEdgeDrawBack;
     }
 
     :deep(.vue-flow__edge.edgeDown .vue-flow__edge-path) {
-      stroke: #f59e0b;
-      stroke-width: 2.5px;
+      stroke: var(--uiWarn);
     }
 
     :deep(.vue-flow__edge.edgeDim) {
@@ -1904,29 +2030,49 @@ const defaultEdgeOptions = markRaw({
       pointer-events: none;
     }
 
-    // Faint references breathe (opacity only, paused while the view moves) and still take a click to jump along,
-    // through a narrow hit stroke so they do not steal clicks meant for the cards.
+    // Faint references stay still and quiet (only lit lines animate) and still take a click to jump along, through a
+    // narrow hit stroke so they do not steal clicks meant for the cards.
     &.faintReferences :deep(.vue-flow__edge.edgeReference:not(.edgeUp, .edgeDown, .edgeDim)) {
-      opacity: 0.18;
-      animation: referenceBreath 3s ease-in-out infinite alternate;
+      opacity: 0.22;
 
       .vue-flow__edge-interaction {
         stroke-width: 12px;
       }
     }
 
-    // Also rest while the story canvas is not on screen (another right-pane tab, or the pane collapsed).
+    // The flow rests while the view moves and while the story canvas is not on screen (another right-pane tab, or
+    // the pane collapsed).
     &.movingSelectionViewport,
     &.referencesResting {
-      :deep(.vue-flow__edge.edgeReference) {
+      :deep(.vue-flow__edge:is(.edgeUp, .edgeDown) .vue-flow__edge-path) {
         animation-play-state: paused;
       }
     }
 
-    .c2dBack {
+    // 「返回刚才位置」：浮在舞台条下方的小胶囊，出现时浮起。
+    .c2dBack.el-button {
       position: absolute;
-      left: 15px;
+      inset-inline-start: 15px;
       z-index: 6;
+      height: 28px;
+      padding: 0 12px;
+      border: 1px solid var(--uiLine);
+      border-radius: var(--uiRadiusPill);
+      background: var(--uiCard);
+      box-shadow: var(--uiShadowFloat);
+      color: var(--el-text-color-regular);
+      font-size: 12px;
+      font-weight: 550;
+
+      &:hover {
+        background: color-mix(in srgb, var(--uiInk) 4%, var(--uiCard));
+        color: var(--uiInk);
+      }
+
+      &:focus-visible {
+        outline: 2px solid var(--uiLive);
+        outline-offset: 1px;
+      }
     }
   }
 
@@ -1957,14 +2103,39 @@ const defaultEdgeOptions = markRaw({
     pointer-events: none;
   }
 }
-@keyframes referenceBreath {
+// The draw pattern is one dash as long as the line and a slightly longer gap, so a line starts fully hidden (no
+// round-cap dot at either end) and ends fully drawn.
+@keyframes litEdgeDrawForward {
   from {
-    opacity: 0.12;
+    stroke-dasharray: var(--edgeLength) calc(var(--edgeLength) + 8px);
+    stroke-dashoffset: calc(var(--edgeLength) + 4px);
   }
 
   to {
-    opacity: 0.32;
+    stroke-dasharray: var(--edgeLength) calc(var(--edgeLength) + 8px);
+    stroke-dashoffset: 0;
   }
+}
+
+@keyframes litEdgeDrawBack {
+  from {
+    stroke-dasharray: var(--edgeLength) calc(var(--edgeLength) + 8px);
+    stroke-dashoffset: calc(-1 * var(--edgeLength) - 4px);
+  }
+
+  to {
+    stroke-dasharray: var(--edgeLength) calc(var(--edgeLength) + 8px);
+    stroke-dashoffset: 0;
+  }
+}
+
+// A drawn line opens into dashes (from solid) while it starts to flow.
+@keyframes litEdgeSettle {
+  from { stroke-dasharray: 20 0; }
+}
+
+@keyframes litEdgeFlow {
+  to { stroke-dashoffset: -20px; }
 }
 
 .edgeDisconnect {
@@ -1973,6 +2144,15 @@ const defaultEdgeOptions = markRaw({
   width: 32px;
   height: 32px;
   padding: 0;
+  box-shadow: var(--uiShadowFloat);
   transform: translate(-50%, -50%);
+  // Centred by transform, so it appears with opacity and scale only.
+  animation: edgeDisconnectIn var(--uiBase) var(--uiEase);
+
+  &:not(.is-disabled):active { transform: translate(-50%, -50%) scale(0.97); }
+}
+
+@keyframes edgeDisconnectIn {
+  from { opacity: 0; scale: 0.85; }
 }
 </style>

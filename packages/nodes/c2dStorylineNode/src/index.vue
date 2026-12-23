@@ -9,23 +9,23 @@
         <span class="subtitle">{{ subtitleText }}</span>
       </div>
       <div v-if="!isAssetGroup" class="chips">
-        <span v-for="chip in pendingChips(info.pending)" :key="chip.level" class="chip" :class="chip.level">{{ chip.text }}</span>
-        <span v-if="!pendingChips(info.pending).length" class="chip none">{{ L.noPending }}</span>
+        <ui-pill v-for="chip in pendingChips(info.pending)" :key="chip.level" :text="chip.text" :tone="chipTones[chip.level]" />
+        <span v-if="!pendingChips(info.pending).length" class="quiet">{{ L.noPending }}</span>
         <!-- 05 scene editor's notes and 04 scene director's notes: a popover over the cards (the frame lies under them). -->
         <button
           v-if="notesChip"
           ref="notesBtn"
           type="button"
-          class="chip notesChip nodrag nopan"
+          class="notesChip nodrag nopan"
           :class="{ flagged: flaggedNotes }"
           :aria-expanded="notesOpen"
           @pointerdown.stop
-          @click.stop="toggleNotes">{{ notesChip }}</button>
+          @click.stop="toggleNotes">{{ notesChip }}<svg class="chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4.5 6.25 3.5 3.5 3.5-3.5" /></svg></button>
       </div>
       <!-- 白模预演: one free TrumanMap board per scene (per 03 location); the stage bar opens it. -->
       <div v-if="boards.length" class="boards">
         <div v-for="b in boards" :key="b.key" class="boardRow">
-          <span v-for="chip in b.chips" :key="chip.text" class="chip" :class="chip.level" :title="chip.tip">{{ chip.text }}</span>
+          <ui-pill v-for="chip in b.chips" :key="chip.text" :text="chip.text" :tone="chipTones[chip.level]" :title="chip.tip" />
           <!-- A Stage 03 V4 previs: the board is off until the free 「准备调机位」 ran; the stage bar runs it. -->
           <button
             v-if="b.needsPrepare"
@@ -58,7 +58,7 @@
         class="toggle nodrag nopan"
         :aria-expanded="!!info.expanded"
         @pointerdown.stop
-        @click.stop="toggleFrame">{{ info.expanded ? L.collapse : L.expand }}</button>
+        @click.stop="toggleFrame">{{ info.expanded ? L.collapse : L.expand }}<svg class="chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4.5 6.25 3.5 3.5 3.5-3.5" /></svg></button>
     </header>
     <template v-if="info.expanded && info.multiSection">
       <div
@@ -67,7 +67,7 @@
         class="sectionHeader"
         :style="{ top: `${sec.y}px`, height: `${sectionH}px` }">
         <span class="sectionLabel" :title="sec.span || undefined">{{ sectionText(sec) }}</span>
-        <span v-for="chip in pendingChips(sec.pending)" :key="chip.level" class="chip" :class="chip.level">{{ chip.text }}</span>
+        <ui-pill v-for="chip in pendingChips(sec.pending)" :key="chip.level" :text="chip.text" :tone="chipTones[chip.level]" />
         <span v-if="sec.pinned" class="pinned" :title="L.pinnedTip">{{ L.pinned }}</span>
         <button
           type="button"
@@ -76,10 +76,11 @@
           :title="sec.pinned ? L.pinnedNoCollapse : undefined"
           :aria-expanded="sec.expanded"
           @pointerdown.stop
-          @click.stop="toggleSection(sec)">{{ sec.expanded ? L.collapseSection : L.expandSection }}</button>
+          @click.stop="toggleSection(sec)">{{ sec.expanded ? L.collapseSection : L.expandSection }}<svg class="chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4.5 6.25 3.5 3.5 3.5-3.5" /></svg></button>
       </div>
     </template>
     <teleport to="body">
+      <transition name="uiRise">
       <div v-if="notesOpen" ref="notesPop" class="sceneNotesPop" :style="notesPos" role="dialog" :aria-label="titleText">
         <section v-if="cutNotes.length">
           <h4>{{ L.editorHead }}</h4>
@@ -96,6 +97,7 @@
           <p v-for="(line, i) in directorLines" :key="i" :title="line.callId || undefined">{{ line.text }}</p>
         </section>
       </div>
+      </transition>
     </teleport>
   </div>
 </template>
@@ -103,6 +105,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { Handle, Position, useNode } from "@vue-flow/core";
+import UiPill from "@code2verse/node-shared/uiPill";
 import { c2dFormat, c2dLang, type C2dLang, type C2dTerm } from "@code2verse/node-shared/c2dLang";
 import { callLabel, sceneEditLayerLabel, sceneLabel } from "@code2verse/node-shared/c2dLabels";
 import {
@@ -254,6 +257,8 @@ const TERMS = {
 type TermKey = keyof typeof TERMS;
 
 const LEVELS = ["blocked", "decide", "stale", "running"] as const;
+// Only state takes colour: blocked is bad, a decision is a warning, running is live, stale stays plain.
+const chipTones = { blocked: "bad", decide: "warn", stale: "plain", running: "live" } as const;
 
 const { node } = useNode();
 const info = computed<FrameInfo>(() => ((node.data as { c2d?: FrameInfo }).c2d ?? {}));
@@ -356,7 +361,7 @@ function sectionText(sec: Section) {
 function boardChips(loc: TrumanMapLocation | null) {
   const chips: { level: "blocked" | "stale" | "decide"; text: string; tip: string }[] = [];
   if (!loc?.generation) return chips;
-  if (loc.boardIssue) return [{ level: "blocked", text: L.value.boardBroken, tip: loc.boardIssue }];
+  if (loc.boardIssue) return [{ level: "blocked" as const, text: L.value.boardBroken, tip: loc.boardIssue }];
   if (loc.stale) chips.push({ level: "stale", text: L.value.boardStale, tip: c2dFormat(L.value.boardStaleTip, { n: loc.generation }) });
   if (loc.editedShots.length) chips.push({ level: "decide", text: c2dFormat(L.value.boardEdited, { n: loc.editedShots.length }), tip: L.value.boardEditedTip });
   return chips;
@@ -479,246 +484,267 @@ function openPeer(kind: "cutPanel" | "rollout", callId: string) {
 </script>
 
 <style scoped>
+/* 场景框与素材组：浅色外壳加一圈发丝边，标题栏安静，只有状态才用颜色。 */
 .c2dStoryFrame {
   position: relative;
   width: 100%;
   height: 100%;
   box-sizing: border-box;
-  border: 1px solid color-mix(in srgb, var(--el-color-primary) 35%, transparent);
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--el-color-primary) 4%, transparent);
+  border: 1px solid var(--uiLine);
+  border-radius: var(--uiRadiusShell);
+  background: color-mix(in srgb, var(--uiShell) 88%, transparent);
+  color: var(--el-text-color-regular);
   pointer-events: none;
+  transition: border-color var(--uiBase) var(--uiEase), background-color var(--uiBase) var(--uiEase);
+
+  &.crosscut { border-style: dashed; border-color: var(--uiLineStrong); }
+  &.missing { border-color: color-mix(in srgb, var(--uiWarn) 55%, var(--uiLine)); }
+  &.assetGroup { background: color-mix(in srgb, var(--uiShell) 70%, transparent); }
+
+  .frameHeader {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding-inline: 16px 12px;
+    box-sizing: border-box;
+    border-bottom: 1px solid var(--uiLine);
+    transition: border-color var(--uiBase) var(--uiEase);
+  }
+
+  &.collapsed .frameHeader { border-bottom-color: transparent; }
+
+  .badge {
+    flex: none;
+    min-width: 20px;
+    color: var(--uiInk);
+    font-family: var(--uiMono);
+    font-size: 16px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+  }
+
+  .titles {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+
+    .title {
+      overflow: hidden;
+      color: var(--uiInk);
+      font-size: 14px;
+      font-weight: 600;
+      line-height: 20px;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .subtitle {
+      display: -webkit-box;
+      overflow: hidden;
+      color: var(--uiMuted);
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+      line-height: 16px;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+    }
+  }
+
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+    max-width: 320px;
+
+    .quiet {
+      color: var(--uiFaint);
+      font-size: 12px;
+      white-space: nowrap;
+    }
+  }
+
+  .boards {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 4px;
+    max-height: 100%;
+    overflow-y: auto;
+    pointer-events: auto;
+
+    .boardRow {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+  }
 }
 
-.c2dStoryFrame.crosscut {
-  border-style: dashed;
-}
-
-.c2dStoryFrame.missing {
-  border-color: color-mix(in srgb, var(--el-color-warning) 60%, transparent);
-}
-
-.c2dStoryFrame.assetGroup {
-  border-color: var(--el-border-color);
-  background: color-mix(in srgb, var(--el-text-color-primary) 3%, transparent);
-}
-
-.assetGroup .frameHeader {
-  background: color-mix(in srgb, var(--el-text-color-primary) 6%, transparent);
-}
-
-.frameHeader {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 0 14px;
-  box-sizing: border-box;
-  border-radius: 12px 12px 0 0;
-  background: color-mix(in srgb, var(--el-color-primary) 9%, transparent);
-}
-
-.collapsed .frameHeader {
-  border-radius: 12px;
-}
-
-.badge {
-  flex: none;
-  font-size: 22px;
-  font-weight: 700;
-  color: var(--el-color-primary);
-}
-
-.titles {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  flex: 1;
-}
-
-.title {
-  font-size: 16px;
-  color: var(--el-text-color-primary);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.subtitle {
-  font-size: 12px;
-  color: var(--el-text-color-secondary);
-}
-
-.chips {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 4px;
-  max-width: 300px;
-}
-
-.chip {
-  font-size: 12px;
-  padding: 1px 7px;
-  border-radius: 999px;
-  white-space: nowrap;
-  border: 1px solid currentColor;
-}
-
-.chip.blocked {
-  color: #e5484d;
-}
-
-.chip.decide {
-  color: #d97706;
-}
-
-.chip.stale {
-  color: #8e4ec6;
-}
-
-.chip.running {
-  color: #3b82f6;
-}
-
-.chip.none {
-  color: var(--el-text-color-secondary);
-  border-color: transparent;
-}
-
+/* 安静按钮：框头、分节与备注浮层共用（浮层挂在 body 下，所以放在框外层级）。 */
+.toggle,
 .notesChip {
-  pointer-events: auto;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  box-sizing: border-box;
+  padding-inline: 10px;
+  border: 1px solid var(--uiLine);
+  border-radius: var(--uiRadiusPill);
+  background: var(--uiCard);
+  color: var(--el-text-color-regular);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 550;
+  line-height: 1;
+  white-space: nowrap;
   cursor: pointer;
-  background: var(--el-bg-color-overlay);
-  color: var(--el-color-primary);
+  pointer-events: auto;
+  transition:
+    background-color var(--uiFast) var(--uiEase),
+    border-color var(--uiFast) var(--uiEase),
+    color var(--uiFast) var(--uiEase),
+    opacity var(--uiFast) var(--uiEase),
+    transform var(--uiFast) var(--uiEase);
+
+  &:hover:not(:disabled) {
+    border-color: var(--uiLineStrong);
+    background: color-mix(in srgb, var(--uiInk) 4%, var(--uiCard));
+    color: var(--uiInk);
+  }
+  &:active:not(:disabled) { transform: scale(0.97); }
+  &:focus-visible { outline: 2px solid var(--uiLive); outline-offset: 1px; }
+  &:disabled { cursor: not-allowed; opacity: 0.5; }
+
+  .chevron {
+    flex: none;
+    width: 14px;
+    height: 14px;
+    margin-inline-end: -2px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.75;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    opacity: 0.7;
+    transition: transform var(--uiBase) var(--uiEase);
+  }
+
+  &[aria-expanded="true"] .chevron { transform: rotate(180deg); }
 }
 
 .notesChip.flagged {
-  color: #e5484d;
+  border-color: color-mix(in srgb, var(--uiBad) 32%, var(--uiLine));
+  color: var(--uiBad);
+
+  &:hover { color: var(--uiBad); }
 }
 
-.boards {
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 3px;
-  max-height: 100%;
-  overflow-y: auto;
-  pointer-events: auto;
-}
-
-.boardRow {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.toggle {
-  flex: none;
-  pointer-events: auto;
-  cursor: pointer;
-  font-size: 12px;
-  padding: 3px 10px;
-  border-radius: 6px;
-  border: 1px solid var(--el-border-color);
-  background: var(--el-bg-color-overlay);
-  color: var(--el-text-color-regular);
-}
-
-.toggle:hover:not(:disabled) {
-  border-color: var(--el-color-primary);
-  color: var(--el-color-primary);
-}
-
-.toggle:disabled {
-  cursor: not-allowed;
-  opacity: 0.55;
-}
-
+/* 分节头：一条发丝线隔开，标签用正文色，状态仍用胶囊。 */
 .sectionHeader {
   position: absolute;
-  left: 0;
-  right: 0;
+  inset-inline: 0;
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 0 14px;
+  padding-inline: 16px 12px;
   box-sizing: border-box;
-  border-top: 1px dashed color-mix(in srgb, var(--el-color-primary) 30%, transparent);
-  background: color-mix(in srgb, var(--el-color-primary) 6%, transparent);
+  border-top: 1px solid var(--uiLine);
+  background: color-mix(in srgb, var(--uiCard) 45%, transparent);
+
+  .sectionLabel {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--el-text-color-regular);
+    font-size: 13px;
+    font-weight: 550;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .pinned {
+    color: var(--uiMuted);
+    font-size: 12px;
+    white-space: nowrap;
+  }
 }
 
-.sectionLabel {
-  flex: 1;
-  min-width: 0;
-  font-size: 13px;
-  color: var(--el-text-color-regular);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.pinned {
-  font-size: 12px;
-  color: var(--el-text-color-secondary);
-}
+/* 第一节紧贴框头时只留一条线。 */
+.c2dStoryFrame .frameHeader:has(~ .sectionHeader) { border-bottom-color: transparent; }
 
 .frameHandle {
   opacity: 0;
 }
 
+/* 场景备注浮层：浮起的内卡，分组标题用次要色，条目之间只用发丝线。 */
 .sceneNotesPop {
   position: fixed;
   z-index: 3000;
   width: 440px;
+  max-width: calc(100vw - 16px);
   max-height: 60vh;
   overflow-y: auto;
   box-sizing: border-box;
-  padding: 10px 12px;
-  border-radius: 8px;
-  border: 1px solid var(--el-border-color-light);
-  background: var(--el-bg-color-overlay);
+  padding: 12px 16px;
+  border: 1px solid var(--uiLine);
+  border-radius: var(--uiRadiusCard);
+  background: var(--uiCard);
+  box-shadow: var(--uiShadowFloat);
   color: var(--el-text-color-regular);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
-  font-size: 12px;
-  line-height: 1.5;
-}
-
-.sceneNotesPop h4 {
-  margin: 0 0 6px;
   font-size: 13px;
-  color: var(--el-text-color-primary);
-}
+  line-height: 1.6;
 
-.sceneNotesPop section + section {
-  margin-top: 10px;
-}
+  section + section {
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid var(--uiLine);
+  }
 
-.sceneNotesPop p {
-  margin: 0 0 4px;
-  white-space: pre-wrap;
-  word-break: break-word;
-}
+  h4 {
+    margin: 0 0 4px;
+    color: var(--uiMuted);
+    font-size: 12px;
+    font-weight: 550;
+    line-height: 16px;
+  }
 
-.noteRow {
-  padding: 5px 7px;
-  margin-bottom: 5px;
-  border-radius: 6px;
-  border: 1px solid var(--el-border-color-lighter);
-}
+  p {
+    margin: 0 0 4px;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+  }
 
-.noteRow.flagged {
-  border-color: color-mix(in srgb, #e5484d 55%, transparent);
-  background: color-mix(in srgb, #e5484d 8%, transparent);
-}
+  .noteRow {
+    padding-block: 8px;
 
-.noteRow .regen {
-  margin-right: 6px;
-  color: #e5484d;
-}
+    & + .noteRow { border-top: 1px solid var(--uiLine); }
 
-.noteActions {
-  display: flex;
-  gap: 6px;
+    p { margin-bottom: 8px; }
+
+    &.flagged {
+      padding-inline-start: 10px;
+      border-inline-start: 2px solid var(--uiBad);
+    }
+
+    .regen {
+      margin-inline-end: 6px;
+      color: var(--uiBad);
+      font-weight: 600;
+    }
+  }
+
+  .noteActions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
 }
 </style>

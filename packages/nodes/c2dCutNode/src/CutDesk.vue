@@ -16,29 +16,34 @@
           @seeked="syncPlayhead"
           @timeupdate="onTimeUpdate"
           @click="togglePlay" />
-        <div v-if="!monitorSrc" class="monitorEmpty">{{ monitorEmptyText }}</div>
-        <div v-if="monitorSrc" class="monitorTag">{{ monitorTagText }}</div>
+        <transition name="uiSwap" mode="out-in">
+          <div v-if="!monitorSrc" :key="monitorEmptyText" class="monitorEmpty">{{ monitorEmptyText }}</div>
+        </transition>
+        <transition name="uiSwap" mode="out-in">
+          <div v-if="monitorSrc" :key="monitorTagText" class="monitorTag">{{ monitorTagText }}</div>
+        </transition>
       </div>
 
       <div class="inspector">
-        <template v-if="selected && openedSel">
+        <transition name="uiSwap" mode="out-in">
+        <div v-if="selected && openedSel" :key="selected.callId" class="insBody">
           <div class="insHead">
             <strong :title="selected.callId">{{ clipName(selected.callId, clips) }}</strong>
             <span class="clipMarks">
-              <el-tag v-if="openedSel.appliedTransition" size="small" :type="['l_cut', 'j_cut'].includes(openedSel.appliedTransition.mode || '') ? 'success' : 'info'"
-                :title="transitionTitle(openedSel, openedClips)">{{ transitionTagText(openedSel) }}</el-tag>
-              <el-tag v-if="openedSel.audioHandleSec > 0" size="small" type="info" effect="plain"
-                :title="planHandleTitle(openedSel, openedClips)">分镜计划：出点声音延后 {{ openedSel.audioHandleSec }} 秒</el-tag>
+              <span v-if="openedSel.appliedTransition" :class="{ join: ['l_cut', 'j_cut'].includes(openedSel.appliedTransition.mode || '') }"
+                :title="transitionTitle(openedSel, openedClips)">{{ transitionTagText(openedSel) }}</span>
+              <span v-if="openedSel.audioHandleSec > 0"
+                :title="planHandleTitle(openedSel, openedClips)">分镜计划：出点声音延后 <span class="mono">{{ openedSel.audioHandleSec }}</span> 秒</span>
             </span>
           </div>
           <div class="insTags">
-            <el-tag v-if="openedSel.flaggedForRegen" size="small" type="danger" :title="openedSel.regenReason || undefined">{{ regenText(openedSel) }}</el-tag>
-            <el-tag v-if="desk.hasFilm && !openedSel.inFilm" size="small" type="info">不在当前成片里</el-tag>
-            <el-tag v-if="!openedSel.videoRel && !openedSel.exportOffListFile" size="small" type="warning">还没有可用的生成版本</el-tag>
+            <uiPill v-if="openedSel.flaggedForRegen" tone="bad" :text="regenText(openedSel)" :title="openedSel.regenReason || undefined" />
+            <uiPill v-if="desk.hasFilm && !openedSel.inFilm" text="不在当前成片里" />
+            <uiPill v-if="!openedSel.videoRel && !openedSel.exportOffListFile" tone="warn" text="还没有可用的生成版本" />
           </div>
           <small v-if="overlapNote(openedSel)" class="filmNote">{{ overlapNote(openedSel) }}</small>
           <small v-for="line in filmLines(openedSel, cut.edlFile)" :key="line" class="filmNote">{{ line }}</small>
-          <small v-if="!openedSel.inFilm" class="filmNote">{{ trimSourceText(openedSel, cut.edlFile) }} {{ fmtSec(openedSel.inSec) }}–{{ fmtSec(openedSel.outSec) }} 秒</small>
+          <small v-if="!openedSel.inFilm" class="filmNote">{{ trimSourceText(openedSel, cut.edlFile) }} <span class="mono">{{ fmtSec(openedSel.inSec) }}–{{ fmtSec(openedSel.outSec) }}</span> 秒</small>
 
           <div class="sourceBox">
             <div class="sourceBar" title="这一条生成版本的全长；点一下在上面看原片的这个位置" @click="onSourceBarClick">
@@ -56,59 +61,70 @@
             <div class="sourceScale"><span>原片 0 秒</span><span v-if="srcLegend">{{ srcLegend }}</span><span>{{ fmtSec(sourceMax) }} 秒</span></div>
           </div>
 
-          <div v-if="selected.takes?.length" class="takePickRow">
-            <span>选用生成版本</span>
-            <el-select
-              :modelValue="selected.selectedTakeId || undefined"
-              :placeholder="selected.exportOffListFile ? '成片在用列表外的片段（例如手工合并的片段）' : '请选择'"
-              size="small"
-              style="flex: 1"
-              :disabled="busy || readOnly"
-              @change="(tid: string) => emit('switchTake', selected!.callId, tid)">
-              <el-option v-for="t in selected.takes" :key="t.takeId" :label="takeLabel(t.label) || takeLabel(t.takeId)" :value="t.takeId" />
-            </el-select>
-          </div>
-          <div class="trimRow">
-            <span>入点（秒）</span>
-            <el-input-number v-model="selected.inSec" size="small" :min="0" :max="outMax" :step="0.2" :disabled="readOnly || !!selected.masterLocked || multiPiece" />
-            <span>出点（秒）</span>
-            <el-input-number v-model="selected.outSec" size="small" :min="0.4" :max="outMax" :step="0.2" :disabled="readOnly || !!selected.outLocked || !!selected.masterLocked || multiPiece" />
+          <div class="fields">
+            <div v-if="selected.takes?.length" class="takePickRow">
+              <span>选用生成版本</span>
+              <el-select
+                :modelValue="selected.selectedTakeId || undefined"
+                :placeholder="selected.exportOffListFile ? '成片在用列表外的片段（例如手工合并的片段）' : '请选择'"
+                size="small"
+                :disabled="busy || readOnly"
+                @change="(tid: string) => emit('switchTake', selected!.callId, tid)">
+                <el-option v-for="t in selected.takes" :key="t.takeId" :label="takeLabel(t.label) || takeLabel(t.takeId)" :value="t.takeId" />
+              </el-select>
+            </div>
+            <div class="trimRow">
+              <span>入点（秒）</span>
+              <el-input-number v-model="selected.inSec" size="small" :min="0" :max="outMax" :step="0.2" :disabled="readOnly || !!selected.masterLocked || multiPiece" />
+              <span>出点（秒）</span>
+              <el-input-number v-model="selected.outSec" size="small" :min="0.4" :max="outMax" :step="0.2" :disabled="readOnly || !!selected.outLocked || !!selected.masterLocked || multiPiece" />
+            </div>
           </div>
           <small v-if="selected.masterLocked" class="filmNote">{{ MASTER_LOCKED_TEXT }}</small>
           <small v-else-if="multiPiece" class="filmNote">{{ multiPieceNote }}</small>
           <small v-else-if="selected.outLocked" class="filmNote">{{ OUT_LOCKED_TEXT }}</small>
-          <small v-if="speechWarning" class="speechWarn" role="alert">{{ speechWarning }}</small>
-          <div v-if="monitorMode === 'source' && monitorSrc" class="trimRow">
-            <el-button size="small" :disabled="readOnly || !!selected.masterLocked || multiPiece" @click="markIn">用当前画面做入点</el-button>
-            <el-button size="small" :disabled="readOnly || !!selected.outLocked || !!selected.masterLocked || multiPiece" @click="markOut">用当前画面做出点</el-button>
-          </div>
-          <small v-if="selected.edlWindowReset" class="filmNote">剪辑决策表是为另一条生成版本剪的：先按 {{ selected.edlTrimInSec }}–{{ selected.edlTrimOutSec }} 秒显示，导出时会按这一条重新定切点</small>
+          <uiFold :open="!!speechWarning">
+            <small class="speechWarn" role="alert">{{ speechWarning }}</small>
+          </uiFold>
+          <uiFold :open="monitorMode === 'source' && !!monitorSrc">
+            <div class="markRow">
+              <el-button size="small" :disabled="readOnly || !!selected.masterLocked || multiPiece" @click="markIn">用当前画面做入点</el-button>
+              <el-button size="small" :disabled="readOnly || !!selected.outLocked || !!selected.masterLocked || multiPiece" @click="markOut">用当前画面做出点</el-button>
+            </div>
+          </uiFold>
+          <small v-if="selected.edlWindowReset" class="filmNote">剪辑决策表是为另一条生成版本剪的：先按 <span class="mono">{{ selected.edlTrimInSec }}–{{ selected.edlTrimOutSec }}</span> 秒显示，导出时会按这一条重新定切点</small>
           <small v-else-if="selected.rationale" class="filmNote" :title="[selected.transitionIn?.type, selected.audioPolicy, selected.rationale].filter(Boolean).join(' · ')">
-            剪辑决策表：{{ selected.edlTrimInSec }}–{{ selected.edlTrimOutSec }} 秒{{ selected.transitionIn?.type ? ` · ${enumLabel("transition", selected.transitionIn.type)}` : "" }}{{ selected.audioPolicy ? ` · ${enumLabel("audioPolicy", selected.audioPolicy)}` : "" }}{{ hasChinese(selected.rationale) ? `：${selected.rationale}` : "" }}
+            剪辑决策表：<span class="mono">{{ selected.edlTrimInSec }}–{{ selected.edlTrimOutSec }}</span> 秒{{ selected.transitionIn?.type ? ` · ${enumLabel("transition", selected.transitionIn.type)}` : "" }}{{ selected.audioPolicy ? ` · ${enumLabel("audioPolicy", selected.audioPolicy)}` : "" }}{{ hasChinese(selected.rationale) ? `：${selected.rationale}` : "" }}
           </small>
           <div v-if="clipIssues.length" class="clipIssues" role="alert">
             <small v-for="(issue, idx) in clipIssues" :key="idx" :title="issueRaw(issue)">{{ issueText(issue, openedClips) }}</small>
           </div>
           <div class="insActions">
-            <el-button v-if="filmUrl && selectedPlace && !selectedPlace.planned" size="small" type="primary" plain @click="playInFilm">播放成片片段</el-button>
-            <el-button v-if="selectedSourceUrl" size="small" plain @click="showSource">查看原片</el-button>
-            <el-button size="small" type="warning" plain title="针对本段选择返修方案（换版本、调机位、改切点或重拍）" @click="emit('revise', selected.callId)">返修本段</el-button>
+            <el-button v-if="filmUrl && selectedPlace && !selectedPlace.planned" size="small" @click="playInFilm">播放成片片段</el-button>
+            <el-button v-if="selectedSourceUrl" size="small" @click="showSource">查看原片</el-button>
+            <el-button size="small" title="针对本段选择返修方案（换版本、调机位、改切点或重拍）" @click="emit('revise', selected.callId)">返修本段</el-button>
             <el-button size="small" text title="定位上游视频、分镜、资产与剧本" @click="emit('locate', openedSel)">追踪上游</el-button>
           </div>
-        </template>
-        <template v-else>
-          <div class="insHead"><strong>{{ desk.hasFilm ? `成片 ${fmtSec(cut.filmDurationSec)} 秒` : noPlacesText }}</strong></div>
-          <small class="filmNote">按要求的切点累加 {{ fmtSec(requestedTotal) }} 秒{{ desk.hasFilm ? "（成片时长还包括自动对齐和声音交叠的微调）" : "" }}</small>
+        </div>
+        <div v-else key="none" class="insBody">
+          <div class="insHead">
+            <strong v-if="desk.hasFilm">成片 <span class="mono">{{ fmtSec(cut.filmDurationSec) }}</span> 秒</strong>
+            <strong v-else>{{ noPlacesText }}</strong>
+          </div>
+          <small class="filmNote">按要求的切点累加 <span class="mono">{{ fmtSec(requestedTotal) }}</span> 秒{{ desk.hasFilm ? "（成片时长还包括自动对齐和声音交叠的微调）" : "" }}</small>
           <small v-if="edlNote" class="edlNote">{{ edlNote }}</small>
           <small class="filmNote">在时间轴上点一个片段，这里显示它的切点、生成版本和成片里的实际情况，也在这里改入出点；点空白处或拖标尺移动播放头。</small>
-        </template>
+        </div>
+        </transition>
       </div>
     </div>
 
     <div class="transport">
-      <el-button size="small" :disabled="!monitorSrc" @click="togglePlay">{{ playing ? "❚❚ 暂停" : "▶ 播放" }}</el-button>
-      <span class="timecode">{{ tc(playheadSec) }} / {{ tc(desk.totalSec) }}</span>
-      <el-radio-group :modelValue="monitorMode" size="small" @change="(m: string | number | boolean | undefined) => setMode(m === 'film' ? 'film' : 'source')">
+      <el-button size="small" class="playBtn" :disabled="!monitorSrc" @click="togglePlay">
+        <transition name="uiSwap" mode="out-in"><span :key="String(playing)">{{ playing ? "❚❚ 暂停" : "▶ 播放" }}</span></transition>
+      </el-button>
+      <span class="timecode mono"><b>{{ tc(playheadSec) }}</b> / {{ tc(desk.totalSec) }}</span>
+      <el-radio-group class="seg" :modelValue="monitorMode" size="small" @change="(m: string | number | boolean | undefined) => setMode(m === 'film' ? 'film' : 'source')">
         <el-radio-button value="film" :disabled="!filmUrl">成片</el-radio-button>
         <el-radio-button value="source" :disabled="!selectedSourceUrl">片段原片</el-radio-button>
       </el-radio-group>
@@ -151,6 +167,8 @@
           @changeStacking="(s: Record<string, { laneCount: number }>) => (a1Lanes = Math.max(1, s.a1?.laneCount ?? 1))">
           <template #item="{ item }">
             <div class="itemBody" :title="item.title">
+              <i class="grip in" aria-hidden="true" />
+              <i class="grip out" aria-hidden="true" />
               <span v-if="item.headSec" class="spill head" :style="{ width: spillWidth(item, item.headSec) }" />
               <span v-if="item.tailSec" class="spill tail" :style="{ width: spillWidth(item, item.tailSec) }" />
               <span v-if="item.headBadge" class="itemBadge">{{ item.headBadge }}</span>
@@ -181,7 +199,9 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
-import { ElButton, ElButtonGroup, ElInputNumber, ElMessage, ElOption, ElRadioButton, ElRadioGroup, ElSelect, ElTag } from "element-plus";
+import { ElButton, ElButtonGroup, ElInputNumber, ElMessage, ElOption, ElRadioButton, ElRadioGroup, ElSelect } from "element-plus";
+import uiFold from "@code2verse/node-shared/uiFold";
+import uiPill from "@code2verse/node-shared/uiPill";
 import { Timeline, type TimelineGroup, type TimelineMarker } from "./vendor/vue-timeline-chart/vue-timeline-chart.js";
 import "./vendor/vue-timeline-chart/style.css";
 import {
@@ -501,7 +521,7 @@ const groups = computed<TimelineGroup[]>(() => desk.value.tracks.map((k): Timeli
 }));
 const markers = computed<TimelineMarker[]>(() => {
   const at = Math.round(playheadSec.value * 1000);
-  const css = { "--item-background": "#f43f5e", "--item-marker-width": "2px" };
+  const css = { "--item-background": "var(--deskHead)", "--item-marker-width": "2px" };
   return [
     { id: "playhead", type: "marker", start: at, className: "playhead", cssVariables: css },
     { id: "playhead-ruler", type: "marker", group: "_timestamps", start: at, className: "playhead", cssVariables: css },
@@ -632,24 +652,45 @@ onBeforeUnmount(() => {
 </script>
 
 <style lang="scss" scoped>
+// 一层外壳里放播放器、检查器和时间轴三张内卡；轨道色只取淡色调，主色只给选中与播放头周围。
 .cutDesk {
+  --deskPicture: var(--uiLive);
+  --deskSound: color-mix(in srgb, var(--uiOk) 62%, var(--uiLive));
+  --deskSong: color-mix(in srgb, var(--uiBad) 62%, var(--uiLive));
+  // 图例文字点名了颜色：说话是黄色，成片保留的原片是青线，静音是红色斜纹，和成片不同是橙色。
+  --deskSpeech: var(--el-color-warning);
+  --deskKept: color-mix(in srgb, var(--uiLive) 50%, var(--uiOk));
+  --deskMute: var(--uiBad);
+  --deskDiffers: var(--uiWarn);
+  --deskHead: var(--uiInk);
+
   display: flex;
   flex-direction: column;
   gap: 8px;
+  padding: 8px;
+  border: 1px solid var(--uiLine);
+  border-radius: var(--uiRadiusShell);
+  background: var(--uiShell);
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--el-text-color-regular);
+
+  .mono { font-family: var(--uiMono); font-variant-numeric: tabular-nums; }
 }
 
 .deskTop {
   display: grid;
   grid-template-columns: minmax(0, 1.4fr) minmax(320px, 1fr);
-  gap: 10px;
-  height: 330px;
+  gap: 8px;
+  height: 340px;
 }
 
 .monitor {
   position: relative;
   min-width: 0;
-  border-radius: 6px;
-  background: #05070c;
+  border: 1px solid var(--uiLine);
+  border-radius: var(--uiRadiusCard);
+  background: color-mix(in srgb, var(--uiInk) 5%, var(--uiCard));
   overflow: hidden;
 
   video {
@@ -662,13 +703,21 @@ onBeforeUnmount(() => {
 
   .monitorTag {
     position: absolute;
-    left: 8px;
-    top: 6px;
-    padding: 1px 6px;
-    border-radius: 3px;
-    font-size: 11px;
-    color: #e2e8f0;
-    background: rgba(15, 23, 42, 0.72);
+    inset-inline-start: 10px;
+    top: 10px;
+    max-width: calc(100% - 20px);
+    box-sizing: border-box;
+    padding: 0 10px;
+    border-radius: var(--uiRadiusPill);
+    font-size: 12px;
+    line-height: 24px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--uiInk);
+    background: color-mix(in srgb, var(--uiCard) 78%, transparent);
+    box-shadow: 0 0 0 1px var(--uiLine);
+    backdrop-filter: blur(10px) saturate(1.4);
     pointer-events: none;
   }
 }
@@ -678,43 +727,61 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #94a3b8;
-  font-size: 12px;
+  padding: 0 24px;
+  text-align: center;
+  color: var(--uiMuted);
+  font-size: 13px;
 
   &.small {
-    height: 60px;
-    border: 1px dashed var(--el-border-color);
-    border-radius: 6px;
+    height: 64px;
+    border-radius: var(--uiRadiusCard);
+    background: var(--uiCard);
+    box-shadow: inset 0 0 0 1px var(--uiLine);
   }
 }
 
 .inspector {
+  --insLabel: 84px;
+
   min-width: 0;
   overflow-y: auto;
-  border: 1px solid var(--el-border-color-light);
-  border-radius: 6px;
-  padding: 8px 10px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+  scrollbar-width: thin;
+  border: 1px solid var(--uiLine);
+  border-radius: var(--uiRadiusCard);
+  background: var(--uiCard);
   font-size: 12px;
+  line-height: 18px;
+
+  .insBody {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px 14px;
+  }
 
   .insHead {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
-    gap: 4px 6px;
+    align-items: baseline;
+    gap: 4px 10px;
 
     strong {
       min-width: 0;
+      font-size: 14px;
+      font-weight: 600;
+      line-height: 20px;
+      color: var(--uiInk);
       word-break: break-all;
     }
 
     .clipMarks {
       display: flex;
       flex-wrap: wrap;
-      gap: 4px;
-      margin-left: auto;
+      gap: 2px 10px;
+      margin-inline-start: auto;
+      color: var(--uiMuted);
+
+      .join { color: var(--el-text-color-regular); }
     }
   }
 
@@ -723,99 +790,108 @@ onBeforeUnmount(() => {
     flex-wrap: wrap;
     gap: 4px;
 
-    &:empty {
-      display: none;
-    }
+    &:empty { display: none; }
   }
 
-  .filmNote {
-    font-size: 11px;
-    color: var(--el-text-color-secondary);
-  }
+  .filmNote { color: var(--uiMuted); }
 
-  .speechWarn {
-    font-size: 11px;
-    color: var(--el-color-warning);
-  }
-
-  .edlNote {
-    font-size: 11px;
-    color: var(--el-color-warning);
-  }
+  .speechWarn,
+  .edlNote { color: var(--uiWarn); }
 
   .clipIssues {
     display: flex;
     flex-direction: column;
-    gap: 2px;
-    color: var(--el-color-warning);
+    gap: 4px;
+    padding-inline-start: 10px;
+    border-inline-start: 2px solid color-mix(in srgb, var(--uiWarn) 55%, transparent);
+    color: var(--uiWarn);
   }
 
-  .takePickRow,
-  .trimRow {
-    display: flex;
-    flex-wrap: wrap;
+  // 标签一列、输入一列，三行（生成版本、入点、出点）上下对齐。
+  .fields {
+    display: grid;
+    grid-template-columns: var(--insLabel) minmax(0, 1fr);
     align-items: center;
-    gap: 6px;
-    font-size: 11px;
+    gap: 6px 10px;
+    padding: 4px 0;
 
-    :deep(.el-button + .el-button) {
-      margin-left: 0;
+    .takePickRow,
+    .trimRow { display: contents; }
+
+    span { color: var(--uiMuted); }
+
+    :deep(.el-select),
+    :deep(.el-input-number) { width: 100%; }
+
+    :deep(.el-input-number .el-input__inner) {
+      font-family: var(--uiMono);
+      font-variant-numeric: tabular-nums;
+      color: var(--uiInk);
     }
   }
 
+  .markRow,
   .insActions {
     display: flex;
     flex-wrap: wrap;
-    gap: 4px;
+    gap: 6px;
 
-    :deep(.el-button + .el-button) {
-      margin-left: 0;
-    }
+    :deep(.el-button) { border-radius: var(--uiRadiusPill); }
+
+    :deep(.el-button + .el-button) { margin-inline-start: 0; }
   }
+
+  .insActions { padding-top: 8px; border-top: 1px solid var(--uiLine); }
 }
 
 .sourceBox {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 4px;
 }
 
+// 原片条：整条是这一条生成版本的全长；窗口、标记都画在上面，点一下跳到原片的位置。
 .sourceBar {
   position: relative;
-  height: 34px;
-  border-radius: 4px;
-  background: repeating-linear-gradient(90deg, #1e293b 0 9px, #233046 9px 10px);
+  height: 36px;
+  border-radius: 8px;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 9px, var(--uiLine) 9px 10px),
+    color-mix(in srgb, var(--uiInk) 4%, var(--uiCard));
+  box-shadow: inset 0 0 0 1px var(--uiLine);
   cursor: pointer;
   overflow: hidden;
+  transition: box-shadow var(--uiFast);
+
+  &:hover { box-shadow: inset 0 0 0 1px var(--uiLineStrong); }
 
   .win {
     position: absolute;
     box-sizing: border-box;
-    font-size: 10px;
-    line-height: 14px;
-    padding: 0 4px;
+    font-size: 11px;
+    line-height: 15px;
+    padding: 0 6px;
     white-space: nowrap;
     overflow: hidden;
-    border-radius: 3px;
+    border-radius: 5px;
   }
 
   .applied {
     top: 2px;
     height: 15px;
-    background: #2563eb;
-    color: #fff;
+    background: color-mix(in srgb, var(--deskPicture) 26%, var(--uiCard));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--deskPicture) 40%, transparent);
+    color: var(--uiInk);
   }
 
   .requested {
     bottom: 2px;
     height: 15px;
-    border: 1px dashed #94a3b8;
-    color: #cbd5e1;
+    border: 1px dashed var(--uiLineStrong);
+    color: var(--uiMuted);
+    transition: border-color var(--uiBase), color var(--uiBase);
 
-    &.differs {
-      border-color: #f59e0b;
-      color: #fbbf24;
-    }
+    &.differs { border-color: var(--deskDiffers); color: var(--deskDiffers); }
   }
 
   // Marks paint over the windows, see-through; a click still seeks the source.
@@ -823,8 +899,8 @@ onBeforeUnmount(() => {
     top: 0;
     height: 3px;
     padding: 0;
-    border-radius: 0;
-    background: #22d3ee;
+    border-radius: 0 0 2px 2px;
+    background: var(--deskKept);
   }
 
   .speech {
@@ -832,8 +908,10 @@ onBeforeUnmount(() => {
     bottom: 0;
     padding: 0;
     border-radius: 0;
-    background: rgba(253, 224, 71, 0.22);
-    box-shadow: inset 1px 0 rgba(253, 224, 71, 0.6), inset -1px 0 rgba(253, 224, 71, 0.6);
+    background: color-mix(in srgb, var(--deskSpeech) 16%, transparent);
+    box-shadow:
+      inset 1px 0 color-mix(in srgb, var(--deskSpeech) 50%, transparent),
+      inset -1px 0 color-mix(in srgb, var(--deskSpeech) 50%, transparent);
   }
 
   .muted {
@@ -841,115 +919,149 @@ onBeforeUnmount(() => {
     bottom: 0;
     padding: 0;
     border-radius: 0;
-    background: repeating-linear-gradient(135deg, rgba(244, 63, 94, 0.5) 0 3px, transparent 3px 7px);
+    background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--deskMute) 42%, transparent) 0 3px, transparent 3px 7px);
   }
 
   .freezeTag {
     position: absolute;
-    right: 2px;
+    inset-inline-end: 4px;
     top: 50%;
     transform: translateY(-50%);
-    padding: 0 4px;
-    border-radius: 3px;
-    font-size: 10px;
-    line-height: 14px;
-    background: rgba(15, 23, 42, 0.85);
-    color: #fde047;
+    padding: 0 6px;
+    border-radius: var(--uiRadiusPill);
+    font: 11px/16px var(--uiMono);
+    font-variant-numeric: tabular-nums;
+    background: var(--uiCard);
+    box-shadow: 0 0 0 1px var(--uiLine);
+    color: var(--uiInk);
   }
 
+  // 原片播放头：位置每帧都在变，不加过渡。
   .srcHead {
     position: absolute;
     top: 0;
     bottom: 0;
     width: 2px;
     margin-left: -1px;
-    background: #f43f5e;
+    border-radius: 1px;
+    background: var(--deskHead);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--uiCard) 70%, transparent);
   }
 }
 
 .sourceScale {
   display: flex;
   justify-content: space-between;
-  gap: 6px;
-  font-size: 10px;
-  color: var(--el-text-color-secondary);
+  gap: 8px;
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--uiMuted);
+
+  > :first-child,
+  > :last-child {
+    font-family: var(--uiMono);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
 }
 
 .transport {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  padding: 4px 6px;
-  border-radius: 6px;
-  background: var(--el-fill-color-light);
+  gap: 8px 12px;
+  padding: 0 4px;
+
+  :deep(.el-button + .el-button) { margin-inline-start: 0; }
+
+  .playBtn { min-width: 76px; border-radius: var(--uiRadiusPill); }
 
   .timecode {
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    min-width: 128px;
     font-size: 12px;
-    min-width: 116px;
+    color: var(--uiMuted);
+
+    b { font-weight: 400; color: var(--uiInk); }
   }
 
-  .spacer {
-    flex: 1;
+  .spacer { flex: 1; }
+
+  .hint { font-size: 12px; color: var(--uiFaint); }
+
+  :deep(.el-button-group > .el-button:first-child) {
+    border-start-start-radius: var(--uiRadiusPill);
+    border-end-start-radius: var(--uiRadiusPill);
   }
 
-  .hint {
-    color: var(--el-text-color-secondary);
+  :deep(.el-button-group > .el-button:last-child) {
+    border-start-end-radius: var(--uiRadiusPill);
+    border-end-end-radius: var(--uiRadiusPill);
   }
 }
 
 .timelineRow {
   display: flex;
-  border-radius: 6px;
+  border: 1px solid var(--uiLine);
+  border-radius: var(--uiRadiusCard);
   overflow: hidden;
-  background: #0f1420;
-  color: #cbd5e1;
-  border: 1px solid #1f2937;
+  background: var(--uiCard);
+  color: var(--el-text-color-regular);
 }
 
 .trackHeads {
-  flex: 0 0 96px;
-  border-right: 1px solid #1f2937;
-  font-size: 11px;
+  flex: 0 0 104px;
+  border-inline-end: 1px solid var(--uiLine);
+  font-size: 12px;
 
   .headRuler {
     height: 22px;
     line-height: 22px;
-    padding: 0 6px;
-    color: #64748b;
-    background: rgba(148, 163, 184, 0.06);
+    padding: 0 10px;
+    font-size: 11px;
+    color: var(--uiFaint);
+    background: color-mix(in srgb, var(--uiInk) 3%, transparent);
   }
 
   .trackHead {
+    --headTone: var(--deskPicture);
+
     box-sizing: border-box;
-    border-top: 1px solid rgba(148, 163, 184, 0.15);
-    padding: 3px 6px;
+    border-top: 1px solid var(--uiLine);
+    padding: 3px 10px;
     display: flex;
     align-items: center;
-    font-weight: 600;
-    color: #e2e8f0;
+    gap: 8px;
+    font-weight: 550;
+    line-height: 16px;
+    color: var(--uiInk);
     cursor: help;
 
+    &::before {
+      content: "";
+      flex: none;
+      width: 8px;
+      height: 8px;
+      border-radius: 3px;
+      background: color-mix(in srgb, var(--headTone) 55%, var(--uiCard));
+    }
+
     &.req {
-      color: #94a3b8;
       font-weight: 400;
+      color: var(--uiMuted);
+
+      &::before {
+        background: none;
+        outline: 1px dashed var(--uiLineStrong);
+        outline-offset: -1px;
+      }
     }
 
-    &.v1 {
-      box-shadow: inset 3px 0 #3b82f6;
-    }
-
-    &.a1 {
-      box-shadow: inset 3px 0 #10b981;
-    }
-
-    &.a3 {
-      box-shadow: inset 3px 0 #f43f5e;
-    }
+    &.a1 { --headTone: var(--deskSound); }
+    &.a3 { --headTone: var(--deskSong); }
   }
 }
 
+// 片段的位置和宽度在缩放、平移时逐帧改变，这里只给颜色、描边和透明度加过渡。
 .timelineBox {
   flex: 1;
   min-width: 0;
@@ -959,16 +1071,18 @@ onBeforeUnmount(() => {
   --item-stack-gap: 2px;
   --timestamp-padding-block: 3px;
   --timestamp-line-height: 16px;
-  --item-range-border-radius: 3px;
-  --group-border-top: 1px solid rgba(148, 163, 184, 0.15);
-  --gridline-border-left: 1px solid rgba(148, 163, 184, 0.12);
+  --item-range-border-radius: 6px;
+  --group-border-top: 1px solid var(--uiLine);
+  --gridline-border-left: 1px solid var(--uiLine);
+  --timestamps-background: color-mix(in srgb, var(--uiInk) 3%, transparent);
+  --timestamps-color: var(--uiFaint);
 
-  :deep(.group-label) {
-    display: none;
-  }
+  :deep(.group-label) { display: none; }
 
   :deep(.timestamps) {
     cursor: ew-resize;
+    font-family: var(--uiMono);
+    font-variant-numeric: tabular-nums;
   }
 
   // Ungrouped markers (the playhead) sit above the tracks and let clicks through.
@@ -982,96 +1096,104 @@ onBeforeUnmount(() => {
   :deep(.marker.playhead) {
     contain: none;
     pointer-events: none;
+    border-radius: 1px;
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--uiCard) 75%, transparent);
   }
 
+  // 标尺上的播放头把手：一颗朝下的水滴。
   :deep(.timestamps .marker.playhead)::after {
     content: "";
     position: absolute;
     left: 50%;
-    bottom: 0;
-    transform: translateX(-50%);
-    border: 6px solid transparent;
-    border-top: 8px solid #f43f5e;
-    border-bottom: 0;
+    bottom: 2px;
+    width: 10px;
+    height: 10px;
+    border-radius: 50% 50% 50% 0;
+    background: var(--deskHead);
+    box-shadow: 0 0 0 1.5px var(--uiCard);
+    transform: translateX(-50%) rotate(-45deg);
   }
 
   :deep(.item) {
+    --clipTone: var(--deskPicture);
+    --clipFill: color-mix(in srgb, var(--clipTone) 20%, var(--uiCard));
+    --clipLine: color-mix(in srgb, var(--clipTone) 38%, transparent);
+
     opacity: 1;
-    color: #fff;
+    color: var(--uiInk);
+    background: var(--clipFill);
+    box-shadow:
+      inset 0 2px var(--flagTop, transparent),
+      inset 0 -2px var(--flagBottom, transparent),
+      inset 0 0 0 1px var(--clipLine);
+    outline: 2px solid transparent;
+    outline-offset: -2px;
+    transition: background-color var(--uiFast), color var(--uiBase), outline-color var(--uiBase) var(--uiEase);
   }
 
-  :deep(.item.v1) {
-    background: #2563eb;
-  }
+  :deep(.item.range:hover) { --clipFill: color-mix(in srgb, var(--clipTone) 30%, var(--uiCard)); }
 
-  :deep(.item.a1) {
-    background: #047857;
-  }
-
-  :deep(.item.a3) {
-    background: #be123c;
-  }
+  :deep(.item.a1) { --clipTone: var(--deskSound); }
+  :deep(.item.a3) { --clipTone: var(--deskSong); }
 
   :deep(.item.req) {
-    background: rgba(148, 163, 184, 0.08);
-    outline: 1px dashed #64748b;
-    outline-offset: -1px;
-    color: #94a3b8;
-  }
+    --clipFill: transparent;
+    --clipLine: transparent;
 
-  :deep(.item.req.differs) {
-    outline-color: #f59e0b;
-    color: #fbbf24;
+    outline: 1px dashed var(--uiLineStrong);
+    outline-offset: -1px;
+    color: var(--uiMuted);
   }
 
   :deep(.item.planned) {
-    background: #334155;
-    outline: 1px dashed #94a3b8;
+    --clipFill: color-mix(in srgb, var(--uiInk) 6%, var(--uiCard));
+    --clipLine: transparent;
+
+    outline: 1px dashed var(--uiLineStrong);
     outline-offset: -1px;
   }
 
   :deep(.item.noTake) {
-    background: #475569;
-    color: #cbd5e1;
+    --clipFill: color-mix(in srgb, var(--uiInk) 9%, var(--uiCard));
+    --clipLine: var(--uiLine);
+
+    color: var(--uiMuted);
   }
 
-  :deep(.item.newTake) {
-    box-shadow: inset 0 -3px #f59e0b;
-  }
+  :deep(.item.newTake) { --flagBottom: var(--uiWarn); }
+  :deep(.item.missingTake) { --flagBottom: var(--uiBad); }
+  :deep(.item.regen) { --flagTop: var(--uiBad); }
 
-  :deep(.item.missingTake) {
-    box-shadow: inset 0 -3px #ef4444;
-  }
-
-  :deep(.item.regen) {
-    box-shadow: inset 0 3px #ef4444;
-  }
-
-  :deep(.item:hover) {
-    filter: brightness(1.15);
-  }
-
+  // 选中环：颜色淡入，不改尺寸。
   :deep(.item.active) {
-    outline: 2px solid #fde047;
+    outline-width: 2px;
+    outline-style: solid;
+    outline-color: var(--uiLive);
     outline-offset: -2px;
   }
 
+  :deep(.item.req.differs) { outline-color: var(--deskDiffers); color: var(--deskDiffers); }
+
   // Background marks paint above the clips: see-through, and clicks reach the clip below.
   :deep(.background.speech) {
-    background: rgba(253, 224, 71, 0.2);
-    box-shadow: inset 1px 0 rgba(253, 224, 71, 0.55), inset -1px 0 rgba(253, 224, 71, 0.55);
+    background: color-mix(in srgb, var(--deskSpeech) 15%, transparent);
+    box-shadow:
+      inset 1px 0 color-mix(in srgb, var(--deskSpeech) 50%, transparent),
+      inset -1px 0 color-mix(in srgb, var(--deskSpeech) 50%, transparent);
     pointer-events: none;
   }
 
   :deep(.background.freeze) {
-    background: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.35) 0 2px, transparent 2px 5px);
+    background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--uiInk) 18%, transparent) 0 2px, transparent 2px 5px);
     pointer-events: none;
   }
 
   :deep(.item.point.jump) {
     --item-point-size: 9px;
-    background: #fde047;
-    border-radius: 1px;
+    background: var(--uiInk);
+    box-shadow: 0 0 0 1.5px var(--uiCard);
+    outline: 0;
+    border-radius: 2px;
     transform: translate(-50%, -50%) rotate(45deg);
   }
 }
@@ -1082,7 +1204,7 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   gap: 4px;
-  padding: 0 4px;
+  padding: 0 7px;
   font-size: 11px;
   white-space: nowrap;
   overflow: hidden;
@@ -1093,106 +1215,184 @@ onBeforeUnmount(() => {
     text-overflow: ellipsis;
   }
 
+  // 入点、出点两端的把手：悬停时长出来，选中后常显。
+  .grip {
+    position: absolute;
+    inset-block: 5px;
+    width: 3px;
+    border-radius: 2px;
+    background: currentColor;
+    opacity: 0;
+    transform: scaleY(0.4);
+    transition: opacity var(--uiFast), transform var(--uiBase) var(--uiEase);
+    pointer-events: none;
+
+    &.in { inset-inline-start: 2px; }
+    &.out { inset-inline-end: 2px; }
+  }
+
   .spill {
     position: absolute;
     top: 0;
     bottom: 0;
-    background: repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.28) 0 4px, transparent 4px 8px);
+    background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--uiInk) 16%, transparent) 0 3px, transparent 3px 7px);
 
-    &.head {
-      left: 0;
-      border-right: 1px solid rgba(255, 255, 255, 0.6);
-    }
+    &.head { left: 0; border-right: 1px solid color-mix(in srgb, var(--uiInk) 30%, transparent); }
 
-    &.tail {
-      right: 0;
-      border-left: 1px solid rgba(255, 255, 255, 0.6);
-    }
+    &.tail { right: 0; border-left: 1px solid color-mix(in srgb, var(--uiInk) 30%, transparent); }
   }
 
   .itemBadge {
     position: relative;
     flex-shrink: 0;
-    padding: 0 4px;
-    border-radius: 8px;
-    font-size: 10px;
+    padding: 0 6px;
+    border-radius: var(--uiRadiusPill);
+    font-size: 11px;
     line-height: 14px;
-    background: rgba(15, 23, 42, 0.7);
+    color: var(--uiInk);
+    background: color-mix(in srgb, var(--uiCard) 82%, transparent);
+    box-shadow: 0 0 0 1px var(--uiLine);
 
-    &.right {
-      margin-left: auto;
-    }
+    &.right { margin-inline-start: auto; }
   }
 }
+
+.timelineBox :deep(.item.v1:hover) .grip { opacity: 0.4; transform: none; }
+
+.timelineBox :deep(.item.v1.active) .grip { opacity: 0.75; transform: none; }
 
 .legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 14px;
+  gap: 2px 14px;
+  padding: 0 4px 2px;
   font-size: 11px;
-  color: var(--el-text-color-secondary);
+  line-height: 18px;
+  color: var(--uiMuted);
 
   span {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
+    gap: 6px;
   }
 
   .sw {
+    --swTone: var(--deskPicture);
+
     display: inline-block;
-    width: 18px;
-    height: 10px;
-    border-radius: 2px;
+    flex: none;
+    width: 14px;
+    height: 8px;
+    border-radius: 3px;
+    background: color-mix(in srgb, var(--swTone) 30%, var(--uiCard));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--swTone) 45%, transparent);
 
-    &.v1 {
-      background: #2563eb;
-    }
-
-    &.a1 {
-      background: #047857;
-    }
+    &.a1,
+    &.spill { --swTone: var(--deskSound); }
 
     &.spill {
-      background: #047857 repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.35) 0 3px, transparent 3px 6px);
+      background:
+        repeating-linear-gradient(135deg, color-mix(in srgb, var(--uiInk) 22%, transparent) 0 2px, transparent 2px 5px),
+        color-mix(in srgb, var(--swTone) 30%, var(--uiCard));
     }
 
     &.req {
-      outline: 1px dashed #64748b;
+      background: none;
+      box-shadow: none;
+      outline: 1px dashed var(--uiLineStrong);
       outline-offset: -1px;
     }
 
-    &.req.differs {
-      outline-color: #f59e0b;
-    }
+    &.req.differs { outline-color: var(--deskDiffers); }
 
     &.planned {
-      background: #334155;
-      outline: 1px dashed #94a3b8;
+      background: color-mix(in srgb, var(--uiInk) 6%, var(--uiCard));
+      box-shadow: none;
+      outline: 1px dashed var(--uiLineStrong);
       outline-offset: -1px;
     }
 
     &.newTake {
-      background: #2563eb;
-      box-shadow: inset 0 -3px #f59e0b;
+      box-shadow: inset 0 -2px var(--uiWarn), inset 0 0 0 1px color-mix(in srgb, var(--swTone) 45%, transparent);
     }
 
     &.speech {
-      background: rgba(253, 224, 71, 0.35);
-      box-shadow: inset 1px 0 #fde047, inset -1px 0 #fde047;
+      background: color-mix(in srgb, var(--deskSpeech) 22%, transparent);
+      box-shadow:
+        inset 1px 0 color-mix(in srgb, var(--deskSpeech) 70%, transparent),
+        inset -1px 0 color-mix(in srgb, var(--deskSpeech) 70%, transparent);
     }
 
     &.jump {
-      width: 8px;
-      height: 8px;
-      margin: 0 5px;
-      border-radius: 1px;
-      background: #fde047;
+      width: 7px;
+      height: 7px;
+      margin: 0 3px;
+      border-radius: 2px;
+      background: var(--uiInk);
+      box-shadow: none;
       transform: rotate(45deg);
     }
 
     &.freeze {
-      background: #2563eb repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.45) 0 2px, transparent 2px 5px);
+      background:
+        repeating-linear-gradient(90deg, color-mix(in srgb, var(--uiInk) 30%, transparent) 0 2px, transparent 2px 5px),
+        color-mix(in srgb, var(--swTone) 30%, var(--uiCard));
     }
+  }
+}
+</style>
+
+<style lang="scss">
+// Element Plus 单选组的内部元素没有作用域标记，这里用 .cutDesk 前缀限定范围。
+.cutDesk .transport {
+  // 成片 / 片段原片：一块滑块在两个选项之间移动。
+  .seg.el-radio-group {
+    --el-radio-button-checked-bg-color: transparent;
+    --el-radio-button-checked-text-color: var(--uiInk);
+    --el-radio-button-checked-border-color: transparent;
+    --el-radio-button-disabled-checked-fill: transparent;
+
+    position: relative;
+    display: inline-grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    padding: 2px;
+    border-radius: var(--uiRadiusPill);
+    background: color-mix(in srgb, var(--uiInk) 6%, transparent);
+    isolation: isolate;
+
+    &::before {
+      content: "";
+      position: absolute;
+      z-index: -1;
+      inset-block: 2px;
+      inset-inline-start: 2px;
+      width: calc(50% - 2px);
+      border-radius: var(--uiRadiusPill);
+      background: var(--uiCard);
+      box-shadow: var(--uiShadow);
+      transition: translate var(--uiBase) var(--uiEase), opacity var(--uiFast);
+    }
+
+    &:has(> :nth-child(2).is-active)::before { translate: 100% 0; }
+    &:dir(rtl):has(> :nth-child(2).is-active)::before { translate: -100% 0; }
+    &:not(:has(.is-active))::before { opacity: 0; }
+
+    .el-radio-button .el-radio-button__inner {
+      width: 100%;
+      padding: 5px 14px;
+      border: 0;
+      border-radius: var(--uiRadiusPill);
+      background: transparent;
+      box-shadow: none;
+      color: var(--uiMuted);
+      font-weight: 550;
+      transition: color var(--uiFast);
+    }
+
+    .el-radio-button:not(.is-disabled):hover .el-radio-button__inner { color: var(--uiInk); }
+    .el-radio-button.is-active .el-radio-button__inner { color: var(--uiInk); }
+    .el-radio-button.is-disabled .el-radio-button__inner { color: var(--uiFaint); background: transparent; }
   }
 }
 </style>

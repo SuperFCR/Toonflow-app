@@ -2,7 +2,8 @@
   <el-dialog
     :modelValue="modelValue"
     :title="dialogTitle"
-    width="880px"
+    class="reviseDialog"
+    width="min(880px, calc(100vw - 24px))"
     appendToBody
     :closeOnClickModal="false"
     :beforeClose="beforeClose"
@@ -10,303 +11,355 @@
     @closed="onClosed"
   >
     <div class="reviseRoot">
-      <div v-if="readOnly" class="warnText">{{ c2dReadOnlyTip }}：可以看选项、对比和返修记录，执行和退回要等运行停下。</div>
+      <uiFold :open="Boolean(readOnly)"><div class="tint warn">{{ c2dReadOnlyTip }}：可以看选项、对比和返修记录，执行和退回要等运行停下。</div></uiFold>
 
-      <!-- 1. 选择问题类型 -->
-      <template v-if="step === 'ask'">
-        <div class="stepHead">
-          <strong>选择问题类型</strong>
-          <el-button size="small" text type="primary" @click="openRecords">返修记录</el-button>
-        </div>
-        <p class="lead">选择需要调整的方向，系统将按成本由低到高推荐返修方案，并标明是否调用大模型或产生生成费用。</p>
-        <div class="categoryGrid">
-          <button v-for="item in categoryItems" :key="item.key" type="button" class="categoryCard" @click="chooseCategory(item.key)">
-            <strong>{{ fixCategoryLabels[item.key] }}</strong>
-            <span>{{ item.hint }}</span>
-          </button>
-        </div>
-      </template>
-
-      <!-- 2. 推荐修法 + 更多 -->
-      <template v-else-if="step === 'options'">
-        <div class="stepHead">
-          <strong>{{ options?.category_zh || fixCategoryLabels[category] }} · 返修方案</strong>
-          <el-button size="small" text @click="step = 'ask'">上一步</el-button>
-        </div>
-        <div v-if="optionsLoading" class="mutedText">正在加载返修方案…</div>
-        <div v-else-if="optionsError" class="dangerText">{{ optionsError }}</div>
-        <template v-else-if="options">
-          <div class="segmentLine">
-            <span :title="options.segment.callId">{{ segmentName(options.segment.callId) }}</span>
-            <span>已拍 {{ options.segment.takes.used }}/{{ options.segment.takes.max }} 条</span>
-            <span v-if="options.segment.currentTakeId" :title="options.segment.currentTakeId">当前用{{ takeLabel(options.segment.currentTakeId) }}</span>
-            <span v-if="options.segment.otherUsableTakes.length">还有 {{ options.segment.otherUsableTakes.length }} 条可免费换用</span>
+      <!-- 每一步是外壳上的一行标题加一张内卡；换步时旧卡散去、新卡浮起。1. 选择问题类型 -->
+      <transition name="uiRise" mode="out-in">
+        <div v-if="step === 'ask'" key="ask" class="stepPane">
+          <div class="stepHead">
+            <strong>选择问题类型</strong>
+            <el-button size="small" text @click="openRecords">返修记录</el-button>
           </div>
-          <div v-if="options.segment.takes.used === 0" class="warnText">
-            本段尚未生成视频版本，无需返修。调整机位请点击本镜的「调机位」，在场景布局板里改好，关闭布局板时写回预演。
-          </div>
-          <div v-else-if="options.segment.takes.left <= 0" class="warnText">这段已拍满 {{ options.segment.takes.max }} 条，只能换用已有的生成版本或改剪辑。</div>
-          <section v-if="options.recommended" class="optionCard recommended">
-            <div class="optionHead">
-              <el-tag size="small" type="success" effect="dark">推荐</el-tag>
-              <strong>{{ options.recommended.title_zh }}</strong>
-              <el-tag size="small" :type="classTag(options.recommended.costClass)" effect="plain">{{ costClassLabel(options.recommended.costClass) }}</el-tag>
-              <span class="costText">{{ optionCost(options.recommended) }}</span>
+          <div class="sheet">
+            <p class="lead">选择需要调整的方向，系统将按成本由低到高推荐返修方案，并标明是否调用大模型或产生生成费用。</p>
+            <div class="categoryGrid">
+              <button
+                v-for="(item, i) in categoryItems"
+                :key="item.key"
+                type="button"
+                class="categoryCard"
+                :style="{ '--rowIndex': i }"
+                @click="chooseCategory(item.key)">
+                <strong>{{ fixCategoryLabels[item.key] }}</strong>
+                <span>{{ item.hint }}</span>
+              </button>
             </div>
-            <p v-if="options.recommended.desc_zh" class="descText">{{ options.recommended.desc_zh }}</p>
-            <div class="stepsLine">调用大模型：{{ options.recommended.llmSteps.join("、") || "无" }}；花钱：{{ options.recommended.paidSteps.join("、") || "无" }}</div>
-            <div v-if="!options.recommended.available" class="dangerText">{{ options.recommended.unavailable_zh || "暂不支持" }}</div>
-            <el-button
-              v-if="!options.recommended.available && needsCameraPrepare(options.recommended.unavailable_code)"
-              size="small"
-              type="primary"
-              :loading="preparingCamera"
-              :disabled="readOnly || preparingCamera"
-              :title="readOnly ? c2dReadOnlyTip : wbTerm('cameraPrepareTip')"
-              @click="prepareCameraAndReload">{{ preparingCamera ? wbTerm("cameraPrepareRunning") : wbTerm("cameraPrepare") }}</el-button>
-            <el-button v-else size="small" type="primary" :disabled="!options.recommended.available" @click="chooseOption(options.recommended)">{{ optionButton(options.recommended) }}</el-button>
-          </section>
-          <div v-else class="mutedText">这类问题没有可推荐的修法。</div>
+          </div>
+        </div>
 
-          <button v-if="options.more.length" type="button" class="moreToggle" @click="moreOpen = !moreOpen">{{ moreOpen ? "收起更多" : `更多（${options.more.length}）` }}</button>
-          <template v-if="moreOpen">
-            <section v-for="opt in options.more" :key="opt.action" class="optionCard">
-              <div class="optionHead">
-                <strong>{{ opt.title_zh }}</strong>
-                <el-tag size="small" :type="classTag(opt.costClass)" effect="plain">{{ costClassLabel(opt.costClass) }}</el-tag>
-                <span class="costText">{{ optionCost(opt) }}</span>
+        <!-- 2. 推荐修法 + 更多 -->
+        <div v-else-if="step === 'options'" key="options" class="stepPane">
+          <div class="stepHead">
+            <strong>{{ options?.category_zh || fixCategoryLabels[category] }} · 返修方案</strong>
+            <el-button size="small" text @click="step = 'ask'">上一步</el-button>
+          </div>
+          <div class="sheet">
+            <div v-if="optionsLoading" class="waiting"><uiStateIcon state="running" /><span class="uiShimmer">正在加载返修方案…</span></div>
+            <div v-else-if="optionsError" class="dangerText">{{ optionsError }}</div>
+            <template v-else-if="options">
+              <div class="segmentLine">
+                <span :title="options.segment.callId">{{ segmentName(options.segment.callId) }}</span>
+                <span>已拍 {{ options.segment.takes.used }}/{{ options.segment.takes.max }} 条</span>
+                <span v-if="options.segment.currentTakeId" :title="options.segment.currentTakeId">当前用{{ takeLabel(options.segment.currentTakeId) }}</span>
+                <span v-if="options.segment.otherUsableTakes.length">还有 {{ options.segment.otherUsableTakes.length }} 条可免费换用</span>
               </div>
-              <p v-if="opt.desc_zh" class="descText">{{ opt.desc_zh }}</p>
-              <div class="stepsLine">调用大模型：{{ opt.llmSteps.join("、") || "无" }}；花钱：{{ opt.paidSteps.join("、") || "无" }}</div>
-              <div v-if="!opt.available" class="dangerText">{{ opt.unavailable_zh || "暂不支持" }}</div>
-              <el-button
-                v-if="!opt.available && needsCameraPrepare(opt.unavailable_code)"
-                size="small"
-                type="primary"
-                plain
-                :loading="preparingCamera"
-                :disabled="readOnly || preparingCamera"
-                :title="readOnly ? c2dReadOnlyTip : wbTerm('cameraPrepareTip')"
-                @click="prepareCameraAndReload">{{ preparingCamera ? wbTerm("cameraPrepareRunning") : wbTerm("cameraPrepare") }}</el-button>
-              <el-button v-else size="small" :disabled="!opt.available" @click="chooseOption(opt)">{{ optionButton(opt) }}</el-button>
-            </section>
-          </template>
-          <ul v-if="options.notes_zh.length" class="noteList">
-            <li v-for="(line, i) in options.notes_zh" :key="`on${i}`">{{ line }}</li>
-          </ul>
-        </template>
-      </template>
-
-      <!-- 3. 修法要的输入（原因 / 一句话说明） -->
-      <template v-else-if="step === 'form'">
-        <div class="stepHead">
-          <strong>{{ chosen?.title_zh || fixModeLabels[mode] }}</strong>
-          <el-button size="small" text @click="step = 'options'">上一步</el-button>
-        </div>
-        <template v-if="mode === 'reshoot'">
-          <p class="lead">保持机位不变，记录驳回原因后直接重拍本段；不更换参考图，也不改写提示词。审片与终审所需步骤将在下一步列出。</p>
-          <el-radio-group v-if="category === 'people'" v-model="failureType" size="small">
-            <el-radio-button value="action">{{ failureTypeLabels.action }}</el-radio-button>
-            <el-radio-button value="character">{{ failureTypeLabels.character }}</el-radio-button>
-          </el-radio-group>
-          <el-input v-model="reason" type="textarea" :rows="2" maxlength="500" showWordLimit placeholder="请简述驳回原因（必填）" />
-          <p v-if="chosen?.action === 'reshoot' && category === 'camera'" class="warnText">直接重拍不改机位：机位不会变。</p>
-        </template>
-        <template v-else-if="mode === 'replan'">
-          <p class="lead">说一句本镜哪里不好，AI 只重新规划本镜（调用大模型，计入用量）；重拍本段要付费。</p>
-          <el-input v-model="note" type="textarea" :rows="3" maxlength="500" showWordLimit placeholder="例如：镜头太远，看不清她的表情，推近一些" />
-        </template>
-      </template>
-
-      <!-- 4. 影响与估价（fixImpact），确认按钮带金额 -->
-      <template v-else-if="step === 'impact'">
-        <div class="stepHead">
-          <strong>影响确认 · {{ fixModeLabels[mode] }}</strong>
-          <el-button size="small" text :disabled="impactLoading" @click="backFromImpact">上一步</el-button>
-        </div>
-        <div v-if="reconfirmNotice" class="warnText">{{ reconfirmNotice }}</div>
-        <div v-if="impactLoading" class="mutedText">正在估算影响…</div>
-        <div v-else-if="impactError" class="dangerText">{{ impactError }}</div>
-        <template v-else-if="impact">
-          <p v-if="!impact.exact" class="warnText">{{ wbTerm("inexactImpact") }}</p>
-          <p v-if="mode === 'swap'" class="lead">换用{{ swapTakeId ? takeLabel(swapTakeId) : "另一条生成版本" }}，再按当前剪辑导出成片。免费，不调用大模型；终审标为「需要重新审片」。</p>
-          <p v-if="mode === 'reedit'" class="lead">整片重新剪辑：调用大模型；在次数上限内可能付费重拍。</p>
-          <table v-if="impact.calls.length" class="impactTable">
-            <thead>
-              <tr><th>段</th><th>为什么受影响</th><th>要做什么</th><th>已用次数/上限</th><th>每次预计费用</th></tr>
-            </thead>
-            <tbody>
-              <tr v-for="call in impact.calls" :key="call.call_id">
-                <td :title="[call.call_id, ...call.shot_ids].join(' · ')">{{ segmentName(call.call_id, call.shot_ids) }}</td>
-                <td>
-                  {{ call.reason_zh || fixRoleLabels[call.role] || "受这次修改影响" }}
-                  <div v-if="call.condition?.changed" class="warnText">条件已变{{ call.condition.reason ? `：${call.condition.reason}` : "" }}</div>
-                </td>
-                <td>
-                  {{ fixActionLabels[call.action] || "其他处理" }}
-                  <div v-if="call.action === 'reshoot' && call.opening_regen" class="mutedText">开端图要重画</div>
-                </td>
-                <td>{{ call.quota ? `${call.quota.used}/${call.quota.max}` : "—" }}</td>
-                <td>{{ costCell(call) }}</td>
-              </tr>
-            </tbody>
-          </table>
-          <p v-if="needsReshoot && !reshootCalls.length" class="warnText">
-            本次无受影响需重拍的段<template v-if="mode === 'camera'">；若仅更新预演，可在「{{ wbTerm("cameraDeskTitle") }}」中点击「{{ wbTerm("applyFree") }}」</template>。
-          </p>
-
-          <div v-if="planWarnings.length" class="noteList">
-            <div v-for="(line, i) in planWarnings" :key="`pw${i}`" class="dangerText">{{ line }}</div>
-          </div>
-
-          <dl class="stepLists">
-            <dt>费用</dt>
-            <dd><el-tag size="small" :type="classTag(impactClass)" effect="plain">{{ costClassLabel(impactClass) }}</el-tag> {{ formatCost(impactCost) }}</dd>
-            <dt>会调用大模型的步骤</dt>
-            <dd><ul><li v-for="(line, i) in impact.llm_steps_zh" :key="`l${i}`">{{ line }}</li><li v-if="!impact.llm_steps_zh.length">无</li></ul></dd>
-            <dt>会花钱的步骤</dt>
-            <dd><ul><li v-for="(line, i) in impact.paid_steps_zh" :key="`p${i}`">{{ line }}</li><li v-if="!impact.paid_steps_zh.length">无</li></ul></dd>
-            <dt>预算</dt>
-            <dd>{{ budgetText }}</dd>
-            <template v-if="impact.notes_zh.length">
-              <dt>说明</dt>
-              <dd><ul><li v-for="(line, i) in impact.notes_zh" :key="`n${i}`">{{ line }}</li></ul></dd>
-            </template>
-          </dl>
-          <p v-if="needsReshoot" class="mutedText">{{ wbTerm("quotaNotReset").replace("{max}", String(quotaMax || "—")) }}。生成开始后不能中途取消，只能在两步之间停下。</p>
-          <div v-if="impact.blockers.length" class="noteList">
-            <div v-for="(blocker, i) in impact.blockers" :key="`b${i}`" class="dangerText">
-              不能开始{{ blocker.call_id ? `（${segmentName(blocker.call_id)}）` : "" }}：{{ blockerText(blocker) }}
-            </div>
-          </div>
-        </template>
-      </template>
-
-      <!-- 5. 执行中 -->
-      <template v-else-if="step === 'run'">
-        <div class="stepHead">
-          <strong>执行中 · {{ fixModeLabels[mode] }}</strong>
-        </div>
-        <ol class="runSteps">
-          <li v-for="item in runSteps" :key="item.name" :class="item.state">
-            <span class="stepName">{{ item.label }}</span>
-            <span v-if="item.state === 'ok'" class="okText">完成</span>
-            <span v-else-if="item.state === 'failed'" class="dangerText">失败</span>
-            <span v-if="item.llmCalls" class="mutedText">调用大模型 {{ item.llmCalls }} 次</span>
-            <template v-if="item.message && item.state === 'failed'">
-              <div class="mutedText">这一步没成功，已停下</div>
-              <details class="mutedText"><summary>技术详情</summary>{{ item.message }}</details>
-            </template>
-            <div v-else-if="item.message" class="mutedText">{{ item.message }}</div>
-          </li>
-        </ol>
-        <el-progress v-if="running" :percentage="job?.progress ?? 0" :strokeWidth="8" />
-        <p v-if="running" class="mutedText">{{ job?.message || "已提交…" }}　生成中途不能取消；关掉这个窗口不会停止任务，进度会显示在顶部阶段栏右侧。</p>
-        <div v-if="runError" class="dangerText">{{ runError }}</div>
-        <template v-if="runResult && !running">
-          <p v-if="runResult.ok" class="okText">
-            {{ mode === "swap" ? "已换用" : mode === "reedit" ? "已重新剪辑" : `已重拍${runResult.reshotCalls.length ? `：${runResult.reshotCalls.map(id => segmentName(id)).join("、")}` : "（没有段需要重拍）"}` }}，成片已重新导出。
-            <a v-if="runResult.finalVideo" :href="mediaUrl(runResult.finalVideo)" target="_blank" rel="noopener">打开成片</a>
-          </p>
-          <template v-else>
-            <p class="dangerText">停在：{{ runResult.stoppedAt ? fixStoppedAtLabels[runResult.stoppedAt] || "未知步骤" : "未知步骤" }}，这次没有做完。</p>
-            <details v-if="runResult.message" class="mutedText"><summary>技术详情</summary>{{ runResult.message }}</details>
-          </template>
-          <p v-if="runResult.ok && !runResult.revisionId" class="mutedText">这次没有返修记录（Studio 后端版本较旧），不能对比和退回。</p>
-        </template>
-      </template>
-
-      <!-- 6. 对比：修之前 / 修之后，保留或退回 -->
-      <template v-else-if="step === 'compare'">
-        <div class="stepHead">
-          <strong>对比 · {{ compareRow?.category_zh }} · {{ compareRow?.action_zh }}</strong>
-          <el-button size="small" text type="primary" @click="openRecords">返修记录</el-button>
-        </div>
-        <div v-if="compareLoading" class="mutedText">正在读取返修记录…</div>
-        <div v-else-if="compareError" class="dangerText">{{ compareError }}</div>
-        <template v-else-if="compareRow">
-          <div class="compareBar">
-            <el-radio-group v-model="compareView" size="small">
-              <el-radio-button value="film">成片片段</el-radio-button>
-              <el-radio-button value="take" :disabled="!hasTakeVideos">原片版本</el-radio-button>
-            </el-radio-group>
-            <el-button size="small" @click="playBoth">并排播放</el-button>
-            <el-tag v-if="compareRow.status === 'undone'" size="small" type="info">已撤销</el-tag>
-          </div>
-          <div class="compareGrid">
-            <figure>
-              <figcaption>修之前<template v-if="compareRow.compare?.before?.takeId"> · {{ takeLabel(compareRow.compare.before.takeId) }}</template></figcaption>
-              <video v-if="beforeUrl" ref="beforeVideo" :src="beforeUrl" controls preload="metadata" class="compareVideo" />
-              <div v-else class="missingMedia">没有修之前的画面</div>
-            </figure>
-            <figure>
-              <figcaption>修之后<template v-if="compareRow.compare?.after?.takeId"> · {{ takeLabel(compareRow.compare.after.takeId) }}</template></figcaption>
-              <video v-if="afterUrl" ref="afterVideo" :src="afterUrl" controls preload="metadata" class="compareVideo" />
-              <div v-else class="missingMedia">没有修之后的画面</div>
-            </figure>
-          </div>
-          <p class="mutedText">{{ revisionCostText(compareRow) }}</p>
-          <div v-if="undoBlockedText(compareRow)" class="warnText">{{ undoBlockedText(compareRow) }}</div>
-        </template>
-      </template>
-
-      <!-- 7. 返修记录 -->
-      <template v-else-if="step === 'records'">
-        <div class="stepHead">
-          <strong>返修记录</strong>
-          <span>
-            <el-checkbox v-if="callId" v-model="recordsThisSegment" size="small" @change="loadRecords">仅看本段</el-checkbox>
-            <el-button size="small" text @click="step = 'ask'">重选问题</el-button>
-          </span>
-        </div>
-        <div v-if="recordsLoading" class="mutedText">正在读取…</div>
-        <div v-else-if="recordsError" class="dangerText">{{ recordsError }}</div>
-        <div v-else-if="!records.length" class="mutedText">还没有返修记录。</div>
-        <table v-else class="impactTable">
-          <thead>
-            <tr><th>时间</th><th>修了什么</th><th>段</th><th>状态</th><th>花费</th><th /></tr>
-          </thead>
-          <tbody>
-            <tr v-for="row in records" :key="row.id">
-              <td>{{ formatTime(row.createdAt) }}</td>
-              <td>{{ row.category_zh }} · {{ row.action_zh }}</td>
-              <td :title="row.callIds.join('、')">{{ row.callIds.map(id => segmentName(id)).join("、") }}</td>
-              <td>{{ revisionStatusLabels[row.status] || "未知" }}</td>
-              <td>{{ revisionCostText(row) }}</td>
-              <td class="rowActions">
-                <el-button size="small" text type="primary" @click="showCompare(row)">查看对比</el-button>
+              <div v-if="options.segment.takes.used === 0" class="warnText">
+                本段尚未生成视频版本，无需返修。调整机位请点击本镜的「调机位」，在场景布局板里改好，关闭布局板时写回预演。
+              </div>
+              <div v-else-if="options.segment.takes.left <= 0" class="warnText">这段已拍满 {{ options.segment.takes.max }} 条，只能换用已有的生成版本或改剪辑。</div>
+              <section v-if="options.recommended" class="optionCard recommended">
+                <div class="optionHead">
+                  <span class="recommendTag">推荐</span>
+                  <strong>{{ options.recommended.title_zh }}</strong>
+                  <uiPill :text="costClassLabel(options.recommended.costClass)" :tone="classTone(options.recommended.costClass)" />
+                  <span class="costText">{{ optionCost(options.recommended) }}</span>
+                </div>
+                <p v-if="options.recommended.desc_zh" class="descText">{{ options.recommended.desc_zh }}</p>
+                <div class="stepsLine">调用大模型：{{ options.recommended.llmSteps.join("、") || "无" }}；花钱：{{ options.recommended.paidSteps.join("、") || "无" }}</div>
+                <div v-if="!options.recommended.available" class="dangerText">{{ options.recommended.unavailable_zh || "暂不支持" }}</div>
                 <el-button
-                  v-if="row.status === 'done'"
+                  v-if="!options.recommended.available && needsCameraPrepare(options.recommended.unavailable_code)"
                   size="small"
-                  text
-                  type="warning"
-                  :disabled="readOnly || undoing || !row.undo.possible"
-                  :title="row.undo.possible ? '' : undoBlockedText(row)"
-                  @click="undoRevision(row)">撤销返修</el-button>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </template>
+                  round
+                  class="uiInkButton"
+                  :loading="preparingCamera"
+                  :disabled="readOnly || preparingCamera"
+                  :title="readOnly ? c2dReadOnlyTip : wbTerm('cameraPrepareTip')"
+                  @click="prepareCameraAndReload">{{ preparingCamera ? wbTerm("cameraPrepareRunning") : wbTerm("cameraPrepare") }}</el-button>
+                <el-button v-else size="small" round class="uiInkButton" :disabled="!options.recommended.available" @click="chooseOption(options.recommended)">{{ optionButton(options.recommended) }}</el-button>
+              </section>
+              <div v-else class="mutedText">这类问题没有可推荐的修法。</div>
+
+              <div v-if="options.more.length" class="moreBlock">
+                <button type="button" class="moreToggle" :class="{ open: moreOpen }" :aria-expanded="moreOpen" @click="moreOpen = !moreOpen">
+                  {{ moreOpen ? "收起更多" : `更多（${options.more.length}）` }}<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4.5 6.5 3.5 3.5 3.5-3.5" /></svg>
+                </button>
+                <uiFold :open="moreOpen">
+                  <div class="moreList">
+                    <section v-for="(opt, i) in options.more" :key="opt.action" class="optionCard" :style="{ '--rowIndex': i }">
+                      <div class="optionHead">
+                        <strong>{{ opt.title_zh }}</strong>
+                        <uiPill :text="costClassLabel(opt.costClass)" :tone="classTone(opt.costClass)" />
+                        <span class="costText">{{ optionCost(opt) }}</span>
+                      </div>
+                      <p v-if="opt.desc_zh" class="descText">{{ opt.desc_zh }}</p>
+                      <div class="stepsLine">调用大模型：{{ opt.llmSteps.join("、") || "无" }}；花钱：{{ opt.paidSteps.join("、") || "无" }}</div>
+                      <div v-if="!opt.available" class="dangerText">{{ opt.unavailable_zh || "暂不支持" }}</div>
+                      <el-button
+                        v-if="!opt.available && needsCameraPrepare(opt.unavailable_code)"
+                        size="small"
+                        round
+                        :loading="preparingCamera"
+                        :disabled="readOnly || preparingCamera"
+                        :title="readOnly ? c2dReadOnlyTip : wbTerm('cameraPrepareTip')"
+                        @click="prepareCameraAndReload">{{ preparingCamera ? wbTerm("cameraPrepareRunning") : wbTerm("cameraPrepare") }}</el-button>
+                      <el-button v-else size="small" round :disabled="!opt.available" @click="chooseOption(opt)">{{ optionButton(opt) }}</el-button>
+                    </section>
+                  </div>
+                </uiFold>
+              </div>
+              <ul v-if="options.notes_zh.length" class="noteList">
+                <li v-for="(line, i) in options.notes_zh" :key="`on${i}`">{{ line }}</li>
+              </ul>
+            </template>
+          </div>
+        </div>
+
+        <!-- 3. 修法要的输入（原因 / 一句话说明） -->
+        <div v-else-if="step === 'form'" key="form" class="stepPane">
+          <div class="stepHead">
+            <strong>{{ chosen?.title_zh || fixModeLabels[mode] }}</strong>
+            <el-button size="small" text @click="step = 'options'">上一步</el-button>
+          </div>
+          <div v-if="mode === 'reshoot'" class="sheet">
+            <p class="lead">保持机位不变，记录驳回原因后直接重拍本段；不更换参考图，也不改写提示词。审片与终审所需步骤将在下一步列出。</p>
+            <el-radio-group
+              v-if="category === 'people'"
+              v-model="failureType"
+              size="small"
+              class="segmented"
+              :style="{ '--segmentIndex': failureType === 'character' ? 1 : 0 }">
+              <el-radio-button value="action">{{ failureTypeLabels.action }}</el-radio-button>
+              <el-radio-button value="character">{{ failureTypeLabels.character }}</el-radio-button>
+            </el-radio-group>
+            <el-input v-model="reason" type="textarea" :rows="2" maxlength="500" showWordLimit placeholder="请简述驳回原因（必填）" />
+            <p v-if="chosen?.action === 'reshoot' && category === 'camera'" class="warnText">直接重拍不改机位：机位不会变。</p>
+          </div>
+          <div v-else-if="mode === 'replan'" class="sheet">
+            <p class="lead">说一句本镜哪里不好，AI 只重新规划本镜（调用大模型，计入用量）；重拍本段要付费。</p>
+            <el-input v-model="note" type="textarea" :rows="3" maxlength="500" showWordLimit placeholder="例如：镜头太远，看不清她的表情，推近一些" />
+          </div>
+        </div>
+
+        <!-- 4. 影响与估价（fixImpact），确认按钮带金额 -->
+        <div v-else-if="step === 'impact'" key="impact" class="stepPane">
+          <div class="stepHead">
+            <strong>影响确认 · {{ fixModeLabels[mode] }}</strong>
+            <el-button size="small" text :disabled="impactLoading" @click="backFromImpact">上一步</el-button>
+          </div>
+          <uiFold :open="Boolean(reconfirmNotice)"><div class="tint warn">{{ reconfirmNotice }}</div></uiFold>
+          <div class="sheet">
+            <div v-if="impactLoading" class="waiting"><uiStateIcon state="running" /><span class="uiShimmer">正在估算影响…</span></div>
+            <div v-else-if="impactError" class="dangerText">{{ impactError }}</div>
+            <template v-else-if="impact">
+              <div class="costHero">
+                <span class="costLabel">费用</span>
+                <strong class="amount">{{ formatCost(impactCost) }}</strong>
+                <uiPill :text="costClassLabel(impactClass)" :tone="classTone(impactClass)" />
+              </div>
+              <p v-if="!impact.exact" class="warnText">{{ wbTerm("inexactImpact") }}</p>
+              <p v-if="mode === 'swap'" class="lead">换用{{ swapTakeId ? takeLabel(swapTakeId) : "另一条生成版本" }}，再按当前剪辑导出成片。免费，不调用大模型；终审标为「需要重新审片」。</p>
+              <p v-if="mode === 'reedit'" class="lead">整片重新剪辑：调用大模型；在次数上限内可能付费重拍。</p>
+              <table v-if="impact.calls.length" class="impactTable">
+                <thead>
+                  <tr><th>段</th><th>为什么受影响</th><th>要做什么</th><th class="num">已用次数/上限</th><th class="num">每次预计费用</th></tr>
+                </thead>
+                <tbody>
+                  <tr v-for="call in impact.calls" :key="call.call_id">
+                    <td :title="[call.call_id, ...call.shot_ids].join(' · ')">{{ segmentName(call.call_id, call.shot_ids) }}</td>
+                    <td>
+                      {{ call.reason_zh || fixRoleLabels[call.role] || "受这次修改影响" }}
+                      <div v-if="call.condition?.changed" class="warnText">条件已变{{ call.condition.reason ? `：${call.condition.reason}` : "" }}</div>
+                    </td>
+                    <td>
+                      {{ fixActionLabels[call.action] || "其他处理" }}
+                      <div v-if="call.action === 'reshoot' && call.opening_regen" class="mutedText">开端图要重画</div>
+                    </td>
+                    <td class="num">{{ call.quota ? `${call.quota.used}/${call.quota.max}` : "—" }}</td>
+                    <td class="num">{{ costCell(call) }}</td>
+                  </tr>
+                </tbody>
+              </table>
+              <p v-if="needsReshoot && !reshootCalls.length" class="warnText">
+                本次无受影响需重拍的段<template v-if="mode === 'camera'">；若仅更新预演，可在「{{ wbTerm("cameraDeskTitle") }}」中点击「{{ wbTerm("applyFree") }}」</template>。
+              </p>
+
+              <div v-if="planWarnings.length" class="tint bad">
+                <div v-for="(line, i) in planWarnings" :key="`pw${i}`">{{ line }}</div>
+              </div>
+
+              <dl class="stepLists">
+                <dt>会调用大模型的步骤</dt>
+                <dd><ul><li v-for="(line, i) in impact.llm_steps_zh" :key="`l${i}`">{{ line }}</li><li v-if="!impact.llm_steps_zh.length">无</li></ul></dd>
+                <dt>会花钱的步骤</dt>
+                <dd><ul><li v-for="(line, i) in impact.paid_steps_zh" :key="`p${i}`">{{ line }}</li><li v-if="!impact.paid_steps_zh.length">无</li></ul></dd>
+                <dt>预算</dt>
+                <dd class="mono">{{ budgetText }}</dd>
+                <template v-if="impact.notes_zh.length">
+                  <dt>说明</dt>
+                  <dd><ul><li v-for="(line, i) in impact.notes_zh" :key="`n${i}`">{{ line }}</li></ul></dd>
+                </template>
+              </dl>
+              <p v-if="needsReshoot" class="mutedText">{{ wbTerm("quotaNotReset").replace("{max}", String(quotaMax || "—")) }}。生成开始后不能中途取消，只能在两步之间停下。</p>
+              <div v-if="impact.blockers.length" class="tint bad">
+                <div v-for="(blocker, i) in impact.blockers" :key="`b${i}`">
+                  不能开始{{ blocker.call_id ? `（${segmentName(blocker.call_id)}）` : "" }}：{{ blockerText(blocker) }}
+                </div>
+              </div>
+            </template>
+          </div>
+        </div>
+
+        <!-- 5. 执行中 -->
+        <div v-else-if="step === 'run'" key="run" class="stepPane">
+          <div class="stepHead">
+            <strong>执行中 · {{ fixModeLabels[mode] }}</strong>
+          </div>
+          <div class="sheet">
+            <transition-group tag="ol" name="uiRow" class="runSteps">
+              <li v-for="(item, i) in runSteps" :key="item.name" class="uiRow" :class="item.state">
+                <div class="runStep">
+                  <uiStateIcon :state="runStepIcon(item.state, i)" />
+                  <div class="runStepBody">
+                    <div class="runStepLine">
+                      <span class="stepName">{{ item.label }}</span>
+                      <transition name="uiSwap" mode="out-in">
+                        <span v-if="item.state === 'ok'" key="ok" class="okText">完成</span>
+                        <span v-else-if="item.state === 'failed'" key="failed" class="dangerText">失败</span>
+                      </transition>
+                      <span v-if="item.llmCalls" class="mutedText">调用大模型 {{ item.llmCalls }} 次</span>
+                    </div>
+                    <template v-if="item.message && item.state === 'failed'">
+                      <div class="mutedText">这一步没成功，已停下</div>
+                      <details class="mutedText"><summary>技术详情</summary>{{ item.message }}</details>
+                    </template>
+                    <div v-else-if="item.message" class="mutedText">{{ item.message }}</div>
+                  </div>
+                </div>
+              </li>
+            </transition-group>
+            <uiFold :open="running">
+              <div class="runProgress">
+                <el-progress :percentage="job?.progress ?? 0" :strokeWidth="4" />
+                <p class="mutedText"><span class="uiShimmer">{{ job?.message || "已提交…" }}</span>　生成中途不能取消；关掉这个窗口不会停止任务，进度会显示在顶部阶段栏右侧。</p>
+              </div>
+            </uiFold>
+            <div v-if="runError" class="dangerText">{{ runError }}</div>
+            <transition name="uiRise">
+              <div v-if="runResult && !running" class="runResult">
+                <p v-if="runResult.ok" class="okText">
+                  {{ mode === "swap" ? "已换用" : mode === "reedit" ? "已重新剪辑" : `已重拍${runResult.reshotCalls.length ? `：${runResult.reshotCalls.map(id => segmentName(id)).join("、")}` : "（没有段需要重拍）"}` }}，成片已重新导出。
+                  <a v-if="runResult.finalVideo" :href="mediaUrl(runResult.finalVideo)" target="_blank" rel="noopener">打开成片</a>
+                </p>
+                <template v-else>
+                  <p class="dangerText">停在：{{ runResult.stoppedAt ? fixStoppedAtLabels[runResult.stoppedAt] || "未知步骤" : "未知步骤" }}，这次没有做完。</p>
+                  <details v-if="runResult.message" class="mutedText"><summary>技术详情</summary>{{ runResult.message }}</details>
+                </template>
+                <p v-if="runResult.ok && !runResult.revisionId" class="mutedText">这次没有返修记录（Studio 后端版本较旧），不能对比和退回。</p>
+              </div>
+            </transition>
+          </div>
+        </div>
+
+        <!-- 6. 对比：修之前 / 修之后，保留或退回 -->
+        <div v-else-if="step === 'compare'" key="compare" class="stepPane">
+          <div class="stepHead">
+            <strong>对比 · {{ compareRow?.category_zh }} · {{ compareRow?.action_zh }}</strong>
+            <el-button size="small" text @click="openRecords">返修记录</el-button>
+          </div>
+          <div class="sheet">
+            <div v-if="compareLoading" class="waiting"><uiStateIcon state="running" /><span class="uiShimmer">正在读取返修记录…</span></div>
+            <div v-else-if="compareError" class="dangerText">{{ compareError }}</div>
+            <template v-else-if="compareRow">
+              <div class="compareBar">
+                <el-radio-group v-model="compareView" size="small" class="segmented" :style="{ '--segmentIndex': compareView === 'take' ? 1 : 0 }">
+                  <el-radio-button value="film">成片片段</el-radio-button>
+                  <el-radio-button value="take" :disabled="!hasTakeVideos">原片版本</el-radio-button>
+                </el-radio-group>
+                <el-button size="small" round @click="playBoth">并排播放</el-button>
+                <uiPill v-if="compareRow.status === 'undone'" text="已撤销" />
+              </div>
+              <div class="compareGrid">
+                <figure>
+                  <figcaption>修之前<template v-if="compareRow.compare?.before?.takeId"> · {{ takeLabel(compareRow.compare.before.takeId) }}</template></figcaption>
+                  <video v-if="beforeUrl" ref="beforeVideo" :src="beforeUrl" controls preload="metadata" class="compareVideo" />
+                  <div v-else class="missingMedia">没有修之前的画面</div>
+                </figure>
+                <figure>
+                  <figcaption>修之后<template v-if="compareRow.compare?.after?.takeId"> · {{ takeLabel(compareRow.compare.after.takeId) }}</template></figcaption>
+                  <video v-if="afterUrl" ref="afterVideo" :src="afterUrl" controls preload="metadata" class="compareVideo" />
+                  <div v-else class="missingMedia">没有修之后的画面</div>
+                </figure>
+              </div>
+              <p class="mutedText mono">{{ revisionCostText(compareRow) }}</p>
+              <div v-if="undoBlockedText(compareRow)" class="warnText">{{ undoBlockedText(compareRow) }}</div>
+            </template>
+          </div>
+        </div>
+
+        <!-- 7. 返修记录 -->
+        <div v-else-if="step === 'records'" key="records" class="stepPane">
+          <div class="stepHead">
+            <strong>返修记录</strong>
+            <span class="headActions">
+              <el-checkbox v-if="callId" v-model="recordsThisSegment" size="small" @change="loadRecords">仅看本段</el-checkbox>
+              <el-button size="small" text @click="step = 'ask'">重选问题</el-button>
+            </span>
+          </div>
+          <div class="sheet">
+            <div v-if="recordsLoading" class="waiting"><uiStateIcon state="running" /><span class="uiShimmer">正在读取…</span></div>
+            <div v-else-if="recordsError" class="dangerText">{{ recordsError }}</div>
+            <div v-else-if="!records.length" class="mutedText">还没有返修记录。</div>
+            <table v-else class="impactTable">
+              <thead>
+                <tr><th>时间</th><th>修了什么</th><th>段</th><th>状态</th><th class="num">花费</th><th /></tr>
+              </thead>
+              <tbody>
+                <tr v-for="row in records" :key="row.id">
+                  <td class="mono">{{ formatTime(row.createdAt) }}</td>
+                  <td>{{ row.category_zh }} · {{ row.action_zh }}</td>
+                  <td :title="row.callIds.join('、')">{{ row.callIds.map(id => segmentName(id)).join("、") }}</td>
+                  <td><uiPill :text="revisionStatusLabels[row.status] || '未知'" :tone="revisionTone(row.status)" /></td>
+                  <td class="num">{{ revisionCostText(row) }}</td>
+                  <td class="rowActions">
+                    <el-button size="small" text @click="showCompare(row)">查看对比</el-button>
+                    <el-button
+                      v-if="row.status === 'done'"
+                      size="small"
+                      text
+                      class="warnButton"
+                      :disabled="readOnly || undoing || !row.undo.possible"
+                      :title="row.undo.possible ? '' : undoBlockedText(row)"
+                      @click="undoRevision(row)">撤销返修</el-button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </transition>
     </div>
 
     <template #footer>
-      <template v-if="step === 'compare' && compareRow">
-        <el-button @click="requestClose">保留结果</el-button>
-        <el-button
-          v-if="compareRow.status === 'done'"
-          type="warning"
-          :loading="undoing"
-          :disabled="readOnly || !compareRow.undo.possible"
-          @click="undoRevision(compareRow)">撤销返修</el-button>
-      </template>
-      <template v-else>
-        <el-button @click="requestClose">{{ step === "run" && !running ? "关闭" : "取消" }}</el-button>
-        <el-button v-if="step === 'form'" type="primary" :disabled="!canGoImpact" @click="goImpact()">下一步：确认影响</el-button>
-        <el-button v-if="step === 'impact'" type="primary" :disabled="!canConfirm" :title="readOnly ? c2dReadOnlyTip : ''" @click="confirmRun">{{ confirmText }}</el-button>
-        <el-button v-if="step === 'run' && !running && !runResult?.ok" @click="step = 'ask'">返回重选</el-button>
-        <el-button v-if="step === 'run' && !running && runResult?.ok && runResult.revisionId" type="primary" @click="showCompareById(runResult.revisionId)">查看对比</el-button>
-      </template>
+      <div class="reviseFooter">
+        <template v-if="step === 'compare' && compareRow">
+          <el-button
+            v-if="compareRow.status === 'done'"
+            round
+            class="warnButton"
+            :loading="undoing"
+            :disabled="readOnly || !compareRow.undo.possible"
+            @click="undoRevision(compareRow)">撤销返修</el-button>
+          <el-button round class="uiInkButton" @click="requestClose">保留结果</el-button>
+        </template>
+        <template v-else>
+          <el-button round @click="requestClose">{{ step === "run" && !running ? "关闭" : "取消" }}</el-button>
+          <el-button v-if="step === 'form'" round class="uiInkButton" :disabled="!canGoImpact" @click="goImpact()">下一步：确认影响</el-button>
+          <el-button v-if="step === 'impact'" round class="uiInkButton" :disabled="!canConfirm" :title="readOnly ? c2dReadOnlyTip : ''" @click="confirmRun">{{ confirmText }}</el-button>
+          <el-button v-if="step === 'run' && !running && !runResult?.ok" round @click="step = 'ask'">返回重选</el-button>
+          <el-button v-if="step === 'run' && !running && runResult?.ok && runResult.revisionId" round class="uiInkButton" @click="showCompareById(runResult.revisionId)">查看对比</el-button>
+        </template>
+      </div>
     </template>
   </el-dialog>
 
@@ -325,7 +378,6 @@ import {
   ElProgress,
   ElRadioButton,
   ElRadioGroup,
-  ElTag,
 } from "element-plus";
 import { c2dReadOnlyTip, emitC2dRefresh, useC2dRunState } from "@code2verse/node-shared/c2dClient";
 import { costClassLabel, formatCost, type C2dCostClass, type C2dCostRange } from "@code2verse/node-shared/c2dCost";
@@ -369,6 +421,9 @@ import {
   type RevisionUndoJobResult,
 } from "@code2verse/node-shared/c2dCameraEdit";
 import { useVideoSegment } from "@code2verse/node-shared/useVideoSegment";
+import uiFold from "@code2verse/node-shared/uiFold";
+import uiPill from "@code2verse/node-shared/uiPill";
+import uiStateIcon from "@code2verse/node-shared/uiStateIcon";
 import cameraDesk from "./cameraDesk.vue";
 import { clearDeskDraft } from "./deskCamera";
 
@@ -556,8 +611,19 @@ function impactNeedsSpendNow() {
   return impactNeedsSpend(impact.value);
 }
 
-function classTag(value: C2dCostClass | undefined) {
-  return ({ free: "success", llm: "warning", paid: "danger" } as const)[value ?? "paid"] ?? "danger";
+function classTone(value: C2dCostClass | undefined) {
+  return ({ free: "ok", llm: "plain", paid: "warn" } as const)[value ?? "paid"] ?? "warn";
+}
+
+function revisionTone(status: string) {
+  return ({ running: "live", done: "ok", failed: "bad", undone: "plain" } as const)[status as "running"] ?? "plain";
+}
+
+// Steps not reached yet stay hollow; while the job runs the first of them spins.
+function runStepIcon(state: string, index: number) {
+  if (state === "ok") return "ok";
+  if (state === "failed") return "bad";
+  return running.value && index === runSteps.value.findIndex(item => item.state === "pending") ? "running" : "idle";
 }
 
 function optionCost(opt: FixOption) {
@@ -980,16 +1046,38 @@ function onClosed() {
 </script>
 
 <style lang="scss" scoped>
+// 外壳上是步骤标题与底栏；每一步的内容放在一张内卡里，金额用大号等宽数字，后果用次要色。
 .reviseRoot {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   font-size: 13px;
+  line-height: 20px;
+  color: var(--el-text-color-regular);
 
-  .lead {
-    margin: 0;
-    line-height: 1.5;
-    color: var(--el-text-color-regular);
+  p { margin: 0; }
+
+  // 提示条只用一层色调底。
+  .tint {
+    --tintTone: var(--uiLive);
+
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 8px 12px;
+    border-radius: var(--ui-radius);
+    background: color-mix(in srgb, var(--tintTone) 9%, transparent);
+    color: var(--uiInk);
+    overflow-wrap: anywhere;
+
+    &.warn { --tintTone: var(--uiWarn); }
+    &.bad { --tintTone: var(--uiBad); }
+  }
+
+  .stepPane {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
   }
 
   .stepHead {
@@ -997,42 +1085,98 @@ function onClosed() {
     align-items: center;
     justify-content: space-between;
     gap: 8px;
+    min-height: 28px;
+    padding-inline: 10px 2px;
+
+    > strong {
+      min-width: 0;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--uiInk);
+      overflow-wrap: anywhere;
+    }
+
+    .headActions {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .el-button.is-text { color: var(--uiMuted); }
+    .el-button.is-text:not(.is-disabled):hover { color: var(--uiInk); }
   }
 
+  .sheet {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 16px;
+    border: 1px solid var(--uiLine);
+    border-radius: var(--uiRadiusCard);
+    background: var(--uiCard);
+    box-shadow: var(--uiShadow);
+  }
+
+  .waiting {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 40px;
+    color: var(--uiMuted);
+  }
+
+  // 问题类型是一排可点的行：悬停时染上主色底，按下微缩，入场依次浮起。
   .categoryGrid {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 10px;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 8px;
 
     .categoryCard {
       display: flex;
       flex-direction: column;
-      gap: 6px;
-      padding: 12px 10px;
-      border: 1px solid var(--el-border-color);
-      border-radius: 8px;
-      background: var(--el-fill-color-blank);
-      color: var(--el-text-color-primary);
-      text-align: left;
+      align-items: flex-start;
+      gap: 4px;
+      min-height: 72px;
+      padding: 12px;
+      border: 0;
+      border-radius: var(--ui-radius);
+      background: var(--el-fill-color-lighter);
+      box-shadow: inset 0 0 0 1px transparent;
+      color: var(--uiInk);
+      font: inherit;
+      text-align: start;
       cursor: pointer;
+      animation: rowIn var(--uiSlow) var(--uiEase) calc(min(var(--rowIndex, 0), 5) * 30ms) backwards;
+      transition: background-color var(--uiBase) var(--uiEase), box-shadow var(--uiBase) var(--uiEase), transform var(--uiFast) var(--uiEase);
 
-      &:hover {
-        border-color: var(--el-color-primary);
-      }
+      strong { font-weight: 550; }
 
       span {
         font-size: 12px;
-        color: var(--el-text-color-secondary);
+        line-height: 18px;
+        color: var(--uiMuted);
       }
+
+      &:hover {
+        background: color-mix(in srgb, var(--uiLive) 8%, transparent);
+        box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--uiLive) 32%, transparent);
+      }
+
+      &:active { transform: scale(0.97); }
+      &:focus-visible { outline: 2px solid var(--uiLive); outline-offset: 2px; }
     }
   }
 
+  // 本段事实：纯文字、空格分隔，段名用墨色。
   .segmentLine {
     display: flex;
     flex-wrap: wrap;
-    gap: 12px;
+    gap: 4px 16px;
     font-size: 12px;
-    color: var(--el-text-color-secondary);
+    line-height: 18px;
+    color: var(--uiMuted);
+
+    span:first-child { font-weight: 550; color: var(--uiInk); }
   }
 
   .optionCard {
@@ -1040,146 +1184,350 @@ function onClosed() {
     flex-direction: column;
     align-items: flex-start;
     gap: 6px;
-    padding: 10px;
-    border: 1px solid var(--el-border-color);
-    border-radius: 8px;
+    padding: 12px;
+    border-radius: var(--ui-radius);
 
     &.recommended {
-      border-color: var(--el-color-success);
+      background: color-mix(in srgb, var(--uiLive) 6%, transparent);
+      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--uiLive) 22%, transparent);
     }
 
     .optionHead {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 6px;
+      align-self: stretch;
+      gap: 6px 10px;
+
+      strong { font-weight: 600; color: var(--uiInk); }
+    }
+
+    .recommendTag {
+      font-size: 12px;
+      font-weight: 550;
+      color: var(--uiLive);
     }
 
     .descText {
-      margin: 0;
       font-size: 12px;
-      line-height: 1.5;
-      color: var(--el-text-color-regular);
+      line-height: 18px;
     }
 
     .stepsLine {
       font-size: 12px;
-      color: var(--el-text-color-secondary);
+      line-height: 18px;
+      color: var(--uiMuted);
     }
+
+    .el-button { margin-block-start: 4px; }
   }
 
   .costText {
+    margin-inline-start: auto;
+    font-family: var(--uiMono);
     font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--uiInk);
+  }
+
+  .moreBlock {
+    display: flex;
+    flex-direction: column;
   }
 
   .moreToggle {
+    display: inline-flex;
+    align-items: center;
     align-self: flex-start;
-    padding: 0;
+    gap: 4px;
+    min-height: 28px;
+    padding: 0 8px;
     border: 0;
+    border-radius: var(--ui-radius);
     background: none;
-    color: var(--el-color-primary);
+    color: var(--uiMuted);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 550;
     cursor: pointer;
+    transition: background-color var(--uiFast), color var(--uiFast);
+
+    svg {
+      width: 14px;
+      height: 14px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.75;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      transition: transform var(--uiBase) var(--uiEase);
+    }
+
+    &:hover { background: var(--el-fill-color-light); color: var(--uiInk); }
+    &:focus-visible { outline: 2px solid var(--uiLive); outline-offset: 1px; }
+    &.open svg { transform: rotate(180deg); }
   }
 
+  // 展开的其余修法：行间一条细线，依次浮起。
+  .moreList .optionCard {
+    padding-inline: 8px;
+    border-radius: 0;
+    border-block-start: 1px solid var(--uiLine);
+    animation: rowIn var(--uiSlow) var(--uiEase) calc(min(var(--rowIndex, 0), 5) * 30ms + 60ms) backwards;
+  }
+
+  // 金额是这一步的主角；下面依次是受影响的段、步骤与预算。
+  .costHero {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 12px;
+    padding-block-end: 12px;
+    border-block-end: 1px solid var(--uiLine);
+
+    .costLabel {
+      flex-basis: 100%;
+      font-size: 12px;
+      line-height: 18px;
+      color: var(--uiMuted);
+    }
+
+    .amount {
+      font-family: var(--uiMono);
+      font-size: 26px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      line-height: 32px;
+      letter-spacing: -0.01em;
+      color: var(--uiInk);
+    }
+  }
+
+  // 表格不画格子：行间一条细线，数字列右对齐等宽。
   .impactTable {
     width: 100%;
     border-collapse: collapse;
     font-size: 12px;
+    line-height: 18px;
 
     th,
     td {
-      padding: 5px 6px;
-      border-bottom: 1px solid var(--el-border-color-lighter);
-      text-align: left;
+      padding-block: 8px;
+      padding-inline: 0 12px;
+      border-block-end: 1px solid var(--uiLine);
+      text-align: start;
       vertical-align: top;
+
+      &:last-child { padding-inline-end: 0; }
     }
 
     th {
-      color: var(--el-text-color-secondary);
-      font-weight: 600;
+      padding-block-start: 0;
+      font-weight: 550;
+      color: var(--uiMuted);
+      white-space: nowrap;
     }
 
-    .rowActions {
+    td { color: var(--uiInk); }
+    tbody tr:last-child td { border-block-end: 0; }
+
+    .num {
+      font-family: var(--uiMono);
+      font-variant-numeric: tabular-nums;
+      text-align: end;
       white-space: nowrap;
+    }
+
+    .mono { color: var(--uiMuted); white-space: nowrap; }
+
+    .rowActions {
+      text-align: end;
+      white-space: nowrap;
+
+      .el-button { margin-inline-start: 0; }
     }
   }
 
   .stepLists {
     display: grid;
-    grid-template-columns: 120px 1fr;
-    gap: 4px 10px;
+    grid-template-columns: minmax(96px, max-content) minmax(0, 1fr);
+    gap: 6px 16px;
     margin: 0;
+    padding-block-start: 12px;
+    border-block-start: 1px solid var(--uiLine);
 
     dt {
-      color: var(--el-text-color-secondary);
+      font-size: 12px;
+      color: var(--uiMuted);
     }
 
     dd {
       margin: 0;
+      color: var(--uiInk);
     }
 
     ul {
       margin: 0;
-      padding-left: 16px;
+      padding-inline-start: 16px;
+
+      li::marker { color: var(--uiFaint); }
     }
   }
 
+  // 执行步骤：每行一个状态图标，完成时从转圈长成实心勾。
   .runSteps {
+    display: flex;
+    flex-direction: column;
     margin: 0;
-    padding-left: 20px;
+    padding: 0;
+    list-style: none;
 
-    li {
-      margin-bottom: 4px;
+    .runStep {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding-block: 6px;
 
-      &.pending .stepName {
-        color: var(--el-text-color-secondary);
-      }
-
-      span + span {
-        margin-left: 6px;
-      }
+      .uiStateIcon { margin-block-start: 2px; }
     }
+
+    .runStepBody {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .runStepLine {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 2px 8px;
+    }
+
+    .stepName {
+      font-weight: 550;
+      color: var(--uiInk);
+      transition: color var(--uiBase);
+    }
+
+    .pending .stepName {
+      font-weight: 400;
+      color: var(--uiMuted);
+    }
+  }
+
+  .runProgress {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+
+    :deep(.el-progress-bar__outer) { background: var(--uiLine); }
+    :deep(.el-progress-bar__inner) { background: var(--uiLive); transition: width var(--uiSlow) var(--uiEase); }
+
+    :deep(.el-progress__text) {
+      min-width: 40px;
+      font-family: var(--uiMono);
+      font-size: 12px !important;
+      font-variant-numeric: tabular-nums;
+      color: var(--uiMuted);
+    }
+  }
+
+  .runResult {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
   }
 
   .compareBar {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
   }
 
   .compareGrid {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 12px;
 
     figure {
-      margin: 0;
       display: flex;
       flex-direction: column;
-      gap: 4px;
+      gap: 6px;
+      margin: 0;
     }
 
     figcaption {
       font-size: 12px;
-      font-weight: 600;
+      font-weight: 550;
+      line-height: 18px;
+      color: var(--uiMuted);
     }
 
-    .compareVideo {
+    .compareVideo,
+    .missingMedia {
+      display: block;
       width: 100%;
       aspect-ratio: 16 / 9;
-      border-radius: 6px;
-      background: #0f172a;
+      border-radius: var(--ui-radius);
+      background: var(--el-fill-color-light);
     }
 
     .missingMedia {
       display: flex;
       align-items: center;
       justify-content: center;
-      aspect-ratio: 16 / 9;
-      border: 1px dashed var(--el-border-color);
-      border-radius: 6px;
-      color: var(--el-text-color-secondary);
+      font-size: 12px;
+      color: var(--uiFaint);
     }
+  }
+
+  // 两段式选择：一块白底滑块在两项之间滑动，文字随之由次要色变墨色。
+  .segmented {
+    position: relative;
+    display: inline-grid;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    align-self: flex-start;
+    padding: 2px;
+    border-radius: var(--uiRadiusPill);
+    background: var(--el-fill-color-light);
+
+    &::before {
+      content: "";
+      position: absolute;
+      inset-block: 2px;
+      inset-inline-start: 2px;
+      width: calc(50% - 2px);
+      border-radius: var(--uiRadiusPill);
+      background: var(--uiCard);
+      box-shadow: var(--uiShadow);
+      transform: translateX(calc(var(--segmentIndex, 0) * 100%));
+      transition: transform var(--uiSlow) var(--uiEase);
+    }
+
+    &:dir(rtl)::before { transform: translateX(calc(var(--segmentIndex, 0) * -100%)); }
+
+    :deep(.el-radio-button__inner) {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      padding: 5px 14px;
+      border: 0 !important;
+      border-radius: var(--uiRadiusPill) !important;
+      background: transparent !important;
+      box-shadow: none !important;
+      color: var(--uiMuted);
+      font-weight: 550;
+      transition: color var(--uiBase) var(--uiEase);
+    }
+
+    :deep(.el-radio-button.is-active .el-radio-button__inner),
+    :deep(.el-radio-button:not(.is-disabled) .el-radio-button__inner:hover) { color: var(--uiInk); }
+    :deep(.el-radio-button.is-disabled .el-radio-button__inner) { color: var(--uiFaint); }
+    :deep(.el-radio-button__original-radio:focus-visible + .el-radio-button__inner) { outline: 2px solid var(--uiLive); outline-offset: 1px; }
   }
 
   .noteList {
@@ -1187,23 +1535,70 @@ function onClosed() {
     flex-direction: column;
     gap: 2px;
     margin: 0;
-    padding-left: 16px;
+    padding-inline-start: 16px;
+    font-size: 12px;
+    line-height: 18px;
+    color: var(--uiMuted);
+
+    li::marker { color: var(--uiFaint); }
   }
 
   .mutedText {
-    color: var(--el-text-color-secondary);
+    font-size: 12px;
+    line-height: 18px;
+    color: var(--uiMuted);
   }
 
-  .warnText {
-    color: var(--el-color-warning-dark-2);
+  .mono {
+    font-family: var(--uiMono);
+    font-variant-numeric: tabular-nums;
   }
 
-  .dangerText {
-    color: var(--el-color-danger);
+  details summary { cursor: pointer; }
+  a { color: var(--uiLive); }
+
+  .warnText { color: var(--uiWarn); }
+  .dangerText { color: var(--uiBad); }
+  .okText { color: var(--uiOk); }
+}
+
+.warnButton.el-button {
+  --el-button-text-color: var(--uiWarn);
+  --el-button-hover-text-color: var(--uiWarn);
+  --el-button-hover-border-color: color-mix(in srgb, var(--uiWarn) 40%, transparent);
+  --el-button-hover-bg-color: color-mix(in srgb, var(--uiWarn) 8%, transparent);
+}
+
+.reviseFooter {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+
+  .el-button + .el-button { margin-inline-start: 0; }
+}
+
+@keyframes rowIn {
+  from { opacity: 0; transform: translateY(6px); filter: blur(3px); }
+}
+</style>
+
+<style lang="scss">
+// 对话框是外壳：浅一档的底色，外圆角与内卡同心，标题与底栏落在外壳上。
+.reviseDialog.el-dialog {
+  --el-dialog-bg-color: var(--uiShell);
+  --el-dialog-border-radius: var(--uiRadiusShell);
+  --el-dialog-padding-primary: 8px;
+  --el-dialog-box-shadow: var(--uiShadowFloat);
+
+  border: 1px solid var(--uiLine);
+
+  .el-dialog__header {
+    padding-block: 8px 6px;
+    padding-inline: 10px 48px;
   }
 
-  .okText {
-    color: var(--el-color-success);
-  }
+  .el-dialog__headerbtn { width: 40px; height: 40px; }
+  .el-dialog__title { font-size: 12px; font-weight: 550; line-height: 18px; color: var(--uiMuted); }
 }
 </style>
