@@ -4,6 +4,7 @@
       <el-segmented :modelValue="mode" size="small" :options="modeOptions" :disabled="locked" @change="(next: PrevisMode) => switchMode(next)" />
       <el-select
         v-if="mode !== 'desk' && locations.length > 1"
+        :class="{ foldable: mode === 'overview' }"
         :modelValue="locationId"
         size="small"
         placeholder="选择场景"
@@ -11,7 +12,7 @@
         @change="pickLocation">
         <el-option v-for="loc in locations" :key="loc.locationId" :label="locationNames.get(loc.locationId)" :value="loc.locationId" />
       </el-select>
-      <el-select :modelValue="shotId" size="small" filterable placeholder="选择镜头" :disabled="locked || !shotGroups.length" @change="pickShot">
+      <el-select class="shotPicker" :modelValue="shotId" size="small" filterable placeholder="选择镜头" :disabled="locked || !shotGroups.length" @change="pickShot">
         <el-option-group v-for="group in shotGroups" :key="group.label" :label="group.label">
           <el-option v-for="shot in group.shots" :key="shot.shotId" :label="shot.label" :value="shot.shotId">
             <span class="shotOption"><span>{{ shot.label }}</span><small v-if="!shot.editable">提示词控制</small></span>
@@ -676,25 +677,21 @@ onUnmounted(() => {
   overflow: hidden;
   background: var(--uiPage);
 
+  // 44px and flat like the 故事板 row, so the rule under it stays put when the tab changes.
   .previsHeader {
     display: flex;
     flex: none;
     flex-wrap: wrap;
     align-items: center;
     gap: 8px;
-    padding: 8px 12px;
+    padding: 7px 8px 7px 10px;
     border-bottom: 1px solid var(--uiLine);
+    container-type: inline-size;
 
-    // 分段控件：浅色凹槽里滑动一张浮起的卡片。
+    // 分段控件：浅色凹槽里滑动一张浮起的卡片（颜色来自全局 .el-segmented）。
     .el-segmented {
       --el-segmented-padding: 2px;
-      --el-segmented-color: var(--uiMuted);
-      --el-segmented-bg-color: var(--uiShell);
-      --el-segmented-item-hover-color: var(--uiInk);
-      --el-segmented-item-hover-bg-color: transparent;
       --el-segmented-item-active-bg-color: transparent;
-      --el-segmented-item-selected-color: var(--uiInk);
-      --el-segmented-item-selected-bg-color: var(--uiCard);
       --el-segmented-item-selected-disabled-bg-color: var(--uiCard);
 
       max-width: 100%;
@@ -710,13 +707,13 @@ onUnmounted(() => {
       }
 
       :deep(.el-segmented__item-selected) {
-        box-shadow: 0 0 0 1px var(--uiLine), var(--uiShadow);
         transition: transform var(--uiSlow) var(--uiEase), width var(--uiSlow) var(--uiEase);
 
         &.is-focus-visible::before { outline-color: var(--uiLive); }
       }
     }
 
+    // Plain text with its arrow, like the canvas picker: no outline until it has the focus.
     .el-select {
       flex: 0 1 150px;
       min-width: 110px;
@@ -724,13 +721,20 @@ onUnmounted(() => {
       :deep(.el-select__wrapper) {
         min-height: 30px;
         background: transparent;
-        box-shadow: inset 0 0 0 1px var(--uiLine);
+        box-shadow: none;
         font-size: 12px;
         transition: background-color var(--uiFast), box-shadow var(--uiFast);
 
         &:hover:not(.is-disabled) { background: var(--el-fill-color-light); }
         &.is-focused { box-shadow: inset 0 0 0 1.5px var(--uiLive); }
       }
+    }
+
+    // One row on a narrow pane: the overview's scene picker goes (the shot picker groups its shots by scene and
+    // switches the scene too), and the shot picker takes the rest of the row.
+    @container (max-width: 460px) {
+      .el-select.shotPicker { flex: 1 1 0; }
+      .el-select.foldable { display: none; }
     }
   }
 

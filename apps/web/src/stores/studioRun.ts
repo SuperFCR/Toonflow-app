@@ -345,9 +345,6 @@ type GraphFilmSource = {
   } | null;
 };
 
-const minRightWidth = 420;
-const defaultRightWidth = 760;
-
 function storageKey(field: string): string {
   const pathScope = typeof window !== "undefined" ? (window.location.pathname || "/") : "/";
   return `code2verseStudio.agentic:${pathScope}:${field}`;
@@ -358,16 +355,6 @@ function readStoredBool(field: string, fallback: boolean): boolean {
     const raw = localStorage.getItem(storageKey(field));
     if (raw === "1" || raw === "true") return true;
     if (raw === "0" || raw === "false") return false;
-  } catch {
-    // storage disabled
-  }
-  return fallback;
-}
-
-function readStoredNumber(field: string, fallback: number): number {
-  try {
-    const raw = Number(localStorage.getItem(storageKey(field)));
-    if (Number.isFinite(raw) && raw >= minRightWidth) return Math.round(raw);
   } catch {
     // storage disabled
   }
@@ -413,6 +400,20 @@ export function saveDraft(key: string, text: string): void {
   }
 }
 
+/**
+ * The artifact pane's share of the width beside the project list; null keeps the default split. Older versions saved
+ * pixels: such a width becomes a share of the window it is first read in, once.
+ */
+function storedRightShare(navWidth: number): number | null {
+  const share = Number(readStored("rightShare"));
+  if (share > 0 && share < 1) return share;
+  const pixels = Number(readStored("rightWidth"));
+  if (!(pixels > 0) || typeof window === "undefined") return null;
+  const moved = Math.min(0.9, pixels / Math.max(1, window.innerWidth - navWidth));
+  writeStored("rightShare", String(moved));
+  return moved;
+}
+
 /** The browser-wide launch options, for projects that never ran. */
 function storedLaunchOptions() {
   // 「逐步手动」 was the old name of "default", which never paused: whoever picked it wanted the pauses. Moved once.
@@ -432,7 +433,7 @@ type LaunchOptions = ReturnType<typeof storedLaunchOptions>;
 export const useStudioRunStore = defineStore("studioRun", () => {
   const leftCollapsed = ref(readStoredBool("leftCollapsed", false));
   const rightCollapsed = ref(readStoredBool("rightCollapsed", false));
-  const rightWidth = ref(readStoredNumber("rightWidth", defaultRightWidth));
+  const rightShare = ref(storedRightShare(leftCollapsed.value ? 60 : 248));
   const activeTab = ref<ArtifactTabId>(readStoredChoice("activeTab", ["canvas", "previs", "film", "unfinished"]));
   const rightMaximized = ref(false);
   const previsTarget = shallowRef<PrevisTarget | null>(null);
@@ -576,10 +577,9 @@ export const useStudioRunStore = defineStore("studioRun", () => {
     writeStored("rightCollapsed", next ? "1" : "0");
   }
 
-  function setRightWidth(next: number) {
-    const clamped = Math.max(minRightWidth, Math.round(next));
-    rightWidth.value = clamped;
-    writeStored("rightWidth", String(clamped));
+  function setRightShare(next: number) {
+    rightShare.value = Math.round(next * 1e4) / 1e4;
+    writeStored("rightShare", String(rightShare.value));
   }
 
   function setActiveTab(tab: ArtifactTabId) {
@@ -966,7 +966,7 @@ export const useStudioRunStore = defineStore("studioRun", () => {
   return {
     leftCollapsed,
     rightCollapsed,
-    rightWidth,
+    rightShare,
     activeTab,
     rightMaximized,
     previsTarget,
@@ -1033,7 +1033,7 @@ export const useStudioRunStore = defineStore("studioRun", () => {
     pendingNewProjectLaunch,
     setLeftCollapsed,
     setRightCollapsed,
-    setRightWidth,
+    setRightShare,
     setActiveTab,
     setRightMaximized,
     setC2dEdgeMode,

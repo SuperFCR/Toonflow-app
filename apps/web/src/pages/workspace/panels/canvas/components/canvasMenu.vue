@@ -1,42 +1,44 @@
 <template>
   <panel class="canvasMenuPanel" position="top-left">
-    <el-card class="canvasMenu" shadow="never" :bodyStyle="{ padding: '2px 4px' }">
-      <div class="menuContent">
-        <el-input v-model="projectNameDraft" class="workspaceNameInput" :style="{ '--workspaceName': JSON.stringify(projectNameDraft || ' ') }" size="small" :disabled="!workspaceStore.project" aria-label="项目名称"
-          @keydown.stop @keydown.enter="saveProjectName" @keydown.esc.prevent="projectNameDraft = workspaceName" @blur="saveProjectName" />
-        <el-divider direction="vertical" />
-        <el-popover v-model:visible="canvasListVisible" trigger="click" placement="bottom-start" :width="320" :showArrow="false" :disabled="!directory">
-          <template #reference>
-            <el-button class="canvasTrigger" text :loading="busy" :disabled="busy || !directory" aria-label="切换画布" :aria-expanded="canvasListVisible">
-              <span>{{ activeCanvasName }}</span><component :is="canvasListVisible ? IconChevronUp : IconChevronDown" :size="14" aria-hidden="true" />
-            </el-button>
-          </template>
-          <div ref="canvasPicker" class="canvasPicker" @keydown.esc="canvasListVisible = false">
-            <div class="pickerToolbar">
-              <el-input v-model="searchQuery" :prefixIcon="IconSearch" placeholder="搜索画布" aria-label="搜索画布" clearable @keydown.esc.stop="searchQuery = ''" />
-              <el-button class="iconButton" text :icon="IconFolderPlus" :disabled="pickerBusy || editingId !== null || folderDraft !== null" title="新建文件夹" aria-label="新建画布文件夹" @click="startFolder" />
-              <el-button class="iconButton" text :icon="IconPlus" :disabled="pickerBusy || editingId !== null || folderDraft !== null" title="新增画布" aria-label="新增画布" @click="handleAddCanvas" />
+    <teleport :to="dock" :disabled="!dock">
+      <el-card class="canvasMenu" shadow="never" :bodyStyle="{ padding: dock ? '0' : '2px 4px' }">
+        <div class="menuContent">
+          <el-input v-model="projectNameDraft" class="workspaceNameInput" :style="{ '--workspaceName': JSON.stringify(projectNameDraft || ' ') }" size="small" :disabled="!workspaceStore.project" aria-label="项目名称"
+            @keydown.stop @keydown.enter="saveProjectName" @keydown.esc.prevent="projectNameDraft = workspaceName" @blur="saveProjectName" />
+          <el-divider direction="vertical" />
+          <el-popover v-model:visible="canvasListVisible" trigger="click" placement="bottom-start" :width="320" :showArrow="false" :disabled="!directory">
+            <template #reference>
+              <el-button class="canvasTrigger" text :loading="busy" :disabled="busy || !directory" aria-label="切换画布" :title="activeCanvasName" :aria-expanded="canvasListVisible">
+                <icon-stack2 class="canvasIcon" :size="15" aria-hidden="true" /><span class="canvasName">{{ activeCanvasName }}</span><component :is="canvasListVisible ? IconChevronUp : IconChevronDown" :size="14" aria-hidden="true" />
+              </el-button>
+            </template>
+            <div ref="canvasPicker" class="canvasPicker" @keydown.esc="canvasListVisible = false">
+              <div class="pickerToolbar">
+                <el-input v-model="searchQuery" :prefixIcon="IconSearch" placeholder="搜索画布" aria-label="搜索画布" clearable @keydown.esc.stop="searchQuery = ''" />
+                <el-button class="iconButton" text :icon="IconFolderPlus" :disabled="pickerBusy || editingId !== null || folderDraft !== null" title="新建文件夹" aria-label="新建画布文件夹" @click="startFolder" />
+                <el-button class="iconButton" text :icon="IconPlus" :disabled="pickerBusy || editingId !== null || folderDraft !== null" title="新增画布" aria-label="新增画布" @click="handleAddCanvas" />
+              </div>
+              <el-scrollbar v-loading="loadingTree" maxHeight="min(440px, calc(100dvh - 198px))">
+                <el-tree v-if="canvasListVisible" ref="canvasTree" class="canvasTree" :data="treeEntries" nodeKey="path" :props="{ label: 'name', isLeaf: entry => entry.type === 'file' || entry.draft || entry.empty === true }" lazy :load="loadTreeNode" :defaultExpandedKeys="expandedFolders" :autoExpandParent="false" :icon="IconChevronRight" :currentNodeKey="activeCanvasId" :filterNodeMethod="filterEntry" highlightCurrent emptyText="" @nodeClick="selectEntry" @nodeExpand="expandFolder" @nodeCollapse="collapseFolder">
+                  <template #default="{ data, node }">
+                    <div class="canvasEntry" :title="entryTitle(data)" @contextmenu="openItemMenu($event, data)">
+                      <component v-if="data.type === 'directory'" :is="node.expanded && !node.isLeaf ? IconFolderOpen : IconFolder" class="folderIcon" :size="18" aria-hidden="true" />
+                      <icon-vector v-else class="canvasIcon" :size="18" />
+                      <el-input v-if="data.draft" ref="folderInput" v-model="folderDraft" class="nameEditor" size="small" aria-label="文件夹名称" :disabled="busy" :maxlength="120" @click.stop @keydown.stop @keydown.enter.prevent="saveFolder" @keydown.esc.prevent="cancelFolder" @blur="saveFolder" />
+                      <el-input v-else-if="editingId === data.path" ref="nameInput" v-model="canvasName" class="nameEditor" size="small" :disabled="busy" :maxlength="120" :aria-label="newCanvasId === data.path ? '新画布名称' : '画布名称'" @click.stop @keydown.stop @keydown.enter="saveCanvas" @keydown.esc.prevent="finishEdit" @blur="saveCanvas" />
+                      <span v-else class="entryName">{{ data.type === "file" ? canvasDisplayName(data.name) : data.name }}</span>
+                      <icon-check v-if="activeCanvasId === data.path" class="selectedIcon" :size="16" aria-hidden="true" />
+                      <el-button v-if="!data.draft && editingId !== data.path" class="moreButton" text :icon="IconDots" :disabled="pickerBusy || editingId !== null || folderDraft !== null" :aria-label="'更多 ' + (data.type === 'file' ? canvasDisplayName(data.name) : data.name)" title="更多" @click.stop="openItemMenu($event, data)" />
+                    </div>
+                  </template>
+                </el-tree>
+              </el-scrollbar>
+              <el-text v-if="renameError" type="danger" role="alert">{{ renameError }}</el-text>
             </div>
-            <el-scrollbar v-loading="loadingTree" maxHeight="min(440px, calc(100dvh - 198px))">
-              <el-tree v-if="canvasListVisible" ref="canvasTree" class="canvasTree" :data="treeEntries" nodeKey="path" :props="{ label: 'name', isLeaf: entry => entry.type === 'file' || entry.draft || entry.empty === true }" lazy :load="loadTreeNode" :defaultExpandedKeys="expandedFolders" :autoExpandParent="false" :icon="IconChevronRight" :currentNodeKey="activeCanvasId" :filterNodeMethod="filterEntry" highlightCurrent emptyText="" @nodeClick="selectEntry" @nodeExpand="expandFolder" @nodeCollapse="collapseFolder">
-                <template #default="{ data, node }">
-                  <div class="canvasEntry" :title="entryTitle(data)" @contextmenu="openItemMenu($event, data)">
-                    <component v-if="data.type === 'directory'" :is="node.expanded && !node.isLeaf ? IconFolderOpen : IconFolder" class="folderIcon" :size="18" aria-hidden="true" />
-                    <icon-vector v-else class="canvasIcon" :size="18" />
-                    <el-input v-if="data.draft" ref="folderInput" v-model="folderDraft" class="nameEditor" size="small" aria-label="文件夹名称" :disabled="busy" :maxlength="120" @click.stop @keydown.stop @keydown.enter.prevent="saveFolder" @keydown.esc.prevent="cancelFolder" @blur="saveFolder" />
-                    <el-input v-else-if="editingId === data.path" ref="nameInput" v-model="canvasName" class="nameEditor" size="small" :disabled="busy" :maxlength="120" :aria-label="newCanvasId === data.path ? '新画布名称' : '画布名称'" @click.stop @keydown.stop @keydown.enter="saveCanvas" @keydown.esc.prevent="finishEdit" @blur="saveCanvas" />
-                    <span v-else class="entryName">{{ data.type === "file" ? canvasDisplayName(data.name) : data.name }}</span>
-                    <icon-check v-if="activeCanvasId === data.path" class="selectedIcon" :size="16" aria-hidden="true" />
-                    <el-button v-if="!data.draft && editingId !== data.path" class="moreButton" text :icon="IconDots" :disabled="pickerBusy || editingId !== null || folderDraft !== null" :aria-label="'更多 ' + (data.type === 'file' ? canvasDisplayName(data.name) : data.name)" title="更多" @click.stop="openItemMenu($event, data)" />
-                  </div>
-                </template>
-              </el-tree>
-            </el-scrollbar>
-            <el-text v-if="renameError" type="danger" role="alert">{{ renameError }}</el-text>
-          </div>
-        </el-popover>
-      </div>
-    </el-card>
+          </el-popover>
+        </div>
+      </el-card>
+    </teleport>
     <div class="menuExtension"><slot /></div>
   </panel>
   <panel v-if="otherProviderBalances.length" class="balanceMenuPanel" position="top-right">
@@ -76,7 +78,7 @@ import { locale, translate } from "@code2verse/i18n/vue";
 import { computed, inject, nextTick, onBeforeUnmount, ref, shallowRef, watch, type ShallowRef } from "vue";
 import { Panel, useVueFlow, type FlowExportObject } from "@vue-flow/core";
 import { ElMessage, ElMessageBox, type DropdownInstance, type FilterNodeMethodFunction, type InputInstance, type LoadFunction, type TreeInstance } from "element-plus";
-import { IconVector, IconCheck, IconChevronDown, IconChevronUp, IconChevronRight, IconDots, IconFolder, IconFolderOpen, IconFolderPlus, IconPlus, IconSearch } from "@tabler/icons-vue";
+import { IconVector, IconStack2, IconCheck, IconChevronDown, IconChevronUp, IconChevronRight, IconDots, IconFolder, IconFolderOpen, IconFolderPlus, IconPlus, IconSearch } from "@tabler/icons-vue";
 import { useWorkspaceStore } from "@/stores/workspace";
 import useWorkspaceFiles from "@/lib/workspaceFiles";
 import { getCanvasAssetDirectories, hasCanvasMarker, isCanvasFile, type CanvasMarkerFields } from "@/pages/workspace/canvasFile";
@@ -85,6 +87,8 @@ import { providerBalances, refreshProviderBalance } from "@/lib/providerBilling"
 
 const props = defineProps<{
   directory?: string;
+  /** Where the picker goes while this canvas is the one shown: the pane bar; otherwise it floats on the canvas. */
+  dock?: HTMLElement | null;
   initialCanvasId?: string;
   activateCanvas?: (id: string, signal?: AbortSignal) => Promise<void>;
   flushSave: (action?: () => Promise<void>) => Promise<void>;
@@ -859,6 +863,9 @@ defineExpose({ getCanvases, peekCanvases, initialized, addCanvas, switchCanvas, 
   }
 }
 
+// In the pane 画布 / 文档 sits in the bar above the canvas, not on its top edge.
+.workspacePage.embedded .balanceMenuPanel.vue-flow__panel { max-width: calc(100% - 30px); }
+
 @container canvasWorkspace (max-width: 1040px) {
   .balanceMenuPanel.vue-flow__panel {
     top: 50px;
@@ -976,14 +983,23 @@ defineExpose({ getCanvases, peekCanvases, initialized, addCanvas, switchCanvas, 
       }
     }
 
+    // Quieter than the stages beside it: one canvas is the usual case.
     .canvasTrigger {
+      --el-button-text-color: var(--uiMuted);
+      --el-button-hover-text-color: var(--uiInk);
+      --el-button-active-text-color: var(--uiInk);
+
       min-width: 0;
       height: 28px;
       padding: 0 3px;
       font-family: inherit;
       font-size: 13px;
+      font-weight: 500;
+
+      &[aria-expanded="true"] { --el-button-text-color: var(--uiInk); }
       :deep(> span) { display: flex; align-items: center; gap: 4px; min-width: 0; }
-      span { min-width: 0; max-width: 160px; overflow: hidden; text-overflow: ellipsis; }
+      .canvasIcon { flex: none; }
+      .canvasName { min-width: 0; max-width: clamp(4em, 18cqi, 12em); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     }
 
   }

@@ -1,5 +1,5 @@
 <template>
-  <div ref="root" class="sceneOverview" tabindex="0" aria-label="场景总览" @keydown="onKey">
+  <div ref="root" class="sceneOverview" tabindex="0" aria-label="场景总览" :style="{ '--lensW': `${lens.w}px` }" @keydown="onKey">
     <canvas ref="canvas" class="space" :class="{ pointing: hovered && !selected }" @pointermove="onPoint" @pointerleave="hovered = ''" @pointerdown="onPress" @click="onPick" />
 
     <template v-if="view">
@@ -12,10 +12,10 @@
       </transition>
 
       <transition name="uiRise" mode="out-in">
-        <div v-if="selected" :key="selected.shotId" class="shotPanel">
+        <div v-if="selected" ref="panel" :key="selected.shotId" class="shotPanel">
           <div class="shotText">
             <strong>{{ nameOf(selected) }}</strong>
-            <span>{{ about?.(selected.shotId)?.title }}</span>
+            <span :title="about?.(selected.shotId)?.title">{{ about?.(selected.shotId)?.title }}</span>
           </div>
           <div class="shotFacts">
             <span>{{ (selected.t1 - selected.t0).toFixed(1) }} 秒</span>
@@ -33,7 +33,15 @@
         <p v-else class="hint">{{ hoveredShot ? `${nameOf(hoveredShot)} · 点一下飞过去` : "拖动转一圈，点一个机位飞进去看" }}</p>
       </transition>
 
-      <div ref="rail" class="rail" role="listbox" aria-label="这一场的镜头">
+      <div
+        ref="rail"
+        class="rail"
+        :class="{ moreBefore, moreAfter }"
+        role="listbox"
+        aria-label="这一场的镜头"
+        @wheel="onRailWheel"
+        @scroll.passive="measureRail"
+        @transitionend="measureRail">
         <button
           v-for="shot in view.shots"
           :key="shot.shotId"
@@ -97,6 +105,10 @@ const lens = ref({ x: 0, y: 0, w: 1, h: 1 });
 const rootEl = useTemplateRef<HTMLDivElement>("root");
 const canvasEl = useTemplateRef<HTMLCanvasElement>("canvas");
 const railEl = useTemplateRef<HTMLDivElement>("rail");
+const panelEl = useTemplateRef<HTMLDivElement>("panel");
+// Shots off either end of the rail: that end fades out.
+const moreBefore = ref(false);
+const moreAfter = ref(false);
 
 const shotOf = (id: string) => view.value?.shots.find(shot => shot.shotId === id) ?? null;
 const selected = computed(() => shotOf(shotId.value));
@@ -160,6 +172,22 @@ watch(selected, (shot, before) => {
   flyTo(shot);
   if (shot) railEl.value?.querySelectorAll(".railShot")[view.value!.shots.indexOf(shot)]?.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" });
 });
+
+function measureRail() {
+  const rail = railEl.value;
+  if (!rail) return;
+  moreBefore.value = rail.scrollLeft > 1;
+  moreAfter.value = rail.scrollLeft < rail.scrollWidth - rail.clientWidth - 1;
+}
+watch(view, measureRail, { flush: "post" });
+
+/** A plain mouse wheel scrolls the rail sideways (a trackpad's sideways swipe already does). */
+function onRailWheel(event: WheelEvent) {
+  const rail = railEl.value;
+  if (!rail || rail.scrollWidth <= rail.clientWidth || Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
+  event.preventDefault();
+  rail.scrollLeft += event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? rail.clientWidth : 1);
+}
 
 function onKey(event: KeyboardEvent) {
   const shots = view.value?.shots ?? [];
@@ -242,16 +270,25 @@ function build(data: PrevisOverview) {
   wake();
 }
 
+// The last shot panel's height: between two shots there is none for a moment, and the lens must not jump meanwhile.
+let panelHeight = 112;
 function fit() {
   const box = rootEl.value;
   if (!stage || !box?.clientWidth || !box.clientHeight) return;
   stage.renderer.setSize(box.clientWidth, box.clientHeight, false);
-  // The picture of a shot: as large as fits above the panel and the rail.
+  // The picture of a shot: as large as fits between 20px from the top and 16px above the panel, which sits 84px up.
+  panelHeight = panelEl.value?.offsetHeight || panelHeight;
   const ratio = view.value?.aspect ?? 16 / 9;
-  const width = box.clientWidth - 48, height = Math.max(80, box.clientHeight - 232);
+  const width = box.clientWidth - 48, height = Math.max(80, box.clientHeight - 84 - panelHeight - 36);
   const w = Math.min(width, height * ratio);
   lens.value = { w, h: w / ratio, x: (box.clientWidth - w) / 2, y: 20 + Math.max(0, height - w / ratio) / 2 };
+  measureRail();
 }
+// The panel is as wide as the lens (--lensW), so its height can change with it.
+watch(panelEl, (el, old) => {
+  if (old) stage?.resize.unobserve(old);
+  if (el) stage?.resize.observe(el);
+}, { flush: "post" });
 
 const eyeNow = (): Eye => ({ position: stage!.camera.position.clone(), quaternion: stage!.camera.quaternion.clone(), fov: stage!.camera.fov, frame: { ...drawn } });
 let drawn = { x: 0, y: 0, w: 1, h: 1 };
@@ -522,12 +559,13 @@ onBeforeUnmount(() => {
 
   .hint { color: var(--holoMuted); text-align: center; pointer-events: none; }
 
+  // As wide as the lens above it, so their edges line up.
   .shotPanel {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
     gap: 6px 16px;
-    max-width: 760px;
+    max-width: max(var(--lensW), 520px);
     margin-inline: auto;
     padding: 12px 14px;
     border: 1px solid var(--holoLine);
@@ -542,7 +580,15 @@ onBeforeUnmount(() => {
       min-width: 0;
 
       strong { flex: none; font-size: 13px; }
-      span { overflow: hidden; color: var(--holoMuted); text-overflow: ellipsis; white-space: nowrap; }
+
+      span {
+        display: -webkit-box;
+        min-width: 0;
+        overflow: hidden;
+        color: var(--holoMuted);
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+      }
     }
 
     .shotFacts {
@@ -571,14 +617,23 @@ onBeforeUnmount(() => {
     }
   }
 
-  // Right pane at its narrowest: the buttons go under the facts.
-  @container (max-width: 560px) {
+  // A narrower pane: the text takes the whole first row, the facts and the buttons share the second.
+  @container (max-width: 780px) {
+    .shotPanel .shotText, .shotPanel .shotWhy { grid-column: 1 / -1; }
+    .shotPanel .shotActions { grid-row: 2; }
+  }
+
+  // Narrowest: one column, the buttons last.
+  @container (max-width: 600px) {
     .shotPanel { grid-template-columns: minmax(0, 1fr); }
     .shotPanel .shotFacts, .shotPanel .shotWhy { grid-row: auto; }
     .shotPanel .shotActions { grid-area: auto; justify-content: flex-end; }
   }
 
   .rail {
+    --before: 0px;
+    --after: 0px;
+
     position: absolute;
     right: 0;
     bottom: 0;
@@ -588,6 +643,10 @@ onBeforeUnmount(() => {
     padding: 12px 24px 16px;
     overflow-x: auto;
     scrollbar-width: none;
+    mask-image: linear-gradient(90deg, transparent, #000 var(--before), #000 calc(100% - var(--after)), transparent);
+
+    &.moreBefore { --before: 28px; }
+    &.moreAfter { --after: 28px; }
 
     // The row stays centred while it fits, and scrolls from its first shot when it does not.
     &::before,
@@ -619,6 +678,11 @@ onBeforeUnmount(() => {
     &:focus-visible { border-color: var(--holoInk); outline: 0; translate: 0 -3px; img { opacity: 0.7; } }
 
     &.current { width: 78px; border-color: var(--holoLive); img { opacity: 0.85; } }
+  }
+
+  @container (max-width: 560px) {
+    .rail { padding-inline: 12px; }
+    .railShot:not(.current) { width: 32px; }
   }
 
   .blank {

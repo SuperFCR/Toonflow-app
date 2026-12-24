@@ -93,15 +93,20 @@
                   <transition name="uiSwap" mode="out-in">
                     <span :key="statusOf(group.rep).text" class="rowStatus" :class="{ uiShimmer: statusOf(group.rep).tone === 'live' }" :title="statusOf(group.rep).text">{{ statusOf(group.rep).text }}</span>
                   </transition>
-                  <span class="rowCost">{{ spendText(group.rep) }}</span>
+                  <span class="rowCost" :title="spendText(group.rep)">{{ spendText(group.rep) }}</span>
                 </span>
               </button>
 
               <uiFold :open="isGroupActive(group) && displayRunsOf(group.rep).length > 0">
                 <div class="pastRunsBox" aria-label="历次运行">
-                  <div class="pastRunsTitle">历次运行</div>
+                  <div class="pastRunsTitle">
+                    历次运行
+                    <button v-if="displayRunsOf(group.rep).length > 3" type="button" class="allRunsToggle" :aria-expanded="showAllRuns" @click="showAllRuns = !showAllRuns">
+                      {{ showAllRuns ? "收起" : t`全部 ${displayRunsOf(group.rep).length} 次` }}
+                    </button>
+                  </div>
                   <div
-                    v-for="(runRow, rIdx) in displayRunsOf(group.rep)"
+                    v-for="(runRow, rIdx) in displayRunsOf(group.rep).slice(showAllRuns ? 0 : -3)"
                     :key="`r-${rIdx}-${runRow.timeLabel}`"
                     class="pastRunItem">
                     <span class="pastRunTime">{{ runRow.timeLabel }}</span>
@@ -251,6 +256,8 @@ const loaded = ref(false);
 const openingId = ref("");
 const searchQuery = ref("");
 const onlyRunning = ref(false);
+// The chat lists every run too; here the newest three, unless asked for all.
+const showAllRuns = ref(false);
 
 const activeProjectId = computed(() => {
   const dir = workspaceStore.project?.directory || "";
@@ -473,7 +480,7 @@ onUnmounted(() => {
 <style scoped lang="scss">
 .leftNav {
   // 收起后图标正好落在窄栏中线：栏内边距 10px + 按钮内边距 11px + 图标 18px 的一半 = 30px。
-  --navOpenWidth: 248px;
+  --navOpenWidth: clamp(248px, 14vw, 300px);
   --navWidth: var(--navOpenWidth);
   --navPad: 10px;
   --itemPad: 11px;
@@ -922,9 +929,24 @@ onUnmounted(() => {
 
       .pastRunsTitle {
         grid-column: 1 / -1;
+        display: flex;
+        justify-content: space-between;
         color: var(--uiFaint);
         font-size: 11px;
         font-weight: 550;
+
+        .allRunsToggle {
+          padding: 0 4px;
+          border: 0;
+          border-radius: var(--ui-radius);
+          background: none;
+          color: var(--uiMuted);
+          font-size: 11px;
+          cursor: pointer;
+          transition: color var(--uiFast);
+
+          &:hover { color: var(--uiInk); }
+        }
       }
 
       .pastRunItem {
@@ -987,6 +1009,22 @@ onUnmounted(() => {
   .navFooter {
     padding-top: 2px;
     flex-shrink: 0;
+
+    :deep(.homeMoreMenu .moreTrigger) { min-height: 32px; }
+  }
+
+  // 矮窗口里底部三项并成一行图标（悬停看名字），把高度让给项目列表；「更多」里只有设置，这一行已经有了。
+  @media (max-height: 760px) {
+    &:not(.collapsed) {
+      .secondaryNav {
+        flex-direction: row;
+
+        .navItem { flex: 1; justify-content: center; }
+        .navItemText { display: none; }
+      }
+
+      .navFooter { display: none; }
+    }
   }
 }
 

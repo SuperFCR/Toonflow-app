@@ -38,7 +38,7 @@
           <el-button size="small" text round @click="refilm = null">先不拍</el-button>
         </div>
 
-        <div ref="stage" class="deskStage">
+        <div ref="stage" class="deskStage" :class="{ stacked }" :style="{ '--frameRatio': aspect }">
           <canvas ref="canvas" class="deskCanvas" />
           <div
             ref="overviewPane"
@@ -91,7 +91,15 @@
             <transition name="uiSwap" mode="out-in"><span v-if="heard" :key="heard" class="heard">{{ heard }}</span></transition>
           </form>
           <div class="moves" role="group" aria-label="常用改动">
-            <button v-for="move in moves" :key="move.text" type="button" :disabled="busy" @click="onMove(move.edit)">{{ move.text }}</button>
+            <button v-for="move in moves" :key="move.text" type="button" :class="{ compound: move.compound }" :disabled="busy" @click="onMove(move.edit)">{{ move.text }}</button>
+            <el-dropdown class="moreMoves" trigger="click" placement="bottom-start" :showArrow="false" :disabled="busy" @command="(edit: CameraEdit) => onMove(edit)">
+              <button type="button" :disabled="busy">更多<icon-chevron-down :size="14" aria-hidden="true" /></button>
+              <template #dropdown>
+                <el-dropdown-menu>
+                  <el-dropdown-item v-for="move in moves.filter(item => item.compound)" :key="move.text" :command="move.edit">{{ move.text }}</el-dropdown-item>
+                </el-dropdown-menu>
+              </template>
+            </el-dropdown>
           </div>
           <div class="deckEnd">
             <div class="stageSwitch plain" :style="{ '--at': scope === 'moment' ? 1 : 0 }">
@@ -103,12 +111,14 @@
             <button
               type="button"
               class="compareButton"
+              title="按住看改动前"
+              aria-label="按住看改动前"
               :disabled="!dirty"
               @pointerdown="comparing = true"
               @pointerup="comparing = false"
               @pointerleave="comparing = false"
               @pointercancel="comparing = false"
-            >按住看改动前</button>
+            ><icon-eye :size="17" aria-hidden="true" /><span>按住看改动前</span></button>
           </div>
         </div>
 
@@ -118,33 +128,28 @@
               <component :is="playing ? IconPlayerPauseFilled : IconPlayerPlayFilled" :size="16" />
             </button>
           </div>
-          <div
-            ref="track"
-            class="track"
-            @pointerdown="onTrackDown"
-            @pointermove="onTrackMove"
-            @pointerup="onTrackUp"
-            @pointercancel="onTrackUp"
-          >
-            <div class="trackFill" :style="{ width: `${playheadPercent}%` }" />
-            <span
-              v-for="tick in ticks"
-              :key="`tick${tick}`"
-              class="tick"
-              :style="{ left: `${percentOf(desk.t0 + tick)}%` }"
-            >{{ tick }}s</span>
-            <button
-              v-for="(key, i) in keyframes"
-              :key="`key${i}`"
-              type="button"
-              class="keyDiamond"
-              :class="{ active: Math.abs(key.t - currentTime) <= tolerance }"
-              :style="{ left: `${percentOf(key.t)}%` }"
-              :title="`机位点 ${formatSeconds(key.t - desk.t0)} 秒`"
-              @pointerdown.stop
-              @click="seekTime(key.t)"
-            />
-            <div class="playhead" :style="{ left: `${playheadPercent}%` }" />
+          <div class="track" @pointerdown="onTrackDown" @pointermove="onTrackMove" @pointerup="onTrackUp" @pointercancel="onTrackUp">
+            <div ref="marks" class="marks">
+              <div class="trackFill" :style="{ width: `calc(${playheadPercent}% + 10px)` }" />
+              <span
+                v-for="tick in ticks"
+                :key="`tick${tick.value}`"
+                class="tick"
+                :style="{ left: `${tick.at}%`, '--at': tick.at / 100 }"
+              >{{ tick.value }}s</span>
+              <button
+                v-for="(key, i) in keyframes"
+                :key="`key${i}`"
+                type="button"
+                class="keyDiamond"
+                :class="{ active: Math.abs(key.t - currentTime) <= tolerance }"
+                :style="{ left: `${percentOf(key.t)}%` }"
+                :title="`机位点 ${formatSeconds(key.t - desk.t0)} 秒`"
+                @pointerdown.stop
+                @click="seekTime(key.t)"
+              />
+              <div class="playhead" :style="{ left: `${playheadPercent}%` }" />
+            </div>
           </div>
           <div v-if="!lockedReason" class="transport">
             <button type="button" class="iconAction" title="在这一刻加一个机位点（K）" aria-label="加机位点" :disabled="busy || onKeyframe" @click="setKeyframe()"><icon-diamond :size="16" /></button>
@@ -152,15 +157,13 @@
           </div>
         </div>
 
-        <div class="infoRow">
+        <!-- The measurement, then what is wrong; the notes only behind 详细数据. -->
+        <div ref="info" class="infoRow">
           <div class="measuredText" :title="shownMeasured.tip">
             <span :class="{ uiShimmer: previewLoading }">{{ (measuredOpen ? shownMeasured.text : shownMeasured.text.split("。")[0]) || "机位没有数据" }}</span>
-            <el-button v-if="shownMeasured.text.includes('。')" size="small" text class="measuredMore" @click="measuredOpen = !measuredOpen">{{ measuredOpen ? "收起" : "详细数据" }}</el-button>
+            <el-button v-if="shownMeasured.text.includes('。') || shownNotes.length || desk?.lossy?.length" size="small" text class="measuredMore" @click="measuredOpen = !measuredOpen">{{ measuredOpen ? "收起" : "详细数据" }}</el-button>
           </div>
           <div v-if="shownAllowDraftVideo === false" class="dangerText">{{ wbTerm("draftVideoDropped") }}</div>
-          <!-- Stage 03 V4 previs: how the padded tail of a short shot moves, and what the desk draws more simply. -->
-          <div v-for="note in shownNotes" :key="note" class="mutedText">{{ note }}</div>
-          <div v-if="desk?.lossy?.length" class="mutedText" :title="desk.lossy.map(line => line.replace(/^\w+：/, '')).join('\n')">布景有 {{ desk.lossy.length }} 处是简化画的</div>
           <div v-if="previewError" class="dangerText">{{ previewError }}</div>
           <div v-for="err in allKeyframeErrors" :key="err" class="dangerText">{{ err }}</div>
           <div v-for="held in desk?.reviewErrors" :key="held.code + held.text" class="issueLine">
@@ -171,10 +174,15 @@
             <uiPill :text="severityLabel(issue.severity)" :tone="issue.severity === 'error' ? 'bad' : 'warn'" />
             <span :title="[issue.code, issue.entity].filter(Boolean).join(' · ')">{{ issueText(issue) }}</span>
           </div>
+          <template v-if="measuredOpen">
+            <!-- Stage 03 V4 previs: how the padded tail of a short shot moves, and what the desk draws more simply. -->
+            <div v-for="note in shownNotes" :key="note" class="mutedText">{{ note }}</div>
+            <div v-if="desk?.lossy?.length" class="mutedText" :title="desk.lossy.map(line => line.replace(/^\w+：/, '')).join('\n')">布景有 {{ desk.lossy.length }} 处是简化画的</div>
+          </template>
         </div>
 
         <div class="footerRow">
-          <span class="gestureHint" :title="keysTip">画面里：左键转向，右键平移，滚轮推拉 · 更多按键</span>
+          <span class="gestureHint" :title="keysTip"><icon-keyboard :size="17" aria-hidden="true" /><span>画面里：左键转向，右键平移，滚轮推拉 · 更多按键</span></span>
           <transition name="uiSwap" mode="out-in">
             <span :key="busyText || String(readOnly)" class="busyText" :class="{ uiShimmer: Boolean(busyText) }">{{ busyText || (readOnly ? c2dReadOnlyTip : "") }}</span>
           </transition>
@@ -196,8 +204,8 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTem
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { TransformControls } from "three/addons/controls/TransformControls.js";
-import { ElButton, ElDialog, ElMessage } from "element-plus";
-import { IconArrowBackUp, IconArrowForwardUp, IconDiamond, IconDiamondOff, IconMessage2, IconPlayerPauseFilled, IconPlayerPlayFilled } from "@tabler/icons-vue";
+import { ElButton, ElDialog, ElDropdown, ElDropdownItem, ElDropdownMenu, ElMessage } from "element-plus";
+import { IconArrowBackUp, IconArrowForwardUp, IconChevronDown, IconDiamond, IconDiamondOff, IconEye, IconKeyboard, IconMessage2, IconPlayerPauseFilled, IconPlayerPlayFilled } from "@tabler/icons-vue";
 import { c2dReadOnlyTip, emitC2dOpenRunDialog, emitC2dRefresh, useC2dRunState } from "@code2verse/node-shared/c2dClient";
 import {
   cameraEditReasonLabel,
@@ -314,6 +322,8 @@ const busyText = ref("");
 const activePane = ref<"overview" | "viewfinder">("viewfinder");
 const gizmoMode = ref<"camera" | "target">("camera");
 const viewfinderSize = ref({ width: 0, height: 0 });
+// The overview above the viewfinder instead of beside it (chooseLayout).
+const stacked = ref(false);
 const dragKind = ref<"look" | "truck" | null>(null);
 const dialogOpened = ref(false);
 const pointerInside = ref(false);
@@ -338,7 +348,8 @@ const canvasEl = useTemplateRef<HTMLCanvasElement>("canvas");
 const overviewEl = useTemplateRef<HTMLDivElement>("overviewPane");
 const viewfinderEl = useTemplateRef<HTMLDivElement>("viewfinder");
 const viewfinderWrapEl = useTemplateRef<HTMLDivElement>("viewfinderWrap");
-const trackEl = useTemplateRef<HTMLDivElement>("track");
+const marksEl = useTemplateRef<HTMLDivElement>("marks");
+const infoEl = useTemplateRef<HTMLDivElement>("info");
 
 // previsDesk sends this shot's own patch record, or null.
 const record = computed<CameraPatchRecord | null>(() => {
@@ -417,7 +428,7 @@ const ticks = computed(() => {
   if (!d) return [];
   const span = d.t1 - d.t0;
   const step = span > 20 ? 5 : span > 8 ? 2 : 1;
-  return Array.from({ length: Math.floor(span / step) + 1 }, (_, i) => i * step);
+  return Array.from({ length: Math.floor(span / step) + 1 }, (_, i) => ({ value: i * step, at: percentOf(d.t0 + i * step) }));
 });
 
 function percentOf(t: number) {
@@ -679,16 +690,17 @@ function commitEdit() {
 
 // ---- Said or pressed: the same small set of changes ----
 
-const moves: { text: string; edit: CameraEdit }[] = [
+// Compound moves fold into 「更多」 on a narrow desk.
+const moves: { text: string; edit: CameraEdit; compound?: boolean }[] = [
   { text: "高一点", edit: { kind: "raise", sign: 1 } },
   { text: "低一点", edit: { kind: "raise", sign: -1 } },
   { text: "推近", edit: { kind: "closer", sign: 1 } },
   { text: "拉远", edit: { kind: "closer", sign: -1 } },
   { text: "左移", edit: { kind: "right", sign: -1 } },
   { text: "右移", edit: { kind: "right", sign: 1 } },
-  { text: "慢慢推近", edit: { kind: "closer", sign: 1, gradual: true } },
-  { text: "慢慢拉远", edit: { kind: "closer", sign: -1, gradual: true } },
-  { text: "固定不动", edit: { kind: "still" } },
+  { text: "慢慢推近", edit: { kind: "closer", sign: 1, gradual: true }, compound: true },
+  { text: "慢慢拉远", edit: { kind: "closer", sign: -1, gradual: true }, compound: true },
+  { text: "固定不动", edit: { kind: "still" }, compound: true },
 ];
 
 const editNames: Record<CameraEdit["kind"], [string, string, string]> = {
@@ -1022,7 +1034,7 @@ watch([frameIndex, live, shownPose, dirty], invalidate);
 let trackPointer = -1;
 
 function seekFromTrack(event: PointerEvent) {
-  const rect = trackEl.value?.getBoundingClientRect();
+  const rect = marksEl.value?.getBoundingClientRect();
   const d = desk.value;
   if (!rect || !d || rect.width <= 0) return;
   const fraction = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
@@ -1161,16 +1173,26 @@ function fitViewfinder() {
     : { width: Math.floor(width), height: Math.floor(width / ratio) };
 }
 
+/** Stack the overview above the viewfinder as soon as that gives the bigger picture (the viewfinder takes 3/5 of the
+ * stage either way): side by side leaves the height it cannot use to the info row, stacked uses all of it. Back side by
+ * side only with an 8% gain, so it does not flip back and forth at the edge. `height` counts what the info row got
+ * beyond its 62px, so it is the same in either layout. */
+function chooseLayout(width: number, height: number) {
+  const beside = Math.min(0.6 * width, height * aspect.value);
+  const above = Math.min(width, 0.6 * height * aspect.value);
+  stacked.value = stacked.value ? above * 1.08 > beside : above > beside;
+}
+
 function init3D() {
   const d = desk.value;
   const canvas = canvasEl.value;
   const stage = stageEl.value;
   const overviewPane = overviewEl.value;
   if (renderer || !d || !canvas || !stage || !overviewPane || !dialogOpened.value) return;
-  renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  // Transparent outside the two panes: the letterbox and the gap show the page behind, in either theme.
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
   // Two panes with shadows on one canvas: a 2x HiDPI backbuffer drops frames while the camera moves.
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
-  renderer.setClearColor(0x1d1f23);
   configureRenderer(renderer);
   deskScene = new DeskScene(d.locationData, d.characters);
   const scene = deskScene.scene;
@@ -1217,6 +1239,7 @@ function init3D() {
     if (stage.clientWidth && stage.clientHeight && (size.x !== stage.clientWidth || size.y !== stage.clientHeight)) {
       renderer.setSize(stage.clientWidth, stage.clientHeight, false);
     }
+    if (stage.clientWidth && stage.clientHeight) chooseLayout(stage.clientWidth, stage.clientHeight + Math.max(0, (infoEl.value?.clientHeight ?? 62) - 62));
     fitViewfinder();
     invalidate();
     void nextTick(() => {
@@ -1226,6 +1249,7 @@ function init3D() {
     });
   });
   resizeObserver.observe(stage);
+  if (infoEl.value) resizeObserver.observe(infoEl.value);
   if (viewfinderWrapEl.value) resizeObserver.observe(viewfinderWrapEl.value);
   frameRequest = requestAnimationFrame(loop);
 }
@@ -1259,13 +1283,19 @@ function syncOverlay(pose: Framing) {
 function drawPane(element: HTMLElement | null, camera: THREE.PerspectiveCamera, canvasRect: DOMRect, fitAspect: boolean) {
   if (!renderer || !deskScene || !element) return;
   const rect = element.getBoundingClientRect();
-  if (rect.width < 2 || rect.height < 2) return;
-  const x = rect.left - canvasRect.left;
-  const y = canvasRect.bottom - rect.bottom;
-  renderer.setViewport(x, y, rect.width, rect.height);
-  renderer.setScissor(x, y, rect.width, rect.height);
+  // While the tab's enter animation scales the page, the rects are scaled too; the viewport is in the canvas's own pixels.
+  const scale = canvasRect.width / (renderer.domElement.clientWidth || canvasRect.width) || 1;
+  const width = rect.width / scale;
+  const height = rect.height / scale;
+  if (width < 2 || height < 2) return;
+  const x = (rect.left - canvasRect.left) / scale;
+  const y = (canvasRect.bottom - rect.bottom) / scale;
+  renderer.setViewport(x, y, width, height);
+  renderer.setScissor(x, y, width, height);
   if (fitAspect) {
-    camera.aspect = rect.width / rect.height;
+    camera.aspect = width / height;
+    // A tall 俯瞰 (a vertical film) keeps 50° across, or the set and the camera mark run off its sides.
+    camera.fov = camera.aspect < 1 ? THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(25)) / camera.aspect)) : 50;
     camera.updateProjectionMatrix();
   }
   renderer.render(deskScene.scene, camera);
@@ -1285,6 +1315,8 @@ function renderNow() {
   }
   const canvasRect = renderer.domElement.getBoundingClientRect();
   renderer.setScissorTest(false);
+  // Each pane's background pass leaves its own colour as the clear colour; clear the rest to transparent.
+  renderer.setClearColor(0x000000, 0);
   renderer.clear();
   renderer.setScissorTest(true);
   deskScene.asPlan(true);
@@ -1484,26 +1516,17 @@ async function runApply(action: "save" | "clear") {
 .c2dCameraDesk {
   height: 100%;
   min-height: 0;
-  padding: 8px 10px;
+  padding: 8px 10px 0;
   box-sizing: border-box;
   container-type: inline-size;
-
-  // A narrow right pane: the overview above the viewfinder instead of beside it.
-  @container (max-width: 640px) {
-    .deskRoot .deskStage {
-      grid-template-columns: minmax(0, 1fr);
-      grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
-      min-height: 420px;
-    }
-  }
 }
 
+// Fills the pane, and grows past it on a short one (the host scrolls it; the footer stays in view).
 .deskRoot {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  height: 100%;
-  min-height: 0;
+  min-height: 100%;
   font-size: 12px;
   line-height: 18px;
   color: var(--el-text-color-regular);
@@ -1557,13 +1580,27 @@ async function runApply(action: "save" | "clear") {
   .refilmBar { background: color-mix(in srgb, var(--uiLive) 10%, transparent); }
 
   // 两块面板只画边框与浮层，画面由下面的 3D 画布按面板位置绘制；面板的尺寸与间距不能变。
+  // Side by side it is no taller than the viewfinder at its full 3/5 width (fitViewfinder's 8px included), and the info
+  // row takes the rest; the large grow factor gives the stage the free height first.
   .deskStage {
+    --sideHeight: calc(((100cqi - 6px) * 0.6 - 8px) / var(--frameRatio) + 8px);
+
     position: relative;
-    flex: 1;
-    min-height: 240px;
+    flex: 1000 1 0px;
+    min-height: min(240px, var(--sideHeight));
+    max-height: var(--sideHeight);
     display: grid;
     grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
     gap: 6px;
+
+    &.stacked {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: minmax(120px, 2fr) minmax(0, 3fr);
+      min-height: clamp(220px, 45vh, 420px);
+      max-height: none;
+
+      .overviewPane { margin-block: 0; }
+    }
 
     .deskCanvas {
       position: absolute;
@@ -1581,11 +1618,12 @@ async function runApply(action: "save" | "clear") {
       color: var(--uiOnInk);
     }
 
+    // Square, and its edges on the viewfinder's outline (the frame sits 4px inside its cell, the outline 1px outside it).
     .overviewPane {
       position: relative;
       z-index: 1;
+      margin-block: 3px;
       border: 1px solid var(--uiLine);
-      border-radius: var(--ui-radius);
       cursor: grab;
       transition: border-color var(--uiBase) var(--uiEase);
 
@@ -1618,6 +1656,7 @@ async function runApply(action: "save" | "clear") {
 
       .viewfinderPane {
         position: relative;
+        container-type: inline-size;
         outline: 1px solid var(--uiLineStrong);
         cursor: crosshair;
         touch-action: none;
@@ -1722,7 +1761,8 @@ async function runApply(action: "save" | "clear") {
 
     .sayBox {
       display: flex;
-      flex: 1 0 100%;
+      flex: 1 1 240px;
+      max-width: 560px;
       align-items: center;
       gap: 8px;
       height: 34px;
@@ -1761,9 +1801,17 @@ async function runApply(action: "save" | "clear") {
       gap: 2px;
 
       button { padding: 0 9px; }
+
+      .moreMoves {
+        display: none;
+
+        button { display: inline-flex; align-items: center; gap: 2px; }
+      }
     }
 
-    .deckEnd { display: flex; align-items: center; gap: 4px; margin-inline-start: auto; }
+    .deckEnd { display: flex; align-items: center; gap: 4px; }
+
+    .compareButton svg { display: none; }
 
     .moves button,
     .compareButton {
@@ -1803,14 +1851,17 @@ async function runApply(action: "save" | "clear") {
     &:focus-visible { outline: 2px solid var(--uiLive); }
   }
 
-  // A fixed basis: text that comes and goes here must not resize the 3D stage above (a resize clears the canvas).
+  // Its height never follows its text: a line that comes or goes must not resize the 3D stage above (a resize clears
+  // the canvas). 62px, plus what the stage leaves. While more lines wait below, the bottom edge fades (a scroll-driven
+  // animation: no overflow, no timeline, no fade).
   .infoRow {
     display: flex;
-    flex: 0 1 62px;
+    flex: 1 0 62px;
     flex-direction: column;
     gap: 2px;
-    min-height: 0;
     overflow-y: auto;
+    animation: moreBelow linear both;
+    animation-timeline: scroll(self);
 
     .measuredText { color: var(--uiInk); font-size: 13px; line-height: 20px; overflow-wrap: anywhere; }
     .measuredMore { --el-button-size: 20px; margin-left: 4px; padding: 0 6px; color: var(--uiMuted); vertical-align: baseline; }
@@ -1838,60 +1889,66 @@ async function runApply(action: "save" | "clear") {
       cursor: pointer;
       touch-action: none;
 
-      .trackFill {
+      // 0 and the end sit 10px inside the track, so the diamonds there stay whole; the fill still starts at the edge.
+      .marks {
         position: absolute;
-        top: 0;
-        bottom: 0;
-        left: 0;
-        background: color-mix(in srgb, var(--uiLive) 14%, transparent);
+        inset: 0 10px;
         pointer-events: none;
-      }
 
-      .tick {
-        position: absolute;
-        bottom: 1px;
-        transform: translateX(-50%);
-        font-family: var(--uiMono);
-        font-size: 11px;
-        font-variant-numeric: tabular-nums;
-        color: var(--uiFaint);
-        pointer-events: none;
-      }
-
-      .keyDiamond {
-        position: absolute;
-        top: 6px;
-        width: 11px;
-        height: 11px;
-        margin-left: -5.5px;
-        padding: 0;
-        border: 1.5px solid var(--uiInk);
-        border-radius: 2px;
-        background: var(--uiCard);
-        transform: rotate(45deg);
-        cursor: pointer;
-        transition: transform var(--uiFast) var(--uiEase), background-color var(--uiBase), border-color var(--uiBase);
-
-        &:hover { transform: rotate(45deg) scale(1.15); }
-
-        &.active {
-          border-color: var(--uiLive);
-          background: var(--uiLive);
-          transform: rotate(45deg) scale(1.2);
+        .trackFill {
+          position: absolute;
+          top: 0;
+          bottom: 0;
+          left: -10px;
+          background: color-mix(in srgb, var(--uiLive) 14%, transparent);
         }
 
-        &:focus-visible { outline: 2px solid var(--uiLive); outline-offset: 2px; }
-      }
+        // The first label starts at its mark and the last ends at it, so neither is cut by the track's edge.
+        .tick {
+          position: absolute;
+          bottom: 1px;
+          transform: translateX(calc(var(--at) * -100%));
+          font-family: var(--uiMono);
+          font-size: 11px;
+          font-variant-numeric: tabular-nums;
+          color: var(--uiMuted);
+        }
 
-      .playhead {
-        position: absolute;
-        top: 0;
-        bottom: 0;
-        width: 2px;
-        margin-left: -1px;
-        border-radius: 999px;
-        background: var(--uiLive);
-        pointer-events: none;
+        .keyDiamond {
+          position: absolute;
+          top: 6px;
+          width: 11px;
+          height: 11px;
+          margin-left: -5.5px;
+          padding: 0;
+          border: 1.5px solid var(--uiInk);
+          border-radius: 2px;
+          background: var(--uiCard);
+          transform: rotate(45deg);
+          cursor: pointer;
+          pointer-events: auto;
+          transition: transform var(--uiFast) var(--uiEase), background-color var(--uiBase), border-color var(--uiBase);
+
+          &:hover { transform: rotate(45deg) scale(1.15); }
+
+          &.active {
+            border-color: var(--uiLive);
+            background: var(--uiLive);
+            transform: rotate(45deg) scale(1.2);
+          }
+
+          &:focus-visible { outline: 2px solid var(--uiLive); outline-offset: 2px; }
+        }
+
+        .playhead {
+          position: absolute;
+          top: 0;
+          bottom: 0;
+          width: 2px;
+          margin-left: -1px;
+          border-radius: 999px;
+          background: var(--uiLive);
+        }
       }
     }
   }
@@ -1904,19 +1961,73 @@ async function runApply(action: "save" | "clear") {
   }
 
   .footerRow {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: flex-end;
     gap: 8px;
-    padding-block-start: 8px;
+    padding-block: 8px;
     border-block-start: 1px solid var(--uiLine);
+    background: var(--el-dialog-bg-color, var(--uiPage));
 
-    .gestureHint { color: var(--uiFaint); cursor: help; }
+    .gestureHint {
+      display: flex;
+      align-items: center;
+      color: var(--uiFaint);
+      cursor: help;
+
+      svg { display: none; }
+    }
+
     .busyText { margin-inline: auto; color: var(--uiMuted); }
 
     .el-button + .el-button { margin-inline-start: 0; }
   }
+
+  // All nine moves share the note box's row from 1080px. Below 1000px they get a row of their own under it; in between,
+  // and where even their own row is too short, the compound ones fold into 「更多」.
+  @container (width < 1000px) {
+    .moveDeck .moves { order: 1; flex: 1 0 100%; }
+  }
+
+  @container (1000px <= width < 1080px) or (width <= 540px) {
+    .moveDeck .moves {
+      .compound { display: none; }
+      .moreMoves { display: inline-flex; }
+    }
+  }
+
+  // Narrower still: the compare button and the key hint keep only their icons (the words stay in the tooltip), and the
+  // deck packs tighter so the note box and the scope switch still share a row.
+  @container (max-width: 700px) {
+    .moveDeck {
+      column-gap: 8px;
+
+      .deckEnd .stageSwitch button { padding-inline: 8px; }
+    }
+
+    .moveDeck .compareButton {
+      display: grid;
+      place-items: center;
+      width: 30px;
+      padding: 0;
+
+      svg { display: block; }
+      span { display: none; }
+    }
+
+    .footerRow .gestureHint {
+      svg { display: block; }
+      span { display: none; }
+    }
+  }
+}
+
+@keyframes moreBelow {
+  from, 95% { mask-image: linear-gradient(#000 calc(100% - 14px), transparent); }
 }
 </style>
 
@@ -1933,6 +2044,7 @@ async function runApply(action: "save" | "clear") {
   .el-dialog__body {
     flex: 1;
     min-height: 0;
+    container-type: inline-size;
   }
 }
 </style>

@@ -188,7 +188,10 @@ watch(
     line-height: 20px;
   }
 
+  // 缩小视图时名称按 --canvasZoom（画布根节点）反向放大，屏幕上不小于约 10px；框本身不变。
   .groupLabel {
+    scale: max(1, calc(0.8 / var(--canvasZoom, 1)));
+    transform-origin: left bottom;
     color: var(--el-text-color-secondary);
     font-size: 12px;
     user-select: none;

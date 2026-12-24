@@ -1,5 +1,5 @@
 <template>
-  <header v-show="shown" class="c2dStageBar" :class="{ compact }" role="region" :aria-label="stageBarLabel('barAria')">
+  <header v-show="shown" ref="root" class="c2dStageBar" :class="[{ floating: !embedded }, foldSteps.slice(0, fold)]" role="region" :aria-label="stageBarLabel('barAria')">
     <div v-if="!embedded" class="cluster">
       <el-select
         :modelValue="activeProjectId"
@@ -22,67 +22,40 @@
       <el-button text class="tool" :icon="IconPlus" @click="createVisible = true">{{ stageBarLabel("newScript") }}</el-button>
     </div>
 
-    <div class="cluster">
-      <!-- The film's progress as one line: a finished stage fills the link to the next; the selection slides between stages. -->
-      <div ref="stageLine" class="stageLine">
-        <span v-if="stageThumb" class="thumb" :style="stageThumb" aria-hidden="true" />
-        <template v-for="(st, index) in stages" :key="st.id">
-          <i v-if="index" class="link" :class="{ filled: stages[index - 1].status === 'done' }" aria-hidden="true" />
-          <button
-            type="button"
-            class="stage"
-            :class="[st.status, { active: activeStageId === st.id }]"
-            :title="stageBarLabel('stageTip')"
-            @click="navigateStage(st.id)">
-            <uiStateIcon :state="stageIconStates[st.status] ?? 'idle'" />
-            <span :class="{ uiShimmer: st.status === 'running' }">{{ stageName(st.id) }}</span>
-          </button>
-        </template>
-      </div>
-
-      <!-- Everything that waits for a person, as one number; its list, with what to do, is the 「待办」 tab. -->
-      <button v-if="todo" type="button" class="todoButton" :class="{ must: todo.counts.must, open: todo.counts.open }" :title="stageBarLabel('todoTip')" @click="openTodoTab">
-        <template v-if="todo.counts.open">{{ stageBarLabel("todo") }} <uiNumber :value="todo.counts.open" /></template>
-        <template v-else>{{ stageBarLabel("noTodo") }}</template>
-      </button>
-    </div>
-
-    <!-- Canvas view tools: icons for the layout, the line mode, the animatic. -->
-    <div class="cluster">
-      <template v-if="storyline">
-        <el-button text class="tool" :icon="IconFold" :disabled="busy" :title="stageBarLabel('collapseAllTip')" :aria-label="stageBarLabel('collapseAll')" @click="queueViewOp({ op: 'collapseAll' })" />
-        <el-button
-          text
-          class="tool"
-          :icon="IconArrowsMaximize"
-          :disabled="busy || !storyline.expandAllAllowed"
-          :title="storyline.expandAllAllowed ? stageBarLabel('expandAllTip') : stageBarLabel('expandAllTooMany')"
-          :aria-label="stageBarLabel('expandAll')"
-          @click="queueViewOp({ op: 'expandAll' })" />
+    <!-- The film's progress as one line: a finished stage fills the link to the next; the selection slides between stages. -->
+    <div ref="stageLine" class="stageLine" :class="{ waiting: !stagesKnown }">
+      <span v-if="stageThumb && stagesKnown" class="thumb" :style="stageThumb" aria-hidden="true" />
+      <template v-for="(st, index) in stages" :key="st.id">
+        <i v-if="index" class="link" :class="{ filled: stages[index - 1].status === 'done' }" aria-hidden="true" />
+        <button
+          type="button"
+          class="stage"
+          :class="[st.status, { active: activeStageId === st.id, current: currentStageId === st.id }]"
+          :title="stageBarLabel('stageTip', { stage: stageName(st.id) })"
+          :aria-label="stageName(st.id)"
+          :aria-current="currentStageId === st.id ? 'step' : undefined"
+          @click="navigateStage(st.id)">
+          <uiStateIcon :state="stageIconStates[st.status] ?? 'idle'" />
+          <span class="stageName" :class="{ uiShimmer: st.status === 'running' }">{{ stageName(st.id) }}</span>
+        </button>
       </template>
-      <el-button text class="tool" :icon="IconLayoutDistributeHorizontal" :title="stageBarLabel('relayoutTip')" :aria-label="stageBarLabel('relayout')" :loading="busy" @click="resetCanvasLayout" />
-      <el-segmented
-        :modelValue="studioRunStore.c2dEdgeMode"
-        size="small"
-        class="edgeSwitch"
-        :options="edgeModeOptions"
-        :title="stageBarLabel('edgeModeTip')"
-        :aria-label="stageBarLabel('edgeModeTip')"
-        @change="(mode: C2dEdgeMode) => studioRunStore.setC2dEdgeMode(mode)" />
-      <el-button v-if="beats02b.length" text class="tool" :icon="IconPlayerPlay" :title="stageBarLabel('animaticTip')" :aria-label="stageBarLabel('animatic')" @click="openAnimatic()">
-        <template v-if="!compact" #default>{{ stageBarLabel("animatic") }}</template>
-      </el-button>
     </div>
 
-    <!-- Run status, spend and actions. -->
-    <div class="cluster run">
+    <!-- In the pane the 「待办」 tab right above carries this count and opens the same list. -->
+    <button v-if="todo && !embedded" type="button" class="todoButton" :class="{ must: todo.counts.must, open: todo.counts.open }" :title="stageBarLabel('todoTip')" @click="openTodoTab">
+      <template v-if="todo.counts.open">{{ stageBarLabel("todo") }} <uiNumber :value="todo.counts.open" /></template>
+      <template v-else>{{ stageBarLabel("noTodo") }}</template>
+    </button>
+
+    <!-- What runs now, the spend and the view menu, at the far end. -->
+    <div ref="runCluster" class="cluster run" :class="{ waiting: !stagesKnown }">
       <transition name="uiRise" mode="out-in">
         <div v-if="readOnly" key="running" class="cluster">
           <!-- A narrow hover card, not a screen-wide tooltip: what runs and for how long, the rule, an old failure in
                grey; the run's command only behind a copy button (never shown inline). -->
           <el-popover trigger="hover" placement="bottom" width="min(340px, calc(100vw - 24px))" :showArrow="false" :popperStyle="popoverStyle" @show="nowMs = Date.now()">
             <template #reference>
-              <span class="runTag"><IconLock :size="14" aria-hidden="true" /><uiPill tone="live" :text="runTagText" /></span>
+              <span class="liveTag"><icon-lock :size="13" aria-hidden="true" /><span class="liveText uiShimmer">{{ runTagText }}</span></span>
             </template>
             <div class="runPopover">
               <p class="runNow">{{ runNowLine }}</p>
@@ -91,7 +64,9 @@
               <el-button v-if="runCommand" size="small" round @click="copyRunCommand">{{ stageBarLabel("copyRunCommand") }}</el-button>
             </div>
           </el-popover>
-          <el-button v-if="canStopRun" text class="tool stop" :icon="IconPlayerStop" :disabled="!studioRunStore.canStop" @click="studioRunStore.stopRun">{{ stageBarLabel("stop") }}</el-button>
+          <el-button v-if="canStopRun" text class="tool stop" :disabled="!studioRunStore.canStop" :title="stageBarLabel('stop')" :aria-label="stageBarLabel('stop')" @click="studioRunStore.stopRun">
+            <icon-player-stop :size="16" aria-hidden="true" /><span class="toolText">{{ stageBarLabel("stop") }}</span>
+          </el-button>
         </div>
         <div v-else-if="run?.state === 'previs_ready'" key="previs" class="cluster">
           <el-tooltip :content="stageBarLabel('previsReadyTip')" placement="bottom" :showArrow="false">
@@ -126,14 +101,47 @@
         </div>
       </transition>
       <transition name="uiRise">
-        <span v-if="runningJobTitle && !readOnly" class="fact live"><span class="uiShimmer">{{ runningJobTitle }}</span> <uiNumber :value="runningJobPct" :format="percent" /></span>
+        <span v-if="runningJobTitle && !readOnly" class="liveTag" :title="`${runningJobTitle} ${percent(runningJobPct)}`">
+          <span class="liveText uiShimmer">{{ runningJobTitle }}</span><uiNumber :value="runningJobPct" :format="percent" />
+        </span>
       </transition>
 
+      <!-- A pane of 640px or less keeps only the coin; the amount stays in the hover text. -->
       <el-tooltip :content="spendFullTip" placement="bottom" :showArrow="false">
         <span class="spend">
-          <transition name="uiSwap" mode="out-in"><span :key="spendShortLabel">{{ spendShortLabel }}</span></transition>
+          <icon-coin class="spendIcon" :size="15" aria-hidden="true" />
+          <transition name="uiSwap" mode="out-in"><span :key="spendShortLabel" class="spendText">{{ spendShortLabel }}</span></transition>
         </span>
       </el-tooltip>
+
+      <el-dropdown trigger="click" placement="bottom-end" popperClass="c2dViewMenu" :showArrow="false" @command="runViewCommand">
+        <el-button text class="tool" :title="stageBarLabel('viewTip')" :aria-label="stageBarLabel('view')">
+          <icon-eye :size="16" aria-hidden="true" /><span class="toolText">{{ stageBarLabel("view") }}</span>
+        </el-button>
+        <template #dropdown>
+          <el-dropdown-menu>
+            <template v-if="storyline">
+              <el-dropdown-item
+                command="expandAll"
+                :icon="IconArrowsVertical"
+                :disabled="busy || !storyline.expandAllAllowed"
+                :title="storyline.expandAllAllowed ? stageBarLabel('expandAllTip') : stageBarLabel('expandAllTooMany')">{{ stageBarLabel("expandAll") }}</el-dropdown-item>
+              <el-dropdown-item command="collapseAll" :icon="IconFold" :disabled="busy" :title="stageBarLabel('collapseAllTip')">{{ stageBarLabel("collapseAll") }}</el-dropdown-item>
+            </template>
+            <el-dropdown-item command="relayout" :icon="IconLayoutDistributeHorizontal" :disabled="busy" :title="stageBarLabel('relayoutTip')">{{ stageBarLabel("relayout") }}</el-dropdown-item>
+            <el-dropdown-item
+              v-for="(mode, index) in edgeModeOptions"
+              :key="mode.value"
+              :command="mode.value"
+              :divided="!index"
+              :icon="IconCheck"
+              class="edgeMode"
+              :class="{ current: studioRunStore.c2dEdgeMode === mode.value }"
+              :title="stageBarLabel('edgeModeTip')">{{ mode.label }}</el-dropdown-item>
+            <el-dropdown-item v-if="beats02b.length" command="animatic" divided :icon="IconPlayerPlay" :title="stageBarLabel('animaticTip')">{{ stageBarLabel("animatic") }}</el-dropdown-item>
+          </el-dropdown-menu>
+        </template>
+      </el-dropdown>
 
       <el-button
         v-if="!embedded"
@@ -322,16 +330,22 @@ import { writeClipboardText } from "@/lib/clipboard";
 import {
   ElButton,
   ElDialog,
+  ElDropdown,
+  ElDropdownItem,
+  ElDropdownMenu,
   ElInput,
   ElMessage,
   ElMessageBox,
   ElOption,
   ElPopover,
-  ElSegmented,
   ElSelect,
   ElTooltip,
 } from "element-plus";
 import {
+  IconArrowsVertical,
+  IconCheck,
+  IconCoin,
+  IconEye,
   IconFold,
   IconLayoutDistributeHorizontal,
   IconLock,
@@ -344,7 +358,6 @@ import {
   IconPlayerStop,
   IconPlus,
   IconUpload,
-  IconArrowsMaximize,
 } from "@tabler/icons-vue";
 
 type ProjectSummary = {
@@ -481,12 +494,17 @@ const stages = ref<StageItem[]>([
   { id: "04", label: "Rollout", status: "pending" },
   { id: "05", label: "终剪", status: "pending" },
 ]);
-const activeStageId = ref("02A");
+// The stage whose cards the user jumped to; none at first, so the highlight never passes for where the production is.
+const activeStageId = ref("");
+// The project whose stages the line shows; until its graph arrives the line is only a faint placeholder.
+const stagesFor = ref("");
+const stagesKnown = computed(() => !!stagesFor.value && stagesFor.value === activeProjectId.value);
+// Where the production is: the running stage, else the first one not done (the last once all are).
+const currentStageId = computed(() => (stages.value.find(st => st.status === "running") ?? stages.value.find(st => st.status !== "done") ?? stages.value.at(-1))?.id);
 const stageIconStates: Record<string, "running" | "ok" | "warn" | "bad"> = { done: "ok", running: "running", paused: "warn", warning: "warn", failed: "bad" };
-// One selection mark for the whole stage line: it follows the active stage. `compact`: a narrow pane, the bar keeps to two rows.
+// One selection mark for the whole stage line: it follows the active stage.
 const stageLine = useTemplateRef<HTMLElement>("stageLine");
 const stageThumb = ref<{ width: string; transform: string }>();
-const compact = ref(false);
 const percent = (value: number) => `${Math.round(value)}%`;
 const popoverStyle = { padding: "12px 14px", background: "var(--uiCard)", borderColor: "var(--uiLine)", borderRadius: "var(--uiRadiusCard)", boxShadow: "var(--uiShadowFloat)" };
 function placeStageThumb() {
@@ -499,7 +517,7 @@ const run = ref<RunInfo | null>(null);
 const callShots = ref<Record<string, string[]>>({});
 // Segment ids in film order (graph.calls04): 「第 N 段」 in toasts and in the 出片 dialog.
 const callOrder = ref<string[]>([]);
-// Older sidecars send no story line: the to-do button and the collapse buttons stay hidden.
+// Older sidecars send no story line: the to-do button and the expand / collapse items stay hidden.
 const storyline = ref<StorylineSummary | null>(null);
 const todo = computed(() => studioRunStore.todo);
 const edgeModeOptions = computed(() => [
@@ -712,6 +730,13 @@ function openTodoTab() {
   window.dispatchEvent(new CustomEvent("c2dOpenTodo", { detail: { projectId: activeProjectId.value } }));
 }
 
+function runViewCommand(command: string) {
+  if (command === "relayout") void resetCanvasLayout();
+  else if (command === "animatic") openAnimatic();
+  else if (command === "expandAll" || command === "collapseAll") void queueViewOp({ op: command });
+  else studioRunStore.setC2dEdgeMode(command as C2dEdgeMode);
+}
+
 function navigateStage(stageId: string) {
   activeStageId.value = stageId;
   props.focusStage?.(stageId);
@@ -810,7 +835,10 @@ async function pollRunLock() {
 function applyProjectFields(graph: GraphSummary, projectId: string) {
   const known = lockShownFor === projectId;
   const wasReadOnly = readOnly.value;
-  stages.value = graph.stages || stages.value;
+  if (graph.stages) {
+    stages.value = graph.stages;
+    stagesFor.value = projectId;
+  }
   runLock.value = graph.project?.runLock ?? null;
   lockShownFor = projectId;
   run.value = graph.project?.run ?? null;
@@ -1461,6 +1489,7 @@ watch(activeProjectId, (pid) => {
   jobPollTimer = null;
   runningJobTitle.value = "";
   runningJobPct.value = 0;
+  activeStageId.value = "";
   if (!pid) return;
   connectEvents(pid);
   void studioRunStore.loadRunSummary(pid);
@@ -1471,15 +1500,36 @@ watch(activeProjectId, (pid) => {
   }
 });
 
-const barPane = () => stageLine.value?.closest(".c2dStageBar")?.parentElement;
-const barResize = new ResizeObserver(() => {
-  compact.value = (barPane()?.clientWidth ?? Infinity) < 900;
+// In the pane the bar shares one row with the canvas picker and 画布 / 文档 (paneBar in workspace/index.vue). When the
+// row is short it folds, one step at a time until everything fits at its natural width: the picker's name, the button
+// words, the names of stages other than the current and the selected one, the selected one's, then every name (only
+// then may the line scroll). Measured rather than set by width: the spend, a run's label and the canvas name all vary.
+const foldSteps = ["foldPicker", "foldTools", "foldStages", "foldActive", "foldAll"];
+const fold = ref(0);
+const root = useTemplateRef<HTMLElement>("root");
+const runCluster = useTemplateRef<HTMLElement>("runCluster");
+async function fitRow() {
+  const [bar, line, run] = [root.value, stageLine.value, runCluster.value];
+  // Behind the document panel the bar has no width; it is fitted again once shown.
+  if (props.embedded && bar?.offsetWidth && line && run) {
+    for (fold.value = 0; fold.value < foldSteps.length; fold.value++) {
+      await nextTick();
+      if (line.offsetWidth + parseFloat(getComputedStyle(bar).columnGap) + run.offsetWidth <= bar.clientWidth) break;
+    }
+    await nextTick();
+  }
   placeStageThumb();
+}
+// Fitted in the next frame, not inside the observer: folding resizes what it observes.
+let fitFrame = 0;
+const barResize = new ResizeObserver(() => {
+  cancelAnimationFrame(fitFrame);
+  fitFrame = requestAnimationFrame(() => void fitRow());
 });
-watch([activeStageId, compact], placeStageThumb, { flush: "post" });
+watch(activeStageId, placeStageThumb, { flush: "post" });
 
 onMounted(() => {
-  for (const el of [stageLine.value, barPane()]) if (el) barResize.observe(el);
+  for (const el of [root.value, stageLine.value, runCluster.value]) if (el) barResize.observe(el);
   window.addEventListener("c2dRefresh", handleCustomRefresh);
   window.addEventListener("c2dOpenAnimatic", handleOpenAnimaticEvent);
   window.addEventListener("c2dStorylineView", handleStorylineView);
@@ -1499,6 +1549,7 @@ onMounted(() => {
 
 onScopeDispose(() => {
   barResize.disconnect();
+  cancelAnimationFrame(fitFrame);
   window.removeEventListener("c2dRefresh", handleCustomRefresh);
   window.removeEventListener("c2dOpenAnimatic", handleOpenAnimaticEvent);
   window.removeEventListener("c2dStorylineView", handleStorylineView);
@@ -1523,26 +1574,16 @@ onScopeDispose(() => {
 </script>
 
 <style lang="scss" scoped>
+// In the pane: the part of the row between the canvas picker and 画布 / 文档 (paneBar in workspace/index.vue), as wide
+// as they leave it whatever its content; fitRow folds until the stage line and the run fit in it at natural width.
 .c2dStageBar {
-  position: absolute;
-  top: 64px;
-  left: 15px;
-  // As wide as its content (no empty stretch on wide screens), never wider than the canvas container.
-  max-width: calc(100% - 30px);
-  z-index: 6;
   display: flex;
-  flex-wrap: wrap;
+  flex: 1 1 0;
   align-items: center;
-  gap: 4px 14px;
-  padding: 5px 10px 5px 6px;
-  box-sizing: border-box;
-  border: 1px solid var(--uiLine);
-  border-radius: var(--uiRadiusCard);
-  background: var(--uiCard);
-  box-shadow: var(--uiShadowFloat);
+  gap: 8px;
+  min-width: 0;
   color: var(--el-text-color-regular);
   font-size: 12px;
-  pointer-events: auto;
 
   button:focus-visible {
     outline: 2px solid var(--uiLive);
@@ -1551,13 +1592,11 @@ onScopeDispose(() => {
 
   .cluster {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
-    gap: 4px 6px;
+    gap: 6px;
     min-width: 0;
   }
 
-  // On a second row the status and spend keep to the far end.
   .run {
     margin-inline-start: auto;
 
@@ -1566,6 +1605,31 @@ onScopeDispose(() => {
       height: 28px;
       margin: 0;
     }
+  }
+
+  // The full-page workspace (no pane): a floating card over the canvas that wraps to a second row.
+  &.floating {
+    position: absolute;
+    top: 64px;
+    left: 15px;
+    z-index: 6;
+    flex-wrap: wrap;
+    gap: 4px 14px;
+    max-width: calc(100% - 30px);
+    padding: 5px 10px 5px 6px;
+    box-sizing: border-box;
+    border: 1px solid var(--uiLine);
+    border-radius: var(--uiRadiusCard);
+    background: var(--uiCard);
+    box-shadow: var(--uiShadowFloat);
+    pointer-events: auto;
+
+    .cluster { flex-wrap: wrap; }
+  }
+
+  // Until the last fold the line and the run keep their natural width.
+  &:not(.floating, .foldAll) {
+    .stageLine, .run { flex: none; }
   }
 
   // The project name reads as a title: no field frame inside the bar until hovered.
@@ -1586,13 +1650,18 @@ onScopeDispose(() => {
     :deep(.el-select__placeholder:not(.is-transparent)) { color: var(--uiInk); }
   }
 
+  // At the last fold it gives way after the status (weight 0.1) and scrolls when even the icons do not fit.
   .stageLine {
     position: relative;
     display: flex;
+    flex: 0 0.1 auto;
     align-items: center;
     min-width: 0;
     overflow-x: auto;
     scrollbar-width: none;
+    transition: opacity var(--uiBase) var(--uiEase);
+
+    &.waiting { opacity: 0.35; pointer-events: none; }
 
     .thumb {
       position: absolute;
@@ -1605,17 +1674,15 @@ onScopeDispose(() => {
 
     .link {
       position: relative;
-      flex: 0 1 16px;
-      min-width: 4px;
-      height: 1.5px;
-      border-radius: 999px;
-      background: var(--uiLineStrong);
+      flex: none;
+      width: 12px;
+      height: 1px;
+      background: color-mix(in srgb, var(--uiFaint) 55%, transparent);
 
       &::after {
         content: "";
         position: absolute;
         inset: 0;
-        border-radius: inherit;
         background: var(--uiOk);
         transform: scaleX(0);
         transform-origin: left;
@@ -1647,9 +1714,11 @@ onScopeDispose(() => {
     &:not(.active):hover { background: var(--el-fill-color-light); }
     &:active { transform: scale(0.97); }
     &:is(.done, .running, .paused, .warning, .failed) { color: var(--el-text-color-regular); }
-    &.active { color: var(--uiInk); }
+    &:is(.active, .current) { color: var(--uiInk); }
 
     .uiStateIcon { width: 14px; height: 14px; }
+    // A stage not started keeps a ring that reads without its name.
+    .uiStateIcon :deep(.track) { stroke: var(--uiFaint); }
   }
 
   .todoButton {
@@ -1681,79 +1750,87 @@ onScopeDispose(() => {
     &.must { --todoTone: var(--uiBad); }
   }
 
-  .fact {
-    padding-inline: 4px;
+  // What runs: one quiet label (a lock first while the cards are read-only); a long name ends in an ellipsis.
+  .liveTag {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+    max-width: max(12em, 34cqi);
+    height: 28px;
+    color: var(--uiFaint);
+    font-weight: 550;
     white-space: nowrap;
-    color: var(--uiMuted);
+    cursor: default;
 
-    &.live { color: var(--uiLive); }
+    svg, .uiNumber { flex: none; }
+    .uiNumber { color: var(--uiMuted); }
+
+    .liveText {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
   }
 
   .uiNumber,
   .spend { font-family: var(--uiMono); }
 
-  // The line mode: a track with one sliding thumb.
-  .edgeSwitch {
-    --el-segmented-padding: 2px;
-    --el-segmented-bg-color: var(--uiShell);
-    --el-segmented-color: var(--uiMuted);
-    --el-segmented-item-selected-bg-color: var(--uiCard);
-    --el-segmented-item-selected-color: var(--uiInk);
-    --el-segmented-item-hover-color: var(--uiInk);
-    --el-segmented-item-hover-bg-color: transparent;
-    --el-segmented-item-active-bg-color: transparent;
-
-    min-height: 28px;
-    border-radius: var(--ui-radius);
-    box-shadow: inset 0 0 0 1px var(--uiLine);
-    font-size: 12px;
-    font-weight: 550;
-
-    :deep(.el-segmented__item-selected) {
-      box-shadow: 0 0 0 1px var(--uiLineStrong), var(--uiShadow);
-      transition: transform var(--uiSlow) var(--uiEase), width var(--uiSlow) var(--uiEase);
-
-      &.is-focus-visible::before { outline-color: var(--uiLive); }
-    }
-  }
-
-  .runTag {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    min-width: 0;
-    height: 28px;
-    color: var(--uiFaint);
-    cursor: default;
-  }
-
   .uiPill { max-width: 200px; }
 
   .spend {
-    max-width: 190px;
-    padding-inline: 4px;
-    overflow: hidden;
-    color: var(--uiMuted);
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    min-width: 28px;
+    height: 28px;
+    color: var(--uiFaint);
     font-variant-numeric: tabular-nums;
-    text-overflow: ellipsis;
     white-space: nowrap;
-  }
+    cursor: default;
 
-  // Narrow pane: stages and the to-do button on one row, tools and run on the next; long status texts give way (full on hover).
-  &.compact {
-    .projectSelect { width: 140px; }
-    .link { flex-basis: 6px; }
-    .stage { padding: 0 5px; }
-    .uiPill { min-width: 56px; }
+    .spendIcon { display: none; }
 
-    .run {
-      flex: 1 1 300px;
-      justify-content: flex-end;
-
-      &, .cluster { flex-wrap: nowrap; }
+    .spendText {
+      max-width: 24ch;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
   }
+
+  // The spend waits for the same graph: no 「尚无费用记录」 before it was read.
+  .cluster.run.waiting .spend { visibility: hidden; }
+
+  @container paneBar (max-width: 640px) {
+    .spend .spendIcon { display: block; }
+
+    // Still read out, only not drawn.
+    .spend .spendText {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+  }
+
+  // The folds fitRow adds in turn; foldPicker (the canvas picker's name) is drawn by workspace/index.vue.
+  &.foldTools .toolText { display: none; }
+  &.foldStages .stage:not(.active, .current) .stageName { display: none; }
+  &.foldActive .stage:not(.current) .stageName { display: none; }
+
+  &.foldAll {
+    gap: 4px;
+
+    .stage { padding: 0 4px; }
+    .stageName { display: none; }
+    .link { width: 6px; }
+  }
 }
+
+// The current line mode keeps its check; the others keep its space, so the words line up.
+:global(.c2dViewMenu .edgeMode:not(.current) .el-icon) { visibility: hidden; }
 
 // A quiet button: no frame until hovered (the bar and the animatic's controls).
 .tool.el-button {
@@ -1769,7 +1846,9 @@ onScopeDispose(() => {
   font-weight: 550;
 
   :deep(.el-icon) { font-size: 16px; }
-  :deep(.el-icon svg) { stroke-width: 1.75; }
+  :deep(svg) { stroke-width: 1.75; }
+  // An icon in the slot sits beside its word, which a narrow pane folds away.
+  :deep(> span) { display: inline-flex; align-items: center; gap: 5px; }
 
   &.selected {
     background: color-mix(in srgb, var(--uiLive) 13%, transparent);

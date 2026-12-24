@@ -115,6 +115,8 @@ function finishFilling() {
   z-index: 6;
   display: grid;
   place-items: center;
+  // 标志随所在区域缩放：窄栏里不挤，大屏上不显得空。
+  container-type: size;
   background: var(--uiPage);
 
   // 网格单独成层，用 transform 从中心缩小入场，不逐帧重绘背景尺寸；四周渐隐，只在标志周围可见。
@@ -179,7 +181,7 @@ function finishFilling() {
 
   .logoWrap {
     position: relative;
-    width: 136px;
+    width: clamp(120px, 22cqi, 220px);
     aspect-ratio: 1;
     overflow: hidden;
 

@@ -1,5 +1,5 @@
 <template>
-  <header class="projectHeader">
+  <header ref="header" class="projectHeader" :class="folds">
     <strong class="projectTitle" :title="title">{{ title }}</strong>
     <span v-if="summary?.runMode && summary.runMode !== 'default'" class="mode">{{ run.runModeLabels[summary.runMode] }}</span>
     <uiPill v-if="summary" class="status" :tone="status.tone" :text="status.text" :title="status.text" />
@@ -25,7 +25,7 @@
     <span class="gap" aria-hidden="true" />
     <el-popover v-if="brief || spine" trigger="click" placement="bottom-end" :width="420">
       <template #reference>
-        <el-button class="headerButton" text size="small">导演手记</el-button>
+        <el-button class="headerButton" text size="small" :icon="IconNotebook" aria-label="导演手记" title="导演手记"><span class="word">导演手记</span></el-button>
       </template>
       <div class="directorNotes">
         <h4>导演手记</h4>
@@ -71,13 +71,14 @@
         </section>
       </div>
     </el-popover>
-    <el-button v-if="run.scriptSummary?.linesCount" class="headerButton" text size="small" @click="run.scriptResultsVisible = true">剧本成果</el-button>
+    <el-button v-if="run.scriptSummary?.linesCount" class="headerButton" text size="small" :icon="IconFileText" aria-label="剧本成果" title="剧本成果"
+      @click="run.scriptResultsVisible = true"><span class="word">剧本成果</span></el-button>
   </header>
 </template>
 
 <script setup lang="ts">
-import { computed, watchEffect } from "vue";
-import { IconPlayerStop } from "@tabler/icons-vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch, watchEffect } from "vue";
+import { IconFileText, IconNotebook, IconPlayerStop } from "@tabler/icons-vue";
 import { t, translate } from "@code2verse/i18n/vue";
 import { formatUsdAmount } from "@code2verse/node-shared/c2dCost";
 import { sceneLabel } from "@code2verse/node-shared/c2dLabels";
@@ -119,6 +120,37 @@ const fidelity = computed(() => {
 
 const status = computed(projectStatus);
 const openCount = computed(() => run.todo?.counts.open ?? 0);
+
+// What gives way when the header is short, measured rather than guessed: the director model and the spend first (the
+// spend is on the story bar too), then the run mode, 待办 and the stop word (the pane tab and the run card have them),
+// then the button words. The title and the status are cut only when nothing else is left.
+const foldSteps = ["foldMeta", "foldExtras", "foldWords"] as const;
+const foldLevel = ref(0);
+const folds = computed(() => foldSteps.slice(0, foldLevel.value));
+const header = useTemplateRef<HTMLElement>("header");
+
+function crowded(el: HTMLElement) {
+  const cut = (node: Element | null) => !!node && node.scrollWidth > node.clientWidth + 1;
+  return el.scrollWidth > el.clientWidth + 1 || cut(el.querySelector(".projectTitle")) || [...el.querySelectorAll(".meta")].some(cut);
+}
+
+async function fit() {
+  const el = header.value;
+  if (!el) return;
+  for (let level = 0; level <= foldSteps.length; level++) {
+    foldLevel.value = level;
+    await nextTick();
+    if (!crowded(el)) return;
+  }
+}
+
+let frame = 0;
+const refit = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(() => void fit()); };
+const resize = new ResizeObserver(refit);
+onMounted(() => { if (header.value) resize.observe(header.value); refit(); });
+onBeforeUnmount(() => { resize.disconnect(); cancelAnimationFrame(frame); });
+watch(() => [title.value, status.value.text, summary.value?.runMode, summary.value?.state, openCount.value, directorModel.value, billing.value,
+  run.runSpend, run.runLock.stoppable, run.stopping, run.scriptSummary?.linesCount, !!(brief.value || spine.value)], refit, { flush: "post" });
 </script>
 
 <style scoped lang="scss">
@@ -127,14 +159,13 @@ const openCount = computed(() => run.todo?.counts.open ?? 0);
   flex-shrink: 0;
   align-items: center;
   gap: 12px;
-  height: 44px;
+  height: 48px;
   padding: 0 16px;
   border-bottom: 1px solid var(--uiLine);
   color: var(--uiMuted);
   font-size: 12px;
   white-space: nowrap;
   overflow: hidden;
-  container-type: inline-size;
 
   .projectTitle {
     flex: 0 1 auto;
@@ -157,10 +188,8 @@ const openCount = computed(() => run.todo?.counts.open ?? 0);
   }
 
   .meta {
-    flex: 0 40 auto;
-    min-width: 0;
+    flex: none;
     overflow: hidden;
-    text-overflow: ellipsis;
     color: var(--uiFaint);
 
     .billing { margin-inline-start: 6px; }
@@ -200,19 +229,23 @@ const openCount = computed(() => run.todo?.counts.open ?? 0);
     color: var(--uiMuted);
     font-weight: 550;
 
+    :deep(.el-icon) { font-size: 16px; }
     &:hover { color: var(--uiInk); }
     &:focus-visible { outline: 2px solid var(--uiLive); outline-offset: 1px; }
     &.stop:hover { color: var(--uiBad); }
   }
 
-  // 窄栏先让出模型与花费（花费在故事板工具条上也有），再让出运行方式和待办（右栏标签与制作卡上都有），标题和状态始终可读。
-  @container (max-width: 620px) {
-    .meta { display: none; }
+  // Fold steps, set by fit() in order.
+  &.foldMeta .meta { display: none; }
+
+  &.foldExtras {
+    .mode, .todoLink, .stop .word { display: none; }
+    .stop :deep(.el-icon + span) { margin-inline-start: 0; }
   }
 
-  @container (max-width: 470px) {
-    .status { flex: 0 1 auto; min-width: 64px; }
-    .mode, .todoLink, .stop .word { display: none; }
+  &.foldWords .headerButton {
+    .word { display: none; }
+    :deep(.el-icon + span) { margin-inline-start: 0; }
   }
 }
 

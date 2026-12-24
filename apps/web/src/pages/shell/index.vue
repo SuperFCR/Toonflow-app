@@ -154,6 +154,8 @@ async function handleNewProjectOpened(projectId: string) {
 
 async function openLocalFolderProject(project: Project) {
   if (openingLocal.value) return;
+  // Only a first project opens the pane; switching keeps it as it is (a narrow window keeps its rail).
+  const wasOpen = projectOpen.value;
   openingLocal.value = true;
   try {
     try {
@@ -172,7 +174,7 @@ async function openLocalFolderProject(project: Project) {
     }
     followFolder();
     studioRunStore.setCenterSection("chat");
-    studioRunStore.setRightCollapsed(false);
+    if (!wasOpen) studioRunStore.setRightCollapsed(false);
     if (router.currentRoute.value.path !== "/workspace") await router.push("/workspace");
   } catch (err) {
     ElMessage.error(axios.isAxiosError<{ message?: string }>(err)
@@ -185,6 +187,7 @@ async function openLocalFolderProject(project: Project) {
 
 async function createLocalFolderProject() {
   if (openingLocal.value) return;
+  const wasOpen = projectOpen.value;
   const chosen = await relocationPicker.value?.chooseDirectory();
   if (!chosen || openingLocal.value) return;
   openingLocal.value = true;
@@ -201,7 +204,7 @@ async function createLocalFolderProject() {
     await workspaceStore.openProject(directory);
     followFolder();
     studioRunStore.setCenterSection("chat");
-    studioRunStore.setRightCollapsed(false);
+    if (!wasOpen) studioRunStore.setRightCollapsed(false);
     if (router.currentRoute.value.path !== "/workspace") await router.push("/workspace");
   } catch (err) {
     ElMessage.error(axios.isAxiosError<{ message?: string }>(err)
@@ -243,7 +246,7 @@ async function createLocalFolderProject() {
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      height: 46px;
+      height: 48px;
       padding: 0 20px;
       border-bottom: 1px solid var(--el-border-color-lighter);
       flex-shrink: 0;

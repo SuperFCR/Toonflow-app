@@ -5030,6 +5030,7 @@
     "apps/web/src/pages/workspace/components/c2dWriteBackSheet.vue",
     "apps/web/src/pages/shell/finalFilmTab.vue",
     "apps/web/src/pages/shell/artifactPane.vue",
+    "apps/web/src/pages/shell/leftNav.vue",
     "apps/web/src/pages/shell/directorPane.vue",
     "apps/web/src/pages/shell/unfinishedTab.vue"
   ],
@@ -7052,6 +7053,9 @@
   "各步骤进度与结局": [
     "apps/web/src/pages/shell/stageMilestone.vue"
   ],
+  "{0} 步已做完": [
+    "apps/web/src/pages/shell/stageMilestone.vue"
+  ],
   "打开待办": [
     "apps/web/src/pages/shell/stageMilestone.vue"
   ],
@@ -7251,6 +7255,9 @@
     "apps/web/src/pages/shell/leftNav.vue"
   ],
   "历次运行": [
+    "apps/web/src/pages/shell/leftNav.vue"
+  ],
+  "全部 {0} 次": [
     "apps/web/src/pages/shell/leftNav.vue"
   ],
   "暂无匹配项目": [
@@ -7484,17 +7491,17 @@
   "在故事板定位": [
     "apps/web/src/pages/shell/unfinishedTab.vue"
   ],
+  "全部原因": [
+    "apps/web/src/pages/shell/unfinishedTab.vue"
+  ],
+  "详情": [
+    "apps/web/src/pages/shell/unfinishedTab.vue"
+  ],
   "正在处理": [
     "apps/web/src/pages/shell/unfinishedTab.vue",
     "apps/server/src/agent/runtime/subAgent.ts"
   ],
   "撤销保留": [
-    "apps/web/src/pages/shell/unfinishedTab.vue"
-  ],
-  "全部原因": [
-    "apps/web/src/pages/shell/unfinishedTab.vue"
-  ],
-  "详情": [
     "apps/web/src/pages/shell/unfinishedTab.vue"
   ],
   "正在制作，停下来之后可以改": [

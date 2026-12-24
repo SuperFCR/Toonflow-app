@@ -64,31 +64,31 @@
                       <strong :class="{ uiShimmer: item.state === 'running' }">{{ item.title }}</strong>
                       <span v-if="item.seconds" class="seconds">{{ item.seconds.toFixed(1) }} 秒</span>
                       <span v-if="item.startSec != null" class="seconds">{{ clock(item.startSec) }}</span>
+                      <button v-if="item.more.length || item.raw.length" type="button" class="moreToggle" :aria-expanded="openKeys.has(item.key)" @click="toggleRow(item.key)">
+                        {{ openKeys.has(item.key) ? "收起" : item.more.length ? "全部原因" : "详情" }}<icon-chevron-down :size="13" :class="{ open: openKeys.has(item.key) }" aria-hidden="true" />
+                      </button>
                     </div>
                     <p class="reason">{{ item.reason }}</p>
                     <uiFold :open="openKeys.has(item.key)">
                       <ul v-if="item.more.length" class="more"><li v-for="line in item.more" :key="line">{{ line }}</li></ul>
                       <details v-if="item.raw.length" class="raw"><summary>技术详情</summary><p v-for="line in item.raw" :key="line">{{ line }}</p></details>
                     </uiFold>
-                    <div class="actions">
-                      <template v-if="item.state === 'running'"><span class="working">正在处理</span></template>
-                      <el-button v-else-if="item.state === 'kept'" size="small" text round :loading="busyKey === item.key" :disabled="!!busyKey" @click="decide(item, 'undo')">撤销保留</el-button>
-                      <template v-else>
-                        <el-button
-                          v-for="(action, index) in rowActions(item)"
-                          :key="action"
-                          size="small"
-                          round
-                          :text="index > 0 || group.folds"
-                          :loading="action === 'keep' && busyKey === item.key"
-                          :disabled="isLocked(action) || !!busyKey"
-                          :title="isLocked(action) ? lockTip : undefined"
-                          @click="act(item, action)">{{ actionLabel(item, action) }}</el-button>
-                      </template>
-                      <button v-if="item.more.length || item.raw.length" type="button" class="moreToggle" :aria-expanded="openKeys.has(item.key)" @click="toggleRow(item.key)">
-                        {{ openKeys.has(item.key) ? "收起" : item.more.length ? "全部原因" : "详情" }}<icon-chevron-down :size="13" :class="{ open: openKeys.has(item.key) }" aria-hidden="true" />
-                      </button>
-                    </div>
+                  </div>
+                  <div class="actions">
+                    <template v-if="item.state === 'running'"><span class="working">正在处理</span></template>
+                    <el-button v-else-if="item.state === 'kept'" size="small" text round :loading="busyKey === item.key" :disabled="!!busyKey" @click="decide(item, 'undo')">撤销保留</el-button>
+                    <template v-else>
+                      <el-button
+                        v-for="(action, index) in rowActions(item)"
+                        :key="action"
+                        size="small"
+                        round
+                        :text="index > 0 || group.folds"
+                        :loading="action === 'keep' && busyKey === item.key"
+                        :disabled="isLocked(action) || !!busyKey"
+                        :title="isLocked(action) ? lockTip : undefined"
+                        @click="act(item, action)">{{ actionLabel(item, action) }}</el-button>
+                    </template>
                   </div>
                 </article>
               </li>
@@ -312,13 +312,18 @@ watch(() => studioRunStore.activeProjectId, () => {
       min-width: 2px;
       padding: 0;
       border: 0;
-      border-radius: 2px;
-      background: color-mix(in srgb, var(--uiInk) 9%, transparent);
+      border-radius: var(--ui-radius);
+      // 与成片页时间轴同一套颜色，同一段在两页看起来一样。
+      background: color-mix(in srgb, var(--uiLive) 26%, var(--uiShell));
       transition: background-color var(--uiFast), transform var(--uiBase) var(--uiEase);
 
       &:not(:disabled) { cursor: pointer; }
-      &.must { background: repeating-linear-gradient(-45deg, var(--uiBad) 0 2px, color-mix(in srgb, var(--uiBad) 28%, transparent) 2px 6px); }
-      &.decide { background: color-mix(in srgb, var(--uiWarn) 78%, transparent); }
+      &.must {
+        background:
+          repeating-linear-gradient(-45deg, color-mix(in srgb, var(--uiBad) 62%, transparent) 0 2px, transparent 2px 6px),
+          color-mix(in srgb, var(--uiBad) 26%, var(--uiShell));
+      }
+      &.decide { background: color-mix(in srgb, var(--uiWarn) 55%, var(--uiShell)); }
       &.hot { transform: scaleY(1.32); }
       &:focus-visible { outline: 2px solid var(--uiLive); outline-offset: 2px; }
     }
@@ -368,7 +373,11 @@ watch(() => studioRunStore.activeProjectId, () => {
     &.must .groupCount { color: var(--uiBad); }
     &.decide .groupCount { color: var(--uiWarn); }
 
+    // 组标题钉在顶上：滚到下面也知道是哪一组，「全部保留」一直够得着。
     .groupHeader {
+      position: sticky;
+      top: 0;
+      z-index: 1;
       display: flex;
       align-items: center;
       gap: 8px;
@@ -376,11 +385,14 @@ watch(() => studioRunStore.activeProjectId, () => {
       min-height: 32px;
       padding: 0;
       border: 0;
-      background: none;
+      background: var(--uiPage);
       color: var(--uiMuted);
       font: inherit;
       font-size: 12px;
       text-align: start;
+
+      // 展开时与列表的上边线重合；钉住后行从它下面滚过，有一条边。
+      &:not([aria-expanded="false"]) { box-shadow: 0 1px 0 var(--uiLine); }
 
       h4 { flex: none; margin: 0; color: var(--uiInk); font-size: 12px; font-weight: 600; }
       .groupCount { font-family: var(--uiMono); }
@@ -395,17 +407,25 @@ watch(() => studioRunStore.activeProjectId, () => {
     }
   }
 
+  // 宽窗格放得下几列排几列；每行自己做容器，缩略图和按钮按行宽排。
+  // 列宽下限高于窄行断点 480px，分出来的每一列都按宽行排。
   .rows {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(540px, 100%), 1fr));
+    column-gap: 24px;
     margin: 0;
     padding: 0;
     border-top: 1px solid var(--uiLine);
     list-style: none;
+
+    > li { container-type: inline-size; }
   }
 
   .row {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
-    gap: 14px;
+    grid-template-rows: auto 1fr;
+    gap: 8px 14px;
     padding: 14px 10px 12px 0;
     border-bottom: 1px solid var(--uiLine);
     transition: background-color var(--uiFast);
@@ -418,8 +438,9 @@ watch(() => studioRunStore.activeProjectId, () => {
   .thumb {
     position: relative;
     display: grid;
+    grid-row: span 2;
     place-items: center;
-    width: 128px;
+    width: clamp(84px, 20cqw, 176px);
     aspect-ratio: 16 / 9;
     padding: 0;
     border: 0;
@@ -455,12 +476,13 @@ watch(() => studioRunStore.activeProjectId, () => {
 
   .lead {
     display: flex;
+    flex-wrap: wrap;
     align-items: baseline;
-    gap: 10px;
+    gap: 2px 10px;
     color: var(--uiInk);
     font-size: 13px;
 
-    .seconds { color: var(--uiFaint); font: 11px/1 var(--uiMono); }
+    .seconds { color: var(--uiMuted); font: 12px/1 var(--uiMono); }
   }
 
   .reason { margin: 4px 0 0; color: var(--el-text-color-regular); font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
@@ -483,30 +505,32 @@ watch(() => studioRunStore.activeProjectId, () => {
     p { margin: 4px 0 0; font-family: var(--uiMono); overflow-wrap: anywhere; }
   }
 
+  // 最后一列：有缩略图时在它右边，没有时就是唯一一列。
   .actions {
     display: flex;
+    grid-column: -2;
     flex-wrap: wrap;
     align-items: center;
+    align-self: start;
     gap: 4px;
-    margin-top: 8px;
 
     .el-button { margin: 0; }
     .working { color: var(--uiLive); font-size: 12px; }
   }
 
+  // 「全部原因」放在标题行末：标题行总有空位，不会为它多占一行，展开的就是下面这句。
   .moreToggle {
     display: inline-flex;
     align-items: center;
     gap: 3px;
-    height: 24px;
-    margin-inline-start: auto;
-    padding: 0 6px;
+    padding: 0 4px;
     border: 0;
     border-radius: var(--ui-radius);
     background: none;
-    color: var(--uiFaint);
+    color: var(--uiMuted);
     font: inherit;
     font-size: 12px;
+    white-space: nowrap;
     cursor: pointer;
 
     &:hover { color: var(--uiInk); }
@@ -521,10 +545,11 @@ watch(() => studioRunStore.activeProjectId, () => {
     &.open { transform: rotate(180deg); }
   }
 
+  // 窄行：按钮占满整行，四个按钮排得下一行。
   @container (width < 480px) {
-    .thumb { width: 84px; }
-    .row { gap: 10px; }
-    .groupNote { visibility: hidden; }
+    .row { column-gap: 10px; }
+    .thumb { grid-row: auto; }
+    .actions { grid-column: 1 / -1; }
   }
 }
 </style>

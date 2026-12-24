@@ -10,7 +10,7 @@
         <el-input
           v-model="form.scriptText"
           type="textarea"
-          :rows="6"
+          :autosize="{ minRows: 6, maxRows: 18 }"
           resize="none"
           placeholder="例如：雨夜老式居民楼 302 室，外卖员林川送餐时发现门缝渗水、屋内传来求救声……"
           class="promptArea"
@@ -213,7 +213,7 @@ onMounted(async () => {
     flex-direction: column;
     gap: 32px;
     width: 100%;
-    max-width: 720px;
+    max-width: clamp(720px, 50cqi, 920px);
     margin: auto;
   }
 
@@ -240,7 +240,7 @@ onMounted(async () => {
       font-size: 14px;
       line-height: 1.7;
       color: var(--uiMuted);
-      text-wrap: pretty;
+      text-wrap: balance;
     }
   }
 
@@ -259,7 +259,9 @@ onMounted(async () => {
     &:hover { border-color: var(--uiLineStrong); }
     &:has(textarea:focus) { border-color: color-mix(in srgb, var(--uiLive) 55%, transparent); }
 
+    // 长稿随内容长高，矮窗口里最多占半屏，动作行留在视野里。
     .promptArea :deep(.el-textarea__inner) {
+      max-height: 45dvh;
       padding: 4px;
       box-shadow: none;
       background: transparent;

@@ -2,7 +2,7 @@
   <p v-if="!latest" class="pastRun" :title="goal">
     <uiStateIcon :state="entry?.delivered ? 'ok' : ending?.tone === 'bad' ? 'bad' : 'idle'" />
     <span class="order">第 {{ order }} 轮</span>
-    <span v-if="!entry?.delivered && entry?.lastStage_zh" class="quiet reached">停在{{ translate(entry.lastStage_zh) }}</span>
+    <span v-if="!entry?.delivered && entry?.lastStage_zh" class="quiet reached" :title="translate(entry.lastStage_zh)">停在{{ translate(entry.lastStage_zh) }}</span>
     <span class="quiet">{{ ending?.text }}</span>
     <time v-if="took">{{ took }}</time>
   </p>
@@ -22,14 +22,27 @@
         <p v-else-if="running && updateText" :key="updateText" class="lead">{{ updateText }}</p>
       </transition>
       <transition-group v-if="steps.length" name="uiRow" tag="ol" class="steps" aria-label="各步骤进度与结局">
-        <li v-for="step in steps" :key="step.name" class="uiRow step" :class="[stepState(step), { lit: isDone(step) }]">
+        <li v-if="passedLead" key="passed" class="uiRow step ok lit">
+          <div>
+            <button type="button" class="line passedFold" aria-expanded="false" @click="passedOpen = true">
+              <uiStateIcon state="ok" />
+              <span class="name">{{ passedRange }}</span>
+              <span class="outcome">{{ passedLead }} 步已做完<icon-chevron-down :size="13" aria-hidden="true" /></span>
+            </button>
+          </div>
+        </li>
+        <li v-for="step in listedSteps" :key="step.name" class="uiRow step" :class="[stepState(step), { lit: isDone(step) }]">
           <div>
             <i v-if="isCurrent(step)" class="signal" aria-hidden="true" />
             <div class="line">
               <uiStateIcon :state="stepState(step)" />
-              <span class="name">{{ translate(step.name_zh) }}</span>
-              <span v-if="sentBack.get(step.name)" class="note warning">{{ sentBack.get(step.name) }}</span>
-              <span v-if="step.convergence_zh && step.convergence !== 'goal_met'" class="note">{{ step.convergence_zh }}</span>
+              <span class="label">
+                <span class="name">{{ translate(step.name_zh) }}</span>
+                <span v-if="noteText(step)" class="notes" :title="noteText(step)">
+                  <span v-if="sentBack.get(step.name)" class="note warning">{{ sentBack.get(step.name) }}</span>
+                  <span v-if="convergenceNote(step)" class="note">{{ convergenceNote(step) }}</span>
+                </span>
+              </span>
               <button v-if="openOf(step)" type="button" class="outcome stepTodo" title="打开待办" @click="run.setActiveTab('unfinished')">
                 待办 <uiNumber :value="openOf(step)" /><icon-chevron-right :size="13" aria-hidden="true" />
               </button>
@@ -87,17 +100,19 @@
       <button v-if="lines.length" class="logToggle" :class="{ open: showLog }" type="button" :aria-expanded="showLog" @click="showLog = !showLog">
         制作记录 {{ lines.length }}<icon-chevron-down :size="14" aria-hidden="true" />
       </button>
-      <el-button v-if="running && (run.runLock.stoppable || run.stopping)" size="small" round :icon="IconPlayerStop" :disabled="!run.canStop" @click="run.stopRun">
-        {{ run.stopping ? "正在停…" : "停止制作" }}
-      </el-button>
-      <p v-else-if="running && run.runLock.held" class="elsewhere">这次运行是从命令行开始的，请在那里停</p>
-      <template v-else-if="!running && !run.pendingApproval">
-        <el-button v-if="openCount" size="small" round @click="run.setActiveTab('unfinished')">待办&nbsp;<uiNumber :value="openCount" /></el-button>
-        <el-button v-if="hasFilm" :class="{ uiInkButton: !resumeLabel }" size="small" round @click="run.setActiveTab('film')">看成片</el-button>
-        <el-button v-if="summary?.stopKind === 'tool_unconfigured'" :class="{ uiInkButton: needsSetup }" size="small" round @click="openSettingsPanel?.('productionModels')">检查制作模型</el-button>
-        <el-button v-if="resumeLabel" :class="{ uiInkButton: !needsSetup }" size="small" round :disabled="run.projectReadOnly"
-          :title="run.projectReadOnly ? '正在处理别的任务，做完再继续' : '先看估价，确认后才开始'" @click="run.requestCenterLaunch({ resume: true })">{{ resumeLabel }}</el-button>
-      </template>
+      <div class="actions">
+        <el-button v-if="running && (run.runLock.stoppable || run.stopping)" size="small" round :icon="IconPlayerStop" :disabled="!run.canStop" @click="run.stopRun">
+          {{ run.stopping ? "正在停…" : "停止制作" }}
+        </el-button>
+        <p v-else-if="running && run.runLock.held" class="elsewhere">这次运行是从命令行开始的，请在那里停</p>
+        <template v-else-if="!running && !run.pendingApproval">
+          <el-button v-if="openCount" size="small" round @click="run.setActiveTab('unfinished')">待办&nbsp;<uiNumber :value="openCount" /></el-button>
+          <el-button v-if="hasFilm" :class="{ uiInkButton: !resumeLabel }" size="small" round @click="run.setActiveTab('film')">看成片</el-button>
+          <el-button v-if="summary?.stopKind === 'tool_unconfigured'" :class="{ uiInkButton: needsSetup }" size="small" round @click="openSettingsPanel?.('productionModels')">检查制作模型</el-button>
+          <el-button v-if="resumeLabel" :class="{ uiInkButton: !needsSetup }" size="small" round :disabled="run.projectReadOnly"
+            :title="run.projectReadOnly ? '正在处理别的任务，做完再继续' : '先看估价，确认后才开始'" @click="run.requestCenterLaunch({ resume: true })">{{ resumeLabel }}</el-button>
+        </template>
+      </div>
     </footer>
     <uiFold :open="running && !!run.assetProgress?.blocked">
       <p class="assetWarning">{{ assetDetail }}</p>
@@ -106,7 +121,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, inject, ref, watch } from "vue";
+import { computed, inject, onScopeDispose, ref, watch } from "vue";
 import { IconChevronDown, IconChevronRight, IconPlayerStop, IconSitemap } from "@tabler/icons-vue";
 import { t, translate } from "@code2verse/i18n/vue";
 import { openTodo } from "@code2verse/node-shared/c2dTodo";
@@ -150,6 +165,8 @@ function elapsed(start: number) {
 
 const sentBack = computed(() => new Map((summary.value?.sentBack ?? []).flatMap(row =>
   row.by ? [[row.by, t`退回 ${row.to_zh || translate("上游")} 修过一次`] as const] : [])));
+const convergenceNote = (step: RunSummaryStep) => step.convergence !== "goal_met" ? step.convergence_zh ?? "" : "";
+const noteText = (step: RunSummaryStep) => [sentBack.value.get(step.name), convergenceNote(step)].filter(Boolean).join(" · ");
 
 // Open to-dos sit at the step where they are dealt with (the item's stage), so the rows add up to the one total.
 const todoSteps: Record<string, string> = { "02B": "storyboard_02b", "03": "shot_package", "04": "generation", "05": "final_cut" };
@@ -188,6 +205,27 @@ function rowState(op: RunOperation) {
 }
 
 const doneCount = computed(() => steps.value.filter(isDone).length);
+
+// A finished round in a short window opens with one row for its run of clean steps, so the director's replies stay in
+// view; a tall window lists every step.
+const tallQuery = window.matchMedia("(min-height: 900px)");
+const tall = ref(tallQuery.matches);
+const onTallChange = (event: MediaQueryListEvent) => { tall.value = event.matches; };
+tallQuery.addEventListener("change", onTallChange);
+onScopeDispose(() => tallQuery.removeEventListener("change", onTallChange));
+const passedOpen = ref(false);
+const passedLead = computed(() => {
+  if (running.value || tall.value || passedOpen.value) return 0;
+  const lead = steps.value.findIndex(step => stepState(step) !== "ok" || noteText(step));
+  const count = lead < 0 ? steps.value.length : lead;
+  return count > 1 ? count : 0;
+});
+const passedRange = computed(() => {
+  const [first, last] = [steps.value[0], steps.value[passedLead.value - 1]];
+  return first && last ? `${translate(first.name_zh)} → ${translate(last.name_zh)}` : "";
+});
+const listedSteps = computed(() => steps.value.slice(passedLead.value));
+
 const status = computed(projectStatus);
 const pill = computed(() => running.value && active.value.length ? { tone: "live" as const, text: t`${active.value.length} 项进行中` } : status.value);
 
@@ -299,12 +337,15 @@ const lines = computed(() => {
 
   time {
     margin-inline-start: auto;
+    padding-inline-start: 8px;
     font: 12px var(--uiMono);
     color: var(--uiFaint);
   }
 }
 
 .stageMilestone {
+  --stepLine: clamp(24px, 3.8dvh, 30px);
+
   margin: 12px 0;
   padding: 8px;
   border: 1px solid var(--uiLine);
@@ -369,10 +410,10 @@ const lines = computed(() => {
     display: flex;
     align-items: center;
     gap: 9px;
-    min-height: 30px;
+    min-height: var(--stepLine);
 
-    // 窄栏里先截断备注，再截断名字；结果与时长不换行。
-    .name, .note, .model {
+    // 名字与型号过长时截断；结果与时长不换行。
+    .name, .model {
       min-width: 0;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -380,7 +421,6 @@ const lines = computed(() => {
     }
 
     .name { flex: 0 1 auto; }
-    .note { flex: 0 100 auto; }
 
     time {
       flex: none;
@@ -441,15 +481,30 @@ const lines = computed(() => {
       top: 0;
       inset-inline-start: 3px;
       width: 15px;
-      height: 15px;
+      height: calc(var(--stepLine) / 2);
       border: solid var(--lineTone);
       border-width: 0 0 1.5px 1.5px;
       border-end-start-radius: 8px;
       transition: border-color var(--uiSlow);
     }
 
+    // 名字和备注同在一格：放得下就并排，放不下备注整段换到名字下面，不截断；图标和结果对齐第一行。
     > div > .line {
-      .name { font-weight: 550; color: var(--uiInk); }
+      align-items: flex-start;
+
+      > .uiStateIcon { margin-block: calc((var(--stepLine) - 16px) / 2); }
+
+      .label {
+        display: flex;
+        flex: 1 1 auto;
+        flex-wrap: wrap;
+        align-items: center;
+        column-gap: 9px;
+        min-width: 0;
+      }
+
+      .name { font-weight: 550; color: var(--uiInk); line-height: var(--stepLine); }
+      .notes { display: flex; flex-wrap: wrap; gap: 0 9px; min-width: 0; }
       .note { font-size: 12px; color: var(--uiMuted); &.warning { color: var(--uiWarn); } }
       .outcome {
         order: 1;
@@ -457,6 +512,7 @@ const lines = computed(() => {
         margin-inline-start: auto;
         white-space: nowrap;
         font-size: 12px;
+        line-height: var(--stepLine);
         color: var(--uiMuted);
       }
 
@@ -465,6 +521,7 @@ const lines = computed(() => {
         align-items: center;
         gap: 3px;
         height: 24px;
+        margin-block: calc((var(--stepLine) - 24px) / 2);
         margin-inline-end: -4px;
         padding: 0 4px;
         border: 0;
@@ -479,6 +536,22 @@ const lines = computed(() => {
         &:hover { background: color-mix(in srgb, var(--uiWarn) 12%, transparent); }
         &:focus-visible { outline: 2px solid var(--uiLive); outline-offset: 1px; }
       }
+    }
+
+    > div > .passedFold {
+      width: 100%;
+      padding: 0;
+      border: 0;
+      border-radius: var(--ui-radius);
+      background: none;
+      font: inherit;
+      text-align: start;
+      cursor: pointer;
+
+      .outcome { display: inline-flex; align-items: center; gap: 3px; }
+      .outcome svg { color: var(--uiMuted); transition: color var(--uiFast); }
+      &:hover .outcome svg { color: var(--uiInk); }
+      &:focus-visible { outline: 2px solid var(--uiLive); outline-offset: 1px; }
     }
 
     &.idle > div > .line .name { font-weight: 400; color: var(--uiMuted); }
@@ -604,8 +677,18 @@ const lines = computed(() => {
       }
     }
 
+    // 按钮成一组：一行放不下时整组换到统计下面，制作记录留在统计那一行的末尾。
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-inline-start: auto;
+
+      &:empty { display: none; }
+    }
+
     .el-button { margin: 0; }
-    .elsewhere { flex-basis: 100%; margin: 0; font-size: 12px; color: var(--uiMuted); }
+    .elsewhere { margin: 0; font-size: 12px; color: var(--uiMuted); }
 
     .logToggle {
       display: inline-flex;

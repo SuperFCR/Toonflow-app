@@ -76,7 +76,7 @@
             class="paneAction"
             aria-label="还原右栏（Esc）"
             title="还原右栏（Esc）"
-            @click="studioRunStore.setRightMaximized(false)">
+            @click="restore">
             <icon-arrows-minimize :size="16" aria-hidden="true" />
             <span>还原</span>
           </button>
@@ -148,10 +148,18 @@ const props = defineProps<{ projectOpen: boolean }>();
 const studioRunStore = useStudioRunStore();
 const workspaceStore = useWorkspaceStore();
 const openCount = computed(() => studioRunStore.todo?.counts.open ?? 0);
-const minPaneWidth = 420;
 const viewport = reactive({
   width: typeof window !== "undefined" ? window.innerWidth : 1600,
 });
+
+// Same widths as leftNav: the open list grows a little on big screens, the folded rail is 60px.
+const openNavWidth = computed(() => Math.min(300, Math.max(248, Math.round(viewport.width * 0.14))));
+const navWidth = computed(() => studioRunStore.leftCollapsed ? 60 : openNavWidth.value);
+const available = computed(() => viewport.width - navWidth.value);
+const minPaneAt = (free: number) => Math.min(420, Math.max(320, Math.round(free * 0.45)));
+const minPaneWidth = computed(() => minPaneAt(available.value));
+// Not even the chat's 340px floor (index.vue) and the smallest pane fit side by side.
+const narrow = computed(() => available.value < 340 + minPaneWidth.value);
 
 // The 3D tab (and the 故事板 name) only for a C2D project folder; an ordinary workspace keeps 画布 and, when the tab
 // saved last was 3D, shows the canvas.
@@ -219,19 +227,49 @@ watch(shownTab, (to, from) => {
   ], { duration: 240, easing: "cubic-bezier(0.22, 1, 0.36, 1)" });
 });
 
-// Maximized: the pane covers the whole shell (fixed overlay, no resize handle) until 还原 or Esc; never saved.
-const maximized = computed(() => studioRunStore.rightMaximized && !studioRunStore.rightCollapsed);
+// Maximized: the pane covers the whole shell (fixed overlay, no resize handle) until 还原 or Esc; never saved. In a
+// narrow window that is the only way the pane opens.
+const maximized = computed(() => !studioRunStore.rightCollapsed && (studioRunStore.rightMaximized || narrow.value));
 // The 3D desk is worked on while talking to the director, so there it only grows until the chat column is at its
-// minimum width. The project list folds away for that long; its saved state stays as it was.
-const besideChat = computed(() => props.projectOpen && maximized.value && shownTab.value === "previs");
-let navFolded = false;
-function placeNav(beside: boolean) {
-  if (beside ? studioRunStore.leftCollapsed : !navFolded) return;
-  navFolded = studioRunStore.leftCollapsed = beside;
+// minimum width. The project list folds away for that long, and in a window below 1200px while a project is open or
+// opening (so the split does not jump once it has loaded); its saved state stays as it was, and so does a fold or
+// unfold by hand in the meantime.
+const narrowFold = computed(() => (props.projectOpen || !!studioRunStore.openingTitle) && viewport.width < 1200);
+const navFolded = shallowRef(false);
+// Beside the chat only when that clearly widens the pane: below about 1200px the list is folded anyway and the chat
+// is near its floor, so 铺满 covers the whole window there. The gain is taken against the split with the list as it
+// would be without this fold, so it does not change once the list has folded.
+const besideChatWidth = computed(() => Math.min(520, Math.max(380, Math.round(viewport.width * 0.22))));
+const besideGain = computed(() => {
+  const listOpen = !studioRunStore.leftCollapsed || navFolded.value && !narrowFold.value;
+  return viewport.width - 60 - besideChatWidth.value - splitWidth(viewport.width - (listOpen ? openNavWidth.value : 60), 380);
+});
+const besideChat = computed(() => props.projectOpen && maximized.value && shownTab.value === "previs" && !narrow.value && besideGain.value >= 80);
+const foldNav = computed(() => besideChat.value || narrowFold.value);
+function placeNav(fold: boolean) {
+  if (fold ? studioRunStore.leftCollapsed : !navFolded.value) return;
+  navFolded.value = studioRunStore.leftCollapsed = fold;
 }
-watch(besideChat, placeNav, { immediate: true });
+watch(foldNav, placeNav, { immediate: true });
+watch(() => studioRunStore.leftCollapsed, collapsed => {
+  if (collapsed !== foldNav.value) navFolded.value = false;
+});
+
+// A narrow window keeps the pane to its rail, the same way and unsaved; an overlay already open stays open.
+let paneFolded = false;
+function placePane(fold: boolean) {
+  if (fold ? studioRunStore.rightCollapsed || studioRunStore.rightMaximized : !paneFolded) return;
+  paneFolded = studioRunStore.rightCollapsed = fold;
+}
+watch(() => narrow.value && (props.projectOpen || !!studioRunStore.openingTitle), placePane, { immediate: true });
+
+function restore() {
+  studioRunStore.setRightMaximized(false);
+  if (narrow.value) paneFolded = studioRunStore.rightCollapsed = true;
+}
 
 function collapse() {
+  paneFolded = false;
   studioRunStore.setRightMaximized(false);
   studioRunStore.setRightCollapsed(true);
 }
@@ -241,18 +279,22 @@ function collapse() {
 function restoreOnEscape(event: KeyboardEvent) {
   const target = event.target as HTMLElement | null;
   if (!maximized.value || event.defaultPrevented || target?.closest("input,textarea,select,[contenteditable]")) return;
-  studioRunStore.setRightMaximized(false);
+  restore();
 }
 
-const maxPaneWidth = computed(() => {
-  const leftReserve = studioRunStore.leftCollapsed ? 68 : 248;
-  const centerMin = 380;
-  return Math.max(minPaneWidth, viewport.width - leftReserve - centerMin);
-});
+// The chat keeps 380px, beside the 3D desk up to 520px on big screens. Until the divider is dragged it takes 40% of
+// the width beside the list (380 to 760px); after that the pane keeps its share.
+const chatMin = computed(() => besideChat.value ? besideChatWidth.value : 380);
+const maxPaneWidth = computed(() => Math.max(minPaneWidth.value, available.value - chatMin.value));
+const effectiveWidth = computed(() => splitWidth(available.value, chatMin.value));
 
-const effectiveWidth = computed(() =>
-  Math.min(maxPaneWidth.value, Math.max(minPaneWidth, studioRunStore.rightWidth)),
-);
+/** The pane's width beside a list that leaves `free` px, the chat kept to at least `chat`. */
+function splitWidth(free: number, chat: number) {
+  const share = studioRunStore.rightShare;
+  const wanted = share ? share * free : free - Math.min(760, Math.max(380, free * 0.4));
+  const min = minPaneAt(free);
+  return Math.round(Math.min(Math.max(min, free - chat), Math.max(min, wanted)));
+}
 
 const paneStyle = computed(() => {
   const width = `${studioRunStore.rightCollapsed ? 40 : besideChat.value ? maxPaneWidth.value : effectiveWidth.value}px`;
@@ -277,8 +319,7 @@ function startResize(event: PointerEvent) {
 function onResizeMove(event: PointerEvent) {
   const current = dragState.value;
   if (!current || current.pointerId !== event.pointerId) return;
-  const next = Math.min(maxPaneWidth.value, Math.max(minPaneWidth, current.startWidth + (current.startX - event.clientX)));
-  studioRunStore.setRightWidth(next);
+  setPaneWidth(current.startWidth + (current.startX - event.clientX));
 }
 
 function stopResize(event?: PointerEvent) {
@@ -293,9 +334,11 @@ function stopResize(event?: PointerEvent) {
 function onResizeKeydown(event: KeyboardEvent) {
   if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
   event.preventDefault();
-  const delta = event.key === "ArrowLeft" ? 24 : -24;
-  const next = Math.min(maxPaneWidth.value, Math.max(minPaneWidth, effectiveWidth.value + delta));
-  studioRunStore.setRightWidth(next);
+  setPaneWidth(effectiveWidth.value + (event.key === "ArrowLeft" ? 24 : -24));
+}
+
+function setPaneWidth(width: number) {
+  studioRunStore.setRightShare(Math.min(maxPaneWidth.value, Math.max(minPaneWidth.value, width)) / available.value);
 }
 
 function onWindowResize() {
@@ -306,6 +349,7 @@ function onWindowResize() {
 window.addEventListener("resize", onWindowResize);
 onBeforeUnmount(() => {
   placeNav(false);
+  placePane(false);
   stopResize();
   window.removeEventListener("resize", onWindowResize);
   tabResizeObserver?.disconnect();

@@ -68,9 +68,10 @@ watch(viewportEmpty, empty => {
 </script>
 
 <style scoped lang="scss">
+// 叠放的底部工具栏（--stackedBars 为 1）再上移一格。
 .canvasViewportHint {
   position: absolute;
-  bottom: 58px;
+  bottom: calc(58px + var(--stackedBars, 0) * 46px);
   left: 0;
   right: 0;
   z-index: 5;
@@ -123,13 +124,8 @@ watch(viewportEmpty, empty => {
   }
 }
 
-@container canvasWorkspace (max-width: 1040px) {
-  [data-canvas-layout="default"] .canvasViewportHint { bottom: 104px; }
-}
-
 @container canvasWorkspace (max-width: 768px) {
-  .vue-flow:has(.canvasMiniMap) .canvasViewportHint { bottom: 230px; }
-  [data-canvas-layout="default"] .vue-flow:has(.canvasMiniMap) .canvasViewportHint { bottom: 270px; }
+  .vue-flow:has(.canvasMiniMap) .canvasViewportHint { bottom: calc(230px + var(--stackedBars, 0) * 46px); }
 }
 
 @container canvasWorkspace (max-width: 390px) {

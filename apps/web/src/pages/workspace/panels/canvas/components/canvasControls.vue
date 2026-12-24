@@ -17,8 +17,9 @@
       <div class="canvasControls">
         <template v-for="group in canvasLayout.controls" :key="group">
           <template v-if="group === 'view'">
-            <!-- trigger 用 contextmenu 是为了让整理按钮只由 arrangeNodes 控制显隐，同时仍保留点击外部自动关闭 -->
-            <el-tooltip :showArrow="false" content="整理画布" placement="top" :hideAfter="0" :enterable="false" :triggerKeys="[]" :disabled="undoPopoverVisible">
+            <!-- trigger 用 contextmenu 是为了让整理按钮只由 arrangeNodes 控制显隐，同时仍保留点击外部自动关闭。
+                 故事主线画布由引擎排版：重排与连线方式在舞台条的「视图」菜单里，这里不放整理、吸附和连线开关。 -->
+            <el-tooltip v-if="!storyCanvas" :showArrow="false" content="整理画布" placement="top" :hideAfter="0" :enterable="false" :triggerKeys="[]" :disabled="undoPopoverVisible">
               <span class="toolTrigger">
                 <el-popover trigger="contextmenu" placement="top-start" width="max-content" popperClass="canvasToolPopover" v-model:visible="undoPopoverVisible">
                   <template #reference>
@@ -43,7 +44,7 @@
                 <icon-map :size="18" :stroke-width="1.75" />
               </el-button>
             </el-tooltip>
-            <el-tooltip :showArrow="false" :content="snapEnabled ? '关闭网格吸附' : '开启网格吸附'" placement="top" :hideAfter="0" :enterable="false" :triggerKeys="[]">
+            <el-tooltip v-if="!storyCanvas" :showArrow="false" :content="snapEnabled ? '关闭网格吸附' : '开启网格吸附'" placement="top" :hideAfter="0" :enterable="false" :triggerKeys="[]">
               <el-button
                 class="toolButton"
                 text
@@ -54,8 +55,7 @@
                 <icon-magnet :size="18" :stroke-width="1.75" />
               </el-button>
             </el-tooltip>
-            <!-- The story canvas switches its lines from the stage bar (smart / all / none) instead. -->
-            <el-tooltip v-if="edgeToggle" :showArrow="false" :content="showEdges ? '隐藏连线' : '显示连线'" placement="top" :hideAfter="0" :enterable="false" :triggerKeys="[]">
+            <el-tooltip v-if="!storyCanvas" :showArrow="false" :content="showEdges ? '隐藏连线' : '显示连线'" placement="top" :hideAfter="0" :enterable="false" :triggerKeys="[]">
               <el-button
                 class="toolButton"
                 text
@@ -141,7 +141,7 @@ const props = defineProps<{
   ready: boolean;
   canvasId: string;
   directory: string | undefined;
-  edgeToggle: boolean;
+  storyCanvas: boolean;
   batchHistory: (action: () => Promise<void>) => Promise<void>;
 }>();
 const emit = defineEmits<{ search: [] }>();
@@ -226,9 +226,9 @@ async function undoArrange() {
 </script>
 
 <style lang="scss" scoped>
-// 小地图与控制条同一层浮面。
+// 小地图与控制条同一层浮面。--stackedBars（画布根节点）为 1 时视图栏叠在工具栏上方，两者一起上移一格。
 .canvasMiniMap.vue-flow__minimap {
-  bottom: 46px;
+  bottom: calc(46px * (1 + var(--stackedBars, 0)));
   overflow: hidden;
   border: 1px solid var(--uiLine);
   border-radius: var(--uiRadiusCard);
@@ -239,21 +239,12 @@ async function undoArrange() {
   :deep(.vue-flow__minimap-mask) { fill: color-mix(in srgb, var(--uiShell) 70%, transparent); }
 }
 
-// 触屏放大控制按钮，地图与窄屏避让距离按 42px 的卡片高度同步；须写在窄屏规则之前，避免覆盖窄屏位置。
+.canvasControlsPanel.vue-flow__panel { bottom: calc(46px * var(--stackedBars, 0)); }
+
+// 触屏放大控制按钮，避让距离按 42px 的卡片高度同步。
 @media (any-pointer: coarse) {
-  .canvasMiniMap.vue-flow__minimap { bottom: 54px; }
-}
-
-[data-canvas-layout="default"] {
-  @container canvasWorkspace (max-width: 1040px) {
-    .canvasControlsPanel.vue-flow__panel { bottom: 46px; }
-    .canvasMiniMap.vue-flow__minimap { bottom: 92px; }
-
-    @media (any-pointer: coarse) {
-      .canvasControlsPanel.vue-flow__panel { bottom: 54px; }
-      .canvasMiniMap.vue-flow__minimap { bottom: 108px; }
-    }
-  }
+  .canvasMiniMap.vue-flow__minimap { bottom: calc(54px * (1 + var(--stackedBars, 0))); }
+  .canvasControlsPanel.vue-flow__panel { bottom: calc(54px * var(--stackedBars, 0)); }
 }
 
 .canvasControlsPanel.vue-flow__panel.center { margin-inline: 0; }

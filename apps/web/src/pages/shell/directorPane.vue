@@ -222,14 +222,18 @@ watch(() => run.progressLog.length, () => { following.value = true; });
     flex: 1;
     min-height: 0;
     overflow-y: auto;
-    scrollbar-gutter: stable;
+    // 两侧都留出 6px 滚动条位，时间线与下方输入框同一中线。
+    scrollbar-gutter: stable both-edges;
 
     &:focus-visible {
       outline: 2px solid var(--uiLive);
       outline-offset: -2px;
     }
 
+    // 宽栏里时间线和输入框收在同一条居中的列里，行首的名字和行尾的结果不至于隔得太远；页头仍占满整栏。
     .timelineContent {
+      max-inline-size: 880px;
+      margin-inline: auto;
       padding: 8px 16px 16px;
       color: var(--el-text-color-regular);
       font-size: 13px;
@@ -431,6 +435,12 @@ watch(() => run.progressLog.length, () => { following.value = true; });
 
   .directorProposal, .directorRetry, .reviewButton {
     margin: 12px 0;
+  }
+
+  // 与时间线内容同边：每侧 6px 滚动条位 + 16px 内边距，最宽 848px。
+  .messageInput {
+    inline-size: min(100% - 44px, 848px);
+    margin-inline: auto;
   }
 }
 

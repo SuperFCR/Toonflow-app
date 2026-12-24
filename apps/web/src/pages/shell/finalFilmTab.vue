@@ -5,7 +5,7 @@
         <header class="filmHeader">
           <div class="filmMeta">
             <strong class="filmTitle">{{ studioRunStore.projectTitle || studioRunStore.activeProjectId || "当前项目成片" }}</strong>
-            <span v-for="fact in filmFacts" :key="fact" class="filmFact">{{ fact }}</span>
+            <span v-if="filmFacts" class="filmFact">{{ filmFacts }}</span>
           </div>
           <div class="filmActions">
             <el-button size="small" round @click="openCutDesk">打开剪辑台</el-button>
@@ -109,7 +109,9 @@
                     <span class="segmentNote" :title="picked.note">{{ picked.note }}</span>
                     <el-button size="small" text round @click="playSegment(picked)">看这一段</el-button>
                     <el-button size="small" text round @click="fixSegment(picked.callId)">返修</el-button>
-                    <el-button size="small" text round @click="studioRunStore.locateOnCanvas({ callId: picked.callId })">在故事板看</el-button>
+                    <el-button size="small" text round title="在故事板看" aria-label="在故事板看" @click="studioRunStore.locateOnCanvas({ callId: picked.callId })">
+                      <icon-vector class="foldIcon" :size="15" aria-hidden="true" /><span class="foldText">在故事板看</span>
+                    </el-button>
                     <button type="button" class="segmentClose" aria-label="收起" title="收起" @click="pickedId = ''"><icon-x :size="14" aria-hidden="true" /></button>
                   </div>
                   <div v-else class="legend">
@@ -135,7 +137,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch, watchPostEffect } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
-import { IconMovieOff, IconX } from "@tabler/icons-vue";
+import { IconMovieOff, IconVector, IconX } from "@tabler/icons-vue";
 import { t, translate } from "@code2verse/i18n/vue";
 import { c2dGet, c2dPost, emitC2dOpenPeerCard, emitC2dOpenRevise, emitC2dPlayFilmRange, emitC2dRefresh, toRelativeApiUrl, type C2dPlayFilmRangeDetail } from "@code2verse/node-shared/c2dClient";
 import { clipFilmMarks, type Range } from "@code2verse/node-shared/c2dCutMarks";
@@ -166,7 +168,8 @@ const filmFacts = computed(() => {
   const { readyClipsCount, totalClipsCount, filmDurationSec, totalTimelineSec } = studioRunStore;
   // The film's own length; the planned seconds leave out stand-ins and transitions.
   const sec = filmDurationSec ?? totalTimelineSec;
-  return [totalClipsCount > 0 && t`已拍 ${readyClipsCount}/${totalClipsCount} 段`, !!sec && t`${sec.toFixed(1)} 秒`].filter((fact): fact is string => !!fact);
+  // One unit, so a narrow header drops the facts together under the title instead of orphaning the seconds.
+  return [totalClipsCount > 0 && t`已拍 ${readyClipsCount}/${totalClipsCount} 段`, !!sec && t`${sec.toFixed(1)} 秒`].filter(Boolean).join(" · ");
 });
 
 const missingCount = computed(() => studioRunStore.missingCount);
@@ -454,6 +457,7 @@ watch(currentProjectId, async (pid) => {
   min-height: 0;
   overflow: hidden;
   background: var(--uiPage);
+  container-type: size;
 
   .film {
     display: flex;
@@ -510,7 +514,7 @@ watch(currentProjectId, async (pid) => {
       align-items: center;
       gap: 6px;
 
-      .uiInkButton { text-decoration: none; }
+      a.el-button { text-decoration: none; }
     }
   }
 
@@ -530,8 +534,9 @@ watch(currentProjectId, async (pid) => {
       line-height: 20px;
       color: var(--uiInk);
 
-      > span { flex: 1; min-width: 0; padding-block: 6px; }
-      .el-button { flex: none; }
+      // 宽窗格里按钮跟着句子走，不被推到最右边。
+      > span { flex: 0 1 auto; min-width: 0; padding-block: 6px; }
+      .el-button { flex: none; margin-inline-start: 4px; }
     }
 
     > :last-child .notice { margin-bottom: 12px; }
@@ -564,7 +569,22 @@ watch(currentProjectId, async (pid) => {
     }
   }
 
-  // 播放器按片子的真实比例取最大尺寸，时间轴与它同宽，底部留出时间轴和图例的高度。
+  // 矮屏上播放器受高度限制，提示行省下的每一像素都还给画面。
+  @container (height < 720px) {
+    .filmHeader { padding-bottom: 8px; }
+
+    .notices {
+      .notice { min-height: 28px; }
+      .notice > span { padding-block: 4px; }
+      .notice .el-button { --el-button-size: 24px; }
+      > :last-child .notice { margin-bottom: 8px; }
+    }
+
+    .rangeBar { margin-bottom: 8px; }
+  }
+
+  // 播放器按片子的真实比例取最大尺寸，时间轴与它同宽；116px = 间距 14 + 时间轴 40 + 底栏 62。
+  // 受宽度限制时，多出的高度上下平分，不全堆在图例下面。
   .filmBody {
     --filmWidth: clamp(160px, calc((100cqh - 116px) * var(--filmRatio)), 100cqw);
 
@@ -572,6 +592,7 @@ watch(currentProjectId, async (pid) => {
     flex: 1;
     flex-direction: column;
     align-items: center;
+    justify-content: safe center;
     gap: 14px;
     min-height: 0;
     container-type: size;
@@ -589,19 +610,22 @@ watch(currentProjectId, async (pid) => {
   .filmStripBox {
     flex: none;
     width: max(var(--filmWidth), min(100cqw, 560px));
+    container-type: inline-size;
 
+    // 与待办的时间轴同一套标法：缺画面是红色斜纹，等你决定是实心琥珀色。
     .stripClip {
       --clipTone: var(--uiLive);
+      --clipMix: 26%;
 
       border-radius: var(--ui-radius);
-      background: color-mix(in srgb, var(--clipTone) 26%, var(--uiShell)) padding-box;
+      background: color-mix(in srgb, var(--clipTone) var(--clipMix), var(--uiShell));
 
-      &.open { --clipTone: var(--uiWarn); }
+      &.open { --clipTone: var(--uiWarn); --clipMix: 55%; }
       // 没有画面的段用斜纹：不靠颜色也能认出来。
       &.missing {
-        --clipTone: var(--uiWarn);
+        --clipTone: var(--uiBad);
 
-        background-image: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--uiWarn) 62%, transparent) 0 2px, transparent 2px 6px);
+        background-image: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--uiBad) 62%, transparent) 0 2px, transparent 2px 6px);
       }
       &.changed { box-shadow: inset 0 0 0 1.5px var(--uiLive); }
     }
@@ -636,15 +660,14 @@ watch(currentProjectId, async (pid) => {
         inset-block: 0;
       }
 
-      // 相邻片段靠透明边框留出细缝，不再画分隔线。
+      // 片段间的细缝用内阴影画，不占宽度：窄时间轴上一两秒的短段也看得见、点得到。
       .stripClip {
-        box-sizing: border-box;
-        border: solid transparent;
-        border-width: 0 1px;
+        box-shadow: inset -1px 0 var(--uiPage);
         transition: background-color var(--uiBase);
 
-        &.hovered { background-color: color-mix(in srgb, var(--clipTone) 40%, var(--uiShell)); transition-duration: var(--uiFast); }
-        &.current:not(.missing) { background-color: color-mix(in srgb, var(--clipTone) 58%, var(--uiShell)); }
+        &.changed { box-shadow: inset -1px 0 var(--uiPage), inset 0 0 0 1.5px var(--uiLive); }
+        &.hovered { background-color: color-mix(in srgb, var(--clipTone) calc(var(--clipMix) + 14%), var(--uiShell)); transition-duration: var(--uiFast); }
+        &.current:not(.missing) { background-color: color-mix(in srgb, var(--clipTone) calc(var(--clipMix) + 32%), var(--uiShell)); }
         &.picked { outline: 1.5px solid color-mix(in srgb, var(--uiInk) 60%, transparent); outline-offset: -2px; }
       }
 
@@ -766,6 +789,7 @@ watch(currentProjectId, async (pid) => {
         strong { flex: none; margin-inline-end: 6px; font-weight: 600; color: var(--uiInk); }
         .segmentNote { flex: 0 1 auto; min-width: 0; margin-inline-end: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .el-button { flex: none; padding-inline: 8px; }
+        .foldIcon { display: none; }
       }
 
       .segmentClose {
@@ -798,6 +822,31 @@ watch(currentProjectId, async (pid) => {
         &.join { width: 2px; height: 12px; }
         &.freeze { height: 10px; border-radius: 2px; }
       }
+    }
+
+    // 一行放不下常见的原因时，选中段的说明换到按钮下面，最多两行；底栏固定用满预留的 62px，选段前后播放器不跳。
+    @container (width < 900px) {
+      .stripFoot {
+        align-content: flex-start;
+        align-items: baseline;
+        min-height: 62px;
+        padding-top: 6px;
+
+        .segmentBar {
+          flex: 1 1 0;
+          flex-wrap: wrap;
+          row-gap: 0;
+
+          strong { margin-inline-end: auto; }
+          .el-button { --el-button-size: 24px; }
+          .segmentNote { display: -webkit-box; flex: 1 1 100%; order: 9; margin: 0; line-height: 16px; white-space: normal; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+        }
+      }
+    }
+
+    @container (width < 480px) {
+      .stripFoot .segmentBar .foldIcon { display: block; }
+      .stripFoot .segmentBar .foldText { display: none; }
     }
   }
 

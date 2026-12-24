@@ -6,7 +6,7 @@
       faintReferences: isC2dCanvas && studioRunStore.c2dEdgeMode === 'smart', handMode, movingSelectionViewport, selectionLinkVisible,
       referencesResting: studioRunStore.activeTab !== 'canvas' || studioRunStore.rightCollapsed,
       multiSelectionMode: flow.multiSelectionActive.value, compositingEnabled: generalSettings.canvasCompositingEnabled, cardsGliding }"
-    :style="{ '--canvasEdgeColor': generalSettings.canvasEdgeColorMode === 'custom' ? generalSettings.canvasEdgeColor : 'var(--el-color-primary)' }"
+    :style="{ '--canvasEdgeColor': generalSettings.canvasEdgeColorMode === 'custom' ? generalSettings.canvasEdgeColor : 'var(--el-color-primary)', '--canvasZoom': zoomStep }"
     :data-canvas-key="canvasKey"
     @dblclick="openNodeMenu"
     @wheel.capture="zoomCanvas"
@@ -86,7 +86,7 @@
       <transition name="uiRise">
         <el-button v-if="returnPoint" class="floatNote c2dBack" size="small" :style="{ top: `${returnPoint.top}px` }" @click="jumpBack">↩ 返回刚才位置</el-button>
       </transition>
-      <canvasMenu ref="canvasMenuRef" v-model:canvasId="canvasId" :directory="project?.directory" :initialCanvasId="initialCanvasId" :activateCanvas="activateCanvas" :flushSave="flushCanvases ?? flushCanvasSave" :getSnapshot="mediaResults.getSnapshot">
+      <canvasMenu ref="canvasMenuRef" v-model:canvasId="canvasId" :dock="active ? pickerDock : undefined" :directory="project?.directory" :initialCanvasId="initialCanvasId" :activateCanvas="activateCanvas" :flushSave="flushCanvases ?? flushCanvasSave" :getSnapshot="mediaResults.getSnapshot">
         <assetLibrary ref="assetLibraryRef" v-model="assetsVisible" :directory="project?.directory" />
       </canvasMenu>
       <canvasControls
@@ -96,7 +96,7 @@
         v-model:selectedTool="selectedTool"
         v-model:snapEnabled="snapEnabled"
         v-model:showEdges="showEdges"
-        :edgeToggle="!isC2dCanvas"
+        :storyCanvas="isC2dCanvas"
         :active="active"
         :ready="canvasReady && !settingsVisible && active"
         :canvasId="canvasId"
@@ -177,6 +177,7 @@ import {
   SelectionMode,
   useVueFlow,
   isNode,
+  getRectOfNodes,
   type Node,
   type Edge,
   type GraphEdge,
@@ -260,6 +261,7 @@ const availableNodes = computed(() => nodeOptions.value.filter(node => nodeTypes
 // the generic media nodes, so it also hides those (and has no hand-drawn links, see below).
 const canvasList = inject<ShallowRef<{ id: string }[]>>("canvasList", shallowRef<{ id: string }[]>([]));
 const isC2dCanvas = computed(() => canvasId.value.split(/[\\/]/).pop()?.toLowerCase() === "c2dcanvas.json");
+const pickerDock = inject<ShallowRef<HTMLElement | null>>("canvasPickerDock", shallowRef(null));
 const genericNodeTypes = ["remote-imageNode", "remote-videoNode", "remote-textNode", "remote-audioNode", "remote-frameAnalysisNode"];
 const hiddenNodeTypes = computed(() => [
   ...(canvasList.value.some(canvas => canvas.id.toLowerCase() === "c2dcanvas.json") ? ["remote-trumanMap"] : []),
@@ -665,10 +667,13 @@ flow.onNodesChange((changes) => {
 });
 onScopeDispose(() => scheduleC2dSeparation.cancel());
 
+// The story canvas's zoom floor for jumps and its first view: its 12px card text still reads at about 10px.
+const readableZoom = 0.85;
+
 // `ids:a,b` (story-line pending jumps, locate requests) jumps to the first of those cards that exists and lights its
-// lines, instead of fitting far-apart cards down to 20 %. A stage fits its cards but never below 50 %; with every
-// scene frame collapsed, 02B/03/04 fall back to the scene frames, and 02A with every group collapsed to the group
-// frames. "ALL" (after a relayout) is the whole overview.
+// lines, instead of fitting far-apart cards down to 20 %. A stage fits its cards but never below the readable zoom;
+// with every scene frame collapsed, 02B/03/04 fall back to the scene frames, and 02A with every group collapsed to the
+// group frames. "ALL" (after a relayout) is the whole overview.
 function focusStageNodes(stageId: string) {
   if (stageId.startsWith("ids:")) {
     const id = stageId.slice(4).split(",").find(candidate => findNode(candidate));
@@ -686,9 +691,52 @@ function focusStageNodes(stageId: string) {
   }
   if (!targets.length && stageId === "02A") targets = all.filter(n => n.id.startsWith("c2d_frame_02a_"));
   if (!targets.length) return false;
-  void flow.fitView({ nodes: targets.map(n => n.id), padding: 0.16, minZoom: stageId === "ALL" ? undefined : 0.5, maxZoom: 0.92, duration: 260 });
+  void flow.fitView({ nodes: targets.map(n => n.id), padding: 0.16, minZoom: stageId === "ALL" ? undefined : readableZoom, maxZoom: 0.92, duration: 260 });
   return true;
 }
+
+// The story canvas keeps its last view on this device, per canvas: the one in c2dCanvas.json is shared by every
+// computer and is mostly a fit-all near 50 %. Without one it opens on the story's start, readable.
+const zoomStep = computed(() => Math.round(viewport.value.zoom * 20) / 20);
+let storyViewShown = "";
+const storyViewKey = () => `c2dStoryView:${project.value?.directory}:${canvasId.value}`;
+// The key is taken when the view moves, not when the save fires: the canvas may have changed by then.
+const keepStoryView = debounce((key: string, view: ViewportTransform) => {
+  try {
+    localStorage.setItem(key, JSON.stringify(view));
+  } catch {
+    // storage disabled: the next visit opens on the story's start again
+  }
+}, 400);
+onScopeDispose(keepStoryView.cancel);
+
+function readStoryView(): ViewportTransform | undefined {
+  try {
+    const view = JSON.parse(localStorage.getItem(storyViewKey()) ?? "null") as ViewportTransform | null;
+    return view && [view.x, view.y, view.zoom].every(Number.isFinite) && view.zoom > 0 ? view : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+// The cards' bounds at the readable zoom (1 when everything fits larger): centred when they fit, else from the top left.
+function openStoryStart() {
+  const box = getRectOfNodes(flow.getNodes.value.filter(n => !n.parentNode));
+  const { width, height } = flow.dimensions.value;
+  const pad = 24;
+  const zoom = Math.min(1, Math.max(readableZoom, Math.min((width - 2 * pad) / box.width, (height - 2 * pad) / box.height)));
+  const place = (size: number, room: number, start: number) => (size * zoom > room - 2 * pad ? pad : (room - size * zoom) / 2) - start * zoom;
+  void flow.setViewport({ x: place(box.width, width, box.x), y: place(box.height, height, box.y), zoom });
+}
+
+// A collapsed pane lays the canvas out off screen at a stand-in size: the first view waits until it is shown.
+watch(() => (isC2dCanvas.value && canvasReady.value && !studioRunStore.rightCollapsed && flow.dimensions.value.width && flow.areNodesInitialized.value ? canvasId.value : ""), (id) => {
+  if (!id || storyViewShown === id) return;
+  storyViewShown = id;
+  const saved = readStoryView();
+  if (saved) void flow.setViewport(saved);
+  else openStoryStart();
+});
 
 // Story canvas spotlight: a clicked card lights its upstream lines blue and its downstream lines amber, dims the
 // unrelated cards and lines (scene and asset-group frames stay), and rings downstream 04 cards that already have
@@ -853,8 +901,8 @@ onScopeDispose(() => {
 // Jumping along a line or a chip pans to the card at a readable zoom and offers 「↩ 返回刚才位置」.
 const returnPoint = shallowRef<{ viewport: ViewportTransform; top: number }>();
 
-// ACT: the floating stage bar (c2dStageBar, a sibling in the workspace page) covers the top of the story canvas and
-// wraps on narrow panes; its bottom is read when jumping. Falls back to the canvas top when it is not there.
+// The full-page workspace floats the stage bar (c2dStageBar) over the top of the canvas, so a jump keeps below it;
+// in the pane the bar sits above the canvas and this is 0.
 function stageBarBottom() {
   const root = canvasElement.value;
   const bar = root?.closest(".workspacePage")?.querySelector(".c2dStageBar");
@@ -868,7 +916,7 @@ function jumpTo(id: string, options: { spotlight?: boolean } = {}) {
   // Screen pixels kept clear above the card: the stage bar and the back button under it.
   const reserve = top + 36;
   const current = viewport.value;
-  const zoom = Math.min(1, Math.max(0.6, current.zoom));
+  const zoom = Math.min(1, Math.max(readableZoom, current.zoom));
   const { width, height } = node.dimensions;
   returnPoint.value = { viewport: { x: current.x, y: current.y, zoom: current.zoom }, top };
   // Short cards are centred in the space below the reserve; a tall card shows its top part.
@@ -1315,7 +1363,8 @@ onScopeDispose(() => elementSaveWatchers.forEach((stop) => stop()));
 const movingSelectionViewport = ref(false);
 const resumeEdgeAnimations = debounce(() => { movingSelectionViewport.value = false; }, 150);
 watch(() => [viewport.value.x, viewport.value.y, viewport.value.zoom], () => {
-  scheduleCanvasSave();
+  if (!isC2dCanvas.value) scheduleCanvasSave();
+  else if (storyViewShown === canvasId.value) keepStoryView(storyViewKey(), { ...viewport.value });
   // The story canvas also pauses its flowing lit lines (and any card glide) while the view moves.
   if (isC2dCanvas.value || flow.getSelectedNodes.value.length > 1) {
     movingSelectionViewport.value = true;
@@ -1928,6 +1977,18 @@ const defaultEdgeOptions = markRaw({
   width: 100%;
   height: 100%;
 
+  // 1 while the view bar (bottom left) has to sit above the centred tool bar: they would touch below about 640px,
+  // 480px on the story canvas, whose view bar is three buttons shorter (more with touch-size buttons).
+  [data-canvas-layout="default"] & {
+    @container canvasWorkspace (max-width: 640px) { &:not(.c2dCanvas) { --stackedBars: 1; } }
+    @container canvasWorkspace (max-width: 480px) { --stackedBars: 1; }
+
+    @media (any-pointer: coarse) {
+      @container canvasWorkspace (max-width: 760px) { &:not(.c2dCanvas) { --stackedBars: 1; } }
+      @container canvasWorkspace (max-width: 540px) { --stackedBars: 1; }
+    }
+  }
+
   &.canvasUnselected :deep(.vue-flow__viewport) {
     visibility: hidden;
     pointer-events: none;
@@ -2073,7 +2134,7 @@ const defaultEdgeOptions = markRaw({
     .c2dBack { inset-inline-start: 15px; }
 
     .saveFailed.el-button {
-      bottom: 76px;
+      bottom: calc(76px + var(--stackedBars, 0) * 46px);
       left: 50%;
       translate: -50% 0;
       color: var(--uiBad);

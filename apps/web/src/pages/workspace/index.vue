@@ -3,6 +3,27 @@
     :data-canvas-layout="activePanel === 'canvas' ? generalSettings.canvasLayoutMode : undefined"
     :data-agent-position="activePanel === 'canvas' ? canvasLayout.agent : undefined"
     :inert="workspaceStore.projectLoadingVisible" :style="{ '--agentWidth': `${!embedded && agentVisible ? agentWidth : 0}px` }">
+    <!-- In the pane one row above the canvas: its picker (moved here from the canvas), the stage bar, 画布 / 文档. -->
+    <div class="paneBar" :class="{ divided: activePanel === 'canvas' }">
+      <div v-if="embedded" ref="pickerDock" class="pickerDock" />
+      <c2dStageBar
+        :shown="activePanel === 'canvas'"
+        v-model:agentVisible="agentVisible"
+        :embedded="embedded"
+        :hideAssistantToggle="embedded"
+        :activateCanvas="activateC2dCanvas"
+        :activeCanvasId="activeC2dCanvasId"
+        :applyExternalCanvas="applyC2dExternalCanvas"
+        :focusStage="focusC2dStage" />
+      <el-segmented :modelValue="activePanel" class="panelSwitcher" :options="panelOptions" size="small" aria-label="切换面板" @change="switchPanel">
+        <template #default="{ item }">
+          <span class="panelOption" :title="item.label">
+            <component :is="item.icon" :size="15" aria-hidden="true" />
+            <span class="panelLabel">{{ item.label }}</span>
+          </span>
+        </template>
+      </el-segmented>
+    </div>
     <canvasPanel
       :key="workspaceStore.project?.directory"
       v-model:selectedTool="selectedTool"
@@ -29,24 +50,7 @@
         :saveNode="saveDocumentNode" />
     </keep-alive>
     <workspaceMenu v-if="!embedded" class="workspaceMenu" @openSettings="settingsVisible = true" />
-    <c2dStageBar
-      :shown="activePanel === 'canvas'"
-      v-model:agentVisible="agentVisible"
-      :embedded="embedded"
-      :hideAssistantToggle="embedded"
-      :activateCanvas="activateC2dCanvas"
-      :activeCanvasId="activeC2dCanvasId"
-      :applyExternalCanvas="applyC2dExternalCanvas"
-      :focusStage="focusC2dStage" />
     <div class="workspaceTools">
-      <el-segmented :modelValue="activePanel" class="panelSwitcher" :options="panelOptions" size="small" aria-label="切换面板" @change="switchPanel">
-        <template #default="{ item }">
-          <span class="panelOption">
-            <component :is="item.icon" :size="15" aria-hidden="true" />
-            {{ item.label }}
-          </span>
-        </template>
-      </el-segmented>
       <el-card v-if="activePanel === 'canvas' && canvasLayout.cornerSearch && canvasPanelRef?.canvasId" class="cornerSearch" shadow="never" :bodyStyle="{ display: 'flex', padding: '2px' }">
         <canvasToolButtons :buttons="['search']" placement="bottom" :ready="canvasPanelRef?.canvasReady && !workspaceDialogOpen" @search="canvasPanelRef?.openNodeSearch()" />
       </el-card>
@@ -84,10 +88,10 @@
 
 <script setup lang="ts">
 import { translate } from "@code2verse/i18n/vue";
-import { computed, defineAsyncComponent, nextTick, onMounted, onScopeDispose, provide, ref, shallowRef, watch, type ComponentPublicInstance } from "vue";
+import { computed, defineAsyncComponent, nextTick, onMounted, onScopeDispose, provide, ref, shallowRef, useTemplateRef, watch, type ComponentPublicInstance } from "vue";
 import { onBeforeRouteLeave } from "vue-router";
 import axios from "axios";
-import { IconVector, IconFileText } from "@tabler/icons-vue";
+import { IconSchema, IconFileText } from "@tabler/icons-vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import settings from "@/components/settings/index.vue";
 import modelInstallDialog from "@/components/settings/panels/pluginManagement/modelInstallDialog.vue";
@@ -124,7 +128,7 @@ onScopeDispose(() => {
 const workspaceStore = useWorkspaceStore();
 useProviderBalances();
 const panelOptions = [
-  { label: "画布", value: "canvas", icon: IconVector },
+  { label: "画布", value: "canvas", icon: IconSchema },
   { label: "文档", value: "document", icon: IconFileText },
 ];
 const agentVisible = ref(false);
@@ -168,6 +172,8 @@ function setDocumentPanel(value: Element | ComponentPublicInstance | null) {
 provide("canvas", () => canvasPanelRef.value?.getCanvasContext());
 provide("mentionCanvas", () => canvasPanelRef.value?.mentionSource);
 provide("activateCanvasPanel", () => switchPanel("canvas"));
+// The open canvas puts its picker in the pane bar (canvasMenu teleports it while its canvas is the one shown).
+provide("canvasPickerDock", useTemplateRef<HTMLElement>("pickerDock"));
 function performWorkspaceAction(
   directory: string,
   action: "copy" | "rename" | "move" | "delete",
@@ -343,9 +349,21 @@ function saveDocumentNode(directory: string, canvasPath: string, nodeId: string,
   height: 100dvh;
   background-color: var(--el-bg-color);
 
+  // In the pane: the bar row on top, and under it the canvas, the document and the canvas tools in one cell.
   &.embedded {
+    display: grid;
+    grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
     height: 100%;
     overflow: hidden;
+
+    > .canvasPanel,
+    > .workspaceTools,
+    > :deep(.documentPanel) {
+      grid-area: 2 / 1;
+    }
+
+    // The bar row holds the switcher the document panel otherwise leaves room for.
+    > :deep(.documentPanel) { padding-top: 0; }
 
     :deep(.canvasMenu) {
       margin-left: 0;
@@ -361,7 +379,7 @@ function saveDocumentNode(directory: string, canvasPath: string, nodeId: string,
   :deep(.canvasMenu),
   :deep(.balanceCard),
   :deep(.canvasControlsCard),
-  .panelSwitcher,
+  &:not(.embedded) .panelSwitcher,
   .cornerSearch,
   .toolMenu {
     background: color-mix(in srgb, var(--uiShell) 82%, transparent);
@@ -369,6 +387,105 @@ function saveDocumentNode(directory: string, canvasPath: string, nodeId: string,
     border-color: var(--uiLine);
     border-radius: var(--uiRadiusShell);
     box-shadow: var(--uiShadowFloat);
+  }
+
+  // 44px above its hairline, like the 3D tab's header (previsTab), with every control 28px tall. The picker's icon
+  // lines up under the tab bar's left edge, the switcher's frame under the end of 收起.
+  &.embedded .paneBar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    box-sizing: content-box;
+    height: 44px;
+    padding: 0 16px 0 6px;
+    border-bottom: 1px solid transparent;
+    container: paneBar / inline-size;
+
+    &.divided { border-bottom-color: var(--uiLine); }
+
+    // The picker of the canvas shown, flat in the row; a short hairline parts it from the stages.
+    .pickerDock {
+      display: flex;
+      flex: none;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+
+      &::after {
+        content: "";
+        width: 1px;
+        height: 16px;
+        background: var(--uiLine);
+      }
+
+      &:empty { display: none; }
+
+      // Flat in the row; with no padding left, the card must not clip the trigger's focus ring.
+      :deep(.canvasMenu) {
+        overflow: visible;
+        border: 0;
+        background: none;
+        box-shadow: none;
+        backdrop-filter: none;
+
+        > .el-card__body { overflow: visible; }
+      }
+    }
+
+    // The stage bar folds the picker's name first when the row is short (c2dStageBar fitRow).
+    &:has(.foldPicker) .pickerDock :deep(.canvasName) { display: none; }
+
+    // 画布 / 文档 as two icons at the far end; the words stay for screen readers and in the hover text.
+    .panelSwitcher {
+      flex: none;
+      min-height: 28px;
+      margin-inline-start: auto;
+      padding: 2px;
+      box-shadow: inset 0 0 0 1px var(--uiLine);
+
+      .panelOption {
+        display: flex;
+        align-items: center;
+        padding: 0 1px;
+        line-height: 24px;
+      }
+
+      .panelLabel {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+      }
+    }
+  }
+
+  // The full-page workspace floats the bar's parts over the canvas instead.
+  &:not(.embedded) .paneBar {
+    display: contents;
+
+    .panelSwitcher {
+      position: absolute;
+      top: 15px;
+      left: calc((100% - var(--agentWidth, 0px)) / 2);
+      z-index: 5;
+      min-height: 28px;
+      padding: 2px;
+      border: 1px solid var(--el-border-color-light);
+      font-size: 12px;
+      transform: translateX(-50%);
+
+      .panelOption {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+        padding: 0 2px;
+        line-height: 22px;
+        font-weight: 500;
+      }
+    }
   }
 
   .canvasPanel {
@@ -449,29 +566,6 @@ function saveDocumentNode(directory: string, canvasPath: string, nodeId: string,
       right: 15px;
       z-index: 5;
       pointer-events: auto;
-    }
-
-    .panelSwitcher {
-      position: absolute;
-      top: 15px;
-      left: 50%;
-      z-index: 5;
-      min-height: 28px;
-      padding: 2px;
-      border: 1px solid var(--el-border-color-light);
-      font-size: 12px;
-      transform: translateX(-50%);
-      pointer-events: auto;
-
-      .panelOption {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        gap: 4px;
-        padding: 0 2px;
-        line-height: 22px;
-        font-weight: 500;
-      }
     }
 
     .bottomTools {
