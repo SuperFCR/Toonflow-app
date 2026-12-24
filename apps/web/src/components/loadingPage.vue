@@ -2,11 +2,11 @@
   <transition name="loadingPage">
     <div v-if="visible" class="loadingPage" role="status" aria-label="正在加载项目">
       <div class="loadingMark" :class="{ drawn, filling }" aria-hidden="true">
-        <div class="logoWrap">
+        <div class="logoWrap" :style="crop && { aspectRatio: `${crop.width} / ${crop.height}` }">
           <div class="logoOutline" @animationend="finishDrawing">
             <div ref="logoElement" class="logoPulse" v-html="logoSvg" />
           </div>
-          <img class="logoFill" :src="logoUrl" alt="" @animationend="finishFilling" />
+          <img class="logoFill" :src="logoUrl" alt="" :style="fillStyle" @animationend="finishFilling" />
         </div>
         <div class="loadingStatus">
           <uiStateIcon :state="filling ? 'ok' : 'running'" />
@@ -18,7 +18,7 @@
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, ref, watch } from "vue";
+import { computed, onBeforeUnmount, ref, shallowRef, watch } from "vue";
 import uiStateIcon from "@code2verse/node-shared/uiStateIcon";
 import logoRaw from "@code2verse/assets/logo.svg?raw";
 import logoUrl from "@code2verse/assets/logo.svg";
@@ -38,8 +38,39 @@ for (const [index, path] of [...logoDocument.querySelectorAll("path")].entries()
     return outline;
   }));
 }
+// 尺寸由 viewBox 决定（文件里写死的宽高会让裁切后的标志仍按正方形排版）。
+logoDocument.documentElement.removeAttribute("width");
+logoDocument.documentElement.removeAttribute("height");
 const logoSvg = new XMLSerializer().serializeToString(logoDocument.documentElement);
 const logoElement = ref<HTMLElement>();
+// Logo 文件是正方形，字只占中间一条：只显示画出来的部分，状态线才贴在字下面、和字一样宽。量一次，之后每次打开沿用。
+type LogoCrop = { x: number; y: number; width: number; height: number; fileWidth: number; fileHeight: number };
+let measuredCrop: LogoCrop | undefined;
+const crop = shallowRef(measuredCrop);
+watch(logoElement, (element) => {
+  const svg = element?.querySelector("svg");
+  if (!svg) return;
+  if (!measuredCrop) {
+    const box = svg.getBBox();
+    const file = svg.viewBox.baseVal;
+    const pad = 24; // 描边的一半和辉光
+    if (box.width && file?.width) {
+      measuredCrop = { x: box.x - pad, y: box.y - pad, width: box.width + 2 * pad, height: box.height + 2 * pad, fileWidth: file.width, fileHeight: file.height };
+    }
+  }
+  if (measuredCrop) svg.setAttribute("viewBox", `${measuredCrop.x} ${measuredCrop.y} ${measuredCrop.width} ${measuredCrop.height}`);
+  crop.value = measuredCrop;
+}, { flush: "post" });
+// 实心填充用原图，按同样的裁切放大、平移。
+const fillStyle = computed(() => {
+  const c = crop.value;
+  return c && {
+    width: `${c.fileWidth / c.width * 100}%`,
+    height: `${c.fileHeight / c.height * 100}%`,
+    left: `${-c.x / c.width * 100}%`,
+    top: `${-c.y / c.height * 100}%`,
+  };
+});
 const filling = ref(false);
 const motionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
 const reducedMotion = ref(motionPreference.matches);
@@ -106,12 +137,13 @@ function finishFilling() {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 6px;
+    gap: 12px;
     animation: markRise var(--uiSlow) var(--uiEase) backwards;
   }
 
   .loadingStatus {
     display: flex;
+    align-self: stretch;
     align-items: center;
     gap: 10px;
     animation: markRise var(--uiSlow) var(--uiEase) 120ms backwards;
@@ -120,7 +152,7 @@ function finishFilling() {
   // 细线上一道主色高光往复扫过；完成时高光淡去，整条线染成完成色。
   .loadingLine {
     position: relative;
-    width: 72px;
+    flex: 1;
     height: 2px;
     overflow: hidden;
     border-radius: 999px;
@@ -147,8 +179,9 @@ function finishFilling() {
 
   .logoWrap {
     position: relative;
-    width: 112px;
+    width: 136px;
     aspect-ratio: 1;
+    overflow: hidden;
 
     // 先沿轮廓投出黑色阴影再整体反相，暗色主题下即为亮色边缘辉光；描边与填充共用。
     .dark & { filter: drop-shadow(0 0 3px rgb(0 0 0 / 60%)) invert(1); }
@@ -176,8 +209,10 @@ function finishFilling() {
 
     .logoFill {
       position: absolute;
-      inset: 0;
+      top: 0;
+      left: 0;
       display: block;
+      max-width: none;
       width: 100%;
       height: 100%;
       opacity: 0;
